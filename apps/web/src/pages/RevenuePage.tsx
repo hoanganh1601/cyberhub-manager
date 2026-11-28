@@ -78,12 +78,12 @@ export function RevenuePage() {
         trigger: "axis",
         backgroundColor: tooltipBg,
         borderColor: splitColor,
-        textStyle: { color: tooltipText, fontFamily: "Be Vietnam Pro, sans-serif", fontSize: 12 },
+        textStyle: { color: tooltipText, fontFamily: "Inter Variable, Inter, sans-serif", fontSize: 12 },
         axisPointer: { type: "shadow" },
       },
       legend: {
         top: 0,
-        textStyle: { color: axisColor, fontSize: 12 },
+        textStyle: { color: axisColor, fontFamily: "Inter Variable, Inter, sans-serif", fontSize: 12 },
       },
       grid: { left: 68, right: 48, top: 44, bottom: 56 },
       dataZoom: [
@@ -99,7 +99,7 @@ export function RevenuePage() {
       xAxis: {
         type: "category",
         data: labels,
-        axisLabel: { color: axisColor, fontFamily: "JetBrains Mono, monospace", fontSize: 11 },
+        axisLabel: { color: axisColor, fontFamily: "JetBrains Mono Variable, JetBrains Mono, monospace", fontSize: 11 },
         axisLine: { lineStyle: { color: splitColor } },
       },
       yAxis: [
@@ -109,7 +109,7 @@ export function RevenuePage() {
           nameTextStyle: { color: axisColor, fontSize: 11 },
           axisLabel: {
             color: axisColor,
-            fontFamily: "JetBrains Mono, monospace",
+            fontFamily: "JetBrains Mono Variable, JetBrains Mono, monospace",
             formatter: (v: number) => (v >= 1_000_000 ? `${(v / 1_000_000).toFixed(1)}M` : `${Math.round(v / 1000)}k`),
           },
           splitLine: { lineStyle: { color: splitColor } },
@@ -118,7 +118,7 @@ export function RevenuePage() {
           type: "value",
           name: "Hóa đơn",
           nameTextStyle: { color: axisColor, fontSize: 11 },
-          axisLabel: { color: axisColor, fontFamily: "JetBrains Mono, monospace" },
+          axisLabel: { color: axisColor, fontFamily: "JetBrains Mono Variable, JetBrains Mono, monospace" },
           splitLine: { show: false },
         },
       ],
@@ -170,14 +170,14 @@ export function RevenuePage() {
       xAxis: {
         type: "category",
         data: hours,
-        axisLabel: { color: axisColor, fontFamily: "JetBrains Mono, monospace", fontSize: 10 },
+        axisLabel: { color: axisColor, fontFamily: "JetBrains Mono Variable, JetBrains Mono, monospace", fontSize: 10 },
         axisLine: { lineStyle: { color: splitColor } },
       },
       yAxis: {
         type: "value",
         axisLabel: {
           color: axisColor,
-          fontFamily: "JetBrains Mono, monospace",
+          fontFamily: "JetBrains Mono Variable, JetBrains Mono, monospace",
           formatter: (v: number) => `${Math.round(v / 1000)}k`,
         },
         splitLine: { lineStyle: { color: splitColor } },
@@ -224,7 +224,7 @@ export function RevenuePage() {
         type: "value",
         axisLabel: {
           color: axisColor,
-          fontFamily: "JetBrains Mono, monospace",
+          fontFamily: "JetBrains Mono Variable, JetBrains Mono, monospace",
           formatter: (v: number) => `${Math.round(v / 1000)}k`,
         },
         splitLine: { lineStyle: { color: splitColor } },
@@ -232,7 +232,7 @@ export function RevenuePage() {
       yAxis: {
         type: "category",
         data: top.map((m) => m.machine_code),
-        axisLabel: { color: axisColor, fontFamily: "JetBrains Mono, monospace", fontSize: 11 },
+        axisLabel: { color: axisColor, fontFamily: "JetBrains Mono Variable, JetBrains Mono, monospace", fontSize: 11 },
         axisLine: { lineStyle: { color: splitColor } },
       },
       series: [
@@ -264,7 +264,7 @@ export function RevenuePage() {
       xAxis: {
         type: "category",
         data: preds.map((p) => p.day.slice(5)),
-        axisLabel: { color: axisColor, fontFamily: "JetBrains Mono, monospace", fontSize: 11 },
+        axisLabel: { color: axisColor, fontFamily: "JetBrains Mono Variable, JetBrains Mono, monospace", fontSize: 11 },
         axisLine: { lineStyle: { color: splitColor } },
       },
       yAxis: [
@@ -274,7 +274,7 @@ export function RevenuePage() {
           nameTextStyle: { color: axisColor, fontSize: 11 },
           axisLabel: {
             color: axisColor,
-            fontFamily: "JetBrains Mono, monospace",
+            fontFamily: "JetBrains Mono Variable, JetBrains Mono, monospace",
             formatter: (v: number) => `${(v / 1_000_000).toFixed(1)}M`,
           },
           splitLine: { lineStyle: { color: splitColor } },
@@ -283,7 +283,7 @@ export function RevenuePage() {
           type: "value",
           name: "Phiên chơi",
           nameTextStyle: { color: axisColor, fontSize: 11 },
-          axisLabel: { color: axisColor, fontFamily: "JetBrains Mono, monospace" },
+          axisLabel: { color: axisColor, fontFamily: "JetBrains Mono Variable, JetBrains Mono, monospace" },
           splitLine: { show: false },
         },
       ],

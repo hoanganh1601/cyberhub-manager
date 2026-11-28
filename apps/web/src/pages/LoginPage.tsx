@@ -358,7 +358,7 @@ export function LoginPage() {
           </div>
 
           <p className="mt-5 text-center font-mono text-xs text-fg-subtle">
-            OpenAPI 3.1 Contract • Be Vietnam Pro + JetBrains Mono
+            OpenAPI 3.1 Contract • Inter + Plus Jakarta Sans + JetBrains Mono
           </p>
         </motion.div>
       </div>
