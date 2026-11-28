@@ -25,13 +25,12 @@ class IdentityService:
         self._transaction = transaction_factory
 
     def resolve(
-        self, employee_id: object, auth_version: object, store_id: object
+        self, employee_id: object, auth_version: object, store_id: object = None
     ) -> EmployeeSession | None:
         if (
             type(employee_id) is not int
             or employee_id <= 0
-            or type(store_id) is not int
-            or store_id <= 0
+            or (store_id is not None and (type(store_id) is not int or store_id <= 0))
             or type(auth_version) is not int
             or auth_version < 0
         ):
@@ -40,7 +39,7 @@ class IdentityService:
             actor = self._auth.get_active_session_by_id(conn, employee_id)
             if actor is None or actor.auth_version != auth_version:
                 return None
-            if actor.store_id == store_id:
+            if store_id is None or actor.store_id == store_id:
                 return actor
             return operating_actor(
                 conn,

@@ -1,0 +1,15 @@
+{
+  "name": "cyberhub-manager-v2",
+  "version": "2.0.0-alpha.1",
+  "private": true,
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "scripts": {
+    "contract:generate": "npm --workspace @cyberhub/api-contract run generate",
+    "dev:web": "npm --workspace @cyberhub/web run dev",
+    "build:web": "npm --workspace @cyberhub/web run build",
+    "typecheck": "npm --workspace @cyberhub/api-contract run typecheck && npm --workspace @cyberhub/web run typecheck"
+  }
+}

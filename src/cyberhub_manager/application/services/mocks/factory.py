@@ -129,6 +129,35 @@ def build_mock_services(
     # Đợt 4: quảng cáo nội bộ; sự kiện lưu trong game_repo để vòng quay đếm lượt thêm.
     from cyberhub_manager.application.services.ad_service import AdService
     ad_repo = MemoryAdRepository(data, game_repo)
+
+    class _MemoryIdentityService:
+        def resolve(self, employee_id, auth_version, store_id=None):
+            if (
+                type(employee_id) is not int
+                or employee_id <= 0
+                or type(auth_version) is not int
+                or auth_version < 0
+            ):
+                return None
+            with repo.lock:
+                employee = data.employees.get(employee_id)
+                if employee is None:
+                    return None
+                base = data.to_employee_session(employee)
+                target_store = (
+                    store_id
+                    if type(store_id) is int and store_id > 0
+                    else data.operating_stores.get(employee_id, base.store_id)
+                )
+                from dataclasses import replace as _replace
+                from cyberhub_manager.domain.exceptions import PermissionDeniedError
+
+                candidate = _replace(base, store_id=target_store, auth_version=auth_version)
+                try:
+                    return repo.resolve_actor(candidate)
+                except PermissionDeniedError:
+                    return None
+
     return ServiceBundle(
         auth=MockAuthService(data, clock, scenario),
         customers=MockCustomerService(data, clock, scenario),
@@ -136,6 +165,7 @@ def build_mock_services(
         machines=MockMachineService(data, clock, scenario),
         sessions=MockSessionService(data, clock, scenario, menu_repo=menu_repo),
         reports=MockReportService(data, clock, scenario),
+        identity=_MemoryIdentityService(),
         management=ManagementService(repo=repo,transaction_factory=repo.transaction),
         portal=PortalService(repo=repo,transaction_factory=repo.transaction,clock=clock.now),
         menu=MenuService(repo=menu_repo,p1_repo=repo,inventory_repo=inventory_repo,

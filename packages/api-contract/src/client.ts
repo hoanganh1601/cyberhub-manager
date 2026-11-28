@@ -1,0 +1,364 @@
+/**
+ * Shared typed HTTP client for CyberHub Manager API v1.
+ *
+ * Designed for BOTH:
+ * - Web (`mode: "web"`): HttpOnly SameSite=Lax cookies + Double-Submit `X-CSRF-Token` header.
+ * - Mobile (`mode: "mobile"`): `Authorization: Bearer <JWT>` + Rotating Refresh Tokens via `tokenStore`.
+ *
+ * Includes single-flight 401 refresh deduplication so parallel requests never trigger
+ * false refresh-token replay revocation.
+ */
+
+import type { components } from "./schema";
+
+export type ApiSchemas = components["schemas"];
+
+export interface ApiErrorBody {
+  code: string;
+  message: string;
+  field_errors: Record<string, string>;
+  details: Record<string, unknown>;
+  request_id: string;
+}
+
+export interface DomainEventEnvelope {
+  id: string;
+  event: string;
+  channel: string;
+  ts: string;
+  payload: Record<string, unknown>;
+}
+
+export type HealthLive = ApiSchemas["HealthLiveResponse"];
+export type HealthReady = ApiSchemas["HealthReadyResponse"];
+export type EmployeeSession = ApiSchemas["EmployeeSessionDTO"];
+export type CustomerSession = ApiSchemas["CustomerSessionDTO"];
+export type SessionState = ApiSchemas["SessionStateResponse"];
+export type LoginPayload = ApiSchemas["LoginRequest"];
+export type AuthTokens = ApiSchemas["AuthTokenResponse"];
+export type RegisterCustomerPayload = ApiSchemas["RegisterCustomerRequest"];
+export type ChangeEmployeePasswordPayload = ApiSchemas["ChangeEmployeePasswordRequest"];
+export type LogoutResult = ApiSchemas["LogoutResponse"];
+export type Store = ApiSchemas["StoreDTO"];
+export type Machine = ApiSchemas["MachineDTO"];
+export type MachineCounts = ApiSchemas["MachineCountsDTO"];
+export type MachineList = ApiSchemas["MachineListResponse"];
+export type ActiveSessionEstimate = ApiSchemas["ActiveSessionEstimateDTO"];
+export type SessionSummary = ApiSchemas["SessionSummaryDTO"];
+export type OpenSessionPreview = ApiSchemas["OpenSessionPreviewDTO"];
+export type CheckoutPreview = ApiSchemas["CheckoutPreviewDTO"];
+export type CheckoutRequestPayload = ApiSchemas["CheckoutRequest"];
+export type CheckoutResult = ApiSchemas["CheckoutResultDTO"];
+export type Customer = ApiSchemas["CustomerDTO"];
+export type Transaction = ApiSchemas["TransactionDTO"];
+export type TopUpQuote = ApiSchemas["TopUpQuoteDTO"];
+export type TopUpRequestPayload = ApiSchemas["TopUpRequest"];
+export type TopUpResult = ApiSchemas["TopUpResultDTO"];
+export type InvoiceSummary = ApiSchemas["InvoiceSummaryDTO"];
+export type InvoiceDetail = ApiSchemas["InvoiceDetailDTO"];
+export type RevenueResponse = ApiSchemas["RevenueResponse"];
+export type DailyRevenue = ApiSchemas["DailyRevenueDTO"];
+
+export interface MobileTokenStore {
+  getAccessToken(): Promise<string | null> | string | null;
+  getRefreshToken(): Promise<string | null> | string | null;
+  setTokens(accessToken: string, refreshToken: string): Promise<void> | void;
+  clearTokens(): Promise<void> | void;
+}
+
+export interface CyberHubClientOptions {
+  baseUrl?: string;
+  mode?: "web" | "mobile";
+  tokenStore?: MobileTokenStore;
+  fetchImpl?: typeof fetch;
+  onUnauthorized?: () => void;
+}
+
+export class CyberHubApiError extends Error {
+  readonly status: number;
+  readonly code: string;
+  readonly fieldErrors: Record<string, string>;
+  readonly details: Record<string, unknown>;
+  readonly requestId: string;
+
+  constructor(status: number, body?: Partial<ApiErrorBody>, fallbackMessage?: string) {
+    const message = body?.message || fallbackMessage || `HTTP ${status}`;
+    super(message);
+    this.name = "CyberHubApiError";
+    this.status = status;
+    this.code = body?.code || `HTTP_${status}`;
+    this.fieldErrors = body?.field_errors ?? {};
+    this.details = (body?.details as Record<string, unknown>) ?? {};
+    this.requestId = body?.request_id || "";
+  }
+}
+
+function readBrowserCookie(name: string): string | null {
+  if (typeof document === "undefined" || !document.cookie) {
+    return null;
+  }
+  const prefix = `${name}=`;
+  const parts = document.cookie.split(";");
+  for (const part of parts) {
+    const trimmed = part.trim();
+    if (trimmed.startsWith(prefix)) {
+      return decodeURIComponent(trimmed.slice(prefix.length));
+    }
+  }
+  return null;
+}
+
+export function createCyberHubClient(options: CyberHubClientOptions = {}) {
+  const baseUrl = (options.baseUrl ?? "").replace(/\/+$/, "");
+  const mode = options.mode ?? "web";
+  const fetchFn = options.fetchImpl ?? globalThis.fetch.bind(globalThis);
+
+  let cachedCsrfToken: string | null = null;
+  let inFlightRefresh: Promise<boolean> | null = null;
+
+  function setCsrfToken(token: string | null | undefined) {
+    if (token) {
+      cachedCsrfToken = token;
+    }
+  }
+
+  function resolveCsrfToken(): string | null {
+    return readBrowserCookie("cyberhub_csrf") || cachedCsrfToken;
+  }
+
+  async function refreshSingleFlight(): Promise<boolean> {
+    if (inFlightRefresh) {
+      return inFlightRefresh;
+    }
+    inFlightRefresh = (async () => {
+      try {
+        const headers = new Headers({ "Content-Type": "application/json" });
+        let body: Record<string, unknown> = {};
+        if (mode === "mobile") {
+          const rt = await options.tokenStore?.getRefreshToken();
+          if (!rt) return false;
+          body = { refresh_token: rt };
+        } else {
+          const csrf = resolveCsrfToken();
+          if (csrf) headers.set("X-CSRF-Token", csrf);
+        }
+        const res = await fetchFn(`${baseUrl}/api/v1/auth/refresh`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify(body),
+          credentials: mode === "web" ? "include" : "omit",
+        });
+        if (!res.ok) {
+          if (mode === "mobile") {
+            await options.tokenStore?.clearTokens();
+          }
+          options.onUnauthorized?.();
+          return false;
+        }
+        const data = (await res.json()) as AuthTokens;
+        setCsrfToken(data.csrf_token);
+        if (mode === "mobile" && data.access_token && data.refresh_token) {
+          await options.tokenStore?.setTokens(data.access_token, data.refresh_token);
+        }
+        return true;
+      } catch {
+        return false;
+      } finally {
+        inFlightRefresh = null;
+      }
+    })();
+    return inFlightRefresh;
+  }
+
+  async function request<T>(
+    method: string,
+    path: string,
+    opts: { body?: unknown; query?: Record<string, string | number | undefined | null>; skipAuthRetry?: boolean } = {},
+  ): Promise<T> {
+    const url = new URL(`${baseUrl}${path}`, typeof window !== "undefined" ? window.location.origin : "http://localhost");
+    if (opts.query) {
+      for (const [k, v] of Object.entries(opts.query)) {
+        if (v !== undefined && v !== null && v !== "") {
+          url.searchParams.set(k, String(v));
+        }
+      }
+    }
+    const targetUrl = baseUrl ? url.toString() : `${url.pathname}${url.search}`;
+
+    const headers = new Headers({ Accept: "application/json" });
+    if (opts.body !== undefined) {
+      headers.set("Content-Type", "application/json");
+    }
+    if (mode === "mobile") {
+      const token = await options.tokenStore?.getAccessToken();
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+    } else if (!["GET", "HEAD", "OPTIONS"].includes(method.toUpperCase())) {
+      const csrf = resolveCsrfToken();
+      if (csrf) headers.set("X-CSRF-Token", csrf);
+    }
+
+    const res = await fetchFn(targetUrl, {
+      method,
+      headers,
+      body: opts.body !== undefined ? JSON.stringify(opts.body) : undefined,
+      credentials: mode === "web" ? "include" : "omit",
+    });
+
+    if (res.status === 401 && !opts.skipAuthRetry && !path.startsWith("/api/v1/auth/")) {
+      const refreshed = await refreshSingleFlight();
+      if (refreshed) {
+        return request<T>(method, path, { ...opts, skipAuthRetry: true });
+      }
+    }
+
+    const rawText = await res.text();
+    const parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : null;
+
+    if (!res.ok) {
+      const errBody = (parsed?.error as Partial<ApiErrorBody> | undefined) ?? undefined;
+      throw new CyberHubApiError(res.status, errBody, res.statusText);
+    }
+
+    return parsed as T;
+  }
+
+  return {
+    getCsrfToken: resolveCsrfToken,
+    setCsrfToken,
+
+    health: {
+      live: () => request<HealthLive>("GET", "/healthz/live", { skipAuthRetry: true }),
+      ready: () => request<HealthReady>("GET", "/healthz/ready", { skipAuthRetry: true }),
+    },
+
+    auth: {
+      session: async () => {
+        const data = await request<SessionState>("GET", "/api/v1/auth/session", { skipAuthRetry: true });
+        setCsrfToken(data.csrf_token);
+        return data;
+      },
+      login: async (payload: {
+        username: string;
+        password: string;
+        kind?: "staff" | "customer";
+        client_type?: "WEB" | "MOBILE";
+        device_label?: string;
+      }) => {
+        const clientType = payload.client_type ?? (mode === "mobile" ? "MOBILE" : "WEB");
+        const data = await request<AuthTokens>("POST", "/api/v1/auth/login", {
+          body: {
+            kind: "staff",
+            device_label: "",
+            ...payload,
+            client_type: clientType,
+          },
+          skipAuthRetry: true,
+        });
+        setCsrfToken(data.csrf_token);
+        if (mode === "mobile" && data.access_token && data.refresh_token) {
+          await options.tokenStore?.setTokens(data.access_token, data.refresh_token);
+        }
+        return data;
+      },
+      register: async (payload: Omit<RegisterCustomerPayload, "client_type"> & { client_type?: "WEB" | "MOBILE" }) => {
+        const clientType = payload.client_type ?? (mode === "mobile" ? "MOBILE" : "WEB");
+        const data = await request<AuthTokens>("POST", "/api/v1/auth/register", {
+          body: { ...payload, client_type: clientType },
+          skipAuthRetry: true,
+        });
+        setCsrfToken(data.csrf_token);
+        if (mode === "mobile" && data.access_token && data.refresh_token) {
+          await options.tokenStore?.setTokens(data.access_token, data.refresh_token);
+        }
+        return data;
+      },
+      refresh: refreshSingleFlight,
+      logout: async () => {
+        const refreshToken = mode === "mobile" ? await options.tokenStore?.getRefreshToken() : undefined;
+        const data = await request<LogoutResult>("POST", "/api/v1/auth/logout", {
+          body: refreshToken ? { refresh_token: refreshToken } : {},
+          skipAuthRetry: true,
+        });
+        setCsrfToken(data.csrf_token);
+        if (mode === "mobile") {
+          await options.tokenStore?.clearTokens();
+        }
+        return data;
+      },
+      changePassword: async (payload: ChangeEmployeePasswordPayload) => {
+        const data = await request<AuthTokens>("POST", "/api/v1/auth/password", { body: payload });
+        setCsrfToken(data.csrf_token);
+        return data;
+      },
+    },
+
+    stores: {
+      list: () => request<Store[]>("GET", "/api/v1/stores"),
+      switchStore: async (storeId: number) => {
+        const data = await request<AuthTokens>("POST", "/api/v1/stores/switch", {
+          body: { store_id: storeId },
+        });
+        setCsrfToken(data.csrf_token);
+        return data;
+      },
+    },
+
+    machines: {
+      list: () => request<MachineList>("GET", "/api/v1/machines"),
+      previewOpen: (machineId: number, customerId: number) =>
+        request<OpenSessionPreview>("POST", `/api/v1/machines/${machineId}/open-preview`, {
+          body: { customer_id: customerId },
+        }),
+      openSession: (machineId: number, customerId: number) =>
+        request<SessionSummary>("POST", `/api/v1/machines/${machineId}/open`, {
+          body: { customer_id: customerId },
+        }),
+      previewCheckout: (machineId: number) =>
+        request<CheckoutPreview>("GET", `/api/v1/machines/${machineId}/checkout-preview`),
+      checkout: (machineId: number, payload: Partial<CheckoutRequestPayload> = {}) =>
+        request<CheckoutResult>("POST", `/api/v1/machines/${machineId}/checkout`, {
+          body: { settlement_amount: 0, ...payload },
+        }),
+      cancelSession: (machineId: number) =>
+        request<SessionSummary>("POST", `/api/v1/machines/${machineId}/cancel`),
+      setMaintenance: (machineId: number, enabled: boolean) =>
+        request<{ machine_id: number; machine_code: string; status: string }>(
+          "POST",
+          `/api/v1/machines/${machineId}/maintenance`,
+          { body: { enabled } },
+        ),
+    },
+
+    customers: {
+      list: (q = "") => request<Customer[]>("GET", "/api/v1/customers", { query: { q } }),
+      transactions: (customerId: number) =>
+        request<Transaction[]>("GET", `/api/v1/customers/${customerId}/transactions`),
+      previewTopUp: (customerId: number, amount: number) =>
+        request<TopUpQuote>("POST", `/api/v1/customers/${customerId}/topup-preview`, {
+          body: { amount },
+        }),
+      topUp: (customerId: number, payload: TopUpRequestPayload) =>
+        request<TopUpResult>("POST", `/api/v1/customers/${customerId}/topup`, { body: payload }),
+    },
+
+    invoices: {
+      list: (params: { date_from?: string; date_to?: string; keyword?: string; status?: string } = {}) =>
+        request<InvoiceSummary[]>("GET", "/api/v1/invoices", { query: params }),
+      get: (invoiceId: number) => request<InvoiceDetail>("GET", `/api/v1/invoices/${invoiceId}`),
+      voidInvoice: (invoiceId: number) =>
+        request<InvoiceDetail>("POST", `/api/v1/invoices/${invoiceId}/void`),
+    },
+
+    revenue: {
+      daily: (params: { date_from?: string; date_to?: string } = {}) =>
+        request<RevenueResponse>("GET", "/api/v1/revenue", { query: params }),
+    },
+
+    portal: {
+      dashboard: (days = 30) =>
+        request<Record<string, unknown>>("GET", "/api/v1/portal/dashboard", { query: { days } }),
+    },
+  };
+}
+
+export type CyberHubClient = ReturnType<typeof createCyberHubClient>;

@@ -1,0 +1,130 @@
+"""Environment-backed configuration for the FastAPI v1 presentation adapter."""
+
+from __future__ import annotations
+
+from dataclasses import dataclass
+import os
+import secrets
+from typing import Any
+
+from dotenv import load_dotenv
+
+
+def _bool_env(name: str, default: bool) -> bool:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    norm = raw.strip().lower()
+    if norm == "true":
+        return True
+    if norm == "false":
+        return False
+    raise RuntimeError(f"{name} must be true or false")
+
+
+def _int_env(name: str, default: int, *, minimum: int = 1) -> int:
+    raw = os.getenv(name)
+    if raw is None:
+        return default
+    try:
+        value = int(raw)
+    except ValueError as exc:
+        raise RuntimeError(f"{name} must be an integer") from exc
+    if value < minimum:
+        raise RuntimeError(f"{name} must be >= {minimum}")
+    return value
+
+
+@dataclass(frozen=True, slots=True)
+class ApiSettings:
+    mode: str  # "demo" | "mysql"
+    jwt_secret: str
+    access_ttl_minutes: int
+    refresh_ttl_days: int
+    cookie_secure: bool
+    rbac_policy: str  # "legacy" | "separated"
+    cors_origins: tuple[str, ...]
+    redis_url: str | None
+    rate_limit_enabled: bool
+    login_rate_limit_attempts: int
+    login_rate_limit_window_seconds: int
+    register_rate_limit_attempts: int
+    register_rate_limit_window_seconds: int
+    sse_heartbeat_seconds: float
+    email_verification_enabled: bool
+
+
+def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
+    load_dotenv()
+    ov = overrides or {}
+    mode = str(ov.get("mode") or os.getenv("CYBERHUB_API_MODE") or os.getenv("CYBERHUB_WEB_MODE") or "demo").lower()
+    if mode not in ("demo", "mysql"):
+        raise RuntimeError("CYBERHUB_API_MODE must be demo or mysql")
+
+    configured_secret = (
+        ov.get("jwt_secret")
+        or os.getenv("CYBERHUB_JWT_SECRET")
+        or os.getenv("CYBERHUB_SECRET_KEY")
+    )
+    if mode == "mysql" and (not configured_secret or len(str(configured_secret)) < 32):
+        raise RuntimeError(
+            "MySQL API mode requires a stable CYBERHUB_JWT_SECRET (or CYBERHUB_SECRET_KEY) >= 32 characters"
+        )
+    jwt_secret = str(configured_secret or secrets.token_hex(32))
+
+    rbac_policy = str(ov.get("rbac_policy") or os.getenv("CYBERHUB_RBAC_POLICY", "legacy")).lower()
+    if rbac_policy not in ("legacy", "separated"):
+        raise RuntimeError("CYBERHUB_RBAC_POLICY must be legacy or separated")
+
+    raw_origins = ov.get("cors_origins")
+    if raw_origins is None:
+        raw_env = os.getenv("CYBERHUB_CORS_ORIGINS", "http://localhost:5173,http://127.0.0.1:5173")
+        cors_origins = tuple(item.strip() for item in raw_env.split(",") if item.strip())
+    else:
+        cors_origins = tuple(raw_origins)
+
+    redis_url = ov.get("redis_url") if "redis_url" in ov else os.getenv("REDIS_URL")
+    if redis_url is not None and not str(redis_url).strip():
+        redis_url = None
+
+    return ApiSettings(
+        mode=mode,
+        jwt_secret=jwt_secret,
+        access_ttl_minutes=int(ov.get("access_ttl_minutes", _int_env("CYBERHUB_JWT_ACCESS_MINUTES", 15))),
+        refresh_ttl_days=int(ov.get("refresh_ttl_days", _int_env("CYBERHUB_JWT_REFRESH_DAYS", 14))),
+        cookie_secure=bool(ov.get("cookie_secure", _bool_env("CYBERHUB_COOKIE_SECURE", False))),
+        rbac_policy=rbac_policy,
+        cors_origins=cors_origins,
+        redis_url=redis_url,
+        rate_limit_enabled=bool(
+            ov.get("rate_limit_enabled", _bool_env("CYBERHUB_LOGIN_RATE_LIMIT_ENABLED", True))
+        ),
+        login_rate_limit_attempts=int(
+            ov.get("login_rate_limit_attempts", _int_env("CYBERHUB_LOGIN_RATE_LIMIT_ATTEMPTS", 10))
+        ),
+        login_rate_limit_window_seconds=int(
+            ov.get(
+                "login_rate_limit_window_seconds",
+                _int_env("CYBERHUB_LOGIN_RATE_LIMIT_WINDOW_SECONDS", 600),
+            )
+        ),
+        register_rate_limit_attempts=int(
+            ov.get("register_rate_limit_attempts", _int_env("CYBERHUB_REGISTER_RATE_LIMIT_ATTEMPTS", 5))
+        ),
+        register_rate_limit_window_seconds=int(
+            ov.get(
+                "register_rate_limit_window_seconds",
+                _int_env("CYBERHUB_REGISTER_RATE_LIMIT_WINDOW_SECONDS", 600),
+            )
+        ),
+        sse_heartbeat_seconds=float(ov.get("sse_heartbeat_seconds", 20.0)),
+        email_verification_enabled=bool(
+            ov.get(
+                "email_verification_enabled",
+                _bool_env(
+                    "CYBERHUB_EMAIL_VERIFICATION",
+                    bool(os.getenv("CYBERHUB_SMTP_HOST") and os.getenv("CYBERHUB_EMAIL_TOKEN_SECRET")),
+                ),
+            )
+        ),
+    )

@@ -1,0 +1,238 @@
+"""FastAPI Dual-Auth dependencies (Web HttpOnly Cookie + CSRF, Mobile Bearer JWT)."""
+
+from __future__ import annotations
+
+from collections.abc import AsyncIterator
+from dataclasses import dataclass
+from hmac import compare_digest
+import re
+import secrets
+
+import anyio
+from fastapi import Depends, Request, Response
+
+from cyberhub_manager.domain.dtos import EmployeeSession
+from cyberhub_manager.domain.enums import Role
+from cyberhub_manager.domain.exceptions import AuthenticationError, PermissionDeniedError
+from cyberhub_manager.domain.policies import CustomerSession, Permission, can
+from cyberhub_manager.presentation.api.runtime import (
+    ApiRuntime,
+    reset_current_actor,
+    reset_current_customer,
+    set_current_actor,
+    set_current_customer,
+)
+
+ACCESS_COOKIE = "cyberhub_access"
+REFRESH_COOKIE = "cyberhub_refresh"
+CSRF_COOKIE = "cyberhub_csrf"
+CSRF_HEADER = "X-CSRF-Token"
+
+_SEPARATED_ADMIN_ALLOWED: tuple[tuple[str, str], ...] = (
+    ("GET", r"^/api/v1/auth/session$"),
+    ("POST", r"^/api/v1/auth/logout$"),
+    ("POST", r"^/api/v1/auth/refresh$"),
+    ("POST", r"^/api/v1/auth/password$"),
+    ("GET", r"^/api/v1/stores$"),
+    ("GET", r"^/api/v1/events/stream$"),
+)
+
+
+@dataclass(frozen=True, slots=True)
+class AuthContext:
+    actor: EmployeeSession | None
+    customer: CustomerSession | None
+    auth_scheme: str | None  # "cookie" | "bearer" | None
+    client_type: str  # "WEB" | "MOBILE"
+
+
+def get_runtime(request: Request) -> ApiRuntime:
+    return request.app.state.runtime
+
+
+def ensure_csrf_cookie(request: Request, response: Response, runtime: ApiRuntime) -> str:
+    token = request.cookies.get(CSRF_COOKIE)
+    if not token or len(token) < 24:
+        token = secrets.token_urlsafe(32)
+        response.set_cookie(
+            key=CSRF_COOKIE,
+            value=token,
+            httponly=False,  # Readable by JS to mirror in X-CSRF-Token header (Double Submit)
+            samesite="lax",
+            secure=runtime.settings.cookie_secure,
+            path="/",
+            max_age=runtime.settings.refresh_ttl_days * 86400,
+        )
+    return token
+
+
+def set_auth_cookies(
+    response: Response,
+    *,
+    access_token: str,
+    refresh_token: str,
+    csrf_token: str,
+    runtime: ApiRuntime,
+) -> None:
+    secure = runtime.settings.cookie_secure
+    response.set_cookie(
+        key=ACCESS_COOKIE,
+        value=access_token,
+        httponly=True,
+        samesite="lax",
+        secure=secure,
+        path="/",
+        max_age=runtime.settings.access_ttl_minutes * 60,
+    )
+    response.set_cookie(
+        key=REFRESH_COOKIE,
+        value=refresh_token,
+        httponly=True,
+        samesite="lax",
+        secure=secure,
+        path="/api/v1/auth",
+        max_age=runtime.settings.refresh_ttl_days * 86400,
+    )
+    response.set_cookie(
+        key=CSRF_COOKIE,
+        value=csrf_token,
+        httponly=False,
+        samesite="lax",
+        secure=secure,
+        path="/",
+        max_age=runtime.settings.refresh_ttl_days * 86400,
+    )
+
+
+def clear_auth_cookies(response: Response, runtime: ApiRuntime) -> str:
+    new_csrf = secrets.token_urlsafe(32)
+    response.delete_cookie(ACCESS_COOKIE, path="/")
+    response.delete_cookie(REFRESH_COOKIE, path="/api/v1/auth")
+    response.set_cookie(
+        key=CSRF_COOKIE,
+        value=new_csrf,
+        httponly=False,
+        samesite="lax",
+        secure=runtime.settings.cookie_secure,
+        path="/",
+        max_age=runtime.settings.refresh_ttl_days * 86400,
+    )
+    return new_csrf
+
+
+def _extract_token(request: Request) -> tuple[str | None, str | None]:
+    auth_header = request.headers.get("Authorization", "")
+    if auth_header.startswith("Bearer "):
+        token = auth_header[7:].strip()
+        if token:
+            return token, "bearer"
+    cookie_token = request.cookies.get(ACCESS_COOKIE)
+    if cookie_token:
+        return cookie_token, "cookie"
+    return None, None
+
+
+def verify_csrf_if_cookie(request: Request, auth_scheme: str | None) -> None:
+    """Enforce double-submit CSRF verification for cookie-based mutations."""
+    if request.method in ("GET", "HEAD", "OPTIONS"):
+        return
+    if auth_scheme == "bearer":
+        return  # Bearer tokens are explicitly attached by JS/Mobile, not sent ambiently.
+    cookie_csrf = request.cookies.get(CSRF_COOKIE, "")
+    header_csrf = request.headers.get(CSRF_HEADER, "")
+    if not cookie_csrf or not header_csrf or not compare_digest(cookie_csrf, header_csrf):
+        raise PermissionDeniedError("Phiên thao tác không hợp lệ (CSRF). Vui lòng tải lại trang.")
+
+
+async def optional_auth_context(
+    request: Request,
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> AsyncIterator[AuthContext]:
+    token, scheme = _extract_token(request)
+    actor: EmployeeSession | None = None
+    customer: CustomerSession | None = None
+    client_type = "MOBILE" if scheme == "bearer" else "WEB"
+
+    if token:
+        claims = runtime.auth_sessions.verify_access(token)
+        if claims is not None:
+            client_type = claims.client_type
+            if claims.principal_type == "EMPLOYEE":
+                actor = await anyio.to_thread.run_sync(
+                    runtime.resolve_employee,
+                    claims.principal_id,
+                    claims.auth_version,
+                    claims.store_id,
+                )
+            elif claims.principal_type == "CUSTOMER" and claims.customer_id is not None:
+                customer = await anyio.to_thread.run_sync(
+                    runtime.resolve_customer,
+                    claims.customer_id,
+                    claims.principal_id,
+                    claims.auth_version,
+                )
+
+    actor_tok = set_current_actor(actor)
+    customer_tok = set_current_customer(customer)
+    try:
+        yield AuthContext(
+            actor=actor,
+            customer=customer,
+            auth_scheme=scheme,
+            client_type=client_type,
+        )
+    finally:
+        reset_current_actor(actor_tok)
+        reset_current_customer(customer_tok)
+
+
+def require_employee(
+    request: Request,
+    auth: AuthContext = Depends(optional_auth_context),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> EmployeeSession:
+    if auth.actor is None:
+        raise AuthenticationError("Vui lòng đăng nhập lại.")
+    verify_csrf_if_cookie(request, auth.auth_scheme)
+    if (
+        auth.actor.credential_update_required
+        and request.url.path not in ("/api/v1/auth/session", "/api/v1/auth/logout", "/api/v1/auth/password")
+    ):
+        raise PermissionDeniedError("Bạn phải đổi mật khẩu tạm trước khi tiếp tục.")
+    if runtime.settings.rbac_policy == "separated" and auth.actor.role == Role.ADMIN:
+        allowed = any(
+            request.method == method and re.match(pattern, request.url.path)
+            for method, pattern in _SEPARATED_ADMIN_ALLOWED
+        )
+        if not allowed:
+            raise PermissionDeniedError()
+    return auth.actor
+
+
+def require_customer(
+    request: Request,
+    auth: AuthContext = Depends(optional_auth_context),
+) -> CustomerSession:
+    if auth.customer is None:
+        raise AuthenticationError("Vui lòng đăng nhập cổng khách hàng.")
+    verify_csrf_if_cookie(request, auth.auth_scheme)
+    return auth.customer
+
+
+def require_any_authenticated(
+    request: Request,
+    auth: AuthContext = Depends(optional_auth_context),
+) -> AuthContext:
+    if auth.actor is None and auth.customer is None:
+        raise AuthenticationError("Vui lòng đăng nhập lại.")
+    verify_csrf_if_cookie(request, auth.auth_scheme)
+    return auth
+
+
+def require_permission(permission: Permission):
+    def _guard(actor: EmployeeSession = Depends(require_employee)) -> EmployeeSession:
+        if not can(actor.role, permission):
+            raise PermissionDeniedError()
+        return actor
+
+    return _guard

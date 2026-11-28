@@ -72,6 +72,15 @@ class PortalService(PortalExperienceMixin, PortalProfileMixin, PortalMembershipM
         with self._errors(), self._transaction() as conn:
             return self._principal(conn, principal)
 
+    def resolve_account(self, account_id: int, auth_version: int) -> CustomerSession | None:
+        if type(account_id) is not int or account_id <= 0:
+            return None
+        with self._errors(), self._transaction() as conn:
+            record = self._repo.customer_credentials(conn, account_id=account_id)
+            if not record or record[0].auth_version != auth_version:
+                return None
+            return record[0]
+
     def snapshot(self, principal):
         with self._errors(), self._transaction() as conn:
             return self._repo.customer_snapshot(conn, self._principal(conn, principal))

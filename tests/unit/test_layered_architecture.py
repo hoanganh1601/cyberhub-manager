@@ -32,11 +32,11 @@ def violations(root):
                         if target not in allowed:
                             errors.append(f"{path}:{node.lineno}: {layer} -> {name}")
                     if layer in {"domain", "presentation", "application"} and name.split('.')[0] in {
-                        "mysql", "sqlite3", "sklearn", "bcrypt",
+                        "mysql", "sqlite3", "sklearn", "bcrypt", "jwt", "redis",
                     }:
                         errors.append(f"{path}:{node.lineno}: vendor {name} belongs in infrastructure")
                     if layer in {"domain", "infrastructure", "application"} and name.split('.')[0] in {
-                        "flask", "customtkinter", "tkinter", "werkzeug",
+                        "flask", "customtkinter", "tkinter", "werkzeug", "fastapi", "starlette", "uvicorn",
                     }:
                         errors.append(f"{path}:{node.lineno}: UI framework {name} in {layer}")
                 if layer in {"application", "presentation"} and isinstance(node, ast.Call):
@@ -89,3 +89,13 @@ def test_forecast_unpickler_resolves_legacy_module_names():
             "cyberhub_manager.application.services.forecasting",
     }).load()
     assert result is ForecastArtifact
+
+
+def test_forecast_unpickler_blocks_arbitrary_code_classes():
+    import pickle
+    from io import BytesIO
+    from cyberhub_manager.infrastructure.artifacts import ForecastUnpickler
+
+    dangerous = b"cos\nsystem\n."
+    with pytest.raises(pickle.UnpicklingError):
+        ForecastUnpickler(BytesIO(dangerous), module_aliases={}).load()

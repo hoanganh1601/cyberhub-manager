@@ -1,0 +1,181 @@
+"""FastAPI v1 application factory with security headers, CORS, and structured error mapping."""
+
+from __future__ import annotations
+
+import logging
+from typing import Any
+from uuid import uuid4
+
+from fastapi import FastAPI, HTTPException, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
+
+from cyberhub_manager.domain.exceptions import ApplicationError
+from cyberhub_manager.presentation.api.config import load_api_settings
+from cyberhub_manager.presentation.api.routers import auth, events, health, operations
+from cyberhub_manager.presentation.api.runtime import ApiRuntime
+
+logger = logging.getLogger(__name__)
+
+_ERROR_STATUS_MAP = {
+    "AUTH_INVALID_CREDENTIALS": 401,
+    "PERMISSION_DENIED": 403,
+    "NOT_FOUND": 404,
+    "CONFLICT": 409,
+    "SETTLEMENT_REQUIRED": 409,
+    "INSUFFICIENT_BALANCE": 409,
+    "SERVICE_UNAVAILABLE": 503,
+    "VALIDATION_ERROR": 422,
+}
+
+
+def _request_id(request: Request) -> str:
+    return getattr(request.state, "request_id", "unknown")
+
+
+class _SecurityAndTracingMiddleware:
+    """Pure ASGI middleware (zero buffering for SSE streams) adding request IDs and security headers."""
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+
+        req_headers = dict(scope.get("headers") or ())
+        raw_req_id = req_headers.get(b"x-request-id")
+        req_id = raw_req_id.decode("latin-1") if raw_req_id else uuid4().hex[:16]
+        scope.setdefault("state", {})["request_id"] = req_id
+        path: str = scope.get("path", "")
+
+        async def send_with_headers(message: dict[str, Any]) -> None:
+            if message["type"] == "http.response.start":
+                headers = list(message.get("headers") or ())
+                existing = {k.lower() for k, _ in headers}
+                headers.append((b"x-request-id", req_id.encode("latin-1")))
+                headers.append((b"x-content-type-options", b"nosniff"))
+                headers.append((b"x-frame-options", b"DENY"))
+                headers.append((b"referrer-policy", b"same-origin"))
+                if path.startswith("/api/") and b"cache-control" not in existing:
+                    headers.append((b"cache-control", b"no-store"))
+                message = {**message, "headers": headers}
+            await send(message)
+
+        await self.app(scope, receive, send_with_headers)
+
+
+def create_api_app(settings_overrides: dict[str, Any] | None = None) -> FastAPI:
+    settings = load_api_settings(settings_overrides)
+    runtime = ApiRuntime(settings)
+
+    app = FastAPI(
+        title="CyberHub Manager API",
+        version="2.0.0-alpha.1",
+        description=(
+            "Production-grade REST + SSE API for CyberHub Manager (Web & Mobile-Ready). "
+            "Supports Web HttpOnly Cookie + CSRF double-submit and Mobile Bearer JWT + Rotating Refresh Tokens."
+        ),
+        openapi_url="/api/v1/openapi.json",
+        docs_url="/api/v1/docs",
+        redoc_url="/api/v1/redoc",
+    )
+    app.state.runtime = runtime
+
+    app.add_middleware(_SecurityAndTracingMiddleware)
+    if settings.cors_origins:
+        app.add_middleware(
+            CORSMiddleware,
+            allow_origins=list(settings.cors_origins),
+            allow_credentials=True,
+            allow_methods=["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
+            allow_headers=["Authorization", "Content-Type", "X-CSRF-Token", "X-Language", "Last-Event-ID"],
+            expose_headers=["X-Request-ID", "Retry-After"],
+        )
+
+    @app.exception_handler(ApplicationError)
+    async def handle_application_error(request: Request, exc: ApplicationError) -> JSONResponse:
+        code = _ERROR_STATUS_MAP.get(exc.code, 422)
+        safe_details = {
+            k: v
+            for k, v in exc.details.items()
+            if k in {"settlement_required", "usage_cost", "balance_before", "minimum_balance", "required_top_up"}
+        }
+        return JSONResponse(
+            status_code=code,
+            content={
+                "error": {
+                    "code": exc.code,
+                    "message": exc.message,
+                    "field_errors": dict(exc.field_errors),
+                    "details": safe_details,
+                    "request_id": _request_id(request),
+                }
+            },
+        )
+
+    @app.exception_handler(RequestValidationError)
+    async def handle_validation_error(request: Request, exc: RequestValidationError) -> JSONResponse:
+        field_errors: dict[str, str] = {}
+        for err in exc.errors():
+            loc = [str(part) for part in err.get("loc", ()) if part not in ("body", "query", "path")]
+            key = ".".join(loc) or "request"
+            field_errors[key] = str(err.get("msg", "Giá trị không hợp lệ"))
+        return JSONResponse(
+            status_code=422,
+            content={
+                "error": {
+                    "code": "VALIDATION_ERROR",
+                    "message": "Dữ liệu đầu vào không hợp lệ.",
+                    "field_errors": field_errors,
+                    "details": {},
+                    "request_id": _request_id(request),
+                }
+            },
+        )
+
+    @app.exception_handler(HTTPException)
+    async def handle_http_exception(request: Request, exc: HTTPException) -> JSONResponse:
+        if isinstance(exc.detail, dict):
+            code = str(exc.detail.get("code", f"HTTP_{exc.status_code}"))
+            message = str(exc.detail.get("message", "Yêu cầu không hợp lệ."))
+        else:
+            code = f"HTTP_{exc.status_code}"
+            message = str(exc.detail or "Yêu cầu không hợp lệ.")
+        return JSONResponse(
+            status_code=exc.status_code,
+            headers=exc.headers,
+            content={
+                "error": {
+                    "code": code,
+                    "message": message,
+                    "field_errors": {},
+                    "details": {},
+                    "request_id": _request_id(request),
+                }
+            },
+        )
+
+    @app.exception_handler(Exception)
+    async def handle_unexpected_error(request: Request, exc: Exception) -> JSONResponse:
+        logger.exception("Unhandled FastAPI exception request_id=%s", _request_id(request))
+        return JSONResponse(
+            status_code=500,
+            content={
+                "error": {
+                    "code": "INTERNAL_ERROR",
+                    "message": "Không thể xử lý yêu cầu. Vui lòng thử lại.",
+                    "field_errors": {},
+                    "details": {},
+                    "request_id": _request_id(request),
+                }
+            },
+        )
+
+    app.include_router(health.router)
+    app.include_router(auth.router)
+    app.include_router(operations.router)
+    app.include_router(events.router)
+    return app

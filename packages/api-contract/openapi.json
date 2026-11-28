@@ -1,0 +1,2661 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "CyberHub Manager API",
+    "description": "Production-grade REST + SSE API for CyberHub Manager (Web & Mobile-Ready). Supports Web HttpOnly Cookie + CSRF double-submit and Mobile Bearer JWT + Rotating Refresh Tokens.",
+    "version": "2.0.0-alpha.1"
+  },
+  "paths": {
+    "/healthz/live": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Liveness probe",
+        "operationId": "health_live_healthz_live_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthLiveResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/healthz/ready": {
+      "get": {
+        "tags": [
+          "health"
+        ],
+        "summary": "Readiness probe",
+        "operationId": "health_ready_healthz_ready_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HealthReadyResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/session": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Inspect active session & CSRF token",
+        "operationId": "get_session_state_api_v1_auth_session_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionStateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/login": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign in (Web Cookie or Mobile Bearer JWT)",
+        "operationId": "login_api_v1_auth_login_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoginRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/register": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Public customer self-registration (rate limited)",
+        "operationId": "register_customer_api_v1_auth_register_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterCustomerRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/refresh": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Rotate refresh token & issue new access token",
+        "operationId": "refresh_tokens_api_v1_auth_refresh_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RefreshRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/logout": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Revoke refresh session and clear cookies",
+        "operationId": "logout_api_v1_auth_logout_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "anyOf": [
+                  {
+                    "$ref": "#/components/schemas/RefreshRequest"
+                  },
+                  {
+                    "type": "null"
+                  }
+                ],
+                "title": "Payload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LogoutResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/password": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Change current employee password",
+        "operationId": "change_employee_password_api_v1_auth_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangeEmployeePasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stores": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "List stores visible to current staff",
+        "operationId": "list_stores_api_v1_stores_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/StoreDTO"
+                  },
+                  "type": "array",
+                  "title": "Response List Stores Api V1 Stores Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/stores/switch": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Switch active operating store",
+        "operationId": "switch_store_api_v1_stores_switch_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SwitchStoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/machines": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "List workstations & live session status",
+        "operationId": "list_machines_api_v1_machines_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineListResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{machine_id}/open-preview": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Preview balance eligibility before opening a session",
+        "operationId": "preview_open_session_api_v1_machines__machine_id__open_preview_post",
+        "parameters": [
+          {
+            "name": "machine_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Machine Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenSessionPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/OpenSessionPreviewDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{machine_id}/open": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Open a new usage session on an available workstation",
+        "operationId": "open_session_api_v1_machines__machine_id__open_post",
+        "parameters": [
+          {
+            "name": "machine_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Machine Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenSessionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionSummaryDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{machine_id}/checkout-preview": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Calculate live checkout charges and required settlement",
+        "operationId": "preview_checkout_api_v1_machines__machine_id__checkout_preview_get",
+        "parameters": [
+          {
+            "name": "machine_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Machine Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutPreviewDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{machine_id}/checkout": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Complete session checkout, settle balance, and issue invoice",
+        "operationId": "complete_checkout_api_v1_machines__machine_id__checkout_post",
+        "parameters": [
+          {
+            "name": "machine_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Machine Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CheckoutRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CheckoutResultDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{machine_id}/cancel": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Cancel an active session (blocked if open POS orders exist)",
+        "operationId": "cancel_session_api_v1_machines__machine_id__cancel_post",
+        "parameters": [
+          {
+            "name": "machine_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Machine Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SessionSummaryDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{machine_id}/maintenance": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Toggle machine maintenance status",
+        "operationId": "toggle_maintenance_api_v1_machines__machine_id__maintenance_post",
+        "parameters": [
+          {
+            "name": "machine_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Machine Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MaintenanceToggleRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Toggle Maintenance Api V1 Machines  Machine Id  Maintenance Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Search customers",
+        "operationId": "list_customers_api_v1_customers_get",
+        "parameters": [
+          {
+            "name": "q",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Q"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/CustomerDTO"
+                  },
+                  "title": "Response List Customers Api V1 Customers Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/{customer_id}/transactions": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Customer wallet history",
+        "operationId": "customer_transactions_api_v1_customers__customer_id__transactions_get",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/TransactionDTO"
+                  },
+                  "title": "Response Customer Transactions Api V1 Customers  Customer Id  Transactions Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/{customer_id}/topup-preview": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Quote top-up promotion bonus",
+        "operationId": "preview_top_up_api_v1_customers__customer_id__topup_preview_post",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopUpPreviewRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpQuoteDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/{customer_id}/topup": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Top up customer prepaid wallet",
+        "operationId": "top_up_customer_api_v1_customers__customer_id__topup_post",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TopUpRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpResultDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invoices": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "List store invoices",
+        "operationId": "list_invoices_api_v1_invoices_get",
+        "parameters": [
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Keyword"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceSummaryDTO"
+                  },
+                  "title": "Response List Invoices Api V1 Invoices Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{invoice_id}": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Get invoice detail",
+        "operationId": "get_invoice_api_v1_invoices__invoice_id__get",
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Invoice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetailDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{invoice_id}/void": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Void a paid invoice (business manager only)",
+        "operationId": "void_invoice_api_v1_invoices__invoice_id__void_post",
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Invoice Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceDetailDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/revenue": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Daily paid revenue breakdown",
+        "operationId": "daily_revenue_api_v1_revenue_get",
+        "parameters": [
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevenueResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/dashboard": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Customer self-service dashboard snapshot",
+        "operationId": "portal_dashboard_api_v1_portal_dashboard_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Portal Dashboard Api V1 Portal Dashboard Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/events/stream": {
+      "get": {
+        "tags": [
+          "realtime"
+        ],
+        "summary": "Real-time SSE event stream (supports Last-Event-ID replay & Web/Mobile auth)",
+        "operationId": "event_stream_api_v1_events_stream_get",
+        "parameters": [
+          {
+            "name": "Last-Event-ID",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Last-Event-Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Server-Sent Events stream (`text/event-stream`)",
+            "content": {
+              "application/json": {
+                "schema": {}
+              },
+              "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "ActiveSessionEstimateDTO": {
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/SessionSummaryDTO"
+          },
+          "elapsed_seconds": {
+            "type": "integer",
+            "title": "Elapsed Seconds"
+          },
+          "estimated_cost": {
+            "type": "integer",
+            "title": "Estimated Cost"
+          },
+          "account_balance": {
+            "type": "integer",
+            "title": "Account Balance"
+          },
+          "projected_balance": {
+            "type": "integer",
+            "title": "Projected Balance"
+          },
+          "bonus_balance": {
+            "type": "integer",
+            "title": "Bonus Balance",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "session",
+          "elapsed_seconds",
+          "estimated_cost",
+          "account_balance",
+          "projected_balance"
+        ],
+        "title": "ActiveSessionEstimateDTO"
+      },
+      "AuthTokenResponse": {
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmployeeSessionDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomerSessionDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          },
+          "csrf_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Csrf Token"
+          },
+          "access_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Access Token"
+          },
+          "refresh_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh Token"
+          },
+          "token_type": {
+            "type": "string",
+            "const": "Bearer",
+            "title": "Token Type",
+            "default": "Bearer"
+          },
+          "expires_in_seconds": {
+            "type": "integer",
+            "title": "Expires In Seconds"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "mysql"
+            ],
+            "title": "Mode"
+          },
+          "rbac_policy": {
+            "type": "string",
+            "enum": [
+              "legacy",
+              "separated"
+            ],
+            "title": "Rbac Policy"
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          }
+        },
+        "type": "object",
+        "required": [
+          "expires_in_seconds",
+          "mode",
+          "rbac_policy",
+          "today"
+        ],
+        "title": "AuthTokenResponse"
+      },
+      "ChangeEmployeePasswordRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 8,
+            "title": "New Password"
+          },
+          "confirm_password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 8,
+            "title": "Confirm Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password",
+          "confirm_password"
+        ],
+        "title": "ChangeEmployeePasswordRequest"
+      },
+      "CheckoutPreviewDTO": {
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/SessionSummaryDTO"
+          },
+          "calculated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Calculated At"
+          },
+          "elapsed_seconds": {
+            "type": "integer",
+            "title": "Elapsed Seconds"
+          },
+          "billed_minutes": {
+            "type": "integer",
+            "title": "Billed Minutes"
+          },
+          "usage_cost": {
+            "type": "integer",
+            "title": "Usage Cost"
+          },
+          "balance_before": {
+            "type": "integer",
+            "title": "Balance Before"
+          },
+          "projected_balance": {
+            "type": "integer",
+            "title": "Projected Balance"
+          },
+          "settlement_required": {
+            "type": "integer",
+            "title": "Settlement Required"
+          },
+          "bonus_balance": {
+            "type": "integer",
+            "title": "Bonus Balance",
+            "default": 0
+          },
+          "bonus_used": {
+            "type": "integer",
+            "title": "Bonus Used",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "session",
+          "calculated_at",
+          "elapsed_seconds",
+          "billed_minutes",
+          "usage_cost",
+          "balance_before",
+          "projected_balance",
+          "settlement_required"
+        ],
+        "title": "CheckoutPreviewDTO"
+      },
+      "CheckoutRequest": {
+        "properties": {
+          "settlement_amount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Settlement Amount",
+            "default": 0
+          },
+          "method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "CASH",
+                  "TRANSFER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Method"
+          }
+        },
+        "type": "object",
+        "title": "CheckoutRequest"
+      },
+      "CheckoutResultDTO": {
+        "properties": {
+          "invoice": {
+            "$ref": "#/components/schemas/InvoiceDetailDTO"
+          },
+          "balance_after": {
+            "type": "integer",
+            "title": "Balance After"
+          },
+          "bonus_used": {
+            "type": "integer",
+            "title": "Bonus Used",
+            "default": 0
+          },
+          "bonus_balance_after": {
+            "type": "integer",
+            "title": "Bonus Balance After",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice",
+          "balance_after"
+        ],
+        "title": "CheckoutResultDTO"
+      },
+      "CustomerDTO": {
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "customer_code": {
+            "type": "string",
+            "title": "Customer Code"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "customer_status": {
+            "type": "string",
+            "title": "Customer Status"
+          },
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "account_code": {
+            "type": "string",
+            "title": "Account Code"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "balance": {
+            "type": "integer",
+            "title": "Balance"
+          },
+          "account_status": {
+            "type": "string",
+            "title": "Account Status"
+          },
+          "bonus_balance": {
+            "type": "integer",
+            "title": "Bonus Balance",
+            "default": 0
+          },
+          "cash_balance": {
+            "type": "integer",
+            "title": "Cash Balance",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "customer_code",
+          "full_name",
+          "phone",
+          "customer_status",
+          "account_id",
+          "account_code",
+          "username",
+          "balance",
+          "account_status"
+        ],
+        "title": "CustomerDTO"
+      },
+      "CustomerSessionDTO": {
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "auth_version": {
+            "type": "integer",
+            "title": "Auth Version",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "account_id",
+          "username",
+          "full_name"
+        ],
+        "title": "CustomerSessionDTO"
+      },
+      "DailyRevenueDTO": {
+        "properties": {
+          "date": {
+            "type": "string",
+            "format": "date",
+            "title": "Date"
+          },
+          "invoice_count": {
+            "type": "integer",
+            "title": "Invoice Count"
+          },
+          "revenue": {
+            "type": "integer",
+            "title": "Revenue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "date",
+          "invoice_count",
+          "revenue"
+        ],
+        "title": "DailyRevenueDTO"
+      },
+      "EmployeeSessionDTO": {
+        "properties": {
+          "employee_id": {
+            "type": "integer",
+            "title": "Employee Id"
+          },
+          "employee_code": {
+            "type": "string",
+            "title": "Employee Code"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "store_name": {
+            "type": "string",
+            "title": "Store Name"
+          },
+          "auth_version": {
+            "type": "integer",
+            "title": "Auth Version",
+            "default": 0
+          },
+          "credential_update_required": {
+            "type": "boolean",
+            "title": "Credential Update Required",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "employee_id",
+          "employee_code",
+          "full_name",
+          "username",
+          "role",
+          "store_id",
+          "store_name"
+        ],
+        "title": "EmployeeSessionDTO"
+      },
+      "HTTPValidationError": {
+        "properties": {
+          "detail": {
+            "items": {
+              "$ref": "#/components/schemas/ValidationError"
+            },
+            "type": "array",
+            "title": "Detail"
+          }
+        },
+        "type": "object",
+        "title": "HTTPValidationError"
+      },
+      "HealthLiveResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "const": "ok",
+            "title": "Status",
+            "default": "ok"
+          },
+          "service": {
+            "type": "string",
+            "title": "Service",
+            "default": "cyberhub-api-v1"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "mysql"
+            ],
+            "title": "Mode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "mode"
+        ],
+        "title": "HealthLiveResponse"
+      },
+      "HealthReadyResponse": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ready",
+              "degraded"
+            ],
+            "title": "Status"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "mysql"
+            ],
+            "title": "Mode"
+          },
+          "rbac_policy": {
+            "type": "string",
+            "enum": [
+              "legacy",
+              "separated"
+            ],
+            "title": "Rbac Policy"
+          },
+          "redis_configured": {
+            "type": "boolean",
+            "title": "Redis Configured"
+          },
+          "database_ok": {
+            "type": "boolean",
+            "title": "Database Ok"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status",
+          "mode",
+          "rbac_policy",
+          "redis_configured",
+          "database_ok"
+        ],
+        "title": "HealthReadyResponse"
+      },
+      "InvoiceDetailDTO": {
+        "properties": {
+          "invoice": {
+            "$ref": "#/components/schemas/InvoiceSummaryDTO"
+          },
+          "session": {
+            "$ref": "#/components/schemas/SessionSummaryDTO"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ended At"
+          },
+          "billed_minutes": {
+            "type": "integer",
+            "title": "Billed Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice",
+          "session",
+          "ended_at",
+          "billed_minutes"
+        ],
+        "title": "InvoiceDetailDTO"
+      },
+      "InvoiceSummaryDTO": {
+        "properties": {
+          "invoice_id": {
+            "type": "integer",
+            "title": "Invoice Id"
+          },
+          "invoice_code": {
+            "type": "string",
+            "title": "Invoice Code"
+          },
+          "session_id": {
+            "type": "integer",
+            "title": "Session Id"
+          },
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name"
+          },
+          "employee_id": {
+            "type": "integer",
+            "title": "Employee Id"
+          },
+          "employee_name": {
+            "type": "string",
+            "title": "Employee Name"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "store_name": {
+            "type": "string",
+            "title": "Store Name"
+          },
+          "usage_cost": {
+            "type": "integer",
+            "title": "Usage Cost"
+          },
+          "settlement_amount": {
+            "type": "integer",
+            "title": "Settlement Amount"
+          },
+          "total_amount": {
+            "type": "integer",
+            "title": "Total Amount"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "bonus_used": {
+            "type": "integer",
+            "title": "Bonus Used",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "invoice_id",
+          "invoice_code",
+          "session_id",
+          "customer_id",
+          "customer_name",
+          "employee_id",
+          "employee_name",
+          "store_id",
+          "store_name",
+          "usage_cost",
+          "settlement_amount",
+          "total_amount",
+          "status",
+          "created_at"
+        ],
+        "title": "InvoiceSummaryDTO"
+      },
+      "LoginRequest": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 1,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Password"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "staff",
+              "customer"
+            ],
+            "title": "Kind",
+            "default": "staff"
+          },
+          "client_type": {
+            "type": "string",
+            "enum": [
+              "WEB",
+              "MOBILE"
+            ],
+            "title": "Client Type",
+            "default": "WEB"
+          },
+          "device_label": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Device Label",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "LoginRequest"
+      },
+      "LogoutResponse": {
+        "properties": {
+          "logged_out": {
+            "type": "boolean",
+            "title": "Logged Out",
+            "default": true
+          },
+          "csrf_token": {
+            "type": "string",
+            "title": "Csrf Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "csrf_token"
+        ],
+        "title": "LogoutResponse"
+      },
+      "MachineCountsDTO": {
+        "properties": {
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "available": {
+            "type": "integer",
+            "title": "Available"
+          },
+          "in_use": {
+            "type": "integer",
+            "title": "In Use"
+          },
+          "maintenance": {
+            "type": "integer",
+            "title": "Maintenance"
+          },
+          "online_customers": {
+            "type": "integer",
+            "title": "Online Customers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total",
+          "available",
+          "in_use",
+          "maintenance",
+          "online_customers"
+        ],
+        "title": "MachineCountsDTO"
+      },
+      "MachineDTO": {
+        "properties": {
+          "machine_id": {
+            "type": "integer",
+            "title": "Machine Id"
+          },
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "hourly_rate": {
+            "type": "integer",
+            "title": "Hourly Rate"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "room_type": {
+            "type": "string",
+            "title": "Room Type",
+            "default": "STANDARD"
+          },
+          "active_session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/ActiveSessionEstimateDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "required": [
+          "machine_id",
+          "machine_code",
+          "name",
+          "store_id",
+          "hourly_rate",
+          "status",
+          "is_active"
+        ],
+        "title": "MachineDTO"
+      },
+      "MachineListResponse": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "counts": {
+            "$ref": "#/components/schemas/MachineCountsDTO"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MachineDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id",
+          "counts",
+          "items"
+        ],
+        "title": "MachineListResponse"
+      },
+      "MaintenanceToggleRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled"
+        ],
+        "title": "MaintenanceToggleRequest"
+      },
+      "OpenSessionPreviewDTO": {
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "machine_id": {
+            "type": "integer",
+            "title": "Machine Id"
+          },
+          "balance": {
+            "type": "integer",
+            "title": "Balance"
+          },
+          "hourly_rate": {
+            "type": "integer",
+            "title": "Hourly Rate"
+          },
+          "minimum_balance": {
+            "type": "integer",
+            "title": "Minimum Balance"
+          },
+          "estimated_minutes": {
+            "type": "integer",
+            "title": "Estimated Minutes"
+          },
+          "can_open": {
+            "type": "boolean",
+            "title": "Can Open"
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "machine_id",
+          "balance",
+          "hourly_rate",
+          "minimum_balance",
+          "estimated_minutes",
+          "can_open",
+          "as_of"
+        ],
+        "title": "OpenSessionPreviewDTO"
+      },
+      "OpenSessionPreviewRequest": {
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Customer Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id"
+        ],
+        "title": "OpenSessionPreviewRequest"
+      },
+      "OpenSessionRequest": {
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Customer Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id"
+        ],
+        "title": "OpenSessionRequest"
+      },
+      "RefreshRequest": {
+        "properties": {
+          "refresh_token": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refresh Token"
+          },
+          "device_label": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Device Label",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "title": "RefreshRequest"
+      },
+      "RegisterCustomerRequest": {
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Full Name"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 15,
+            "minLength": 10,
+            "title": "Phone"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 4,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 6,
+            "title": "Password"
+          },
+          "confirmation": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 6,
+            "title": "Confirmation"
+          },
+          "client_type": {
+            "type": "string",
+            "enum": [
+              "WEB",
+              "MOBILE"
+            ],
+            "title": "Client Type",
+            "default": "WEB"
+          },
+          "device_label": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Device Label",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "full_name",
+          "phone",
+          "username",
+          "password",
+          "confirmation"
+        ],
+        "title": "RegisterCustomerRequest"
+      },
+      "RevenueResponse": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "date_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Date From"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Date To"
+          },
+          "total_revenue": {
+            "type": "integer",
+            "title": "Total Revenue"
+          },
+          "total_invoices": {
+            "type": "integer",
+            "title": "Total Invoices"
+          },
+          "days": {
+            "items": {
+              "$ref": "#/components/schemas/DailyRevenueDTO"
+            },
+            "type": "array",
+            "title": "Days"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id",
+          "date_from",
+          "date_to",
+          "total_revenue",
+          "total_invoices",
+          "days"
+        ],
+        "title": "RevenueResponse"
+      },
+      "SessionStateResponse": {
+        "properties": {
+          "actor": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EmployeeSessionDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "customer": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/CustomerSessionDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "permissions": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Permissions"
+          },
+          "csrf_token": {
+            "type": "string",
+            "title": "Csrf Token"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "demo",
+              "mysql"
+            ],
+            "title": "Mode"
+          },
+          "rbac_policy": {
+            "type": "string",
+            "enum": [
+              "legacy",
+              "separated"
+            ],
+            "title": "Rbac Policy"
+          },
+          "email_verification_enabled": {
+            "type": "boolean",
+            "title": "Email Verification Enabled",
+            "default": false
+          },
+          "today": {
+            "type": "string",
+            "format": "date",
+            "title": "Today"
+          }
+        },
+        "type": "object",
+        "required": [
+          "csrf_token",
+          "mode",
+          "rbac_policy",
+          "today"
+        ],
+        "title": "SessionStateResponse"
+      },
+      "SessionSummaryDTO": {
+        "properties": {
+          "session_id": {
+            "type": "integer",
+            "title": "Session Id"
+          },
+          "session_code": {
+            "type": "string",
+            "title": "Session Code"
+          },
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "customer_code": {
+            "type": "string",
+            "title": "Customer Code"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name"
+          },
+          "machine_id": {
+            "type": "integer",
+            "title": "Machine Id"
+          },
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code"
+          },
+          "machine_name": {
+            "type": "string",
+            "title": "Machine Name"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "hourly_rate": {
+            "type": "integer",
+            "title": "Hourly Rate"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "session_code",
+          "customer_id",
+          "customer_code",
+          "customer_name",
+          "machine_id",
+          "machine_code",
+          "machine_name",
+          "started_at",
+          "hourly_rate",
+          "status"
+        ],
+        "title": "SessionSummaryDTO"
+      },
+      "StoreDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "title": "Address"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "address",
+          "status"
+        ],
+        "title": "StoreDTO"
+      },
+      "SwitchStoreRequest": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Store Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id"
+        ],
+        "title": "SwitchStoreRequest"
+      },
+      "TopUpPreviewRequest": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "maximum": 100000000.0,
+            "minimum": 1.0,
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount"
+        ],
+        "title": "TopUpPreviewRequest"
+      },
+      "TopUpQuoteDTO": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "bonus_amount": {
+            "type": "integer",
+            "title": "Bonus Amount"
+          },
+          "total_credit": {
+            "type": "integer",
+            "title": "Total Credit"
+          },
+          "promotion_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promotion Code"
+          },
+          "promotion_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promotion Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "bonus_amount",
+          "total_credit"
+        ],
+        "title": "TopUpQuoteDTO"
+      },
+      "TopUpRequest": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "maximum": 100000000.0,
+            "minimum": 1.0,
+            "title": "Amount"
+          },
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "TRANSFER"
+            ],
+            "title": "Method"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "method"
+        ],
+        "title": "TopUpRequest"
+      },
+      "TopUpResultDTO": {
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "balance_before": {
+            "type": "integer",
+            "title": "Balance Before"
+          },
+          "balance_after": {
+            "type": "integer",
+            "title": "Balance After"
+          },
+          "bonus_amount": {
+            "type": "integer",
+            "title": "Bonus Amount",
+            "default": 0
+          },
+          "bonus_balance_after": {
+            "type": "integer",
+            "title": "Bonus Balance After",
+            "default": 0
+          },
+          "transaction": {
+            "$ref": "#/components/schemas/TransactionDTO"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "account_id",
+          "balance_before",
+          "balance_after",
+          "transaction"
+        ],
+        "title": "TopUpResultDTO"
+      },
+      "TransactionDTO": {
+        "properties": {
+          "transaction_id": {
+            "type": "integer",
+            "title": "Transaction Id"
+          },
+          "transaction_code": {
+            "type": "string",
+            "title": "Transaction Code"
+          },
+          "type": {
+            "type": "string",
+            "title": "Type"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "method": {
+            "type": "string",
+            "title": "Method"
+          },
+          "employee_name": {
+            "type": "string",
+            "title": "Employee Name"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "transaction_id",
+          "transaction_code",
+          "type",
+          "amount",
+          "method",
+          "employee_name",
+          "created_at"
+        ],
+        "title": "TransactionDTO"
+      },
+      "ValidationError": {
+        "properties": {
+          "loc": {
+            "items": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "integer"
+                }
+              ]
+            },
+            "type": "array",
+            "title": "Location"
+          },
+          "msg": {
+            "type": "string",
+            "title": "Message"
+          },
+          "type": {
+            "type": "string",
+            "title": "Error Type"
+          },
+          "input": {
+            "title": "Input"
+          },
+          "ctx": {
+            "type": "object",
+            "title": "Context"
+          }
+        },
+        "type": "object",
+        "required": [
+          "loc",
+          "msg",
+          "type"
+        ],
+        "title": "ValidationError"
+      }
+    }
+  }
+}
