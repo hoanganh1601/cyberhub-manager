@@ -15,9 +15,9 @@ import {
   Sun,
   User,
   Wallet,
-  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Button } from "@/components/ui";
 import { CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -111,19 +111,9 @@ export function LoginPage() {
           className="hidden flex-col justify-between space-y-8 lg:col-span-7 lg:flex"
         >
           {/* Brand badge */}
-          <div className="flex items-center gap-3.5">
-            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-sky-600 text-slate-950 shadow-[0_0_32px_-6px_rgba(34,211,238,0.75)]">
-              <Zap className="h-6 w-6 fill-current" />
-            </div>
-            <div>
-              <div className="flex items-center gap-2.5">
-                <span className="text-xl font-bold tracking-tight text-fg">CyberHub Manager</span>
-                <span className="rounded-md bg-cyan-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-cyan-600 dark:text-cyan-300 ring-1 ring-cyan-500/30">
-                  v2.0
-                </span>
-              </div>
-              <p className="text-sm text-fg-muted">Nền tảng điều hành chuỗi phòng máy chuyên nghiệp</p>
-            </div>
+          <div className="flex flex-col items-start gap-2">
+            <BrandLogo size="lg" showVersion />
+            <p className="text-sm text-fg-muted">Nền tảng điều hành chuỗi phòng máy chuyên nghiệp</p>
           </div>
 
           {/* Main headline */}
@@ -228,14 +218,8 @@ export function LoginPage() {
           className="mx-auto w-full max-w-[480px] lg:col-span-5"
         >
           {/* Mobile brand header */}
-          <div className="mb-6 flex items-center gap-3 lg:hidden">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-sky-600 text-slate-950">
-              <Zap className="h-5 w-5 fill-current" />
-            </div>
-            <div>
-              <div className="text-lg font-bold text-fg">CyberHub Manager v2</div>
-              <div className="text-sm text-fg-muted">Operations Platform</div>
-            </div>
+          <div className="mb-6 flex items-center justify-center lg:hidden">
+            <BrandLogo size="md" showVersion />
           </div>
 
           <div className="relative overflow-hidden rounded-3xl border border-border-strong bg-surface/95 p-8 shadow-2xl backdrop-blur-xl sm:p-9">

@@ -4,7 +4,6 @@ import { motion } from "framer-motion";
 import {
   ArrowLeft,
   Flame,
-  Gamepad2,
   LogOut,
   Sparkles,
   Trophy,
@@ -12,6 +11,7 @@ import {
   Wallet,
   Zap,
 } from "lucide-react";
+import { BrandLogo } from "@/components/BrandLogo";
 import { Button, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -95,20 +95,13 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
       <div className="mx-auto max-w-5xl space-y-8">
         {/* Top bar */}
         <div className="flex flex-wrap items-center justify-between gap-4">
-          <div className="flex items-center gap-3">
-            <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-fuchsia-500 via-purple-500 to-cyan-400 text-slate-950 shadow-[0_0_28px_-4px_rgba(168,85,247,0.75)]">
-              <Gamepad2 className="h-5 w-5" />
-            </div>
+          <div className="flex items-center gap-3.5">
+            <BrandLogo size="md" />
             <div>
-              <div className="flex items-center gap-2">
-                <span className="text-lg font-bold tracking-tight text-white">
-                  CyberHub Arena
-                </span>
-                <span className="rounded-full border border-fuchsia-400/35 bg-fuchsia-500/15 px-2.5 py-0.5 font-mono text-[10px] font-semibold text-fuchsia-300">
-                  GAMER PORTAL
-                </span>
-              </div>
-              <p className="text-xs text-slate-400">
+              <span className="rounded-full border border-fuchsia-400/35 bg-fuchsia-500/15 px-2.5 py-0.5 font-mono text-[11px] font-semibold text-fuchsia-300">
+                GAMER PORTAL
+              </span>
+              <p className="mt-1 text-xs text-slate-400">
                 {previewMode
                   ? "Xem trước giao diện Dual-Personality dành riêng cho Hội viên"
                   : `Xin chào chiến binh ${customer?.full_name ?? ""}`}

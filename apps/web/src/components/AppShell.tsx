@@ -18,7 +18,6 @@ import {
   Sun,
   Users,
   UtensilsCrossed,
-  Zap,
 } from "lucide-react";
 import { toast } from "sonner";
 import { api } from "@/lib/api";
@@ -26,6 +25,7 @@ import { useAuth } from "@/lib/auth";
 import { useSse } from "@/lib/sse";
 import { useTheme } from "@/lib/theme";
 import { cn, ROLE_LABELS } from "@/lib/utils";
+import { BrandLogo } from "./BrandLogo";
 import { CommandPalette } from "./CommandPalette";
 
 interface NavItem {
@@ -114,22 +114,9 @@ export function AppShell() {
   const sidebarContent = (
     <div className="flex h-full flex-col">
       {/* Brand header */}
-      <div className="flex h-16 items-center justify-between border-b border-border px-4">
-        <div className="flex items-center gap-3 overflow-hidden">
-          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-sky-600 text-slate-950 shadow-[0_0_20px_-4px_rgba(34,211,238,0.65)]">
-            <Zap className="h-4.5 w-4.5 fill-current" />
-          </div>
-          {!collapsed && (
-            <div className="min-w-0">
-              <div className="flex items-center gap-1.5">
-                <span className="truncate text-base font-bold tracking-tight text-fg">CyberHub</span>
-                <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-600 dark:text-cyan-300">
-                  v2
-                </span>
-              </div>
-              <div className="truncate text-xs text-fg-subtle">Operations Platform</div>
-            </div>
-          )}
+      <div className="flex h-16 items-center justify-between border-b border-border px-3.5">
+        <div className="min-w-0 overflow-hidden">
+          <BrandLogo size="sm" compact={collapsed} />
         </div>
         <button
           type="button"
