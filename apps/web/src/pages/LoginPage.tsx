@@ -27,8 +27,10 @@ import { cn } from "@/lib/utils";
 const DEMO_ACCOUNTS = [
   { label: "Quản lý cơ sở", username: "quanly01", kind: "staff" as const, roleTag: "MANAGER" },
   { label: "Nhân viên quầy", username: "nhanvien01", kind: "staff" as const, roleTag: "STAFF" },
+  { label: "Bếp KDS", username: "bep01", kind: "staff" as const, roleTag: "KITCHEN" },
   { label: "Giám đốc chuỗi", username: "giamdoc01", kind: "staff" as const, roleTag: "DIRECTOR" },
-  { label: "Hội viên phòng máy", username: "nguyenvanan", kind: "customer" as const, roleTag: "MEMBER" },
+  { label: "Hội viên (ngồi PC05)", username: "hoangvanem", kind: "customer" as const, roleTag: "PC05" },
+  { label: "Hội viên (Voucher)", username: "nguyenvanan", kind: "customer" as const, roleTag: "MEMBER" },
 ];
 
 const PREVIEW_NODES = [
@@ -65,7 +67,7 @@ export function LoginPage() {
         navigate("/customer", { replace: true });
       } else {
         toast.success(`Xin chào ${res.actor?.full_name ?? "bạn"}`);
-        navigate("/", { replace: true });
+        navigate(res.actor?.role === "KITCHEN" ? "/pos" : "/", { replace: true });
       }
     } catch (err) {
       if (err instanceof CyberHubApiError) {

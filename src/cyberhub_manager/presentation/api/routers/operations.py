@@ -1041,15 +1041,3 @@ def forecasting_dashboard(
         else:
             raise
     return ForecastingDashboardResponse.model_validate(data)
-
-
-# ---------------------------------------------------------------------------
-# Customer Self-Service Portal Snapshot (Web + Mobile ready)
-# ---------------------------------------------------------------------------
-@router.get("/portal/dashboard", response_model=dict, summary="Customer self-service dashboard snapshot")
-def portal_dashboard(
-    days: int = Query(default=30),
-    customer: CustomerSession = Depends(require_customer),
-    runtime: ApiRuntime = Depends(get_runtime),
-) -> dict:
-    return runtime.services.portal.dashboard(customer, days=days)

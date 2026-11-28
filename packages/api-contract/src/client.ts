@@ -71,6 +71,49 @@ export type RevenueResponse = ApiSchemas["RevenueResponse"];
 export type DailyRevenue = ApiSchemas["DailyRevenueDTO"];
 export type ForecastingDashboard = ApiSchemas["ForecastingDashboardResponse"];
 
+// Stage 4: POS F&B, KDS, Vouchers & Customer Gaming Portal
+export type MenuCategory = ApiSchemas["MenuCategoryDTO"];
+export type SaveMenuCategoryPayload = ApiSchemas["SaveMenuCategoryRequest"];
+export type MenuItem = ApiSchemas["MenuItemDTO"];
+export type SaveMenuItemPayload = ApiSchemas["SaveMenuItemRequest"];
+export type MenuItemChange = ApiSchemas["MenuItemChangeDTO"];
+export type PosMenuManage = ApiSchemas["PosMenuManageResponse"];
+export type MenuOrderLine = ApiSchemas["MenuOrderLineDTO"];
+export type MenuOrder = ApiSchemas["MenuOrderDTO"];
+export type UpdatePosOrderStatusPayload = ApiSchemas["UpdatePosOrderStatusRequest"];
+export type PayPosOrderPayload = ApiSchemas["PayPosOrderRequest"];
+export type PosPromotion = ApiSchemas["PosPromotionDTO"];
+export type SavePosPromotionPayload = ApiSchemas["SavePosPromotionRequest"];
+export type PosReversal = ApiSchemas["PosReversalDTO"];
+export type RequestPosReversalPayload = ApiSchemas["RequestPosReversalRequest"];
+export type DecidePosReversalPayload = ApiSchemas["DecidePosReversalRequest"];
+export type VoucherView = ApiSchemas["VoucherViewDTO"];
+export type PosVoucherLookup = ApiSchemas["PosVoucherLookupResponse"];
+export type PosVoucherRedeemPayload = ApiSchemas["PosVoucherRedeemRequest"];
+export type PosVoucherRedeemResult = ApiSchemas["PosVoucherRedeemResultDTO"];
+
+export type PortalDashboard = ApiSchemas["PortalDashboardResponse"];
+export type PortalAvailability = ApiSchemas["PortalAvailabilityResponse"];
+export type PortalHistory = ApiSchemas["PortalHistoryResponse"];
+export type PortalUsageAnalysis = ApiSchemas["PortalUsageAnalysisResponse"];
+export type PortalMember = ApiSchemas["PortalMemberResponse"];
+export type PortalNotification = ApiSchemas["PortalNotificationDTO"];
+export type PortalNotifications = ApiSchemas["PortalNotificationsResponse"];
+export type PortalPromotionQuote = ApiSchemas["PortalPromotionQuoteResponse"];
+export type PortalMenu = ApiSchemas["PortalMenuResponse"];
+export type PlacePortalOrderPayload = ApiSchemas["PlacePortalOrderRequest"];
+export type PortalVouchers = ApiSchemas["PortalVouchersResponse"];
+export type PortalGame = ApiSchemas["PortalGameResponse"];
+export type GameSpinResult = ApiSchemas["GameSpinResultDTO"];
+export type RedeemCoinRewardResult = ApiSchemas["RedeemCoinRewardResultDTO"];
+export type PortalAdsStatus = ApiSchemas["PortalAdsStatusResponse"];
+export type AdStartResult = ApiSchemas["AdStartResultDTO"];
+export type AdCompleteResult = ApiSchemas["AdCompleteResultDTO"];
+export type PortalProfile = ApiSchemas["PortalProfileDTO"];
+export type UpdatePortalProfilePayload = ApiSchemas["UpdatePortalProfileRequest"];
+export type ChangePortalPasswordPayload = ApiSchemas["ChangePortalPasswordRequest"];
+export type AvatarUpdateResult = ApiSchemas["AvatarUpdateResponse"];
+
 export interface MobileTokenStore {
   getAccessToken(): Promise<string | null> | string | null;
   getRefreshToken(): Promise<string | null> | string | null;
@@ -231,6 +274,47 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
       throw new CyberHubApiError(res.status, errBody, res.statusText);
     }
 
+    return parsed as T;
+  }
+
+  async function requestBinary<T>(
+    method: string,
+    path: string,
+    binaryBody: Blob | ArrayBuffer | Uint8Array,
+    opts: { contentType?: string; skipAuthRetry?: boolean } = {},
+  ): Promise<T> {
+    const targetUrl = baseUrl ? `${baseUrl}${path}` : path;
+    const headers = new Headers({
+      Accept: "application/json",
+      "Content-Type":
+        opts.contentType ||
+        (binaryBody instanceof Blob && binaryBody.type ? binaryBody.type : "application/octet-stream"),
+    });
+    if (mode === "mobile") {
+      const token = await options.tokenStore?.getAccessToken();
+      if (token) headers.set("Authorization", `Bearer ${token}`);
+    } else {
+      const csrf = resolveCsrfToken();
+      if (csrf) headers.set("X-CSRF-Token", csrf);
+    }
+    const res = await fetchFn(targetUrl, {
+      method,
+      headers,
+      body: binaryBody as BodyInit,
+      credentials: mode === "web" ? "include" : "omit",
+    });
+    if (res.status === 401 && !opts.skipAuthRetry) {
+      const refreshed = await refreshSingleFlight();
+      if (refreshed) {
+        return requestBinary<T>(method, path, binaryBody, { ...opts, skipAuthRetry: true });
+      }
+    }
+    const rawText = await res.text();
+    const parsed = rawText ? (JSON.parse(rawText) as Record<string, unknown>) : null;
+    if (!res.ok) {
+      const errBody = (parsed?.error as Partial<ApiErrorBody> | undefined) ?? undefined;
+      throw new CyberHubApiError(res.status, errBody, res.statusText);
+    }
     return parsed as T;
   }
 
@@ -412,9 +496,107 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         request<ForecastingDashboard>("GET", "/api/v1/forecasting", { query: { days } }),
     },
 
+    pos: {
+      menu: () => request<PosMenuManage>("GET", "/api/v1/pos/menu"),
+      createCategory: (payload: SaveMenuCategoryPayload) =>
+        request<MenuCategory>("POST", "/api/v1/pos/categories", { body: payload }),
+      updateCategory: (categoryId: number, payload: SaveMenuCategoryPayload) =>
+        request<MenuCategory>("PATCH", `/api/v1/pos/categories/${categoryId}`, { body: payload }),
+      createItem: (payload: SaveMenuItemPayload) =>
+        request<MenuItem>("POST", "/api/v1/pos/items", { body: payload }),
+      updateItem: (itemId: number, payload: SaveMenuItemPayload) =>
+        request<MenuItem>("PATCH", `/api/v1/pos/items/${itemId}`, { body: payload }),
+      setItemAvailable: (itemId: number, available: boolean) =>
+        request<MenuItem>("POST", `/api/v1/pos/items/${itemId}/availability`, { body: { available } }),
+      itemImageUrl: (itemId: number, version?: string | null) =>
+        `${baseUrl}/api/v1/pos/items/${itemId}/image${version ? `?v=${encodeURIComponent(version)}` : ""}`,
+      uploadItemImage: (itemId: number, file: Blob) =>
+        requestBinary<MenuItem>("POST", `/api/v1/pos/items/${itemId}/image`, file),
+      itemHistory: (itemId: number) =>
+        request<MenuItemChange[]>("GET", `/api/v1/pos/items/${itemId}/history`),
+      orders: (status = "ALL") =>
+        request<MenuOrder[]>("GET", "/api/v1/pos/orders", { query: { status } }),
+      updateOrderStatus: (orderId: number, payload: UpdatePosOrderStatusPayload) =>
+        request<MenuOrder>("POST", `/api/v1/pos/orders/${orderId}/status`, { body: payload }),
+      payOrder: (orderId: number, method: "CASH" | "TRANSFER") =>
+        request<MenuOrder>("POST", `/api/v1/pos/orders/${orderId}/pay`, { body: { method } }),
+      promotions: () => request<PosPromotion[]>("GET", "/api/v1/pos/promotions"),
+      savePromotion: (payload: SavePosPromotionPayload) =>
+        request<PosPromotion>("POST", "/api/v1/pos/promotions", { body: payload }),
+      reversals: (status: "PENDING" | "APPROVED" | "REJECTED" = "PENDING") =>
+        request<PosReversal[]>("GET", "/api/v1/pos/reversals", { query: { status } }),
+      requestReversal: (orderId: number, payload: RequestPosReversalPayload) =>
+        request<PosReversal>("POST", `/api/v1/pos/orders/${orderId}/reversals`, { body: payload }),
+      decideReversal: (orderId: number, payload: DecidePosReversalPayload) =>
+        request<PosReversal>("POST", `/api/v1/pos/orders/${orderId}/reversals/decide`, { body: payload }),
+      lookupVoucher: (code: string) =>
+        request<PosVoucherLookup>("GET", "/api/v1/pos/vouchers/lookup", { query: { code } }),
+      redeemVoucher: (payload: PosVoucherRedeemPayload) =>
+        request<PosVoucherRedeemResult>("POST", "/api/v1/pos/vouchers/redeem", { body: payload }),
+    },
+
     portal: {
-      dashboard: (days = 30) =>
-        request<Record<string, unknown>>("GET", "/api/v1/portal/dashboard", { query: { days } }),
+      dashboard: (days: 7 | 30 | 90 = 30, storeId?: number) =>
+        request<PortalDashboard>("GET", "/api/v1/portal/dashboard", {
+          query: { days, store_id: storeId },
+        }),
+      availability: (storeId: number) =>
+        request<PortalAvailability>("GET", "/api/v1/portal/availability", {
+          query: { store_id: storeId },
+        }),
+      history: (
+        params: {
+          kind?: "transactions" | "invoices" | "sessions";
+          status?: string;
+          date_from?: string;
+          date_to?: string;
+          page?: number;
+          page_size?: 10 | 20 | 50;
+        } = {},
+      ) => request<PortalHistory>("GET", "/api/v1/portal/history", { query: params }),
+      usageAnalysis: (days: 7 | 30 | 90 = 30) =>
+        request<PortalUsageAnalysis>("GET", "/api/v1/portal/usage-analysis", { query: { days } }),
+      member: (page = 1) =>
+        request<PortalMember>("GET", "/api/v1/portal/member", { query: { page } }),
+      notifications: () => request<PortalNotifications>("GET", "/api/v1/portal/notifications"),
+      markNotificationsRead: (keys: string[]) =>
+        request<{ marked: number }>("POST", "/api/v1/portal/notifications/read", { body: { keys } }),
+      promotionQuote: (storeId: number, amount: number) =>
+        request<PortalPromotionQuote>("POST", "/api/v1/portal/promotion-quote", {
+          body: { store_id: storeId, amount },
+        }),
+      menu: (storeId?: number) =>
+        request<PortalMenu>("GET", "/api/v1/portal/menu", { query: { store_id: storeId } }),
+      menuItemImageUrl: (itemId: number, version?: string | null) =>
+        `${baseUrl}/api/v1/portal/menu/items/${itemId}/image${version ? `?v=${encodeURIComponent(version)}` : ""}`,
+      placeOrder: (payload: PlacePortalOrderPayload) =>
+        request<MenuOrder>("POST", "/api/v1/portal/orders", { body: payload }),
+      vouchers: () => request<PortalVouchers>("GET", "/api/v1/portal/vouchers"),
+      game: () => request<PortalGame>("GET", "/api/v1/portal/game"),
+      spin: () => request<GameSpinResult>("POST", "/api/v1/portal/game/spin"),
+      redeemCoinReward: (catalogId: number, requestKey: string) =>
+        request<RedeemCoinRewardResult>("POST", "/api/v1/portal/game/redeem", {
+          body: { catalog_id: catalogId, request_key: requestKey },
+        }),
+      ads: () => request<PortalAdsStatus>("GET", "/api/v1/portal/ads"),
+      startAd: () => request<AdStartResult>("POST", "/api/v1/portal/ads/start"),
+      completeAd: (token: string) =>
+        request<AdCompleteResult>("POST", "/api/v1/portal/ads/complete", { body: { token } }),
+      profile: () => request<PortalProfile>("GET", "/api/v1/portal/profile"),
+      updateProfile: (payload: UpdatePortalProfilePayload) =>
+        request<PortalProfile>("PATCH", "/api/v1/portal/profile", { body: payload }),
+      changePassword: async (payload: ChangePortalPasswordPayload) => {
+        const data = await request<AuthTokens>("POST", "/api/v1/portal/password", { body: payload });
+        setCsrfToken(data.csrf_token);
+        if (mode === "mobile" && data.access_token && data.refresh_token) {
+          await options.tokenStore?.setTokens(data.access_token, data.refresh_token);
+        }
+        return data;
+      },
+      avatarUrl: (version?: string | null) =>
+        `${baseUrl}/api/v1/portal/avatar${version ? `?v=${encodeURIComponent(version)}` : ""}`,
+      uploadAvatar: (file: Blob) => requestBinary<AvatarUpdateResult>("POST", "/api/v1/portal/avatar", file),
+      deleteAvatar: () => request<AvatarUpdateResult>("DELETE", "/api/v1/portal/avatar"),
     },
   };
 }

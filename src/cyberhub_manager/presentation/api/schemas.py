@@ -533,6 +533,579 @@ class ForecastingDashboardResponse(ApiModel):
 
 
 # ---------------------------------------------------------------------------
+# Stage 4: POS F&B, Kitchen Display System (KDS), Promotions, Reversals & Vouchers
+# ---------------------------------------------------------------------------
+class MenuCategoryDTO(ApiModel):
+    id: int
+    store_id: int
+    page: Literal["FOOD", "DRINK"]
+    name: str
+    sort_order: int
+    is_active: bool
+
+
+class SaveMenuCategoryRequest(ApiModel):
+    page: Literal["FOOD", "DRINK"]
+    name: str = Field(min_length=1, max_length=60)
+    sort_order: int = Field(default=0, ge=0, le=9999)
+    is_active: bool = True
+
+
+class MenuItemDTO(ApiModel):
+    id: int
+    store_id: int
+    category_id: int
+    name: str
+    description: str
+    price: int
+    sort_order: int
+    is_visible: bool
+    is_available: bool
+    image_version: str | None = None
+    updated_at: datetime | None = None
+
+
+class SaveMenuItemRequest(ApiModel):
+    category_id: int = Field(ge=1)
+    name: str = Field(min_length=1, max_length=80)
+    description: str = Field(default="", max_length=200)
+    price: int = Field(ge=1000, le=10_000_000)
+    sort_order: int = Field(default=0, ge=0, le=9999)
+    is_visible: bool = True
+    is_available: bool = True
+
+
+class SetMenuItemAvailabilityRequest(ApiModel):
+    available: bool
+
+
+class MenuItemChangeDTO(ApiModel):
+    item_id: int
+    employee_id: int
+    employee_name: str
+    field: str
+    old_value: str | None = None
+    new_value: str | None = None
+    created_at: datetime
+
+
+class PosMenuManageResponse(ApiModel):
+    store_id: int
+    can_manage: bool
+    can_set_availability: bool
+    can_prepare: bool
+    can_serve: bool
+    can_cancel: bool
+    can_collect_payment: bool
+    categories: list[MenuCategoryDTO]
+    items: list[MenuItemDTO]
+
+
+class MenuOrderLineDTO(ApiModel):
+    item_id: int
+    item_name: str
+    unit_price: int
+    quantity: int
+    amount: int
+
+
+class MenuOrderDTO(ApiModel):
+    id: int
+    code: str
+    store_id: int
+    account_id: int
+    customer_name: str
+    machine_code: str
+    status: str
+    total_amount: int
+    discount_amount: int = 0
+    net_amount: int
+    promotion_code: str | None = None
+    note: str = ""
+    lines: list[MenuOrderLineDTO]
+    created_at: datetime
+    handled_by: int | None = None
+    payment_method: str | None = None
+    paid_at: datetime | None = None
+    paid_by: int | None = None
+    cancel_reason: str | None = None
+    reservation_expires_at: datetime | None = None
+
+
+class UpdatePosOrderStatusRequest(ApiModel):
+    status: Literal["PREPARING", "SERVED", "CANCELLED"]
+    reason: str | None = Field(default=None, max_length=255)
+
+
+class PayPosOrderRequest(ApiModel):
+    method: Literal["CASH", "TRANSFER"]
+
+
+class PosPromotionDTO(ApiModel):
+    id: int
+    store_id: int
+    code: str
+    kind: Literal["BOGO", "PLAY_DRINK", "TIER_PERCENT"]
+    item_id: int | None = None
+    value: int
+    minimum_tier: str | None = None
+    starts_at: datetime
+    ends_at: datetime
+    is_active: bool
+
+
+class SavePosPromotionRequest(ApiModel):
+    promotion_id: int | None = Field(default=None, ge=1)
+    code: str = Field(min_length=3, max_length=30)
+    kind: Literal["BOGO", "PLAY_DRINK", "TIER_PERCENT"]
+    item_id: int | None = Field(default=None, ge=1)
+    value: int = Field(ge=1, le=1_000_000)
+    minimum_tier: Literal["BRONZE", "SILVER", "GOLD", "PLATINUM"] | None = None
+    starts_at: datetime
+    ends_at: datetime
+    is_active: bool = True
+
+
+class PosReversalDTO(ApiModel):
+    id: int
+    order_id: int
+    store_id: int
+    requested_by: int
+    reason: str
+    disposition: Literal["RESTOCK", "WASTE"]
+    status: Literal["PENDING", "APPROVED", "REJECTED"]
+    refund_amount: int = 0
+    refund_method: str | None = None
+    refund_reference: str | None = None
+    decided_by: int | None = None
+    decided_at: datetime | None = None
+
+
+class RequestPosReversalRequest(ApiModel):
+    reason: str = Field(min_length=5, max_length=255)
+    disposition: Literal["RESTOCK", "WASTE"] = "WASTE"
+
+
+class DecidePosReversalRequest(ApiModel):
+    approve: bool
+    refund_confirmed: bool = False
+    refund_method: Literal["CASH", "TRANSFER"] | None = None
+    refund_reference: str | None = Field(default=None, max_length=100)
+
+
+class VoucherViewDTO(ApiModel):
+    id: int
+    code: str
+    name: str
+    reward_type: str
+    value: int
+    min_order_amount: int
+    store_name: str | None = None
+    state: str
+    source: str
+    issued_at: datetime
+    expires_at: datetime
+    used_at: datetime | None = None
+    customer_id: int
+    customer_name: str
+
+
+class PosVoucherLookupResponse(ApiModel):
+    voucher: VoucherViewDTO
+    applies_here: bool
+    orders: list[MenuOrderDTO] = Field(default_factory=list)
+
+
+class PosVoucherRedeemRequest(ApiModel):
+    code: str = Field(min_length=4, max_length=24)
+    customer_id: int = Field(ge=1)
+    order_id: int | None = Field(default=None, ge=1)
+
+
+class PosVoucherRedeemResultDTO(ApiModel):
+    voucher_code: str
+    reward_type: str
+    discount: int = 0
+    bonus_credited: int = 0
+    points_granted: int = 0
+
+
+# ---------------------------------------------------------------------------
+# Stage 4: Customer Gaming Portal (/api/v1/portal/*)
+# ---------------------------------------------------------------------------
+class PortalWalletDTO(ApiModel):
+    balance: int
+    bonus_balance: int = 0
+    cash_balance: int = 0
+
+
+class PortalActiveSessionDTO(ApiModel):
+    id: int
+    code: str
+    machine_code: str
+    machine_name: str
+    store_id: int
+    store_name: str
+    hourly_rate: int
+    started_at: datetime
+    elapsed_seconds: int
+    estimated_cost: int
+    projected_balance: int
+    remaining_minutes: int
+
+
+class PortalChartPointDTO(ApiModel):
+    day: date
+    spent: int
+    topped_up: int
+
+
+class PortalStoreBriefDTO(ApiModel):
+    id: int
+    name: str
+    address: str | None = None
+
+
+class PortalPromotionDTO(ApiModel):
+    id: int
+    code: str
+    name: str
+    store_id: int | None = None
+    minimum_amount: int
+    bonus_percent: int
+    starts_at: datetime
+    ends_at: datetime
+    minimum_tier: str = "BRONZE"
+    minimum_points: int = 0
+
+
+class PortalLoyaltyTierDTO(ApiModel):
+    tier: str
+    minimum_spend: int
+
+
+class PortalLoyaltySummaryDTO(ApiModel):
+    points: int
+    eligible_spend: int
+    tier: str
+    next_tier: str | None = None
+    next_spend: int | None = None
+    remaining_spend: int = 0
+    progress_percent: int = 0
+    enabled: bool = True
+    unit_amount: int = 10000
+    rule_version: int = 1
+    tiers: list[PortalLoyaltyTierDTO] = Field(default_factory=list)
+
+
+class PortalDashboardResponse(ApiModel):
+    profile: CustomerSessionDTO
+    wallet: PortalWalletDTO
+    account_status: str
+    as_of: datetime
+    timezone: str
+    date_from: date
+    date_to: date
+    days: int
+    totals: dict[str, int]
+    chart: list[PortalChartPointDTO]
+    active_sessions: list[PortalActiveSessionDTO]
+    stores: list[PortalStoreBriefDTO]
+    store_id: int | None = None
+    promotions: list[PortalPromotionDTO]
+    member: PortalLoyaltySummaryDTO
+    avatar_version: str | None = None
+
+
+class PortalRoomAvailabilityItemDTO(ApiModel):
+    room_type: str
+    available: int
+    in_use: int = 0
+    maintenance: int = 0
+    total: int
+    min_rate: int | None = None
+    max_rate: int | None = None
+
+
+class PortalAvailabilityResponse(ApiModel):
+    store_id: int
+    store_name: str
+    rooms: list[PortalRoomAvailabilityItemDTO]
+    as_of: datetime
+    next_update_at: datetime
+    refresh_seconds: int
+
+
+class PortalHistoryResponse(ApiModel):
+    kind: Literal["transactions", "invoices", "sessions"]
+    items: list[dict[str, Any]]
+    total: int
+    page: int
+    page_size: int
+
+
+class PortalUsageAnalysisResponse(ApiModel):
+    usage_seconds: int
+    sessions: int
+    machines: int
+    average_seconds: int
+    longest_seconds: int
+    daily: list[dict[str, Any]]
+    hours: list[dict[str, Any]]
+    weekdays: list[dict[str, Any]]
+    stores: list[dict[str, Any]]
+    peak_day: dict[str, Any] | None = None
+    as_of: datetime
+    date_from: date
+    date_to: date
+    days: int
+    timezone: str
+
+
+class PortalMemberResponse(PortalLoyaltySummaryDTO):
+    history: dict[str, Any]
+
+
+class PortalNotificationDTO(ApiModel):
+    key: str
+    kind: str
+    code: str | None = None
+    name: str | None = None
+    amount: int | None = None
+    bonus_percent: int | None = None
+    store_name: str | None = None
+    remaining_minutes: int | None = None
+    created_at: datetime
+    ends_at: datetime | None = None
+    severity: Literal["info", "success", "warning"]
+    read: bool
+
+
+class PortalNotificationsResponse(ApiModel):
+    items: list[PortalNotificationDTO]
+    unread: int
+    limit: int
+    days: int
+    as_of: datetime
+
+
+class MarkNotificationsReadRequest(ApiModel):
+    keys: list[str] = Field(min_length=1, max_length=50)
+
+
+class MarkNotificationsReadResponse(ApiModel):
+    marked: int
+
+
+class PortalPromotionQuoteRequest(ApiModel):
+    store_id: int = Field(ge=1)
+    amount: int = Field(ge=1, le=100_000_000)
+
+
+class PortalPromotionQuoteResponse(ApiModel):
+    amount: int
+    bonus_amount: int
+    credited_total: int
+    promotion: PortalPromotionDTO | None = None
+    next_tier: PortalPromotionDTO | None = None
+    amount_to_next: int = 0
+    as_of: datetime
+    store_id: int
+
+
+class PortalMenuCategoryGroupDTO(ApiModel):
+    category: MenuCategoryDTO
+    items: list[MenuItemDTO]
+
+
+class PortalMenuPageDTO(ApiModel):
+    page: Literal["FOOD", "DRINK"]
+    categories: list[PortalMenuCategoryGroupDTO]
+
+
+class PortalActiveSessionRefDTO(ApiModel):
+    machine_code: str
+    store_id: int
+
+
+class PortalMenuResponse(ApiModel):
+    store_id: int
+    store_name: str
+    stores: list[PortalStoreBriefDTO]
+    pages: list[PortalMenuPageDTO]
+    session: PortalActiveSessionRefDTO | None = None
+    can_order: bool
+    orders: list[MenuOrderDTO]
+
+
+class PlaceOrderLineRequest(ApiModel):
+    item_id: int = Field(ge=1)
+    quantity: int = Field(ge=1, le=20)
+
+
+class PlacePortalOrderRequest(ApiModel):
+    lines: list[PlaceOrderLineRequest] = Field(min_length=1, max_length=20)
+    note: str = Field(default="", max_length=200)
+
+
+class PortalVouchersResponse(ApiModel):
+    items: list[VoucherViewDTO]
+    active: int
+    as_of: datetime
+
+
+class GameCatalogEntryDTO(ApiModel):
+    code: str
+    name: str
+    active: bool
+    featured: bool
+    sponsored: bool
+    reward_mode: str
+
+
+class GamePrizeDTO(ApiModel):
+    index: int
+    label: str
+    coins: int
+
+
+class GameConfigDTO(ApiModel):
+    name: str
+    is_active: bool
+    daily_limit: int
+    min_interval_seconds: int
+    prizes: list[GamePrizeDTO]
+
+
+class GameWalletDTO(ApiModel):
+    balance: int
+    is_locked: bool
+    locked_reason: str | None = None
+
+
+class GameSessionDTO(ApiModel):
+    id: int
+    prize_index: int
+    prize_label: str
+    coins: int
+    played_on: date
+    created_at: datetime
+
+
+class CoinLedgerEntryDTO(ApiModel):
+    id: int
+    delta: int
+    reason: str
+    ref: str
+    balance_after: int
+    voucher_id: int | None = None
+    created_at: datetime
+
+
+class CoinShopItemDTO(ApiModel):
+    id: int
+    name: str
+    reward_type: str
+    value: int
+    coin_cost: int
+    valid_days: int
+    store_name: str | None = None
+
+
+class PortalGameResponse(ApiModel):
+    catalog: list[GameCatalogEntryDTO]
+    game: GameConfigDTO
+    wallet: GameWalletDTO
+    spins_left: int
+    bonus_spins: int
+    history: list[GameSessionDTO]
+    ledger: list[CoinLedgerEntryDTO]
+    shop: list[CoinShopItemDTO]
+    as_of: datetime
+
+
+class GameSpinResultDTO(ApiModel):
+    session_id: int
+    prize_index: int
+    label: str
+    coins: int
+    balance: int
+    spins_left: int
+
+
+class RedeemCoinRewardRequest(ApiModel):
+    catalog_id: int = Field(ge=1)
+    request_key: str = Field(min_length=8, max_length=64)
+
+
+class RedeemCoinRewardResultDTO(ApiModel):
+    voucher: VoucherViewDTO
+    balance: int
+    replayed: bool
+
+
+class PortalAdsStatusResponse(ApiModel):
+    enabled: bool
+    mode: str
+    daily_cap: int
+    remaining: int
+    reward_type: str
+    reward_amount: int
+
+
+class AdCreativeBriefDTO(ApiModel):
+    title: str
+    body: str
+    cta: str
+
+
+class AdStartResultDTO(ApiModel):
+    token: str
+    provider: str
+    duration_seconds: int
+    creative: AdCreativeBriefDTO
+    reward_type: str
+    reward_amount: int
+
+
+class AdCompleteRequest(ApiModel):
+    token: str = Field(min_length=32, max_length=32)
+
+
+class AdCompleteResultDTO(ApiModel):
+    reward_type: str
+    reward_amount: int
+    coin_balance: int
+
+
+class PortalProfileDTO(ApiModel):
+    customer_id: int
+    customer_code: str
+    account_id: int
+    account_code: str
+    username: str
+    full_name: str
+    phone: str
+    status: str
+
+
+class UpdatePortalProfileRequest(ApiModel):
+    full_name: str = Field(min_length=2, max_length=100)
+    phone: str = Field(min_length=10, max_length=15)
+    current_password: str = Field(min_length=1, max_length=128)
+
+
+class ChangePortalPasswordRequest(ApiModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    new_password: str = Field(min_length=6, max_length=72)
+    confirmation: str = Field(min_length=6, max_length=72)
+
+
+class AvatarUpdateResponse(ApiModel):
+    avatar_version: str | None = None
+
+
+# ---------------------------------------------------------------------------
 # SSE Real-Time Event Contract
 # ---------------------------------------------------------------------------
 class DomainEventDTO(ApiModel):

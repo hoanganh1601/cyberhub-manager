@@ -2,6 +2,7 @@ import { createContext, useContext, useEffect, useState, type ReactNode } from "
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 import { useAuth } from "./auth";
+import { playCustomerChime, playKitchenBell } from "./sound";
 
 export type SseStatus = "idle" | "connecting" | "live" | "reconnecting";
 
@@ -37,7 +38,23 @@ const TRACKED_EVENTS = [
   "invoice.voided",
   "refund.requested",
   "refund.decided",
+  "pos.order_created",
+  "pos.order_updated",
+  "pos.order_paid",
+  "pos.menu_updated",
+  "pos.reversal_requested",
+  "pos.reversal_decided",
+  "voucher.redeemed",
 ] as const;
+
+const POS_STATUS_LABELS: Record<string, string> = {
+  NEW: "Đơn mới",
+  PREPARING: "Bếp đang pha chế / nấu",
+  SERVED: "Đã giao tới máy",
+  PAID: "Đã thu tiền",
+  CANCELLED: "Đã hủy đơn",
+  REFUNDED: "Đã hoàn tiền",
+};
 
 export function SseProvider({ children }: { children: ReactNode }) {
   const { actor, customer } = useAuth();
@@ -45,6 +62,7 @@ export function SseProvider({ children }: { children: ReactNode }) {
   const [status, setStatus] = useState<SseStatus>("idle");
   const [recentEvents, setRecentEvents] = useState<LiveEventRecord[]>([]);
 
+  const isStaff = Boolean(actor);
   const activePrincipalKey = actor
     ? `emp:${actor.employee_id}:store:${actor.store_id}`
     : customer
@@ -70,12 +88,13 @@ export function SseProvider({ children }: { children: ReactNode }) {
     const handleDomainEvent = (raw: MessageEvent) => {
       try {
         const parsed = JSON.parse(raw.data) as LiveEventRecord;
-        setRecentEvents((prev) => [parsed, ...prev].slice(0, 20));
+        setRecentEvents((prev) => [parsed, ...prev].slice(0, 25));
 
         if (parsed.event.startsWith("session.") || parsed.event.startsWith("machine.")) {
           void queryClient.invalidateQueries({ queryKey: ["machines"] });
           void queryClient.invalidateQueries({ queryKey: ["invoices"] });
           void queryClient.invalidateQueries({ queryKey: ["revenue"] });
+          void queryClient.invalidateQueries({ queryKey: ["portal"] });
         }
         if (parsed.event.startsWith("wallet.") || parsed.event.startsWith("customer.")) {
           void queryClient.invalidateQueries({ queryKey: ["customers"] });
@@ -86,6 +105,12 @@ export function SseProvider({ children }: { children: ReactNode }) {
           void queryClient.invalidateQueries({ queryKey: ["refunds"] });
           void queryClient.invalidateQueries({ queryKey: ["customers"] });
           void queryClient.invalidateQueries({ queryKey: ["revenue"] });
+        }
+        if (parsed.event.startsWith("pos.") || parsed.event === "voucher.redeemed") {
+          void queryClient.invalidateQueries({ queryKey: ["pos"] });
+          void queryClient.invalidateQueries({ queryKey: ["machines"] });
+          void queryClient.invalidateQueries({ queryKey: ["revenue"] });
+          void queryClient.invalidateQueries({ queryKey: ["portal"] });
         }
 
         if (parsed.event === "session.opened") {
@@ -99,8 +124,9 @@ export function SseProvider({ children }: { children: ReactNode }) {
           );
         } else if (parsed.event === "session.checked_out") {
           toast.success(`Đã thanh toán hóa đơn ${String(parsed.payload.invoice_code ?? "")}`);
-        } else if (parsed.event === "wallet.topped_up") {
-          toast.success("Ví khách hàng vừa được nạp tiền");
+        } else if (parsed.event === "wallet.topped_up" || parsed.event === "wallet.updated") {
+          if (!isStaff) playCustomerChime();
+          toast.success("Ví hội viên vừa được cập nhật số dư");
         } else if (parsed.event === "refund.requested") {
           toast.warning(`Có yêu cầu hoàn tiền mới (${String(parsed.payload.invoice_code ?? "")})`);
         } else if (parsed.event === "refund.decided") {
@@ -110,6 +136,61 @@ export function SseProvider({ children }: { children: ReactNode }) {
               ? `Đã duyệt hoàn tiền ${String(parsed.payload.refund_code ?? "")}`
               : `Đã từ chối hoàn tiền ${String(parsed.payload.refund_code ?? "")}`,
           );
+        } else if (parsed.event === "pos.order_created") {
+          const machine = String(parsed.payload.machine_code ?? "");
+          const summary = String(parsed.payload.summary ?? parsed.payload.customer_name ?? "");
+          if (isStaff) {
+            playKitchenBell();
+            toast.warning(`Đơn bếp mới từ ${machine} (${String(parsed.payload.order_code ?? "")})`, {
+              description: summary,
+              duration: 6000,
+            });
+          } else {
+            playCustomerChime();
+            toast.success(`Đã gửi đơn ${String(parsed.payload.order_code ?? "")} tới bếp!`);
+          }
+        } else if (parsed.event === "pos.order_updated") {
+          const st = String(parsed.payload.status ?? "");
+          const label = POS_STATUS_LABELS[st] ?? st;
+          const code = String(parsed.payload.order_code ?? "");
+          const machine = String(parsed.payload.machine_code ?? "");
+          if (!isStaff) {
+            playCustomerChime();
+            if (st === "CANCELLED") {
+              toast.error(`Đơn ${code} đã bị hủy`, {
+                description: String(parsed.payload.cancel_reason ?? "Vui lòng liên hệ quầy"),
+              });
+            } else if (st === "SERVED") {
+              toast.success(`Đơn ${code}: ${label}!`, {
+                description: "Chúc bạn ngon miệng và leo rank mượt mà!",
+              });
+            } else {
+              toast.info(`Đơn ${code}: ${label}`);
+            }
+          } else {
+            toast.info(`POS ${code} (${machine}): ${label}`);
+          }
+        } else if (parsed.event === "pos.order_paid") {
+          const code = String(parsed.payload.order_code ?? "");
+          if (!isStaff) {
+            playCustomerChime();
+            toast.success(`Đã xác nhận thanh toán đơn ${code}`);
+          } else {
+            toast.success(`Đã thu tiền đơn POS ${code}`);
+          }
+        } else if (parsed.event === "pos.reversal_requested") {
+          toast.warning("Có yêu cầu hủy/hoàn đơn POS chờ duyệt");
+        } else if (parsed.event === "pos.reversal_decided") {
+          const st = String(parsed.payload.status ?? "");
+          toast.info(
+            st === "APPROVED" ? "Đã duyệt hủy/hoàn đơn POS" : "Đã từ chối yêu cầu hoàn đơn POS",
+          );
+        } else if (parsed.event === "voucher.redeemed") {
+          const code = String(parsed.payload.voucher_code ?? "");
+          if (!isStaff) {
+            playCustomerChime();
+            toast.success(`Voucher ${code} đã được áp dụng thành công!`);
+          }
         }
       } catch {
         // Ignore non-JSON keep-alive frames
@@ -127,7 +208,7 @@ export function SseProvider({ children }: { children: ReactNode }) {
       }
       source.close();
     };
-  }, [activePrincipalKey, queryClient]);
+  }, [activePrincipalKey, isStaff, queryClient]);
 
   return (
     <SseContext.Provider

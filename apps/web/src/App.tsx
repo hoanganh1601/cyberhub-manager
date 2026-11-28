@@ -7,11 +7,12 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { SseProvider } from "@/lib/sse";
 import { ThemeProvider, useTheme } from "@/lib/theme";
+import { CustomerPortalPage } from "@/pages/CustomerPortalPage";
 import { CustomersPage } from "@/pages/CustomersPage";
 import { DashboardPage } from "@/pages/DashboardPage";
 import { InvoicesPage } from "@/pages/InvoicesPage";
 import { LoginPage } from "@/pages/LoginPage";
-import { CustomerPortalPage, PosPreviewPage } from "@/pages/PreviewPages";
+import { PosKdsPage } from "@/pages/PosKdsPage";
 import { RevenuePage } from "@/pages/RevenuePage";
 
 const queryClient = new QueryClient({
@@ -85,7 +86,7 @@ export function App() {
                   <Route path="/customers" element={<CustomersPage />} />
                   <Route path="/invoices" element={<InvoicesPage />} />
                   <Route path="/revenue" element={<RevenuePage />} />
-                  <Route path="/pos" element={<PosPreviewPage />} />
+                  <Route path="/pos" element={<PosKdsPage />} />
                   <Route
                     path="/customer-preview"
                     element={<CustomerPortalPage previewMode />}

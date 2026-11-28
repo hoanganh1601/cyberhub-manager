@@ -635,6 +635,297 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/pos/menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List full store POS menu & staff capabilities */
+        get: operations["manage_menu_api_v1_pos_menu_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/categories": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a POS menu category */
+        post: operations["create_category_api_v1_pos_categories_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/categories/{category_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a POS menu category */
+        patch: operations["update_category_api_v1_pos_categories__category_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/pos/items": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create a POS menu item */
+        post: operations["create_item_api_v1_pos_items_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/items/{item_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update a POS menu item */
+        patch: operations["update_item_api_v1_pos_items__item_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/pos/items/{item_id}/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Quick-toggle item availability (in-stock / sold-out) */
+        post: operations["set_item_availability_api_v1_pos_items__item_id__availability_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/items/{item_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download menu item image (staff) */
+        get: operations["get_item_image_api_v1_pos_items__item_id__image_get"];
+        put?: never;
+        /** Upload menu item image (raw image bytes) */
+        post: operations["upload_item_image_api_v1_pos_items__item_id__image_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/items/{item_id}/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Audit history of menu item edits */
+        get: operations["get_item_history_api_v1_pos_items__item_id__history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List store POS / KDS orders */
+        get: operations["list_pos_orders_api_v1_pos_orders_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/orders/{order_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Advance KDS order status (PREPARING, SERVED, CANCELLED) with dual SSE broadcast */
+        post: operations["update_pos_order_status_api_v1_pos_orders__order_id__status_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/orders/{order_id}/pay": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Collect counter payment for a SERVED POS order (CASH / TRANSFER) */
+        post: operations["pay_pos_order_api_v1_pos_orders__order_id__pay_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/promotions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List store POS F&B promotions */
+        get: operations["list_pos_promotions_api_v1_pos_promotions_get"];
+        put?: never;
+        /** Create or update a POS F&B promotion */
+        post: operations["save_pos_promotion_api_v1_pos_promotions_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/reversals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List POS order reversal/refund requests */
+        get: operations["list_pos_reversals_api_v1_pos_reversals_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/orders/{order_id}/reversals": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request Maker-Checker reversal/refund for a SERVED or PAID POS order */
+        post: operations["request_pos_reversal_api_v1_pos_orders__order_id__reversals_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/orders/{order_id}/reversals/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject a pending POS reversal (Checker must differ from Maker) */
+        post: operations["decide_pos_reversal_api_v1_pos_orders__order_id__reversals_decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/vouchers/lookup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Preview customer voucher eligibility and applicable POS orders */
+        get: operations["lookup_voucher_api_v1_pos_vouchers_lookup_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/pos/vouchers/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redeem a customer voucher at the counter (food discount, playtime credit, or points) */
+        post: operations["redeem_voucher_api_v1_pos_vouchers_redeem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/dashboard": {
         parameters: {
             query?: never;
@@ -642,11 +933,354 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Customer self-service dashboard snapshot */
+        /** Customer self-service gaming dashboard */
         get: operations["portal_dashboard_api_v1_portal_dashboard_get"];
         put?: never;
         post?: never;
         delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/availability": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Aggregate room availability by store */
+        get: operations["portal_availability_api_v1_portal_availability_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/history": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Paginated customer transactions, invoices, or sessions */
+        get: operations["portal_history_api_v1_portal_history_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/usage-analysis": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Actual playing-time breakdown */
+        get: operations["portal_usage_analysis_api_v1_portal_usage_analysis_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/member": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer loyalty tier & point ledger */
+        get: operations["portal_member_api_v1_portal_member_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/notifications": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer live notification feed */
+        get: operations["portal_notifications_api_v1_portal_notifications_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/notifications/read": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Mark customer notifications read */
+        post: operations["mark_notifications_read_api_v1_portal_notifications_read_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/promotion-quote": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Simulate top-up bonus promotion */
+        post: operations["portal_promotion_quote_api_v1_portal_promotion_quote_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/menu": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Public F&B menu & active workstation session status */
+        get: operations["portal_menu_api_v1_portal_menu_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/menu/items/{item_id}/image": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download menu item image (customer) */
+        get: operations["portal_menu_item_image_api_v1_portal_menu_items__item_id__image_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/orders": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Place F&B order from active workstation (instantly pushes to Staff KDS via SSE) */
+        post: operations["place_portal_order_api_v1_portal_orders_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/vouchers": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Customer voucher wallet */
+        get: operations["portal_vouchers_api_v1_portal_vouchers_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/game": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Game Center, Lucky Wheel config, coin wallet & reward shop */
+        get: operations["portal_game_api_v1_portal_game_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/game/spin": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Server-side CSPRNG Lucky Wheel spin */
+        post: operations["spin_lucky_wheel_api_v1_portal_game_spin_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/game/redeem": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Redeem game coins for a voucher (idempotent) */
+        post: operations["redeem_coin_reward_api_v1_portal_game_redeem_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/ads": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Rewarded ads quota & reward configuration */
+        get: operations["portal_ads_api_v1_portal_ads_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/ads/start": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start voluntary rewarded ad session (issues one-time token) */
+        post: operations["start_portal_ad_api_v1_portal_ads_start_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/ads/complete": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete HOUSE rewarded ad after server-verified duration */
+        post: operations["complete_portal_ad_api_v1_portal_ads_complete_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read own customer profile */
+        get: operations["portal_profile_api_v1_portal_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update customer full name & phone (password confirmed) */
+        patch: operations["update_portal_profile_api_v1_portal_profile_patch"];
+        trace?: never;
+    };
+    "/api/v1/portal/password": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Change customer password, revoke old refresh tokens, and rotate active session */
+        post: operations["change_portal_password_api_v1_portal_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/avatar": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download customer profile avatar */
+        get: operations["get_portal_avatar_api_v1_portal_avatar_get"];
+        put?: never;
+        /** Upload customer profile avatar (raw image bytes) */
+        post: operations["upload_portal_avatar_api_v1_portal_avatar_post"];
+        /** Remove customer profile avatar */
+        delete: operations["delete_portal_avatar_api_v1_portal_avatar_delete"];
         options?: never;
         head?: never;
         patch?: never;
@@ -700,6 +1334,43 @@ export interface components {
              */
             estimated_remaining_minutes: number;
         };
+        /** AdCompleteRequest */
+        AdCompleteRequest: {
+            /** Token */
+            token: string;
+        };
+        /** AdCompleteResultDTO */
+        AdCompleteResultDTO: {
+            /** Reward Type */
+            reward_type: string;
+            /** Reward Amount */
+            reward_amount: number;
+            /** Coin Balance */
+            coin_balance: number;
+        };
+        /** AdCreativeBriefDTO */
+        AdCreativeBriefDTO: {
+            /** Title */
+            title: string;
+            /** Body */
+            body: string;
+            /** Cta */
+            cta: string;
+        };
+        /** AdStartResultDTO */
+        AdStartResultDTO: {
+            /** Token */
+            token: string;
+            /** Provider */
+            provider: string;
+            /** Duration Seconds */
+            duration_seconds: number;
+            creative: components["schemas"]["AdCreativeBriefDTO"];
+            /** Reward Type */
+            reward_type: string;
+            /** Reward Amount */
+            reward_amount: number;
+        };
         /** AuthTokenResponse */
         AuthTokenResponse: {
             actor?: components["schemas"]["EmployeeSessionDTO"] | null;
@@ -736,6 +1407,11 @@ export interface components {
              */
             today: string;
         };
+        /** AvatarUpdateResponse */
+        AvatarUpdateResponse: {
+            /** Avatar Version */
+            avatar_version?: string | null;
+        };
         /** ChangeEmployeePasswordRequest */
         ChangeEmployeePasswordRequest: {
             /** Current Password */
@@ -744,6 +1420,15 @@ export interface components {
             new_password: string;
             /** Confirm Password */
             confirm_password: string;
+        };
+        /** ChangePortalPasswordRequest */
+        ChangePortalPasswordRequest: {
+            /** Current Password */
+            current_password: string;
+            /** New Password */
+            new_password: string;
+            /** Confirmation */
+            confirmation: string;
         };
         /** CheckoutPreviewDTO */
         CheckoutPreviewDTO: {
@@ -817,6 +1502,43 @@ export interface components {
              * @default 0
              */
             bonus_balance_after: number;
+        };
+        /** CoinLedgerEntryDTO */
+        CoinLedgerEntryDTO: {
+            /** Id */
+            id: number;
+            /** Delta */
+            delta: number;
+            /** Reason */
+            reason: string;
+            /** Ref */
+            ref: string;
+            /** Balance After */
+            balance_after: number;
+            /** Voucher Id */
+            voucher_id?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** CoinShopItemDTO */
+        CoinShopItemDTO: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Reward Type */
+            reward_type: string;
+            /** Value */
+            value: number;
+            /** Coin Cost */
+            coin_cost: number;
+            /** Valid Days */
+            valid_days: number;
+            /** Store Name */
+            store_name?: string | null;
         };
         /** CreateCustomerRequest */
         CreateCustomerRequest: {
@@ -943,6 +1665,20 @@ export interface components {
              * @default 0
              */
             revenue: number;
+        };
+        /** DecidePosReversalRequest */
+        DecidePosReversalRequest: {
+            /** Approve */
+            approve: boolean;
+            /**
+             * Refund Confirmed
+             * @default false
+             */
+            refund_confirmed: boolean;
+            /** Refund Method */
+            refund_method?: ("CASH" | "TRANSFER") | null;
+            /** Refund Reference */
+            refund_reference?: string | null;
         };
         /** DecideRefundRequest */
         DecideRefundRequest: {
@@ -1098,6 +1834,88 @@ export interface components {
             /** Room Types */
             room_types: components["schemas"]["ForecastRoomSummaryDTO"][];
             planning: components["schemas"]["ForecastPlanningDTO"];
+        };
+        /** GameCatalogEntryDTO */
+        GameCatalogEntryDTO: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Active */
+            active: boolean;
+            /** Featured */
+            featured: boolean;
+            /** Sponsored */
+            sponsored: boolean;
+            /** Reward Mode */
+            reward_mode: string;
+        };
+        /** GameConfigDTO */
+        GameConfigDTO: {
+            /** Name */
+            name: string;
+            /** Is Active */
+            is_active: boolean;
+            /** Daily Limit */
+            daily_limit: number;
+            /** Min Interval Seconds */
+            min_interval_seconds: number;
+            /** Prizes */
+            prizes: components["schemas"]["GamePrizeDTO"][];
+        };
+        /** GamePrizeDTO */
+        GamePrizeDTO: {
+            /** Index */
+            index: number;
+            /** Label */
+            label: string;
+            /** Coins */
+            coins: number;
+        };
+        /** GameSessionDTO */
+        GameSessionDTO: {
+            /** Id */
+            id: number;
+            /** Prize Index */
+            prize_index: number;
+            /** Prize Label */
+            prize_label: string;
+            /** Coins */
+            coins: number;
+            /**
+             * Played On
+             * Format: date
+             */
+            played_on: string;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** GameSpinResultDTO */
+        GameSpinResultDTO: {
+            /** Session Id */
+            session_id: number;
+            /** Prize Index */
+            prize_index: number;
+            /** Label */
+            label: string;
+            /** Coins */
+            coins: number;
+            /** Balance */
+            balance: number;
+            /** Spins Left */
+            spins_left: number;
+        };
+        /** GameWalletDTO */
+        GameWalletDTO: {
+            /** Balance */
+            balance: number;
+            /** Is Locked */
+            is_locked: boolean;
+            /** Locked Reason */
+            locked_reason?: string | null;
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1336,6 +2154,144 @@ export interface components {
             /** Enabled */
             enabled: boolean;
         };
+        /** MarkNotificationsReadRequest */
+        MarkNotificationsReadRequest: {
+            /** Keys */
+            keys: string[];
+        };
+        /** MarkNotificationsReadResponse */
+        MarkNotificationsReadResponse: {
+            /** Marked */
+            marked: number;
+        };
+        /** MenuCategoryDTO */
+        MenuCategoryDTO: {
+            /** Id */
+            id: number;
+            /** Store Id */
+            store_id: number;
+            /**
+             * Page
+             * @enum {string}
+             */
+            page: "FOOD" | "DRINK";
+            /** Name */
+            name: string;
+            /** Sort Order */
+            sort_order: number;
+            /** Is Active */
+            is_active: boolean;
+        };
+        /** MenuItemChangeDTO */
+        MenuItemChangeDTO: {
+            /** Item Id */
+            item_id: number;
+            /** Employee Id */
+            employee_id: number;
+            /** Employee Name */
+            employee_name: string;
+            /** Field */
+            field: string;
+            /** Old Value */
+            old_value?: string | null;
+            /** New Value */
+            new_value?: string | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** MenuItemDTO */
+        MenuItemDTO: {
+            /** Id */
+            id: number;
+            /** Store Id */
+            store_id: number;
+            /** Category Id */
+            category_id: number;
+            /** Name */
+            name: string;
+            /** Description */
+            description: string;
+            /** Price */
+            price: number;
+            /** Sort Order */
+            sort_order: number;
+            /** Is Visible */
+            is_visible: boolean;
+            /** Is Available */
+            is_available: boolean;
+            /** Image Version */
+            image_version?: string | null;
+            /** Updated At */
+            updated_at?: string | null;
+        };
+        /** MenuOrderDTO */
+        MenuOrderDTO: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Store Id */
+            store_id: number;
+            /** Account Id */
+            account_id: number;
+            /** Customer Name */
+            customer_name: string;
+            /** Machine Code */
+            machine_code: string;
+            /** Status */
+            status: string;
+            /** Total Amount */
+            total_amount: number;
+            /**
+             * Discount Amount
+             * @default 0
+             */
+            discount_amount: number;
+            /** Net Amount */
+            net_amount: number;
+            /** Promotion Code */
+            promotion_code?: string | null;
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+            /** Lines */
+            lines: components["schemas"]["MenuOrderLineDTO"][];
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Handled By */
+            handled_by?: number | null;
+            /** Payment Method */
+            payment_method?: string | null;
+            /** Paid At */
+            paid_at?: string | null;
+            /** Paid By */
+            paid_by?: number | null;
+            /** Cancel Reason */
+            cancel_reason?: string | null;
+            /** Reservation Expires At */
+            reservation_expires_at?: string | null;
+        };
+        /** MenuOrderLineDTO */
+        MenuOrderLineDTO: {
+            /** Item Id */
+            item_id: number;
+            /** Item Name */
+            item_name: string;
+            /** Unit Price */
+            unit_price: number;
+            /** Quantity */
+            quantity: number;
+            /** Amount */
+            amount: number;
+        };
         /** OpenSessionPreviewDTO */
         OpenSessionPreviewDTO: {
             /** Customer Id */
@@ -1370,6 +2326,14 @@ export interface components {
             /** Customer Id */
             customer_id: number;
         };
+        /** PayPosOrderRequest */
+        PayPosOrderRequest: {
+            /**
+             * Method
+             * @enum {string}
+             */
+            method: "CASH" | "TRANSFER";
+        };
         /** PeakHourMetricDTO */
         PeakHourMetricDTO: {
             /** Hour */
@@ -1378,6 +2342,701 @@ export interface components {
             invoice_count: number;
             /** Revenue */
             revenue: number;
+        };
+        /** PlaceOrderLineRequest */
+        PlaceOrderLineRequest: {
+            /** Item Id */
+            item_id: number;
+            /** Quantity */
+            quantity: number;
+        };
+        /** PlacePortalOrderRequest */
+        PlacePortalOrderRequest: {
+            /** Lines */
+            lines: components["schemas"]["PlaceOrderLineRequest"][];
+            /**
+             * Note
+             * @default
+             */
+            note: string;
+        };
+        /** PortalActiveSessionDTO */
+        PortalActiveSessionDTO: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Machine Code */
+            machine_code: string;
+            /** Machine Name */
+            machine_name: string;
+            /** Store Id */
+            store_id: number;
+            /** Store Name */
+            store_name: string;
+            /** Hourly Rate */
+            hourly_rate: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /** Elapsed Seconds */
+            elapsed_seconds: number;
+            /** Estimated Cost */
+            estimated_cost: number;
+            /** Projected Balance */
+            projected_balance: number;
+            /** Remaining Minutes */
+            remaining_minutes: number;
+        };
+        /** PortalActiveSessionRefDTO */
+        PortalActiveSessionRefDTO: {
+            /** Machine Code */
+            machine_code: string;
+            /** Store Id */
+            store_id: number;
+        };
+        /** PortalAdsStatusResponse */
+        PortalAdsStatusResponse: {
+            /** Enabled */
+            enabled: boolean;
+            /** Mode */
+            mode: string;
+            /** Daily Cap */
+            daily_cap: number;
+            /** Remaining */
+            remaining: number;
+            /** Reward Type */
+            reward_type: string;
+            /** Reward Amount */
+            reward_amount: number;
+        };
+        /** PortalAvailabilityResponse */
+        PortalAvailabilityResponse: {
+            /** Store Id */
+            store_id: number;
+            /** Store Name */
+            store_name: string;
+            /** Rooms */
+            rooms: components["schemas"]["PortalRoomAvailabilityItemDTO"][];
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /**
+             * Next Update At
+             * Format: date-time
+             */
+            next_update_at: string;
+            /** Refresh Seconds */
+            refresh_seconds: number;
+        };
+        /** PortalChartPointDTO */
+        PortalChartPointDTO: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Spent */
+            spent: number;
+            /** Topped Up */
+            topped_up: number;
+        };
+        /** PortalDashboardResponse */
+        PortalDashboardResponse: {
+            profile: components["schemas"]["CustomerSessionDTO"];
+            wallet: components["schemas"]["PortalWalletDTO"];
+            /** Account Status */
+            account_status: string;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Timezone */
+            timezone: string;
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            /** Days */
+            days: number;
+            /** Totals */
+            totals: {
+                [key: string]: number;
+            };
+            /** Chart */
+            chart: components["schemas"]["PortalChartPointDTO"][];
+            /** Active Sessions */
+            active_sessions: components["schemas"]["PortalActiveSessionDTO"][];
+            /** Stores */
+            stores: components["schemas"]["PortalStoreBriefDTO"][];
+            /** Store Id */
+            store_id?: number | null;
+            /** Promotions */
+            promotions: components["schemas"]["PortalPromotionDTO"][];
+            member: components["schemas"]["PortalLoyaltySummaryDTO"];
+            /** Avatar Version */
+            avatar_version?: string | null;
+        };
+        /** PortalGameResponse */
+        PortalGameResponse: {
+            /** Catalog */
+            catalog: components["schemas"]["GameCatalogEntryDTO"][];
+            game: components["schemas"]["GameConfigDTO"];
+            wallet: components["schemas"]["GameWalletDTO"];
+            /** Spins Left */
+            spins_left: number;
+            /** Bonus Spins */
+            bonus_spins: number;
+            /** History */
+            history: components["schemas"]["GameSessionDTO"][];
+            /** Ledger */
+            ledger: components["schemas"]["CoinLedgerEntryDTO"][];
+            /** Shop */
+            shop: components["schemas"]["CoinShopItemDTO"][];
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+        };
+        /** PortalHistoryResponse */
+        PortalHistoryResponse: {
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "transactions" | "invoices" | "sessions";
+            /** Items */
+            items: {
+                [key: string]: unknown;
+            }[];
+            /** Total */
+            total: number;
+            /** Page */
+            page: number;
+            /** Page Size */
+            page_size: number;
+        };
+        /** PortalLoyaltySummaryDTO */
+        PortalLoyaltySummaryDTO: {
+            /** Points */
+            points: number;
+            /** Eligible Spend */
+            eligible_spend: number;
+            /** Tier */
+            tier: string;
+            /** Next Tier */
+            next_tier?: string | null;
+            /** Next Spend */
+            next_spend?: number | null;
+            /**
+             * Remaining Spend
+             * @default 0
+             */
+            remaining_spend: number;
+            /**
+             * Progress Percent
+             * @default 0
+             */
+            progress_percent: number;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Unit Amount
+             * @default 10000
+             */
+            unit_amount: number;
+            /**
+             * Rule Version
+             * @default 1
+             */
+            rule_version: number;
+            /** Tiers */
+            tiers?: components["schemas"]["PortalLoyaltyTierDTO"][];
+        };
+        /** PortalLoyaltyTierDTO */
+        PortalLoyaltyTierDTO: {
+            /** Tier */
+            tier: string;
+            /** Minimum Spend */
+            minimum_spend: number;
+        };
+        /** PortalMemberResponse */
+        PortalMemberResponse: {
+            /** Points */
+            points: number;
+            /** Eligible Spend */
+            eligible_spend: number;
+            /** Tier */
+            tier: string;
+            /** Next Tier */
+            next_tier?: string | null;
+            /** Next Spend */
+            next_spend?: number | null;
+            /**
+             * Remaining Spend
+             * @default 0
+             */
+            remaining_spend: number;
+            /**
+             * Progress Percent
+             * @default 0
+             */
+            progress_percent: number;
+            /**
+             * Enabled
+             * @default true
+             */
+            enabled: boolean;
+            /**
+             * Unit Amount
+             * @default 10000
+             */
+            unit_amount: number;
+            /**
+             * Rule Version
+             * @default 1
+             */
+            rule_version: number;
+            /** Tiers */
+            tiers?: components["schemas"]["PortalLoyaltyTierDTO"][];
+            /** History */
+            history: {
+                [key: string]: unknown;
+            };
+        };
+        /** PortalMenuCategoryGroupDTO */
+        PortalMenuCategoryGroupDTO: {
+            category: components["schemas"]["MenuCategoryDTO"];
+            /** Items */
+            items: components["schemas"]["MenuItemDTO"][];
+        };
+        /** PortalMenuPageDTO */
+        PortalMenuPageDTO: {
+            /**
+             * Page
+             * @enum {string}
+             */
+            page: "FOOD" | "DRINK";
+            /** Categories */
+            categories: components["schemas"]["PortalMenuCategoryGroupDTO"][];
+        };
+        /** PortalMenuResponse */
+        PortalMenuResponse: {
+            /** Store Id */
+            store_id: number;
+            /** Store Name */
+            store_name: string;
+            /** Stores */
+            stores: components["schemas"]["PortalStoreBriefDTO"][];
+            /** Pages */
+            pages: components["schemas"]["PortalMenuPageDTO"][];
+            session?: components["schemas"]["PortalActiveSessionRefDTO"] | null;
+            /** Can Order */
+            can_order: boolean;
+            /** Orders */
+            orders: components["schemas"]["MenuOrderDTO"][];
+        };
+        /** PortalNotificationDTO */
+        PortalNotificationDTO: {
+            /** Key */
+            key: string;
+            /** Kind */
+            kind: string;
+            /** Code */
+            code?: string | null;
+            /** Name */
+            name?: string | null;
+            /** Amount */
+            amount?: number | null;
+            /** Bonus Percent */
+            bonus_percent?: number | null;
+            /** Store Name */
+            store_name?: string | null;
+            /** Remaining Minutes */
+            remaining_minutes?: number | null;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+            /** Ends At */
+            ends_at?: string | null;
+            /**
+             * Severity
+             * @enum {string}
+             */
+            severity: "info" | "success" | "warning";
+            /** Read */
+            read: boolean;
+        };
+        /** PortalNotificationsResponse */
+        PortalNotificationsResponse: {
+            /** Items */
+            items: components["schemas"]["PortalNotificationDTO"][];
+            /** Unread */
+            unread: number;
+            /** Limit */
+            limit: number;
+            /** Days */
+            days: number;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+        };
+        /** PortalProfileDTO */
+        PortalProfileDTO: {
+            /** Customer Id */
+            customer_id: number;
+            /** Customer Code */
+            customer_code: string;
+            /** Account Id */
+            account_id: number;
+            /** Account Code */
+            account_code: string;
+            /** Username */
+            username: string;
+            /** Full Name */
+            full_name: string;
+            /** Phone */
+            phone: string;
+            /** Status */
+            status: string;
+        };
+        /** PortalPromotionDTO */
+        PortalPromotionDTO: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Store Id */
+            store_id?: number | null;
+            /** Minimum Amount */
+            minimum_amount: number;
+            /** Bonus Percent */
+            bonus_percent: number;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Minimum Tier
+             * @default BRONZE
+             */
+            minimum_tier: string;
+            /**
+             * Minimum Points
+             * @default 0
+             */
+            minimum_points: number;
+        };
+        /** PortalPromotionQuoteRequest */
+        PortalPromotionQuoteRequest: {
+            /** Store Id */
+            store_id: number;
+            /** Amount */
+            amount: number;
+        };
+        /** PortalPromotionQuoteResponse */
+        PortalPromotionQuoteResponse: {
+            /** Amount */
+            amount: number;
+            /** Bonus Amount */
+            bonus_amount: number;
+            /** Credited Total */
+            credited_total: number;
+            promotion?: components["schemas"]["PortalPromotionDTO"] | null;
+            next_tier?: components["schemas"]["PortalPromotionDTO"] | null;
+            /**
+             * Amount To Next
+             * @default 0
+             */
+            amount_to_next: number;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /** Store Id */
+            store_id: number;
+        };
+        /** PortalRoomAvailabilityItemDTO */
+        PortalRoomAvailabilityItemDTO: {
+            /** Room Type */
+            room_type: string;
+            /** Available */
+            available: number;
+            /**
+             * In Use
+             * @default 0
+             */
+            in_use: number;
+            /**
+             * Maintenance
+             * @default 0
+             */
+            maintenance: number;
+            /** Total */
+            total: number;
+            /** Min Rate */
+            min_rate?: number | null;
+            /** Max Rate */
+            max_rate?: number | null;
+        };
+        /** PortalStoreBriefDTO */
+        PortalStoreBriefDTO: {
+            /** Id */
+            id: number;
+            /** Name */
+            name: string;
+            /** Address */
+            address?: string | null;
+        };
+        /** PortalUsageAnalysisResponse */
+        PortalUsageAnalysisResponse: {
+            /** Usage Seconds */
+            usage_seconds: number;
+            /** Sessions */
+            sessions: number;
+            /** Machines */
+            machines: number;
+            /** Average Seconds */
+            average_seconds: number;
+            /** Longest Seconds */
+            longest_seconds: number;
+            /** Daily */
+            daily: {
+                [key: string]: unknown;
+            }[];
+            /** Hours */
+            hours: {
+                [key: string]: unknown;
+            }[];
+            /** Weekdays */
+            weekdays: {
+                [key: string]: unknown;
+            }[];
+            /** Stores */
+            stores: {
+                [key: string]: unknown;
+            }[];
+            /** Peak Day */
+            peak_day?: {
+                [key: string]: unknown;
+            } | null;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+            /**
+             * Date From
+             * Format: date
+             */
+            date_from: string;
+            /**
+             * Date To
+             * Format: date
+             */
+            date_to: string;
+            /** Days */
+            days: number;
+            /** Timezone */
+            timezone: string;
+        };
+        /** PortalVouchersResponse */
+        PortalVouchersResponse: {
+            /** Items */
+            items: components["schemas"]["VoucherViewDTO"][];
+            /** Active */
+            active: number;
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
+        };
+        /** PortalWalletDTO */
+        PortalWalletDTO: {
+            /** Balance */
+            balance: number;
+            /**
+             * Bonus Balance
+             * @default 0
+             */
+            bonus_balance: number;
+            /**
+             * Cash Balance
+             * @default 0
+             */
+            cash_balance: number;
+        };
+        /** PosMenuManageResponse */
+        PosMenuManageResponse: {
+            /** Store Id */
+            store_id: number;
+            /** Can Manage */
+            can_manage: boolean;
+            /** Can Set Availability */
+            can_set_availability: boolean;
+            /** Can Prepare */
+            can_prepare: boolean;
+            /** Can Serve */
+            can_serve: boolean;
+            /** Can Cancel */
+            can_cancel: boolean;
+            /** Can Collect Payment */
+            can_collect_payment: boolean;
+            /** Categories */
+            categories: components["schemas"]["MenuCategoryDTO"][];
+            /** Items */
+            items: components["schemas"]["MenuItemDTO"][];
+        };
+        /** PosPromotionDTO */
+        PosPromotionDTO: {
+            /** Id */
+            id: number;
+            /** Store Id */
+            store_id: number;
+            /** Code */
+            code: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "BOGO" | "PLAY_DRINK" | "TIER_PERCENT";
+            /** Item Id */
+            item_id?: number | null;
+            /** Value */
+            value: number;
+            /** Minimum Tier */
+            minimum_tier?: string | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /** Is Active */
+            is_active: boolean;
+        };
+        /** PosReversalDTO */
+        PosReversalDTO: {
+            /** Id */
+            id: number;
+            /** Order Id */
+            order_id: number;
+            /** Store Id */
+            store_id: number;
+            /** Requested By */
+            requested_by: number;
+            /** Reason */
+            reason: string;
+            /**
+             * Disposition
+             * @enum {string}
+             */
+            disposition: "RESTOCK" | "WASTE";
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PENDING" | "APPROVED" | "REJECTED";
+            /**
+             * Refund Amount
+             * @default 0
+             */
+            refund_amount: number;
+            /** Refund Method */
+            refund_method?: string | null;
+            /** Refund Reference */
+            refund_reference?: string | null;
+            /** Decided By */
+            decided_by?: number | null;
+            /** Decided At */
+            decided_at?: string | null;
+        };
+        /** PosVoucherLookupResponse */
+        PosVoucherLookupResponse: {
+            voucher: components["schemas"]["VoucherViewDTO"];
+            /** Applies Here */
+            applies_here: boolean;
+            /** Orders */
+            orders?: components["schemas"]["MenuOrderDTO"][];
+        };
+        /** PosVoucherRedeemRequest */
+        PosVoucherRedeemRequest: {
+            /** Code */
+            code: string;
+            /** Customer Id */
+            customer_id: number;
+            /** Order Id */
+            order_id?: number | null;
+        };
+        /** PosVoucherRedeemResultDTO */
+        PosVoucherRedeemResultDTO: {
+            /** Voucher Code */
+            voucher_code: string;
+            /** Reward Type */
+            reward_type: string;
+            /**
+             * Discount
+             * @default 0
+             */
+            discount: number;
+            /**
+             * Bonus Credited
+             * @default 0
+             */
+            bonus_credited: number;
+            /**
+             * Points Granted
+             * @default 0
+             */
+            points_granted: number;
+        };
+        /** RedeemCoinRewardRequest */
+        RedeemCoinRewardRequest: {
+            /** Catalog Id */
+            catalog_id: number;
+            /** Request Key */
+            request_key: string;
+        };
+        /** RedeemCoinRewardResultDTO */
+        RedeemCoinRewardResultDTO: {
+            voucher: components["schemas"]["VoucherViewDTO"];
+            /** Balance */
+            balance: number;
+            /** Replayed */
+            replayed: boolean;
         };
         /** RefreshRequest */
         RefreshRequest: {
@@ -1412,6 +3071,17 @@ export interface components {
              * @default
              */
             device_label: string;
+        };
+        /** RequestPosReversalRequest */
+        RequestPosReversalRequest: {
+            /** Reason */
+            reason: string;
+            /**
+             * Disposition
+             * @default WASTE
+             * @enum {string}
+             */
+            disposition: "RESTOCK" | "WASTE";
         };
         /** RevenueResponse */
         RevenueResponse: {
@@ -1466,6 +3136,88 @@ export interface components {
             peak_hours?: components["schemas"]["PeakHourMetricDTO"][];
             /** Top Menu Items */
             top_menu_items?: components["schemas"]["TopMenuItemMetricDTO"][];
+        };
+        /** SaveMenuCategoryRequest */
+        SaveMenuCategoryRequest: {
+            /**
+             * Page
+             * @enum {string}
+             */
+            page: "FOOD" | "DRINK";
+            /** Name */
+            name: string;
+            /**
+             * Sort Order
+             * @default 0
+             */
+            sort_order: number;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+        };
+        /** SaveMenuItemRequest */
+        SaveMenuItemRequest: {
+            /** Category Id */
+            category_id: number;
+            /** Name */
+            name: string;
+            /**
+             * Description
+             * @default
+             */
+            description: string;
+            /** Price */
+            price: number;
+            /**
+             * Sort Order
+             * @default 0
+             */
+            sort_order: number;
+            /**
+             * Is Visible
+             * @default true
+             */
+            is_visible: boolean;
+            /**
+             * Is Available
+             * @default true
+             */
+            is_available: boolean;
+        };
+        /** SavePosPromotionRequest */
+        SavePosPromotionRequest: {
+            /** Promotion Id */
+            promotion_id?: number | null;
+            /** Code */
+            code: string;
+            /**
+             * Kind
+             * @enum {string}
+             */
+            kind: "BOGO" | "PLAY_DRINK" | "TIER_PERCENT";
+            /** Item Id */
+            item_id?: number | null;
+            /** Value */
+            value: number;
+            /** Minimum Tier */
+            minimum_tier?: ("BRONZE" | "SILVER" | "GOLD" | "PLATINUM") | null;
+            /**
+             * Starts At
+             * Format: date-time
+             */
+            starts_at: string;
+            /**
+             * Ends At
+             * Format: date-time
+             */
+            ends_at: string;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
         };
         /** SessionSegmentDTO */
         SessionSegmentDTO: {
@@ -1566,6 +3318,11 @@ export interface components {
              * @enum {string}
              */
             room_type: "STANDARD" | "VIP" | "COUPLE" | "SUPER_VIP";
+        };
+        /** SetMenuItemAvailabilityRequest */
+        SetMenuItemAvailabilityRequest: {
+            /** Available */
+            available: boolean;
         };
         /** StoreDTO */
         StoreDTO: {
@@ -1729,6 +3486,25 @@ export interface components {
             /** Room Type */
             room_type?: ("STANDARD" | "VIP" | "COUPLE" | "SUPER_VIP") | null;
         };
+        /** UpdatePortalProfileRequest */
+        UpdatePortalProfileRequest: {
+            /** Full Name */
+            full_name: string;
+            /** Phone */
+            phone: string;
+            /** Current Password */
+            current_password: string;
+        };
+        /** UpdatePosOrderStatusRequest */
+        UpdatePosOrderStatusRequest: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PREPARING" | "SERVED" | "CANCELLED";
+            /** Reason */
+            reason?: string | null;
+        };
         /** ValidationError */
         ValidationError: {
             /** Location */
@@ -1741,6 +3517,43 @@ export interface components {
             input?: unknown;
             /** Context */
             ctx?: Record<string, never>;
+        };
+        /** VoucherViewDTO */
+        VoucherViewDTO: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Reward Type */
+            reward_type: string;
+            /** Value */
+            value: number;
+            /** Min Order Amount */
+            min_order_amount: number;
+            /** Store Name */
+            store_name?: string | null;
+            /** State */
+            state: string;
+            /** Source */
+            source: string;
+            /**
+             * Issued At
+             * Format: date-time
+             */
+            issued_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Used At */
+            used_at?: string | null;
+            /** Customer Id */
+            customer_id: number;
+            /** Customer Name */
+            customer_name: string;
         };
     };
     responses: never;
@@ -2987,7 +4800,709 @@ export interface operations {
             };
         };
     };
+    manage_menu_api_v1_pos_menu_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosMenuManageResponse"];
+                };
+            };
+        };
+    };
+    create_category_api_v1_pos_categories_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMenuCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuCategoryDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_category_api_v1_pos_categories__category_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                category_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMenuCategoryRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuCategoryDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_item_api_v1_pos_items_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMenuItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuItemDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_item_api_v1_pos_items__item_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveMenuItemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuItemDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_item_availability_api_v1_pos_items__item_id__availability_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMenuItemAvailabilityRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuItemDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_item_image_api_v1_pos_items__item_id__image_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    upload_item_image_api_v1_pos_items__item_id__image_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuItemDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_item_history_api_v1_pos_items__item_id__history_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuItemChangeDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pos_orders_api_v1_pos_orders_get: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuOrderDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_pos_order_status_api_v1_pos_orders__order_id__status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePosOrderStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuOrderDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    pay_pos_order_api_v1_pos_orders__order_id__pay_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PayPosOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuOrderDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pos_promotions_api_v1_pos_promotions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosPromotionDTO"][];
+                };
+            };
+        };
+    };
+    save_pos_promotion_api_v1_pos_promotions_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SavePosPromotionRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosPromotionDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_pos_reversals_api_v1_pos_reversals_get: {
+        parameters: {
+            query?: {
+                status?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosReversalDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_pos_reversal_api_v1_pos_orders__order_id__reversals_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RequestPosReversalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosReversalDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_pos_reversal_api_v1_pos_orders__order_id__reversals_decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                order_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecidePosReversalRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosReversalDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    lookup_voucher_api_v1_pos_vouchers_lookup_get: {
+        parameters: {
+            query: {
+                code: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosVoucherLookupResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    redeem_voucher_api_v1_pos_vouchers_redeem_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PosVoucherRedeemRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PosVoucherRedeemResultDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     portal_dashboard_api_v1_portal_dashboard_get: {
+        parameters: {
+            query?: {
+                days?: number;
+                store_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalDashboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_availability_api_v1_portal_availability_get: {
+        parameters: {
+            query: {
+                store_id: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAvailabilityResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_history_api_v1_portal_history_get: {
+        parameters: {
+            query?: {
+                kind?: string;
+                status?: string;
+                date_from?: string | null;
+                date_to?: string | null;
+                page?: number;
+                page_size?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalHistoryResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_usage_analysis_api_v1_portal_usage_analysis_get: {
         parameters: {
             query?: {
                 days?: number;
@@ -3004,9 +5519,7 @@ export interface operations {
                     [name: string]: unknown;
                 };
                 content: {
-                    "application/json": {
-                        [key: string]: unknown;
-                    };
+                    "application/json": components["schemas"]["PortalUsageAnalysisResponse"];
                 };
             };
             /** @description Validation Error */
@@ -3016,6 +5529,530 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_member_api_v1_portal_member_get: {
+        parameters: {
+            query?: {
+                page?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalMemberResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_notifications_api_v1_portal_notifications_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalNotificationsResponse"];
+                };
+            };
+        };
+    };
+    mark_notifications_read_api_v1_portal_notifications_read_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["MarkNotificationsReadRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MarkNotificationsReadResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_promotion_quote_api_v1_portal_promotion_quote_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalPromotionQuoteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalPromotionQuoteResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_menu_api_v1_portal_menu_get: {
+        parameters: {
+            query?: {
+                store_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalMenuResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_menu_item_image_api_v1_portal_menu_items__item_id__image_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    place_portal_order_api_v1_portal_orders_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PlacePortalOrderRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MenuOrderDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_vouchers_api_v1_portal_vouchers_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalVouchersResponse"];
+                };
+            };
+        };
+    };
+    portal_game_api_v1_portal_game_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalGameResponse"];
+                };
+            };
+        };
+    };
+    spin_lucky_wheel_api_v1_portal_game_spin_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["GameSpinResultDTO"];
+                };
+            };
+        };
+    };
+    redeem_coin_reward_api_v1_portal_game_redeem_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RedeemCoinRewardRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RedeemCoinRewardResultDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_ads_api_v1_portal_ads_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalAdsStatusResponse"];
+                };
+            };
+        };
+    };
+    start_portal_ad_api_v1_portal_ads_start_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdStartResultDTO"];
+                };
+            };
+        };
+    };
+    complete_portal_ad_api_v1_portal_ads_complete_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AdCompleteRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AdCompleteResultDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_profile_api_v1_portal_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalProfileDTO"];
+                };
+            };
+        };
+    };
+    update_portal_profile_api_v1_portal_profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdatePortalProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalProfileDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    change_portal_password_api_v1_portal_password_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["ChangePortalPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuthTokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_portal_avatar_api_v1_portal_avatar_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    upload_portal_avatar_api_v1_portal_avatar_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarUpdateResponse"];
+                };
+            };
+        };
+    };
+    delete_portal_avatar_api_v1_portal_avatar_delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AvatarUpdateResponse"];
                 };
             };
         };

@@ -86,7 +86,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
         id: "nav-pos",
         group: "Điều hướng",
         title: "POS F&B & Bếp (KDS)",
-        subtitle: "Bản xem trước hàng đợi món ăn — Chặng 4",
+        subtitle: "Hàng đợi bếp Kanban realtime SSE, thu tiền & quản lý thực đơn",
         icon: UtensilsCrossed,
         onSelect: () => navigate("/pos"),
       },

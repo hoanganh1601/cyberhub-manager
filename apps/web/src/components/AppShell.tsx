@@ -50,7 +50,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     label: "Phân tích & Mở rộng",
     items: [
       { to: "/revenue", label: "Doanh thu & Dự báo", icon: BarChart3, permission: "view_revenue" },
-      { to: "/pos", label: "POS & Bếp KDS", icon: UtensilsCrossed, tag: "S4" },
+      { to: "/pos", label: "POS & Bếp KDS", icon: UtensilsCrossed, permission: "pos_view_orders" },
       { to: "/customer-preview", label: "Cổng Khách Gaming", icon: Gamepad2, tag: "UI" },
     ],
   },

@@ -1843,13 +1843,1057 @@
         }
       }
     },
+    "/api/v1/pos/menu": {
+      "get": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "List full store POS menu & staff capabilities",
+        "operationId": "manage_menu_api_v1_pos_menu_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosMenuManageResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/categories": {
+      "post": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Create a POS menu category",
+        "operationId": "create_category_api_v1_pos_categories_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMenuCategoryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuCategoryDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/categories/{category_id}": {
+      "patch": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Update a POS menu category",
+        "operationId": "update_category_api_v1_pos_categories__category_id__patch",
+        "parameters": [
+          {
+            "name": "category_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Category Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMenuCategoryRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuCategoryDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/items": {
+      "post": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Create a POS menu item",
+        "operationId": "create_item_api_v1_pos_items_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMenuItemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/items/{item_id}": {
+      "patch": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Update a POS menu item",
+        "operationId": "update_item_api_v1_pos_items__item_id__patch",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveMenuItemRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/items/{item_id}/availability": {
+      "post": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Quick-toggle item availability (in-stock / sold-out)",
+        "operationId": "set_item_availability_api_v1_pos_items__item_id__availability_post",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMenuItemAvailabilityRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/items/{item_id}/image": {
+      "get": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Download menu item image (staff)",
+        "operationId": "get_item_image_api_v1_pos_items__item_id__image_get",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Upload menu item image (raw image bytes)",
+        "operationId": "upload_item_image_api_v1_pos_items__item_id__image_post",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuItemDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/items/{item_id}/history": {
+      "get": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Audit history of menu item edits",
+        "operationId": "get_item_history_api_v1_pos_items__item_id__history_get",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MenuItemChangeDTO"
+                  },
+                  "title": "Response Get Item History Api V1 Pos Items  Item Id  History Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/orders": {
+      "get": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "List store POS / KDS orders",
+        "operationId": "list_pos_orders_api_v1_pos_orders_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "ALL",
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/MenuOrderDTO"
+                  },
+                  "title": "Response List Pos Orders Api V1 Pos Orders Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/orders/{order_id}/status": {
+      "post": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Advance KDS order status (PREPARING, SERVED, CANCELLED) with dual SSE broadcast",
+        "operationId": "update_pos_order_status_api_v1_pos_orders__order_id__status_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePosOrderStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuOrderDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/orders/{order_id}/pay": {
+      "post": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Collect counter payment for a SERVED POS order (CASH / TRANSFER)",
+        "operationId": "pay_pos_order_api_v1_pos_orders__order_id__pay_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayPosOrderRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuOrderDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/promotions": {
+      "get": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "List store POS F&B promotions",
+        "operationId": "list_pos_promotions_api_v1_pos_promotions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/PosPromotionDTO"
+                  },
+                  "type": "array",
+                  "title": "Response List Pos Promotions Api V1 Pos Promotions Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Create or update a POS F&B promotion",
+        "operationId": "save_pos_promotion_api_v1_pos_promotions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SavePosPromotionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosPromotionDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/reversals": {
+      "get": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "List POS order reversal/refund requests",
+        "operationId": "list_pos_reversals_api_v1_pos_reversals_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "PENDING",
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/PosReversalDTO"
+                  },
+                  "title": "Response List Pos Reversals Api V1 Pos Reversals Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/orders/{order_id}/reversals": {
+      "post": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Request Maker-Checker reversal/refund for a SERVED or PAID POS order",
+        "operationId": "request_pos_reversal_api_v1_pos_orders__order_id__reversals_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RequestPosReversalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosReversalDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/orders/{order_id}/reversals/decide": {
+      "post": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Approve or reject a pending POS reversal (Checker must differ from Maker)",
+        "operationId": "decide_pos_reversal_api_v1_pos_orders__order_id__reversals_decide_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecidePosReversalRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosReversalDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/vouchers/lookup": {
+      "get": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Preview customer voucher eligibility and applicable POS orders",
+        "operationId": "lookup_voucher_api_v1_pos_vouchers_lookup_get",
+        "parameters": [
+          {
+            "name": "code",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "minLength": 4,
+              "maxLength": 24,
+              "title": "Code"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosVoucherLookupResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/pos/vouchers/redeem": {
+      "post": {
+        "tags": [
+          "pos"
+        ],
+        "summary": "Redeem a customer voucher at the counter (food discount, playtime credit, or points)",
+        "operationId": "redeem_voucher_api_v1_pos_vouchers_redeem_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PosVoucherRedeemRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PosVoucherRedeemResultDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/dashboard": {
       "get": {
         "tags": [
-          "operations"
+          "portal"
         ],
-        "summary": "Customer self-service dashboard snapshot",
+        "summary": "Customer self-service gaming dashboard",
         "operationId": "portal_dashboard_api_v1_portal_dashboard_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 30,
+              "title": "Days"
+            }
+          },
+          {
+            "name": "store_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Store Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalDashboardResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/availability": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Aggregate room availability by store",
+        "operationId": "portal_availability_api_v1_portal_availability_get",
+        "parameters": [
+          {
+            "name": "store_id",
+            "in": "query",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "title": "Store Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAvailabilityResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/history": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Paginated customer transactions, invoices, or sessions",
+        "operationId": "portal_history_api_v1_portal_history_get",
+        "parameters": [
+          {
+            "name": "kind",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "transactions",
+              "title": "Kind"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "all",
+              "title": "Status"
+            }
+          },
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          },
+          {
+            "name": "page_size",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 10,
+              "title": "Page Size"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalHistoryResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/usage-analysis": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Actual playing-time breakdown",
+        "operationId": "portal_usage_analysis_api_v1_portal_usage_analysis_get",
         "parameters": [
           {
             "name": "days",
@@ -1868,9 +2912,7 @@
             "content": {
               "application/json": {
                 "schema": {
-                  "type": "object",
-                  "additionalProperties": true,
-                  "title": "Response Portal Dashboard Api V1 Portal Dashboard Get"
+                  "$ref": "#/components/schemas/PortalUsageAnalysisResponse"
                 }
               }
             }
@@ -1881,6 +2923,628 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/member": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Customer loyalty tier & point ledger",
+        "operationId": "portal_member_api_v1_portal_member_get",
+        "parameters": [
+          {
+            "name": "page",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Page"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalMemberResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/notifications": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Customer live notification feed",
+        "operationId": "portal_notifications_api_v1_portal_notifications_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalNotificationsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/notifications/read": {
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Mark customer notifications read",
+        "operationId": "mark_notifications_read_api_v1_portal_notifications_read_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MarkNotificationsReadRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MarkNotificationsReadResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/promotion-quote": {
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Simulate top-up bonus promotion",
+        "operationId": "portal_promotion_quote_api_v1_portal_promotion_quote_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalPromotionQuoteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalPromotionQuoteResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/menu": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Public F&B menu & active workstation session status",
+        "operationId": "portal_menu_api_v1_portal_menu_get",
+        "parameters": [
+          {
+            "name": "store_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Store Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalMenuResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/menu/items/{item_id}/image": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Download menu item image (customer)",
+        "operationId": "portal_menu_item_image_api_v1_portal_menu_items__item_id__image_get",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/orders": {
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Place F&B order from active workstation (instantly pushes to Staff KDS via SSE)",
+        "operationId": "place_portal_order_api_v1_portal_orders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PlacePortalOrderRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MenuOrderDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/vouchers": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Customer voucher wallet",
+        "operationId": "portal_vouchers_api_v1_portal_vouchers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalVouchersResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/game": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Game Center, Lucky Wheel config, coin wallet & reward shop",
+        "operationId": "portal_game_api_v1_portal_game_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalGameResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/game/spin": {
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Server-side CSPRNG Lucky Wheel spin",
+        "operationId": "spin_lucky_wheel_api_v1_portal_game_spin_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/GameSpinResultDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/game/redeem": {
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Redeem game coins for a voucher (idempotent)",
+        "operationId": "redeem_coin_reward_api_v1_portal_game_redeem_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RedeemCoinRewardRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RedeemCoinRewardResultDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/ads": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Rewarded ads quota & reward configuration",
+        "operationId": "portal_ads_api_v1_portal_ads_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalAdsStatusResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/ads/start": {
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Start voluntary rewarded ad session (issues one-time token)",
+        "operationId": "start_portal_ad_api_v1_portal_ads_start_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdStartResultDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/ads/complete": {
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Complete HOUSE rewarded ad after server-verified duration",
+        "operationId": "complete_portal_ad_api_v1_portal_ads_complete_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AdCompleteRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AdCompleteResultDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/profile": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Read own customer profile",
+        "operationId": "portal_profile_api_v1_portal_profile_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalProfileDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Update customer full name & phone (password confirmed)",
+        "operationId": "update_portal_profile_api_v1_portal_profile_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdatePortalProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalProfileDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/password": {
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Change customer password, revoke old refresh tokens, and rotate active session",
+        "operationId": "change_portal_password_api_v1_portal_password_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ChangePortalPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuthTokenResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/avatar": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Download customer profile avatar",
+        "operationId": "get_portal_avatar_api_v1_portal_avatar_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Upload customer profile avatar (raw image bytes)",
+        "operationId": "upload_portal_avatar_api_v1_portal_avatar_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarUpdateResponse"
+                }
+              }
+            }
+          }
+        }
+      },
+      "delete": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Remove customer profile avatar",
+        "operationId": "delete_portal_avatar_api_v1_portal_avatar_delete",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AvatarUpdateResponse"
                 }
               }
             }
@@ -1986,6 +3650,104 @@
         ],
         "title": "ActiveSessionEstimateDTO"
       },
+      "AdCompleteRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 32,
+            "title": "Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token"
+        ],
+        "title": "AdCompleteRequest"
+      },
+      "AdCompleteResultDTO": {
+        "properties": {
+          "reward_type": {
+            "type": "string",
+            "title": "Reward Type"
+          },
+          "reward_amount": {
+            "type": "integer",
+            "title": "Reward Amount"
+          },
+          "coin_balance": {
+            "type": "integer",
+            "title": "Coin Balance"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reward_type",
+          "reward_amount",
+          "coin_balance"
+        ],
+        "title": "AdCompleteResultDTO"
+      },
+      "AdCreativeBriefDTO": {
+        "properties": {
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "title": "Body"
+          },
+          "cta": {
+            "type": "string",
+            "title": "Cta"
+          }
+        },
+        "type": "object",
+        "required": [
+          "title",
+          "body",
+          "cta"
+        ],
+        "title": "AdCreativeBriefDTO"
+      },
+      "AdStartResultDTO": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "title": "Token"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "title": "Duration Seconds"
+          },
+          "creative": {
+            "$ref": "#/components/schemas/AdCreativeBriefDTO"
+          },
+          "reward_type": {
+            "type": "string",
+            "title": "Reward Type"
+          },
+          "reward_amount": {
+            "type": "integer",
+            "title": "Reward Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "provider",
+          "duration_seconds",
+          "creative",
+          "reward_type",
+          "reward_amount"
+        ],
+        "title": "AdStartResultDTO"
+      },
       "AuthTokenResponse": {
         "properties": {
           "actor": {
@@ -2089,6 +3851,23 @@
         ],
         "title": "AuthTokenResponse"
       },
+      "AvatarUpdateResponse": {
+        "properties": {
+          "avatar_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Version"
+          }
+        },
+        "type": "object",
+        "title": "AvatarUpdateResponse"
+      },
       "ChangeEmployeePasswordRequest": {
         "properties": {
           "current_password": {
@@ -2117,6 +3896,35 @@
           "confirm_password"
         ],
         "title": "ChangeEmployeePasswordRequest"
+      },
+      "ChangePortalPasswordRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password"
+          },
+          "new_password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 6,
+            "title": "New Password"
+          },
+          "confirmation": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 6,
+            "title": "Confirmation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "new_password",
+          "confirmation"
+        ],
+        "title": "ChangePortalPasswordRequest"
       },
       "CheckoutPreviewDTO": {
         "properties": {
@@ -2264,6 +4072,105 @@
           "balance_after"
         ],
         "title": "CheckoutResultDTO"
+      },
+      "CoinLedgerEntryDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "delta": {
+            "type": "integer",
+            "title": "Delta"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "ref": {
+            "type": "string",
+            "title": "Ref"
+          },
+          "balance_after": {
+            "type": "integer",
+            "title": "Balance After"
+          },
+          "voucher_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Voucher Id"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "delta",
+          "reason",
+          "ref",
+          "balance_after",
+          "created_at"
+        ],
+        "title": "CoinLedgerEntryDTO"
+      },
+      "CoinShopItemDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "reward_type": {
+            "type": "string",
+            "title": "Reward Type"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "coin_cost": {
+            "type": "integer",
+            "title": "Coin Cost"
+          },
+          "valid_days": {
+            "type": "integer",
+            "title": "Valid Days"
+          },
+          "store_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name",
+          "reward_type",
+          "value",
+          "coin_cost",
+          "valid_days"
+        ],
+        "title": "CoinShopItemDTO"
       },
       "CreateCustomerRequest": {
         "properties": {
@@ -2516,6 +4423,51 @@
           "date"
         ],
         "title": "DailyRevenueDTO"
+      },
+      "DecidePosReversalRequest": {
+        "properties": {
+          "approve": {
+            "type": "boolean",
+            "title": "Approve"
+          },
+          "refund_confirmed": {
+            "type": "boolean",
+            "title": "Refund Confirmed",
+            "default": false
+          },
+          "refund_method": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "CASH",
+                  "TRANSFER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Method"
+          },
+          "refund_reference": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Reference"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approve"
+        ],
+        "title": "DecidePosReversalRequest"
       },
       "DecideRefundRequest": {
         "properties": {
@@ -2855,6 +4807,210 @@
           "planning"
         ],
         "title": "ForecastingDashboardResponse"
+      },
+      "GameCatalogEntryDTO": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "active": {
+            "type": "boolean",
+            "title": "Active"
+          },
+          "featured": {
+            "type": "boolean",
+            "title": "Featured"
+          },
+          "sponsored": {
+            "type": "boolean",
+            "title": "Sponsored"
+          },
+          "reward_mode": {
+            "type": "string",
+            "title": "Reward Mode"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "active",
+          "featured",
+          "sponsored",
+          "reward_mode"
+        ],
+        "title": "GameCatalogEntryDTO"
+      },
+      "GameConfigDTO": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          },
+          "daily_limit": {
+            "type": "integer",
+            "title": "Daily Limit"
+          },
+          "min_interval_seconds": {
+            "type": "integer",
+            "title": "Min Interval Seconds"
+          },
+          "prizes": {
+            "items": {
+              "$ref": "#/components/schemas/GamePrizeDTO"
+            },
+            "type": "array",
+            "title": "Prizes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "is_active",
+          "daily_limit",
+          "min_interval_seconds",
+          "prizes"
+        ],
+        "title": "GameConfigDTO"
+      },
+      "GamePrizeDTO": {
+        "properties": {
+          "index": {
+            "type": "integer",
+            "title": "Index"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "coins": {
+            "type": "integer",
+            "title": "Coins"
+          }
+        },
+        "type": "object",
+        "required": [
+          "index",
+          "label",
+          "coins"
+        ],
+        "title": "GamePrizeDTO"
+      },
+      "GameSessionDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "prize_index": {
+            "type": "integer",
+            "title": "Prize Index"
+          },
+          "prize_label": {
+            "type": "string",
+            "title": "Prize Label"
+          },
+          "coins": {
+            "type": "integer",
+            "title": "Coins"
+          },
+          "played_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Played On"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "prize_index",
+          "prize_label",
+          "coins",
+          "played_on",
+          "created_at"
+        ],
+        "title": "GameSessionDTO"
+      },
+      "GameSpinResultDTO": {
+        "properties": {
+          "session_id": {
+            "type": "integer",
+            "title": "Session Id"
+          },
+          "prize_index": {
+            "type": "integer",
+            "title": "Prize Index"
+          },
+          "label": {
+            "type": "string",
+            "title": "Label"
+          },
+          "coins": {
+            "type": "integer",
+            "title": "Coins"
+          },
+          "balance": {
+            "type": "integer",
+            "title": "Balance"
+          },
+          "spins_left": {
+            "type": "integer",
+            "title": "Spins Left"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "prize_index",
+          "label",
+          "coins",
+          "balance",
+          "spins_left"
+        ],
+        "title": "GameSpinResultDTO"
+      },
+      "GameWalletDTO": {
+        "properties": {
+          "balance": {
+            "type": "integer",
+            "title": "Balance"
+          },
+          "is_locked": {
+            "type": "boolean",
+            "title": "Is Locked"
+          },
+          "locked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Locked Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "balance",
+          "is_locked"
+        ],
+        "title": "GameWalletDTO"
       },
       "HTTPValidationError": {
         "properties": {
@@ -3409,6 +5565,400 @@
         ],
         "title": "MaintenanceToggleRequest"
       },
+      "MarkNotificationsReadRequest": {
+        "properties": {
+          "keys": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Keys"
+          }
+        },
+        "type": "object",
+        "required": [
+          "keys"
+        ],
+        "title": "MarkNotificationsReadRequest"
+      },
+      "MarkNotificationsReadResponse": {
+        "properties": {
+          "marked": {
+            "type": "integer",
+            "title": "Marked"
+          }
+        },
+        "type": "object",
+        "required": [
+          "marked"
+        ],
+        "title": "MarkNotificationsReadResponse"
+      },
+      "MenuCategoryDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "page": {
+            "type": "string",
+            "enum": [
+              "FOOD",
+              "DRINK"
+            ],
+            "title": "Page"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "store_id",
+          "page",
+          "name",
+          "sort_order",
+          "is_active"
+        ],
+        "title": "MenuCategoryDTO"
+      },
+      "MenuItemChangeDTO": {
+        "properties": {
+          "item_id": {
+            "type": "integer",
+            "title": "Item Id"
+          },
+          "employee_id": {
+            "type": "integer",
+            "title": "Employee Id"
+          },
+          "employee_name": {
+            "type": "string",
+            "title": "Employee Name"
+          },
+          "field": {
+            "type": "string",
+            "title": "Field"
+          },
+          "old_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Old Value"
+          },
+          "new_value": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "New Value"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "employee_id",
+          "employee_name",
+          "field",
+          "created_at"
+        ],
+        "title": "MenuItemChangeDTO"
+      },
+      "MenuItemDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "category_id": {
+            "type": "integer",
+            "title": "Category Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "title": "Description"
+          },
+          "price": {
+            "type": "integer",
+            "title": "Price"
+          },
+          "sort_order": {
+            "type": "integer",
+            "title": "Sort Order"
+          },
+          "is_visible": {
+            "type": "boolean",
+            "title": "Is Visible"
+          },
+          "is_available": {
+            "type": "boolean",
+            "title": "Is Available"
+          },
+          "image_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Image Version"
+          },
+          "updated_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Updated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "store_id",
+          "category_id",
+          "name",
+          "description",
+          "price",
+          "sort_order",
+          "is_visible",
+          "is_available"
+        ],
+        "title": "MenuItemDTO"
+      },
+      "MenuOrderDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name"
+          },
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "total_amount": {
+            "type": "integer",
+            "title": "Total Amount"
+          },
+          "discount_amount": {
+            "type": "integer",
+            "title": "Discount Amount",
+            "default": 0
+          },
+          "net_amount": {
+            "type": "integer",
+            "title": "Net Amount"
+          },
+          "promotion_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promotion Code"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note",
+            "default": ""
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/MenuOrderLineDTO"
+            },
+            "type": "array",
+            "title": "Lines"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "handled_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Handled By"
+          },
+          "payment_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Method"
+          },
+          "paid_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid At"
+          },
+          "paid_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Paid By"
+          },
+          "cancel_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason"
+          },
+          "reservation_expires_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reservation Expires At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "store_id",
+          "account_id",
+          "customer_name",
+          "machine_code",
+          "status",
+          "total_amount",
+          "net_amount",
+          "lines",
+          "created_at"
+        ],
+        "title": "MenuOrderDTO"
+      },
+      "MenuOrderLineDTO": {
+        "properties": {
+          "item_id": {
+            "type": "integer",
+            "title": "Item Id"
+          },
+          "item_name": {
+            "type": "string",
+            "title": "Item Name"
+          },
+          "unit_price": {
+            "type": "integer",
+            "title": "Unit Price"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "item_name",
+          "unit_price",
+          "quantity",
+          "amount"
+        ],
+        "title": "MenuOrderLineDTO"
+      },
       "OpenSessionPreviewDTO": {
         "properties": {
           "customer_id": {
@@ -3497,6 +6047,23 @@
         ],
         "title": "OpenSessionRequest"
       },
+      "PayPosOrderRequest": {
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "TRANSFER"
+            ],
+            "title": "Method"
+          }
+        },
+        "type": "object",
+        "required": [
+          "method"
+        ],
+        "title": "PayPosOrderRequest"
+      },
       "PeakHourMetricDTO": {
         "properties": {
           "hour": {
@@ -3519,6 +6086,1706 @@
           "revenue"
         ],
         "title": "PeakHourMetricDTO"
+      },
+      "PlaceOrderLineRequest": {
+        "properties": {
+          "item_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Item Id"
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Quantity"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_id",
+          "quantity"
+        ],
+        "title": "PlaceOrderLineRequest"
+      },
+      "PlacePortalOrderRequest": {
+        "properties": {
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PlaceOrderLineRequest"
+            },
+            "type": "array",
+            "maxItems": 20,
+            "minItems": 1,
+            "title": "Lines"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "lines"
+        ],
+        "title": "PlacePortalOrderRequest"
+      },
+      "PortalActiveSessionDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code"
+          },
+          "machine_name": {
+            "type": "string",
+            "title": "Machine Name"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "store_name": {
+            "type": "string",
+            "title": "Store Name"
+          },
+          "hourly_rate": {
+            "type": "integer",
+            "title": "Hourly Rate"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "elapsed_seconds": {
+            "type": "integer",
+            "title": "Elapsed Seconds"
+          },
+          "estimated_cost": {
+            "type": "integer",
+            "title": "Estimated Cost"
+          },
+          "projected_balance": {
+            "type": "integer",
+            "title": "Projected Balance"
+          },
+          "remaining_minutes": {
+            "type": "integer",
+            "title": "Remaining Minutes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "machine_code",
+          "machine_name",
+          "store_id",
+          "store_name",
+          "hourly_rate",
+          "started_at",
+          "elapsed_seconds",
+          "estimated_cost",
+          "projected_balance",
+          "remaining_minutes"
+        ],
+        "title": "PortalActiveSessionDTO"
+      },
+      "PortalActiveSessionRefDTO": {
+        "properties": {
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "machine_code",
+          "store_id"
+        ],
+        "title": "PortalActiveSessionRefDTO"
+      },
+      "PortalAdsStatusResponse": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "daily_cap": {
+            "type": "integer",
+            "title": "Daily Cap"
+          },
+          "remaining": {
+            "type": "integer",
+            "title": "Remaining"
+          },
+          "reward_type": {
+            "type": "string",
+            "title": "Reward Type"
+          },
+          "reward_amount": {
+            "type": "integer",
+            "title": "Reward Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "mode",
+          "daily_cap",
+          "remaining",
+          "reward_type",
+          "reward_amount"
+        ],
+        "title": "PortalAdsStatusResponse"
+      },
+      "PortalAvailabilityResponse": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "store_name": {
+            "type": "string",
+            "title": "Store Name"
+          },
+          "rooms": {
+            "items": {
+              "$ref": "#/components/schemas/PortalRoomAvailabilityItemDTO"
+            },
+            "type": "array",
+            "title": "Rooms"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "next_update_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Next Update At"
+          },
+          "refresh_seconds": {
+            "type": "integer",
+            "title": "Refresh Seconds"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id",
+          "store_name",
+          "rooms",
+          "as_of",
+          "next_update_at",
+          "refresh_seconds"
+        ],
+        "title": "PortalAvailabilityResponse"
+      },
+      "PortalChartPointDTO": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "spent": {
+            "type": "integer",
+            "title": "Spent"
+          },
+          "topped_up": {
+            "type": "integer",
+            "title": "Topped Up"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "spent",
+          "topped_up"
+        ],
+        "title": "PortalChartPointDTO"
+      },
+      "PortalDashboardResponse": {
+        "properties": {
+          "profile": {
+            "$ref": "#/components/schemas/CustomerSessionDTO"
+          },
+          "wallet": {
+            "$ref": "#/components/schemas/PortalWalletDTO"
+          },
+          "account_status": {
+            "type": "string",
+            "title": "Account Status"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          },
+          "date_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Date From"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Date To"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "totals": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Totals"
+          },
+          "chart": {
+            "items": {
+              "$ref": "#/components/schemas/PortalChartPointDTO"
+            },
+            "type": "array",
+            "title": "Chart"
+          },
+          "active_sessions": {
+            "items": {
+              "$ref": "#/components/schemas/PortalActiveSessionDTO"
+            },
+            "type": "array",
+            "title": "Active Sessions"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/PortalStoreBriefDTO"
+            },
+            "type": "array",
+            "title": "Stores"
+          },
+          "store_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Id"
+          },
+          "promotions": {
+            "items": {
+              "$ref": "#/components/schemas/PortalPromotionDTO"
+            },
+            "type": "array",
+            "title": "Promotions"
+          },
+          "member": {
+            "$ref": "#/components/schemas/PortalLoyaltySummaryDTO"
+          },
+          "avatar_version": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Avatar Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "profile",
+          "wallet",
+          "account_status",
+          "as_of",
+          "timezone",
+          "date_from",
+          "date_to",
+          "days",
+          "totals",
+          "chart",
+          "active_sessions",
+          "stores",
+          "promotions",
+          "member"
+        ],
+        "title": "PortalDashboardResponse"
+      },
+      "PortalGameResponse": {
+        "properties": {
+          "catalog": {
+            "items": {
+              "$ref": "#/components/schemas/GameCatalogEntryDTO"
+            },
+            "type": "array",
+            "title": "Catalog"
+          },
+          "game": {
+            "$ref": "#/components/schemas/GameConfigDTO"
+          },
+          "wallet": {
+            "$ref": "#/components/schemas/GameWalletDTO"
+          },
+          "spins_left": {
+            "type": "integer",
+            "title": "Spins Left"
+          },
+          "bonus_spins": {
+            "type": "integer",
+            "title": "Bonus Spins"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/GameSessionDTO"
+            },
+            "type": "array",
+            "title": "History"
+          },
+          "ledger": {
+            "items": {
+              "$ref": "#/components/schemas/CoinLedgerEntryDTO"
+            },
+            "type": "array",
+            "title": "Ledger"
+          },
+          "shop": {
+            "items": {
+              "$ref": "#/components/schemas/CoinShopItemDTO"
+            },
+            "type": "array",
+            "title": "Shop"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalog",
+          "game",
+          "wallet",
+          "spins_left",
+          "bonus_spins",
+          "history",
+          "ledger",
+          "shop",
+          "as_of"
+        ],
+        "title": "PortalGameResponse"
+      },
+      "PortalHistoryResponse": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "transactions",
+              "invoices",
+              "sessions"
+            ],
+            "title": "Kind"
+          },
+          "items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "page": {
+            "type": "integer",
+            "title": "Page"
+          },
+          "page_size": {
+            "type": "integer",
+            "title": "Page Size"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "items",
+          "total",
+          "page",
+          "page_size"
+        ],
+        "title": "PortalHistoryResponse"
+      },
+      "PortalLoyaltySummaryDTO": {
+        "properties": {
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "eligible_spend": {
+            "type": "integer",
+            "title": "Eligible Spend"
+          },
+          "tier": {
+            "type": "string",
+            "title": "Tier"
+          },
+          "next_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Tier"
+          },
+          "next_spend": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Spend"
+          },
+          "remaining_spend": {
+            "type": "integer",
+            "title": "Remaining Spend",
+            "default": 0
+          },
+          "progress_percent": {
+            "type": "integer",
+            "title": "Progress Percent",
+            "default": 0
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "unit_amount": {
+            "type": "integer",
+            "title": "Unit Amount",
+            "default": 10000
+          },
+          "rule_version": {
+            "type": "integer",
+            "title": "Rule Version",
+            "default": 1
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/PortalLoyaltyTierDTO"
+            },
+            "type": "array",
+            "title": "Tiers"
+          }
+        },
+        "type": "object",
+        "required": [
+          "points",
+          "eligible_spend",
+          "tier"
+        ],
+        "title": "PortalLoyaltySummaryDTO"
+      },
+      "PortalLoyaltyTierDTO": {
+        "properties": {
+          "tier": {
+            "type": "string",
+            "title": "Tier"
+          },
+          "minimum_spend": {
+            "type": "integer",
+            "title": "Minimum Spend"
+          }
+        },
+        "type": "object",
+        "required": [
+          "tier",
+          "minimum_spend"
+        ],
+        "title": "PortalLoyaltyTierDTO"
+      },
+      "PortalMemberResponse": {
+        "properties": {
+          "points": {
+            "type": "integer",
+            "title": "Points"
+          },
+          "eligible_spend": {
+            "type": "integer",
+            "title": "Eligible Spend"
+          },
+          "tier": {
+            "type": "string",
+            "title": "Tier"
+          },
+          "next_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Tier"
+          },
+          "next_spend": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Next Spend"
+          },
+          "remaining_spend": {
+            "type": "integer",
+            "title": "Remaining Spend",
+            "default": 0
+          },
+          "progress_percent": {
+            "type": "integer",
+            "title": "Progress Percent",
+            "default": 0
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "unit_amount": {
+            "type": "integer",
+            "title": "Unit Amount",
+            "default": 10000
+          },
+          "rule_version": {
+            "type": "integer",
+            "title": "Rule Version",
+            "default": 1
+          },
+          "tiers": {
+            "items": {
+              "$ref": "#/components/schemas/PortalLoyaltyTierDTO"
+            },
+            "type": "array",
+            "title": "Tiers"
+          },
+          "history": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "points",
+          "eligible_spend",
+          "tier",
+          "history"
+        ],
+        "title": "PortalMemberResponse"
+      },
+      "PortalMenuCategoryGroupDTO": {
+        "properties": {
+          "category": {
+            "$ref": "#/components/schemas/MenuCategoryDTO"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MenuItemDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "category",
+          "items"
+        ],
+        "title": "PortalMenuCategoryGroupDTO"
+      },
+      "PortalMenuPageDTO": {
+        "properties": {
+          "page": {
+            "type": "string",
+            "enum": [
+              "FOOD",
+              "DRINK"
+            ],
+            "title": "Page"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/PortalMenuCategoryGroupDTO"
+            },
+            "type": "array",
+            "title": "Categories"
+          }
+        },
+        "type": "object",
+        "required": [
+          "page",
+          "categories"
+        ],
+        "title": "PortalMenuPageDTO"
+      },
+      "PortalMenuResponse": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "store_name": {
+            "type": "string",
+            "title": "Store Name"
+          },
+          "stores": {
+            "items": {
+              "$ref": "#/components/schemas/PortalStoreBriefDTO"
+            },
+            "type": "array",
+            "title": "Stores"
+          },
+          "pages": {
+            "items": {
+              "$ref": "#/components/schemas/PortalMenuPageDTO"
+            },
+            "type": "array",
+            "title": "Pages"
+          },
+          "session": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalActiveSessionRefDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "can_order": {
+            "type": "boolean",
+            "title": "Can Order"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/MenuOrderDTO"
+            },
+            "type": "array",
+            "title": "Orders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id",
+          "store_name",
+          "stores",
+          "pages",
+          "can_order",
+          "orders"
+        ],
+        "title": "PortalMenuResponse"
+      },
+      "PortalNotificationDTO": {
+        "properties": {
+          "key": {
+            "type": "string",
+            "title": "Key"
+          },
+          "kind": {
+            "type": "string",
+            "title": "Kind"
+          },
+          "code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Code"
+          },
+          "name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Name"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "bonus_percent": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Bonus Percent"
+          },
+          "store_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Name"
+          },
+          "remaining_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Remaining Minutes"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          },
+          "ends_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Ends At"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "info",
+              "success",
+              "warning"
+            ],
+            "title": "Severity"
+          },
+          "read": {
+            "type": "boolean",
+            "title": "Read"
+          }
+        },
+        "type": "object",
+        "required": [
+          "key",
+          "kind",
+          "created_at",
+          "severity",
+          "read"
+        ],
+        "title": "PortalNotificationDTO"
+      },
+      "PortalNotificationsResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/PortalNotificationDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "unread": {
+            "type": "integer",
+            "title": "Unread"
+          },
+          "limit": {
+            "type": "integer",
+            "title": "Limit"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "unread",
+          "limit",
+          "days",
+          "as_of"
+        ],
+        "title": "PortalNotificationsResponse"
+      },
+      "PortalProfileDTO": {
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "customer_code": {
+            "type": "string",
+            "title": "Customer Code"
+          },
+          "account_id": {
+            "type": "integer",
+            "title": "Account Id"
+          },
+          "account_code": {
+            "type": "string",
+            "title": "Account Code"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "customer_code",
+          "account_id",
+          "account_code",
+          "username",
+          "full_name",
+          "phone",
+          "status"
+        ],
+        "title": "PortalProfileDTO"
+      },
+      "PortalPromotionDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "store_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Id"
+          },
+          "minimum_amount": {
+            "type": "integer",
+            "title": "Minimum Amount"
+          },
+          "bonus_percent": {
+            "type": "integer",
+            "title": "Bonus Percent"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "minimum_tier": {
+            "type": "string",
+            "title": "Minimum Tier",
+            "default": "BRONZE"
+          },
+          "minimum_points": {
+            "type": "integer",
+            "title": "Minimum Points",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "minimum_amount",
+          "bonus_percent",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "PortalPromotionDTO"
+      },
+      "PortalPromotionQuoteRequest": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Store Id"
+          },
+          "amount": {
+            "type": "integer",
+            "maximum": 100000000.0,
+            "minimum": 1.0,
+            "title": "Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id",
+          "amount"
+        ],
+        "title": "PortalPromotionQuoteRequest"
+      },
+      "PortalPromotionQuoteResponse": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "bonus_amount": {
+            "type": "integer",
+            "title": "Bonus Amount"
+          },
+          "credited_total": {
+            "type": "integer",
+            "title": "Credited Total"
+          },
+          "promotion": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalPromotionDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "next_tier": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/PortalPromotionDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "amount_to_next": {
+            "type": "integer",
+            "title": "Amount To Next",
+            "default": 0
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "bonus_amount",
+          "credited_total",
+          "as_of",
+          "store_id"
+        ],
+        "title": "PortalPromotionQuoteResponse"
+      },
+      "PortalRoomAvailabilityItemDTO": {
+        "properties": {
+          "room_type": {
+            "type": "string",
+            "title": "Room Type"
+          },
+          "available": {
+            "type": "integer",
+            "title": "Available"
+          },
+          "in_use": {
+            "type": "integer",
+            "title": "In Use",
+            "default": 0
+          },
+          "maintenance": {
+            "type": "integer",
+            "title": "Maintenance",
+            "default": 0
+          },
+          "total": {
+            "type": "integer",
+            "title": "Total"
+          },
+          "min_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Min Rate"
+          },
+          "max_rate": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Max Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "room_type",
+          "available",
+          "total"
+        ],
+        "title": "PortalRoomAvailabilityItemDTO"
+      },
+      "PortalStoreBriefDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "name"
+        ],
+        "title": "PortalStoreBriefDTO"
+      },
+      "PortalUsageAnalysisResponse": {
+        "properties": {
+          "usage_seconds": {
+            "type": "integer",
+            "title": "Usage Seconds"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "machines": {
+            "type": "integer",
+            "title": "Machines"
+          },
+          "average_seconds": {
+            "type": "integer",
+            "title": "Average Seconds"
+          },
+          "longest_seconds": {
+            "type": "integer",
+            "title": "Longest Seconds"
+          },
+          "daily": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Daily"
+          },
+          "hours": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Hours"
+          },
+          "weekdays": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Weekdays"
+          },
+          "stores": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Stores"
+          },
+          "peak_day": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Peak Day"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          },
+          "date_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Date From"
+          },
+          "date_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Date To"
+          },
+          "days": {
+            "type": "integer",
+            "title": "Days"
+          },
+          "timezone": {
+            "type": "string",
+            "title": "Timezone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "usage_seconds",
+          "sessions",
+          "machines",
+          "average_seconds",
+          "longest_seconds",
+          "daily",
+          "hours",
+          "weekdays",
+          "stores",
+          "as_of",
+          "date_from",
+          "date_to",
+          "days",
+          "timezone"
+        ],
+        "title": "PortalUsageAnalysisResponse"
+      },
+      "PortalVouchersResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/VoucherViewDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "active": {
+            "type": "integer",
+            "title": "Active"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "items",
+          "active",
+          "as_of"
+        ],
+        "title": "PortalVouchersResponse"
+      },
+      "PortalWalletDTO": {
+        "properties": {
+          "balance": {
+            "type": "integer",
+            "title": "Balance"
+          },
+          "bonus_balance": {
+            "type": "integer",
+            "title": "Bonus Balance",
+            "default": 0
+          },
+          "cash_balance": {
+            "type": "integer",
+            "title": "Cash Balance",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "balance"
+        ],
+        "title": "PortalWalletDTO"
+      },
+      "PosMenuManageResponse": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "can_manage": {
+            "type": "boolean",
+            "title": "Can Manage"
+          },
+          "can_set_availability": {
+            "type": "boolean",
+            "title": "Can Set Availability"
+          },
+          "can_prepare": {
+            "type": "boolean",
+            "title": "Can Prepare"
+          },
+          "can_serve": {
+            "type": "boolean",
+            "title": "Can Serve"
+          },
+          "can_cancel": {
+            "type": "boolean",
+            "title": "Can Cancel"
+          },
+          "can_collect_payment": {
+            "type": "boolean",
+            "title": "Can Collect Payment"
+          },
+          "categories": {
+            "items": {
+              "$ref": "#/components/schemas/MenuCategoryDTO"
+            },
+            "type": "array",
+            "title": "Categories"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/MenuItemDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id",
+          "can_manage",
+          "can_set_availability",
+          "can_prepare",
+          "can_serve",
+          "can_cancel",
+          "can_collect_payment",
+          "categories",
+          "items"
+        ],
+        "title": "PosMenuManageResponse"
+      },
+      "PosPromotionDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "BOGO",
+              "PLAY_DRINK",
+              "TIER_PERCENT"
+            ],
+            "title": "Kind"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "minimum_tier": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Tier"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "store_id",
+          "code",
+          "kind",
+          "value",
+          "starts_at",
+          "ends_at",
+          "is_active"
+        ],
+        "title": "PosPromotionDTO"
+      },
+      "PosReversalDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "order_id": {
+            "type": "integer",
+            "title": "Order Id"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "requested_by": {
+            "type": "integer",
+            "title": "Requested By"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "RESTOCK",
+              "WASTE"
+            ],
+            "title": "Disposition"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Status"
+          },
+          "refund_amount": {
+            "type": "integer",
+            "title": "Refund Amount",
+            "default": 0
+          },
+          "refund_method": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Method"
+          },
+          "refund_reference": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Reference"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "order_id",
+          "store_id",
+          "requested_by",
+          "reason",
+          "disposition",
+          "status"
+        ],
+        "title": "PosReversalDTO"
+      },
+      "PosVoucherLookupResponse": {
+        "properties": {
+          "voucher": {
+            "$ref": "#/components/schemas/VoucherViewDTO"
+          },
+          "applies_here": {
+            "type": "boolean",
+            "title": "Applies Here"
+          },
+          "orders": {
+            "items": {
+              "$ref": "#/components/schemas/MenuOrderDTO"
+            },
+            "type": "array",
+            "title": "Orders"
+          }
+        },
+        "type": "object",
+        "required": [
+          "voucher",
+          "applies_here"
+        ],
+        "title": "PosVoucherLookupResponse"
+      },
+      "PosVoucherRedeemRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 24,
+            "minLength": 4,
+            "title": "Code"
+          },
+          "customer_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Customer Id"
+          },
+          "order_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Order Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "customer_id"
+        ],
+        "title": "PosVoucherRedeemRequest"
+      },
+      "PosVoucherRedeemResultDTO": {
+        "properties": {
+          "voucher_code": {
+            "type": "string",
+            "title": "Voucher Code"
+          },
+          "reward_type": {
+            "type": "string",
+            "title": "Reward Type"
+          },
+          "discount": {
+            "type": "integer",
+            "title": "Discount",
+            "default": 0
+          },
+          "bonus_credited": {
+            "type": "integer",
+            "title": "Bonus Credited",
+            "default": 0
+          },
+          "points_granted": {
+            "type": "integer",
+            "title": "Points Granted",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "voucher_code",
+          "reward_type"
+        ],
+        "title": "PosVoucherRedeemResultDTO"
+      },
+      "RedeemCoinRewardRequest": {
+        "properties": {
+          "catalog_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Catalog Id"
+          },
+          "request_key": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 8,
+            "title": "Request Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalog_id",
+          "request_key"
+        ],
+        "title": "RedeemCoinRewardRequest"
+      },
+      "RedeemCoinRewardResultDTO": {
+        "properties": {
+          "voucher": {
+            "$ref": "#/components/schemas/VoucherViewDTO"
+          },
+          "balance": {
+            "type": "integer",
+            "title": "Balance"
+          },
+          "replayed": {
+            "type": "boolean",
+            "title": "Replayed"
+          }
+        },
+        "type": "object",
+        "required": [
+          "voucher",
+          "balance",
+          "replayed"
+        ],
+        "title": "RedeemCoinRewardResultDTO"
       },
       "RefreshRequest": {
         "properties": {
@@ -3600,6 +7867,30 @@
           "confirmation"
         ],
         "title": "RegisterCustomerRequest"
+      },
+      "RequestPosReversalRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 5,
+            "title": "Reason"
+          },
+          "disposition": {
+            "type": "string",
+            "enum": [
+              "RESTOCK",
+              "WASTE"
+            ],
+            "title": "Disposition",
+            "default": "WASTE"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RequestPosReversalRequest"
       },
       "RevenueResponse": {
         "properties": {
@@ -3700,6 +7991,183 @@
           "days"
         ],
         "title": "RevenueResponse"
+      },
+      "SaveMenuCategoryRequest": {
+        "properties": {
+          "page": {
+            "type": "string",
+            "enum": [
+              "FOOD",
+              "DRINK"
+            ],
+            "title": "Page"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "sort_order": {
+            "type": "integer",
+            "maximum": 9999.0,
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "default": 0
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "page",
+          "name"
+        ],
+        "title": "SaveMenuCategoryRequest"
+      },
+      "SaveMenuItemRequest": {
+        "properties": {
+          "category_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Category Id"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Description",
+            "default": ""
+          },
+          "price": {
+            "type": "integer",
+            "maximum": 10000000.0,
+            "minimum": 1000.0,
+            "title": "Price"
+          },
+          "sort_order": {
+            "type": "integer",
+            "maximum": 9999.0,
+            "minimum": 0.0,
+            "title": "Sort Order",
+            "default": 0
+          },
+          "is_visible": {
+            "type": "boolean",
+            "title": "Is Visible",
+            "default": true
+          },
+          "is_available": {
+            "type": "boolean",
+            "title": "Is Available",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "category_id",
+          "name",
+          "price"
+        ],
+        "title": "SaveMenuItemRequest"
+      },
+      "SavePosPromotionRequest": {
+        "properties": {
+          "promotion_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Promotion Id"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 3,
+            "title": "Code"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "BOGO",
+              "PLAY_DRINK",
+              "TIER_PERCENT"
+            ],
+            "title": "Kind"
+          },
+          "item_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Item Id"
+          },
+          "value": {
+            "type": "integer",
+            "maximum": 1000000.0,
+            "minimum": 1.0,
+            "title": "Value"
+          },
+          "minimum_tier": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "BRONZE",
+                  "SILVER",
+                  "GOLD",
+                  "PLATINUM"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Minimum Tier"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "kind",
+          "value",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "SavePosPromotionRequest"
       },
       "SessionSegmentDTO": {
         "properties": {
@@ -3924,6 +8392,19 @@
           "room_type"
         ],
         "title": "SetMachineRoomRequest"
+      },
+      "SetMenuItemAvailabilityRequest": {
+        "properties": {
+          "available": {
+            "type": "boolean",
+            "title": "Available"
+          }
+        },
+        "type": "object",
+        "required": [
+          "available"
+        ],
+        "title": "SetMenuItemAvailabilityRequest"
       },
       "StoreDTO": {
         "properties": {
@@ -4350,6 +8831,65 @@
         ],
         "title": "UpdateMachineRequest"
       },
+      "UpdatePortalProfileRequest": {
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Full Name"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 15,
+            "minLength": 10,
+            "title": "Phone"
+          },
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "full_name",
+          "phone",
+          "current_password"
+        ],
+        "title": "UpdatePortalProfileRequest"
+      },
+      "UpdatePosOrderStatusRequest": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "PREPARING",
+              "SERVED",
+              "CANCELLED"
+            ],
+            "title": "Status"
+          },
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "UpdatePosOrderStatusRequest"
+      },
       "ValidationError": {
         "properties": {
           "loc": {
@@ -4389,6 +8929,99 @@
           "type"
         ],
         "title": "ValidationError"
+      },
+      "VoucherViewDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "reward_type": {
+            "type": "string",
+            "title": "Reward Type"
+          },
+          "value": {
+            "type": "integer",
+            "title": "Value"
+          },
+          "min_order_amount": {
+            "type": "integer",
+            "title": "Min Order Amount"
+          },
+          "store_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Name"
+          },
+          "state": {
+            "type": "string",
+            "title": "State"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "issued_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Issued At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "used_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Used At"
+          },
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "reward_type",
+          "value",
+          "min_order_amount",
+          "state",
+          "source",
+          "issued_at",
+          "expires_at",
+          "customer_id",
+          "customer_name"
+        ],
+        "title": "VoucherViewDTO"
       }
     }
   }

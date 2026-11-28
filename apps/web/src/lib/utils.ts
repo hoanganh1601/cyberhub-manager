@@ -63,6 +63,8 @@ export const ROOM_META: Record<
 
 export const ROLE_LABELS: Record<string, string> = {
   STAFF: "Nhân viên quầy",
+  KITCHEN: "Nhân viên bếp (KDS)",
+  INVENTORY: "Thủ kho",
   MANAGER: "Quản lý cơ sở",
   DIRECTOR: "Giám đốc chuỗi",
   ADMIN: "Quản trị hệ thống",
