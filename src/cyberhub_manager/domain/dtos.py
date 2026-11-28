@@ -12,6 +12,8 @@ from cyberhub_manager.domain.enums import (
     MachineArchiveAction,
     MachineStatus,
     PaymentMethod,
+    RefundMethod,
+    RefundStatus,
     Role,
     SessionStatus,
     TransactionType,
@@ -66,6 +68,39 @@ class SessionSummary:
 
 
 @dataclass(frozen=True)
+class SessionSegmentSummary:
+    seq_no: int
+    machine_id: int
+    machine_code: str
+    machine_name: str
+    hourly_rate: int
+    started_at: datetime
+    ended_at: datetime
+    billed_minutes: int
+    segment_cost: int
+
+
+@dataclass(frozen=True)
+class UnsettledPosOrderSummary:
+    order_id: int
+    order_code: str
+    status: str
+    total_amount: int
+    created_at: datetime
+
+
+@dataclass(frozen=True)
+class TransferMachineResult:
+    session: SessionSummary
+    from_machine_id: int
+    from_machine_code: str
+    to_machine_id: int
+    to_machine_code: str
+    closed_segment: SessionSegmentSummary
+    segments: tuple[SessionSegmentSummary, ...] = ()
+
+
+@dataclass(frozen=True)
 class ActiveSessionSummary:
     session: SessionSummary
     account_balance: int
@@ -73,6 +108,8 @@ class ActiveSessionSummary:
     estimated_cost: int
     projected_balance: int
     as_of: datetime
+    segments_count: int = 0
+    estimated_remaining_minutes: int = 0
 
 
 @dataclass(frozen=True)
@@ -139,6 +176,11 @@ class CheckoutPreview:
     settlement_required: int
     bonus_balance: int = 0
     bonus_used: int = 0
+    segments: tuple[SessionSegmentSummary, ...] = ()
+    unsettled_pos_orders: tuple[UnsettledPosOrderSummary, ...] = ()
+    unsettled_pos_total: int = 0
+    can_checkout: bool = True
+    blocked_reason: str | None = None
 
 
 @dataclass(frozen=True)
@@ -196,3 +238,26 @@ class InvoiceFilters:
     keyword: str = ""
     customer_id: int | None = None
     status: InvoiceStatus | None = None
+
+
+@dataclass(frozen=True)
+class InvoiceRefundSummary:
+    refund_id: int
+    refund_code: str
+    invoice_id: int
+    invoice_code: str
+    store_id: int
+    customer_id: int
+    customer_name: str
+    amount: int
+    refund_method: RefundMethod
+    reason: str
+    status: RefundStatus
+    requested_by: int
+    requested_by_name: str
+    requested_at: datetime
+    decided_by: int | None = None
+    decided_by_name: str | None = None
+    decided_at: datetime | None = None
+    decision_note: str | None = None
+    refund_transaction_id: int | None = None

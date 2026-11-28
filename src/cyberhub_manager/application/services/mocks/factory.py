@@ -158,6 +158,8 @@ def build_mock_services(
                 except PermissionDeniedError:
                     return None
 
+    from cyberhub_manager.application.services.invoice_refund_service import InvoiceRefundService
+
     return ServiceBundle(
         auth=MockAuthService(data, clock, scenario),
         customers=MockCustomerService(data, clock, scenario),
@@ -175,4 +177,9 @@ def build_mock_services(
                           transaction_factory=game_repo.transaction,clock=clock.now),
         ads=AdService(repo=ad_repo,game_repo=game_repo,vouchers=vouchers,p1_repo=repo,
                       transaction_factory=ad_repo.transaction,clock=clock.now),
+        refunds=InvoiceRefundService(
+            memory_data=data,
+            memory_mgmt_repo=repo,
+            clock=clock.now,
+        ),
     )

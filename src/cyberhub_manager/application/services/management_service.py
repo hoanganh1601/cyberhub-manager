@@ -88,7 +88,7 @@ class ManagementService:
 
     def list_machine_rooms(self, actor):
         with self._errors(), self._transaction() as conn:
-            actor = self._actor(conn, actor, Permission.OPERATE)
+            actor = self._actor(conn, actor)
             return self._repo.list_machine_rooms(conn, actor.store_id)
 
     @retry_on_transient

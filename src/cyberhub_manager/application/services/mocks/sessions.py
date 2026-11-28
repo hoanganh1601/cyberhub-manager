@@ -13,7 +13,10 @@ from cyberhub_manager.domain.dtos import (
     CheckoutResult,
     EmployeeSession,
     OpenSessionPreview,
+    SessionSegmentSummary,
     SessionSummary,
+    TransferMachineResult,
+    UnsettledPosOrderSummary,
 )
 from cyberhub_manager.domain.enums import (
     AccountStatus,
@@ -40,6 +43,7 @@ from cyberhub_manager.domain.models import (
     minimum_balance,
 )
 
+from cyberhub_manager.domain.usage_models import calculate_segment_charge
 from cyberhub_manager.application.services.mocks.base import MockServiceBase, cash_method_error, raise_if_errors
 
 
@@ -147,9 +151,17 @@ class MockSessionService(MockServiceBase):
         self._require_store(actor, machine.store_id)
         session = self._active_session_on(machine_id)
         self._validate_settlement_input(settlement_amount, method)
+        unsettled = self._unsettled_pos_orders(session.id)
+        if unsettled:
+            raise _conflict(
+                "machine_id",
+                "Phiên còn đơn đồ ăn/nước chưa thanh toán. Vui lòng tất toán hoặc hủy đơn POS trước khi checkout.",
+            )
 
         # Tính lại tại thời điểm hoàn tất; preview trước đó chỉ là ước tính.
-        now = self._clock.now()
+        segments = self._data.session_segments.get(session.id, [])
+        floor_time = segments[-1].ended_at if segments else session.started_at
+        now = max(self._clock.now(), floor_time)
         preview = self._build_checkout_preview(session, now)
         if settlement_amount < preview.settlement_required:
             message = "Tiền bù chưa đủ để số dư không âm"
@@ -211,7 +223,10 @@ class MockSessionService(MockServiceBase):
             created_at=now,
         )
 
-        session.complete(employee.id, now)
+        if segments:
+            session.complete_with_cost(employee.id, now, cost)
+        else:
+            session.complete(employee.id, now)
         machine.finish_session()
         self._data.touch_machine(machine.id, now)
         if settlement_amount:
@@ -263,6 +278,85 @@ class MockSessionService(MockServiceBase):
         self._data.touch_machine(machine.id, now)
         return self._data.to_session_summary(session)
 
+    def transfer_machine(
+        self,
+        source_machine_id: int,
+        target_machine_id: int,
+        actor: EmployeeSession,
+    ) -> TransferMachineResult:
+        self._require_actor(actor)
+        self._check_scenario("transfer_machine")
+        if source_machine_id == target_machine_id:
+            raise ValidationError(
+                field_errors={"target_machine_id": "Máy đích phải khác máy đang sử dụng"}
+            )
+        src = self._data.get_machine(source_machine_id)
+        dst = self._data.get_machine(target_machine_id)
+        self._require_store(actor, src.store_id)
+        self._require_store(actor, dst.store_id)
+        if not dst.is_active:
+            raise _conflict("target_machine_id", "Máy đã ngừng sử dụng")
+        if dst.status == MachineStatus.MAINTENANCE:
+            raise _conflict("target_machine_id", "Máy đang bảo trì")
+        if dst.status != MachineStatus.AVAILABLE or self._data.active_session_for_machine(dst.id):
+            raise _conflict("target_machine_id", "Máy đang được sử dụng")
+
+        session = self._active_session_on(src.id)
+        prior = list(self._data.session_segments.get(session.id, []))
+        seg_start = prior[-1].ended_at if prior else session.started_at
+        now = max(self._clock.now(), seg_start)
+        old_rate = session.hourly_rate
+        seg_minutes, seg_cost = calculate_segment_charge(
+            seg_start, now, old_rate, allow_zero_minutes=True
+        )
+        closed = SessionSegmentSummary(
+            seq_no=len(prior) + 1,
+            machine_id=src.id,
+            machine_code=src.code,
+            machine_name=src.name,
+            hourly_rate=old_rate,
+            started_at=seg_start,
+            ended_at=now,
+            billed_minutes=seg_minutes,
+            segment_cost=seg_cost,
+        )
+        prior.append(closed)
+        self._data.session_segments[session.id] = prior
+        session.transfer_to(dst.id, dst.hourly_rate)
+        src.finish_session()
+        dst.start_session()
+        self._data.touch_machine(src.id, now)
+        self._data.touch_machine(dst.id, now)
+        return TransferMachineResult(
+            session=self._data.to_session_summary(session),
+            from_machine_id=src.id,
+            from_machine_code=src.code,
+            to_machine_id=dst.id,
+            to_machine_code=dst.code,
+            closed_segment=closed,
+            segments=tuple(prior),
+        )
+
+    def _unsettled_pos_orders(self, session_id: int) -> tuple[UnsettledPosOrderSummary, ...]:
+        orders = []
+        if self._menu_repo is not None:
+            for o in self._menu_repo.orders.values():
+                if (
+                    self._menu_repo.order_sessions.get(o.id) == session_id
+                    and o.status.value not in ("PAID", "CANCELLED", "REFUNDED")
+                ):
+                    orders.append(
+                        UnsettledPosOrderSummary(
+                            order_id=o.id,
+                            order_code=o.code,
+                            status=o.status.value,
+                            total_amount=int(getattr(o, "total_amount", getattr(o, "total", 0))),
+                            created_at=o.created_at,
+                        )
+                    )
+        orders.sort(key=lambda item: item.order_id)
+        return tuple(orders)
+
     # ----- Nội bộ --------------------------------------------------------
 
     def _check_can_open(
@@ -302,19 +396,65 @@ class MockSessionService(MockServiceBase):
     ) -> CheckoutPreview:
         balance = self._data.get_customer(session.customer_id).account.balance
         bonus = self._data.get_customer(session.customer_id).account.bonus_balance
-        cost = session.calculate_cost(at)
+        machine = self._data.get_machine(session.machine_id)
+        closed_segments = list(self._data.session_segments.get(session.id, []))
+        unsettled = self._unsettled_pos_orders(session.id)
+        pos_total = sum(o.total_amount for o in unsettled)
+
+        if closed_segments:
+            tail_start = closed_segments[-1].ended_at
+            effective_at = max(at, tail_start)
+            tail_minutes, tail_cost = calculate_segment_charge(
+                tail_start, effective_at, session.hourly_rate, allow_zero_minutes=True
+            )
+            all_segments = tuple(
+                [
+                    *closed_segments,
+                    SessionSegmentSummary(
+                        seq_no=len(closed_segments) + 1,
+                        machine_id=machine.id,
+                        machine_code=machine.code,
+                        machine_name=machine.name,
+                        hourly_rate=session.hourly_rate,
+                        started_at=tail_start,
+                        ended_at=effective_at,
+                        billed_minutes=tail_minutes,
+                        segment_cost=tail_cost,
+                    ),
+                ]
+            )
+            billed_minutes = max(1, sum(seg.billed_minutes for seg in all_segments))
+            cost = sum(seg.segment_cost for seg in all_segments)
+            elapsed = session.elapsed_seconds(effective_at)
+        else:
+            billed_minutes = session.calculate_billed_minutes(at)
+            cost = session.calculate_cost(at)
+            elapsed = session.elapsed_seconds(at)
+            all_segments = ()
+
         projected = balance - cost
+        can_checkout = len(unsettled) == 0
+        blocked_reason = (
+            None
+            if can_checkout
+            else f"Còn {len(unsettled)} đơn POS chưa thanh toán (tổng {pos_total:,} ₫). Vui lòng tất toán trước khi checkout."
+        )
         return CheckoutPreview(
             session=self._data.to_session_summary(session),
             calculated_at=at,
-            elapsed_seconds=session.elapsed_seconds(at),
-            billed_minutes=session.calculate_billed_minutes(at),
+            elapsed_seconds=elapsed,
+            billed_minutes=billed_minutes,
             usage_cost=cost,
             balance_before=balance,
             projected_balance=projected,
             settlement_required=max(0, -projected),
             bonus_balance=bonus,
-            bonus_used=min(bonus,cost),
+            bonus_used=min(bonus, cost),
+            segments=all_segments,
+            unsettled_pos_orders=unsettled,
+            unsettled_pos_total=pos_total,
+            can_checkout=can_checkout,
+            blocked_reason=blocked_reason,
         )
 
     @staticmethod

@@ -19,14 +19,14 @@ export function RevenuePage() {
   return (
     <div className="space-y-6">
       <div>
-        <div className="flex items-center gap-2 text-xs font-medium text-cyan-600 dark:text-cyan-400">
-          <BarChart3 className="h-3.5 w-3.5" />
+        <div className="flex items-center gap-2 text-sm font-medium text-cyan-600 dark:text-cyan-400">
+          <BarChart3 className="h-4 w-4" />
           <span>Phân tích tài chính</span>
         </div>
-        <h1 className="mt-1 text-2xl font-bold tracking-tight text-fg">
+        <h1 className="mt-1 text-3xl font-bold tracking-tight text-fg">
           Báo cáo doanh thu 30 ngày
         </h1>
-        <p className="mt-1 text-xs text-fg-muted">
+        <p className="mt-1.5 text-sm text-fg-muted">
           Tổng hợp doanh thu thực thu từ các hóa đơn PAID tại cơ sở đang chọn.
         </p>
       </div>

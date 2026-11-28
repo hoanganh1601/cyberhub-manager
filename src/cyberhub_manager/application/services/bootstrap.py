@@ -35,6 +35,7 @@ def create_service_bundle(
     from cyberhub_manager.application.services.maintenance_service import MaintenanceService
     from cyberhub_manager.application.services.procurement_service import ProcurementService
     from cyberhub_manager.application.services.commercial_service import CommercialService
+    from cyberhub_manager.application.services.invoice_refund_service import InvoiceRefundService
 
     shifts = CashShiftService()
     customers = CustomerService(actor_provider=actor_provider)
@@ -58,4 +59,5 @@ def create_service_bundle(
         procurement=ProcurementService(shifts=shifts),
         commercial=CommercialService(),
         customer_email=CustomerEmailService(customers),
+        refunds=InvoiceRefundService(actor_provider=actor_provider, shift_service=shifts),
     )

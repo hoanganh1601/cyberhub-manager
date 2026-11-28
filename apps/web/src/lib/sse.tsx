@@ -27,12 +27,15 @@ const SseContext = createContext<SseContextValue>({
 
 const TRACKED_EVENTS = [
   "session.opened",
+  "session.transferred",
   "session.checked_out",
   "session.cancelled",
   "machine.updated",
   "wallet.topped_up",
   "wallet.updated",
   "invoice.voided",
+  "refund.requested",
+  "refund.decided",
 ] as const;
 
 export function SseProvider({ children }: { children: ReactNode }) {
@@ -77,8 +80,10 @@ export function SseProvider({ children }: { children: ReactNode }) {
           void queryClient.invalidateQueries({ queryKey: ["customers"] });
           void queryClient.invalidateQueries({ queryKey: ["portal"] });
         }
-        if (parsed.event.startsWith("invoice.")) {
+        if (parsed.event.startsWith("invoice.") || parsed.event.startsWith("refund.")) {
           void queryClient.invalidateQueries({ queryKey: ["invoices"] });
+          void queryClient.invalidateQueries({ queryKey: ["refunds"] });
+          void queryClient.invalidateQueries({ queryKey: ["customers"] });
           void queryClient.invalidateQueries({ queryKey: ["revenue"] });
         }
 
@@ -86,10 +91,24 @@ export function SseProvider({ children }: { children: ReactNode }) {
           toast.info(`Đã mở máy ${String(parsed.payload.machine_code ?? "")}`, {
             description: String(parsed.payload.customer_name ?? "Phiên mới bắt đầu"),
           });
+        } else if (parsed.event === "session.transferred") {
+          toast.info(
+            `Chuyển máy ${String(parsed.payload.from_machine_code ?? "")} → ${String(parsed.payload.to_machine_code ?? "")}`,
+            { description: String(parsed.payload.customer_name ?? "") },
+          );
         } else if (parsed.event === "session.checked_out") {
           toast.success(`Đã thanh toán hóa đơn ${String(parsed.payload.invoice_code ?? "")}`);
         } else if (parsed.event === "wallet.topped_up") {
           toast.success("Ví khách hàng vừa được nạp tiền");
+        } else if (parsed.event === "refund.requested") {
+          toast.warning(`Có yêu cầu hoàn tiền mới (${String(parsed.payload.invoice_code ?? "")})`);
+        } else if (parsed.event === "refund.decided") {
+          const st = String(parsed.payload.status ?? "");
+          toast.info(
+            st === "APPROVED"
+              ? `Đã duyệt hoàn tiền ${String(parsed.payload.refund_code ?? "")}`
+              : `Đã từ chối hoàn tiền ${String(parsed.payload.refund_code ?? "")}`,
+          );
         }
       } catch {
         // Ignore non-JSON keep-alive frames

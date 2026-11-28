@@ -366,6 +366,45 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Create a new workstation and assign its room category",
+        "operationId": "create_machine_api_v1_machines_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateMachineRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/machines/{machine_id}/open-preview": {
@@ -645,6 +684,206 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Toggle Maintenance Api V1 Machines  Machine Id  Maintenance Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{machine_id}/transfer": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Transfer active session to another available machine preserving per-segment pricing",
+        "operationId": "transfer_machine_api_v1_machines__machine_id__transfer_post",
+        "parameters": [
+          {
+            "name": "machine_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Machine Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransferMachineRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TransferMachineResultDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{machine_id}": {
+      "patch": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Update workstation name, hourly rate, and optional room category",
+        "operationId": "update_machine_api_v1_machines__machine_id__patch",
+        "parameters": [
+          {
+            "name": "machine_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Machine Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateMachineRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{machine_id}/room-type": {
+      "patch": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Change workstation room category",
+        "operationId": "set_machine_room_api_v1_machines__machine_id__room_type_patch",
+        "parameters": [
+          {
+            "name": "machine_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Machine Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetMachineRoomRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Set Machine Room Api V1 Machines  Machine Id  Room Type Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/machines/{machine_id}/archive": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Archive or delete an idle workstation",
+        "operationId": "archive_machine_api_v1_machines__machine_id__archive_post",
+        "parameters": [
+          {
+            "name": "machine_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Machine Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/MachineArchiveResultDTO"
                 }
               }
             }
@@ -1042,6 +1281,163 @@
         }
       }
     },
+    "/api/v1/refunds": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "List Maker-Checker invoice refund requests",
+        "operationId": "list_refunds_api_v1_refunds_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/InvoiceRefundDTO"
+                  },
+                  "title": "Response List Refunds Api V1 Refunds Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{invoice_id}/refunds": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Submit a Maker-Checker refund request for a PAID invoice",
+        "operationId": "request_invoice_refund_api_v1_invoices__invoice_id__refunds_post",
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Invoice Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateRefundRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceRefundDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/refunds/{refund_id}/decide": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Approve or reject a pending invoice refund (Checker must differ from Maker)",
+        "operationId": "decide_invoice_refund_api_v1_refunds__refund_id__decide_post",
+        "parameters": [
+          {
+            "name": "refund_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Refund Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideRefundRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/InvoiceRefundDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/revenue": {
       "get": {
         "tags": [
@@ -1230,6 +1626,16 @@
             "type": "integer",
             "title": "Bonus Balance",
             "default": 0
+          },
+          "segments_count": {
+            "type": "integer",
+            "title": "Segments Count",
+            "default": 0
+          },
+          "estimated_remaining_minutes": {
+            "type": "integer",
+            "title": "Estimated Remaining Minutes",
+            "default": 0
           }
         },
         "type": "object",
@@ -1417,6 +1823,41 @@
             "type": "integer",
             "title": "Bonus Used",
             "default": 0
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/SessionSegmentDTO"
+            },
+            "type": "array",
+            "title": "Segments"
+          },
+          "unsettled_pos_orders": {
+            "items": {
+              "$ref": "#/components/schemas/UnsettledPosOrderDTO"
+            },
+            "type": "array",
+            "title": "Unsettled Pos Orders"
+          },
+          "unsettled_pos_total": {
+            "type": "integer",
+            "title": "Unsettled Pos Total",
+            "default": 0
+          },
+          "can_checkout": {
+            "type": "boolean",
+            "title": "Can Checkout",
+            "default": true
+          },
+          "blocked_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Blocked Reason"
           }
         },
         "type": "object",
@@ -1485,6 +1926,77 @@
           "balance_after"
         ],
         "title": "CheckoutResultDTO"
+      },
+      "CreateMachineRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "hourly_rate": {
+            "type": "integer",
+            "maximum": 10000000.0,
+            "minimum": 1000.0,
+            "title": "Hourly Rate"
+          },
+          "room_type": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "VIP",
+              "COUPLE",
+              "SUPER_VIP"
+            ],
+            "title": "Room Type",
+            "default": "STANDARD"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "hourly_rate"
+        ],
+        "title": "CreateMachineRequest"
+      },
+      "CreateRefundRequest": {
+        "properties": {
+          "amount": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Amount"
+          },
+          "refund_method": {
+            "type": "string",
+            "enum": [
+              "WALLET",
+              "CASH",
+              "TRANSFER"
+            ],
+            "title": "Refund Method",
+            "default": "WALLET"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 5,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "amount",
+          "reason"
+        ],
+        "title": "CreateRefundRequest"
       },
       "CustomerDTO": {
         "properties": {
@@ -1610,6 +2122,25 @@
           "revenue"
         ],
         "title": "DailyRevenueDTO"
+      },
+      "DecideRefundRequest": {
+        "properties": {
+          "approve": {
+            "type": "boolean",
+            "title": "Approve"
+          },
+          "decision_note": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Decision Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "approve"
+        ],
+        "title": "DecideRefundRequest"
       },
       "EmployeeSessionDTO": {
         "properties": {
@@ -1777,6 +2308,151 @@
         ],
         "title": "InvoiceDetailDTO"
       },
+      "InvoiceRefundDTO": {
+        "properties": {
+          "refund_id": {
+            "type": "integer",
+            "title": "Refund Id"
+          },
+          "refund_code": {
+            "type": "string",
+            "title": "Refund Code"
+          },
+          "invoice_id": {
+            "type": "integer",
+            "title": "Invoice Id"
+          },
+          "invoice_code": {
+            "type": "string",
+            "title": "Invoice Code"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "customer_name": {
+            "type": "string",
+            "title": "Customer Name"
+          },
+          "amount": {
+            "type": "integer",
+            "title": "Amount"
+          },
+          "refund_method": {
+            "type": "string",
+            "enum": [
+              "WALLET",
+              "CASH",
+              "TRANSFER"
+            ],
+            "title": "Refund Method"
+          },
+          "reason": {
+            "type": "string",
+            "title": "Reason"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING",
+              "APPROVED",
+              "REJECTED"
+            ],
+            "title": "Status"
+          },
+          "requested_by": {
+            "type": "integer",
+            "title": "Requested By"
+          },
+          "requested_by_name": {
+            "type": "string",
+            "title": "Requested By Name"
+          },
+          "requested_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Requested At"
+          },
+          "decided_by": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By"
+          },
+          "decided_by_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided By Name"
+          },
+          "decided_at": {
+            "anyOf": [
+              {
+                "type": "string",
+                "format": "date-time"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decided At"
+          },
+          "decision_note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Decision Note"
+          },
+          "refund_transaction_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Refund Transaction Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "refund_id",
+          "refund_code",
+          "invoice_id",
+          "invoice_code",
+          "store_id",
+          "customer_id",
+          "customer_name",
+          "amount",
+          "refund_method",
+          "reason",
+          "status",
+          "requested_by",
+          "requested_by_name",
+          "requested_at"
+        ],
+        "title": "InvoiceRefundDTO"
+      },
       "InvoiceSummaryDTO": {
         "properties": {
           "invoice_id": {
@@ -1924,6 +2600,24 @@
           "csrf_token"
         ],
         "title": "LogoutResponse"
+      },
+      "MachineArchiveResultDTO": {
+        "properties": {
+          "machine_id": {
+            "type": "integer",
+            "title": "Machine Id"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          }
+        },
+        "type": "object",
+        "required": [
+          "machine_id",
+          "action"
+        ],
+        "title": "MachineArchiveResultDTO"
       },
       "MachineCountsDTO": {
         "properties": {
@@ -2266,6 +2960,61 @@
         ],
         "title": "RevenueResponse"
       },
+      "SessionSegmentDTO": {
+        "properties": {
+          "seq_no": {
+            "type": "integer",
+            "title": "Seq No"
+          },
+          "machine_id": {
+            "type": "integer",
+            "title": "Machine Id"
+          },
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code"
+          },
+          "machine_name": {
+            "type": "string",
+            "title": "Machine Name"
+          },
+          "hourly_rate": {
+            "type": "integer",
+            "title": "Hourly Rate"
+          },
+          "started_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Started At"
+          },
+          "ended_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ended At"
+          },
+          "billed_minutes": {
+            "type": "integer",
+            "title": "Billed Minutes"
+          },
+          "segment_cost": {
+            "type": "integer",
+            "title": "Segment Cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "seq_no",
+          "machine_id",
+          "machine_code",
+          "machine_name",
+          "hourly_rate",
+          "started_at",
+          "ended_at",
+          "billed_minutes",
+          "segment_cost"
+        ],
+        "title": "SessionSegmentDTO"
+      },
       "SessionStateResponse": {
         "properties": {
           "actor": {
@@ -2398,6 +3147,25 @@
           "status"
         ],
         "title": "SessionSummaryDTO"
+      },
+      "SetMachineRoomRequest": {
+        "properties": {
+          "room_type": {
+            "type": "string",
+            "enum": [
+              "STANDARD",
+              "VIP",
+              "COUPLE",
+              "SUPER_VIP"
+            ],
+            "title": "Room Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "room_type"
+        ],
+        "title": "SetMachineRoomRequest"
       },
       "StoreDTO": {
         "properties": {
@@ -2615,6 +3383,136 @@
           "created_at"
         ],
         "title": "TransactionDTO"
+      },
+      "TransferMachineRequest": {
+        "properties": {
+          "target_machine_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Target Machine Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "target_machine_id"
+        ],
+        "title": "TransferMachineRequest"
+      },
+      "TransferMachineResultDTO": {
+        "properties": {
+          "session": {
+            "$ref": "#/components/schemas/SessionSummaryDTO"
+          },
+          "from_machine_id": {
+            "type": "integer",
+            "title": "From Machine Id"
+          },
+          "from_machine_code": {
+            "type": "string",
+            "title": "From Machine Code"
+          },
+          "to_machine_id": {
+            "type": "integer",
+            "title": "To Machine Id"
+          },
+          "to_machine_code": {
+            "type": "string",
+            "title": "To Machine Code"
+          },
+          "closed_segment": {
+            "$ref": "#/components/schemas/SessionSegmentDTO"
+          },
+          "segments": {
+            "items": {
+              "$ref": "#/components/schemas/SessionSegmentDTO"
+            },
+            "type": "array",
+            "title": "Segments"
+          }
+        },
+        "type": "object",
+        "required": [
+          "session",
+          "from_machine_id",
+          "from_machine_code",
+          "to_machine_id",
+          "to_machine_code",
+          "closed_segment"
+        ],
+        "title": "TransferMachineResultDTO"
+      },
+      "UnsettledPosOrderDTO": {
+        "properties": {
+          "order_id": {
+            "type": "integer",
+            "title": "Order Id"
+          },
+          "order_code": {
+            "type": "string",
+            "title": "Order Code"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "total_amount": {
+            "type": "integer",
+            "title": "Total Amount"
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "order_id",
+          "order_code",
+          "status",
+          "total_amount",
+          "created_at"
+        ],
+        "title": "UnsettledPosOrderDTO"
+      },
+      "UpdateMachineRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "hourly_rate": {
+            "type": "integer",
+            "maximum": 10000000.0,
+            "minimum": 1000.0,
+            "title": "Hourly Rate"
+          },
+          "room_type": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "STANDARD",
+                  "VIP",
+                  "COUPLE",
+                  "SUPER_VIP"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Room Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "hourly_rate"
+        ],
+        "title": "UpdateMachineRequest"
       },
       "ValidationError": {
         "properties": {

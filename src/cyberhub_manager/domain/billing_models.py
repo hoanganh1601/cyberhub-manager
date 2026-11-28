@@ -107,6 +107,7 @@ class AccountTransaction(Entity):
             TransactionType.TOP_UP,
             TransactionType.PROMOTION,
             TransactionType.DEBT_SETTLEMENT,
+            TransactionType.INVOICE_REFUND,
         }
         if self.__type in credit_types and self.__amount <= 0:
             raise ValidationError(
@@ -129,6 +130,9 @@ class AccountTransaction(Entity):
                 PaymentMethod.TRANSFER,
             },
             TransactionType.USAGE_PAYMENT: {
+                PaymentMethod.ACCOUNT_BALANCE
+            },
+            TransactionType.INVOICE_REFUND: {
                 PaymentMethod.ACCOUNT_BALANCE
             },
             TransactionType.PROMOTION: {PaymentMethod.PROMOTION},

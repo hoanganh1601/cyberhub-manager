@@ -114,20 +114,20 @@ export function AppShell() {
   const sidebarContent = (
     <div className="flex h-full flex-col">
       {/* Brand header */}
-      <div className="flex h-14 items-center justify-between border-b border-border px-3.5">
-        <div className="flex items-center gap-2.5 overflow-hidden">
-          <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-sky-600 text-slate-950 shadow-[0_0_20px_-4px_rgba(34,211,238,0.65)]">
-            <Zap className="h-4 w-4 fill-current" />
+      <div className="flex h-16 items-center justify-between border-b border-border px-4">
+        <div className="flex items-center gap-3 overflow-hidden">
+          <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-sky-600 text-slate-950 shadow-[0_0_20px_-4px_rgba(34,211,238,0.65)]">
+            <Zap className="h-4.5 w-4.5 fill-current" />
           </div>
           {!collapsed && (
             <div className="min-w-0">
               <div className="flex items-center gap-1.5">
-                <span className="truncate text-sm font-bold tracking-tight text-fg">CyberHub</span>
-                <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[10px] font-semibold text-cyan-600 dark:text-cyan-300">
+                <span className="truncate text-base font-bold tracking-tight text-fg">CyberHub</span>
+                <span className="rounded bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[11px] font-semibold text-cyan-600 dark:text-cyan-300">
                   v2
                 </span>
               </div>
-              <div className="truncate text-[11px] text-fg-subtle">Operations Platform</div>
+              <div className="truncate text-xs text-fg-subtle">Operations Platform</div>
             </div>
           )}
         </div>
@@ -143,8 +143,8 @@ export function AppShell() {
 
       {/* Store switcher */}
       {!collapsed && actor && (
-        <div className="border-b border-border p-3">
-          <label className="mb-1.5 flex items-center gap-1.5 text-[11px] font-medium text-fg-subtle">
+        <div className="border-b border-border p-3.5">
+          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-fg-subtle">
             <Building2 className="h-3.5 w-3.5" />
             Cơ sở vận hành
           </label>
@@ -152,7 +152,7 @@ export function AppShell() {
             <select
               value={actor.store_id}
               onChange={(e) => void handleStoreChange(Number(e.target.value))}
-              className="w-full rounded-lg border border-border bg-surface-elevated px-2.5 py-1.5 text-xs font-medium text-fg focus:border-cyan-500 focus:outline-none cursor-pointer"
+              className="w-full rounded-xl border border-border bg-surface-elevated px-3 py-2 text-sm font-medium text-fg focus:border-cyan-500 focus:outline-none cursor-pointer"
             >
               {storesQuery.data.map((st) => (
                 <option key={st.id} value={st.id}>
@@ -161,7 +161,7 @@ export function AppShell() {
               ))}
             </select>
           ) : (
-            <div className="truncate rounded-lg border border-border bg-surface-elevated/70 px-2.5 py-1.5 text-xs font-medium text-fg">
+            <div className="truncate rounded-xl border border-border bg-surface-elevated/70 px-3 py-2 text-sm font-medium text-fg">
               {actor.store_name}
             </div>
           )}
@@ -169,7 +169,7 @@ export function AppShell() {
       )}
 
       {/* Navigation */}
-      <nav className="flex-1 space-y-5 overflow-y-auto p-3">
+      <nav className="flex-1 space-y-6 overflow-y-auto p-3.5">
         {NAV_GROUPS.map((group) => {
           const visibleItems = group.items.filter(
             (item) => !item.permission || can(item.permission),
@@ -178,11 +178,11 @@ export function AppShell() {
           return (
             <div key={group.label}>
               {!collapsed && (
-                <div className="mb-1.5 px-2.5 text-[11px] font-semibold uppercase tracking-wider text-fg-subtle">
+                <div className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-fg-subtle">
                   {group.label}
                 </div>
               )}
-              <div className="space-y-0.5">
+              <div className="space-y-1">
                 {visibleItems.map((item) => {
                   const Icon = item.icon;
                   return (
@@ -193,19 +193,19 @@ export function AppShell() {
                       title={collapsed ? item.label : undefined}
                       className={({ isActive }) =>
                         cn(
-                          "group flex items-center justify-between rounded-xl px-2.5 py-2 text-sm font-medium transition-all",
+                          "group flex items-center justify-between rounded-xl px-3 py-2.5 text-[15px] font-medium transition-all",
                           isActive
                             ? "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300 shadow-[inset_0_0_0_1px_rgba(34,211,238,0.22)]"
                             : "text-fg-muted hover:bg-surface-elevated hover:text-fg",
                         )
                       }
                     >
-                      <span className="flex items-center gap-2.5 truncate">
-                        <Icon className="h-4 w-4 shrink-0" />
+                      <span className="flex items-center gap-3 truncate">
+                        <Icon className="h-4.5 w-4.5 shrink-0" />
                         {!collapsed && <span className="truncate">{item.label}</span>}
                       </span>
                       {!collapsed && item.tag && (
-                        <span className="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-fg-subtle">
+                        <span className="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-[11px] text-fg-subtle">
                           {item.tag}
                         </span>
                       )}
@@ -220,15 +220,15 @@ export function AppShell() {
 
       {/* Account footer */}
       {actor && (
-        <div className="border-t border-border p-3">
-          <div className={cn("flex items-center gap-2.5", collapsed && "justify-center")}>
-            <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500/25 to-cyan-500/25 font-mono text-xs font-semibold text-cyan-600 dark:text-cyan-300 ring-1 ring-cyan-500/25">
+        <div className="border-t border-border p-3.5">
+          <div className={cn("flex items-center gap-3", collapsed && "justify-center")}>
+            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500/25 to-cyan-500/25 font-mono text-xs font-semibold text-cyan-600 dark:text-cyan-300 ring-1 ring-cyan-500/25">
               {actor.full_name.slice(0, 2).toUpperCase()}
             </div>
             {!collapsed && (
               <div className="min-w-0 flex-1">
-                <div className="truncate text-xs font-semibold text-fg">{actor.full_name}</div>
-                <div className="truncate text-[11px] text-fg-subtle">
+                <div className="truncate text-sm font-semibold text-fg">{actor.full_name}</div>
+                <div className="truncate text-xs text-fg-subtle">
                   {ROLE_LABELS[actor.role] ?? actor.role}
                 </div>
               </div>
@@ -237,7 +237,7 @@ export function AppShell() {
               <button
                 type="button"
                 onClick={() => void handleLogout()}
-                className="rounded-lg p-1.5 text-fg-muted transition hover:bg-rose-500/12 hover:text-rose-500 cursor-pointer"
+                className="rounded-lg p-2 text-fg-muted transition hover:bg-rose-500/12 hover:text-rose-500 cursor-pointer"
                 title="Đăng xuất"
               >
                 <LogOut className="h-4 w-4" />
@@ -255,7 +255,7 @@ export function AppShell() {
       <aside
         className={cn(
           "sticky top-0 hidden h-screen shrink-0 border-r border-border bg-surface/85 backdrop-blur-xl transition-all duration-200 lg:block",
-          collapsed ? "w-[72px]" : "w-[248px]",
+          collapsed ? "w-[76px]" : "w-[268px]",
         )}
       >
         {sidebarContent}
@@ -268,7 +268,7 @@ export function AppShell() {
             onClick={() => setMobileMenuOpen(false)}
             className="fixed inset-0 bg-slate-950/60 backdrop-blur-sm"
           />
-          <aside className="relative z-10 h-full w-[260px] border-r border-border bg-surface">
+          <aside className="relative z-10 h-full w-[272px] border-r border-border bg-surface">
             {sidebarContent}
           </aside>
         </div>
@@ -276,12 +276,12 @@ export function AppShell() {
 
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-14 items-center justify-between gap-3 border-b border-border bg-surface/75 px-4 backdrop-blur-xl lg:px-6">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-surface/80 px-5 backdrop-blur-xl lg:px-8">
           <div className="flex items-center gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="rounded-lg p-1.5 text-fg-muted hover:bg-surface-elevated hover:text-fg lg:hidden cursor-pointer"
+              className="rounded-lg p-2 text-fg-muted hover:bg-surface-elevated hover:text-fg lg:hidden cursor-pointer"
               aria-label="Mở menu"
             >
               <Menu className="h-5 w-5" />
@@ -289,19 +289,19 @@ export function AppShell() {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="flex items-center gap-2.5 rounded-xl border border-border bg-surface-elevated/70 px-3 py-1.5 text-xs text-fg-muted transition hover:border-border-strong hover:text-fg sm:w-72 cursor-pointer"
+              className="flex items-center gap-2.5 rounded-xl border border-border bg-surface-elevated/75 px-3.5 py-2 text-sm text-fg-muted transition hover:border-border-strong hover:text-fg sm:w-80 cursor-pointer"
             >
-              <Command className="h-3.5 w-3.5 shrink-0 text-fg-subtle" />
+              <Command className="h-4 w-4 shrink-0 text-fg-subtle" />
               <span className="flex-1 truncate text-left">Tìm máy, khách hoặc lệnh nhanh...</span>
-              <kbd className="hidden rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[10px] text-fg-subtle sm:inline">
+              <kbd className="hidden rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] text-fg-subtle sm:inline">
                 Ctrl K
               </kbd>
             </button>
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-2.5">
             {session?.mode === "demo" && (
-              <span className="hidden rounded-full border border-indigo-500/30 bg-indigo-500/10 px-2.5 py-1 font-mono text-[11px] font-medium text-indigo-600 dark:text-indigo-300 md:inline-flex">
+              <span className="hidden rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 font-mono text-xs font-medium text-indigo-600 dark:text-indigo-300 md:inline-flex">
                 DEMO MODE
               </span>
             )}
@@ -312,7 +312,7 @@ export function AppShell() {
                   : "Kết nối Server-Sent Events thời gian thực"
               }
               className={cn(
-                "inline-flex items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-medium",
+                "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium",
                 sseStatus === "live"
                   ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
                   : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
@@ -320,18 +320,18 @@ export function AppShell() {
             >
               <span
                 className={cn(
-                  "h-1.5 w-1.5 rounded-full",
+                  "h-2 w-2 rounded-full",
                   sseStatus === "live" ? "bg-emerald-400 animate-pulse" : "bg-amber-400",
                 )}
               />
-              <Radio className="h-3 w-3" />
+              <Radio className="h-3.5 w-3.5" />
               <span className="hidden sm:inline">{sseLabel}</span>
             </div>
 
             <button
               type="button"
               onClick={toggleTheme}
-              className="flex h-8 w-8 items-center justify-center rounded-lg border border-border bg-surface text-fg-muted transition hover:border-border-strong hover:text-fg cursor-pointer"
+              className="flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface text-fg-muted transition hover:border-border-strong hover:text-fg cursor-pointer"
               title={theme === "dark" ? "Chuyển sang giao diện sáng" : "Chuyển sang giao diện tối"}
             >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
@@ -339,13 +339,13 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="flex-1 px-4 py-6 lg:px-8">
+        <main className="flex-1 px-5 py-7 lg:px-8">
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="mx-auto max-w-[1440px]"
+            className="mx-auto max-w-[1480px]"
           >
             <Outlet />
           </motion.div>

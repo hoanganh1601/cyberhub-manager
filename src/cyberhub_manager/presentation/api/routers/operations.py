@@ -9,7 +9,13 @@ from fastapi import APIRouter, Depends, Query, Response
 
 from cyberhub_manager.application.events import publish_customer_event, publish_store_event
 from cyberhub_manager.domain.dtos import EmployeeSession, InvoiceFilters
-from cyberhub_manager.domain.enums import InvoiceStatus, MachineStatus, PaymentMethod
+from cyberhub_manager.domain.enums import (
+    InvoiceStatus,
+    MachineStatus,
+    PaymentMethod,
+    RefundMethod,
+    RefundStatus,
+)
 from cyberhub_manager.domain.policies import CustomerSession, Permission, permissions_for
 from cyberhub_manager.presentation.api.dependencies import (
     AuthContext,
@@ -27,11 +33,16 @@ from cyberhub_manager.presentation.api.schemas import (
     CheckoutPreviewDTO,
     CheckoutRequest,
     CheckoutResultDTO,
+    CreateMachineRequest,
+    CreateRefundRequest,
     CustomerDTO,
     DailyRevenueDTO,
+    DecideRefundRequest,
     EmployeeSessionDTO,
     InvoiceDetailDTO,
+    InvoiceRefundDTO,
     InvoiceSummaryDTO,
+    MachineArchiveResultDTO,
     MachineCountsDTO,
     MachineDTO,
     MachineListResponse,
@@ -41,6 +52,7 @@ from cyberhub_manager.presentation.api.schemas import (
     OpenSessionRequest,
     RevenueResponse,
     SessionSummaryDTO,
+    SetMachineRoomRequest,
     StoreDTO,
     SwitchStoreRequest,
     TopUpPreviewRequest,
@@ -48,6 +60,9 @@ from cyberhub_manager.presentation.api.schemas import (
     TopUpRequest,
     TopUpResultDTO,
     TransactionDTO,
+    TransferMachineRequest,
+    TransferMachineResultDTO,
+    UpdateMachineRequest,
 )
 
 VN_TZ = timezone(timedelta(hours=7))
@@ -70,6 +85,8 @@ def _machine_dto(machine, room_map: dict[int, str]) -> MachineDTO:
             account_balance=est.account_balance,
             projected_balance=est.projected_balance,
             bonus_balance=getattr(est, "bonus_balance", 0),
+            segments_count=getattr(est, "segments_count", 0),
+            estimated_remaining_minutes=getattr(est, "estimated_remaining_minutes", 0),
         )
     return MachineDTO(
         machine_id=machine.machine_id,
@@ -93,7 +110,7 @@ def _customer_dto(item) -> CustomerDTO:
         phone=item.phone,
         customer_status=str(item.customer_status),
         account_id=item.account_id,
-        account_code=item.account_code,
+        account_code=getattr(item, "account_code", f"TK{item.account_id:03d}"),
         username=item.username,
         balance=item.balance,
         account_status=str(item.account_status),
@@ -329,6 +346,155 @@ def toggle_maintenance(
     return {"machine_id": updated.id, "machine_code": updated.code, "status": str(updated.status)}
 
 
+@router.post(
+    "/machines/{machine_id}/transfer",
+    response_model=TransferMachineResultDTO,
+    summary="Transfer active session to another available machine preserving per-segment pricing",
+)
+def transfer_machine(
+    machine_id: int,
+    payload: TransferMachineRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.OPERATE)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> TransferMachineResultDTO:
+    result = runtime.services.sessions.transfer_machine(
+        machine_id, payload.target_machine_id, actor
+    )
+    dto = TransferMachineResultDTO.model_validate(result)
+    publish_store_event(
+        runtime.broker,
+        actor.store_id,
+        "session.transferred",
+        {
+            "session_id": dto.session.session_id,
+            "from_machine_id": dto.from_machine_id,
+            "from_machine_code": dto.from_machine_code,
+            "to_machine_id": dto.to_machine_id,
+            "to_machine_code": dto.to_machine_code,
+            "customer_name": dto.session.customer_name,
+        },
+    )
+    return dto
+
+
+@router.post(
+    "/machines",
+    response_model=MachineDTO,
+    status_code=201,
+    summary="Create a new workstation and assign its room category",
+)
+def create_machine(
+    payload: CreateMachineRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_MACHINES)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> MachineDTO:
+    created = runtime.services.machines.create_machine(
+        payload.code, actor.store_id, payload.name, payload.hourly_rate, actor
+    )
+    if payload.room_type != "STANDARD" and hasattr(runtime.services.management, "set_machine_room"):
+        runtime.services.management.set_machine_room(actor, created.id, payload.room_type)
+    publish_store_event(
+        runtime.broker,
+        actor.store_id,
+        "machine.updated",
+        {"machine_id": created.id, "machine_code": created.code, "status": str(created.status)},
+    )
+    return MachineDTO(
+        machine_id=created.id,
+        machine_code=created.code,
+        name=created.name,
+        store_id=created.store_id,
+        hourly_rate=created.hourly_rate,
+        status=str(created.status),
+        is_active=created.is_active,
+        room_type=payload.room_type,
+        active_session=None,
+    )
+
+
+@router.patch(
+    "/machines/{machine_id}",
+    response_model=MachineDTO,
+    summary="Update workstation name, hourly rate, and optional room category",
+)
+def update_machine(
+    machine_id: int,
+    payload: UpdateMachineRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_MACHINES)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> MachineDTO:
+    updated = runtime.services.machines.update_machine(
+        machine_id, payload.name, payload.hourly_rate, actor
+    )
+    room_type = "STANDARD"
+    if payload.room_type is not None and hasattr(runtime.services.management, "set_machine_room"):
+        runtime.services.management.set_machine_room(actor, updated.id, payload.room_type)
+        room_type = payload.room_type
+    elif hasattr(runtime.services.management, "list_machine_rooms"):
+        for item in runtime.services.management.list_machine_rooms(actor):
+            if int(item["machine_id"]) == updated.id:
+                room_type = str(item.get("room_type", "STANDARD"))
+                break
+    publish_store_event(
+        runtime.broker,
+        actor.store_id,
+        "machine.updated",
+        {"machine_id": updated.id, "machine_code": updated.code, "status": str(updated.status)},
+    )
+    return MachineDTO(
+        machine_id=updated.id,
+        machine_code=updated.code,
+        name=updated.name,
+        store_id=updated.store_id,
+        hourly_rate=updated.hourly_rate,
+        status=str(updated.status),
+        is_active=updated.is_active,
+        room_type=room_type,
+        active_session=None,
+    )
+
+
+@router.patch(
+    "/machines/{machine_id}/room-type",
+    response_model=dict,
+    summary="Change workstation room category",
+)
+def set_machine_room(
+    machine_id: int,
+    payload: SetMachineRoomRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_MACHINES)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> dict:
+    res = runtime.services.management.set_machine_room(actor, machine_id, payload.room_type)
+    publish_store_event(
+        runtime.broker,
+        actor.store_id,
+        "machine.updated",
+        {"machine_id": machine_id, "room_type": payload.room_type},
+    )
+    return res
+
+
+@router.post(
+    "/machines/{machine_id}/archive",
+    response_model=MachineArchiveResultDTO,
+    summary="Archive or delete an idle workstation",
+)
+def archive_machine(
+    machine_id: int,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_MACHINES)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> MachineArchiveResultDTO:
+    res = runtime.services.machines.archive_machine(machine_id, actor)
+    publish_store_event(
+        runtime.broker,
+        actor.store_id,
+        "machine.updated",
+        {"machine_id": machine_id, "action": str(res.action)},
+    )
+    return MachineArchiveResultDTO(machine_id=res.machine_id, action=str(res.action))
+
+
 # ---------------------------------------------------------------------------
 # Customers & Wallet
 # ---------------------------------------------------------------------------
@@ -452,6 +618,95 @@ def void_invoice(
             "invoice_code": dto.invoice.invoice_code,
         },
     )
+    return dto
+
+
+@router.get("/refunds", response_model=list[InvoiceRefundDTO], summary="List Maker-Checker invoice refund requests")
+def list_refunds(
+    status_filter: str | None = Query(default=None, alias="status"),
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> list[InvoiceRefundDTO]:
+    status_enum = (
+        RefundStatus(status_filter)
+        if status_filter in ("PENDING", "APPROVED", "REJECTED")
+        else None
+    )
+    items = runtime.services.refunds.list_refunds(actor, status=status_enum)
+    return [InvoiceRefundDTO.model_validate(item) for item in items]
+
+
+@router.post(
+    "/invoices/{invoice_id}/refunds",
+    response_model=InvoiceRefundDTO,
+    status_code=201,
+    summary="Submit a Maker-Checker refund request for a PAID invoice",
+)
+def request_invoice_refund(
+    invoice_id: int,
+    payload: CreateRefundRequest,
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> InvoiceRefundDTO:
+    created = runtime.services.refunds.request_refund(
+        invoice_id,
+        payload.amount,
+        RefundMethod(payload.refund_method),
+        payload.reason,
+        actor,
+    )
+    dto = InvoiceRefundDTO.model_validate(created)
+    publish_store_event(
+        runtime.broker,
+        actor.store_id,
+        "refund.requested",
+        {
+            "refund_id": dto.refund_id,
+            "refund_code": dto.refund_code,
+            "invoice_code": dto.invoice_code,
+            "amount": dto.amount,
+        },
+    )
+    return dto
+
+
+@router.post(
+    "/refunds/{refund_id}/decide",
+    response_model=InvoiceRefundDTO,
+    summary="Approve or reject a pending invoice refund (Checker must differ from Maker)",
+)
+def decide_invoice_refund(
+    refund_id: int,
+    payload: DecideRefundRequest,
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> InvoiceRefundDTO:
+    decided = runtime.services.refunds.decide_refund(
+        refund_id,
+        approve=payload.approve,
+        decision_note=payload.decision_note,
+        actor=actor,
+    )
+    dto = InvoiceRefundDTO.model_validate(decided)
+    publish_store_event(
+        runtime.broker,
+        actor.store_id,
+        "refund.decided",
+        {
+            "refund_id": dto.refund_id,
+            "refund_code": dto.refund_code,
+            "invoice_code": dto.invoice_code,
+            "status": dto.status,
+            "amount": dto.amount,
+        },
+    )
+    if dto.status == "APPROVED":
+        publish_store_event(
+            runtime.broker,
+            actor.store_id,
+            "invoice.voided",
+            {"invoice_id": dto.invoice_id, "invoice_code": dto.invoice_code},
+        )
     return dto
 
 

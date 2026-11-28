@@ -21,7 +21,10 @@ from cyberhub_manager.domain.dtos import (
     InvoiceDetail,
     InvoiceSummary,
     OpenSessionPreview,
+    SessionSegmentSummary,
     SessionSummary,
+    TransferMachineResult,
+    UnsettledPosOrderSummary,
 )
 from cyberhub_manager.domain.enums import (
     AccountStatus,
@@ -59,6 +62,7 @@ from cyberhub_manager.infrastructure.repositories.session_repository import Sess
 from cyberhub_manager.infrastructure.db_errors import retry_on_transient, translate_db_errors
 from cyberhub_manager.domain.identifiers import new_transaction_code
 from cyberhub_manager.domain.policies import Permission, can, separated_rbac, chain_director
+from cyberhub_manager.domain.usage_models import calculate_segment_charge
 
 ActorProvider = Callable[[], EmployeeSession | None]
 
@@ -88,7 +92,10 @@ ACCOUNT_LOCKED = "Tài khoản khách hàng đã bị khóa"
 NOT_ENOUGH_BALANCE = f"Số dư chưa đủ cho {MINIMUM_SESSION_MINUTES} phút sử dụng"
 NO_ACTIVE_SESSION = "Máy không có phiên đang hoạt động"
 SESSION_HAS_POS_ORDERS = "Không thể hủy phiên đã phát sinh đơn gọi món chưa hủy"
+SESSION_HAS_UNSETTLED_POS = "Phiên còn đơn đồ ăn/nước chưa thanh toán. Vui lòng tất toán hoặc hủy đơn POS trước khi checkout."
 SESSION_CANCEL_AUDIT = "SESSION_CANCEL"
+SESSION_TRANSFER_AUDIT = "SESSION_TRANSFER"
+TRANSFER_SAME_MACHINE = "Máy đích phải khác máy đang sử dụng"
 CURRENT_TIME_INVALID = "Thời gian tính phí phải có timezone"
 ALREADY_CHECKED_OUT = "Phiên này đã được checkout"
 BALANCE_CHANGED = "Số dư tài khoản vừa thay đổi, vui lòng xem lại"
@@ -210,26 +217,73 @@ def _build_checkout_preview(
     balance: int,
     at: datetime,
     bonus_balance: int = 0,
+    closed_segments: list[SessionSegmentSummary] | None = None,
+    unsettled_pos_orders: list[UnsettledPosOrderSummary] | None = None,
 ) -> CheckoutPreview:
-    """SES-07, SES-08: tính theo đơn giá snapshot của phiên.
+    """SES-07, SES-08 + Stage 2 multi-segment & unified POS guard.
 
     preview_checkout và complete_checkout dùng chung để hai bên không lệch số.
     """
 
-    cost = session.calculate_cost(at)
+    segments = list(closed_segments or [])
+    pos_orders = tuple(unsettled_pos_orders or ())
+    pos_total = sum(order.total_amount for order in pos_orders)
+
+    if segments:
+        tail_start = segments[-1].ended_at
+        effective_at = max(at, tail_start)
+        tail_minutes, tail_cost = calculate_segment_charge(
+            tail_start, effective_at, session.hourly_rate, allow_zero_minutes=True
+        )
+        all_segments = tuple(
+            [
+                *segments,
+                SessionSegmentSummary(
+                    seq_no=len(segments) + 1,
+                    machine_id=machine.id,
+                    machine_code=machine.code,
+                    machine_name=machine.name,
+                    hourly_rate=session.hourly_rate,
+                    started_at=tail_start,
+                    ended_at=effective_at,
+                    billed_minutes=tail_minutes,
+                    segment_cost=tail_cost,
+                ),
+            ]
+        )
+        billed_minutes = max(1, sum(seg.billed_minutes for seg in all_segments))
+        cost = sum(seg.segment_cost for seg in all_segments)
+        elapsed = session.elapsed_seconds(effective_at)
+    else:
+        billed_minutes = session.calculate_billed_minutes(at)
+        cost = session.calculate_cost(at)
+        elapsed = session.elapsed_seconds(at)
+        all_segments = ()
+
     projected = balance - cost
+    can_checkout = len(pos_orders) == 0
+    blocked_reason = (
+        None
+        if can_checkout
+        else f"Còn {len(pos_orders)} đơn POS chưa thanh toán (tổng {pos_total:,} ₫). Vui lòng tất toán trước khi checkout."
+    )
     return CheckoutPreview(
         session=_session_summary(session, customer, machine),
         calculated_at=at,
-        elapsed_seconds=session.elapsed_seconds(at),
-        billed_minutes=session.calculate_billed_minutes(at),
+        elapsed_seconds=elapsed,
+        billed_minutes=billed_minutes,
         usage_cost=cost,
         balance_before=balance,
         projected_balance=projected,
         # Số dư dự kiến âm chỉ báo số tiền cần bù; không tự kết thúc phiên.
         settlement_required=max(0, -projected),
         bonus_balance=bonus_balance,
-        bonus_used=min(bonus_balance,cost),
+        bonus_used=min(bonus_balance, cost),
+        segments=all_segments,
+        unsettled_pos_orders=pos_orders,
+        unsettled_pos_total=pos_total,
+        can_checkout=can_checkout,
+        blocked_reason=blocked_reason,
     )
 
 
@@ -362,9 +416,26 @@ class SessionService:
             machine, session, customer = self._get_active_session(
                 conn, current, machine_id
             )
+            segments = (
+                self._sessions.list_segments(conn, session.id)
+                if hasattr(self._sessions, "list_segments")
+                else []
+            )
+            unsettled_pos = (
+                self._sessions.list_unsettled_pos_orders(conn, session.id)
+                if hasattr(self._sessions, "list_unsettled_pos_orders")
+                else []
+            )
 
         return _build_checkout_preview(
-            session, customer, machine, customer.account.balance, at, customer.account.bonus_balance
+            session,
+            customer,
+            machine,
+            customer.account.balance,
+            at,
+            customer.account.bonus_balance,
+            closed_segments=segments,
+            unsettled_pos_orders=unsettled_pos,
         )
 
     @retry_on_transient
@@ -382,14 +453,39 @@ class SessionService:
             machine, session, customer, account = self._lock_for_checkout(
                 conn, current, machine_id
             )
+            unsettled_pos = (
+                self._sessions.list_unsettled_pos_orders(conn, session.id)
+                if hasattr(self._sessions, "list_unsettled_pos_orders")
+                else []
+            )
+            if unsettled_pos:
+                raise _conflict("machine_id", SESSION_HAS_UNSETTLED_POS)
 
+            segments = (
+                self._sessions.list_segments(conn, session.id)
+                if hasattr(self._sessions, "list_segments")
+                else []
+            )
+            floor_time = segments[-1].ended_at if segments else session.started_at
             # Tính lại bằng giờ server và số dư đã khóa; không tin số liệu từ UI.
-            ended_at = max(self._clock().replace(microsecond=0), session.started_at)
+            ended_at = max(self._clock().replace(microsecond=0), floor_time)
             preview = _build_checkout_preview(
-                session, customer, machine, account.balance, ended_at, account.bonus_balance
+                session,
+                customer,
+                machine,
+                account.balance,
+                ended_at,
+                account.bonus_balance,
+                closed_segments=segments,
+                unsettled_pos_orders=unsettled_pos,
             )
             _check_settlement_amount(preview, settlement_amount)
-            cost = session.complete(current.employee_id, ended_at)
+            if segments:
+                cost = session.complete_with_cost(
+                    current.employee_id, ended_at, preview.usage_cost
+                )
+            else:
+                cost = session.complete(current.employee_id, ended_at)
 
             # Cộng tiền bù trước để lệnh trừ phí không bao giờ làm số dư âm.
             if settlement_amount:
@@ -497,6 +593,91 @@ class SessionService:
             self._audit.audit(conn, current, SESSION_CANCEL_AUDIT, session.id)
 
         return _session_summary(session, customer, machine)
+
+    @retry_on_transient
+    def transfer_machine(
+        self,
+        source_machine_id: int,
+        target_machine_id: int,
+        actor: EmployeeSession,
+    ) -> TransferMachineResult:
+        """Move an ACTIVE session to an AVAILABLE machine in the same store, preserving per-segment pricing."""
+        if not _is_positive_id(source_machine_id) or not _is_positive_id(target_machine_id):
+            raise ValidationError(field_errors={"target_machine_id": "Vui lòng chọn máy hợp lệ"})
+        if source_machine_id == target_machine_id:
+            raise ValidationError(field_errors={"target_machine_id": TRANSFER_SAME_MACHINE})
+
+        with self._database() as conn:
+            current = self._require_actor(conn, actor)
+            # Deadlock-free deterministic locking order: always lock smaller machine_id first.
+            first_id, second_id = sorted((source_machine_id, target_machine_id))
+            first = self._get_machine(conn, first_id, for_update=True)
+            second = self._get_machine(conn, second_id, for_update=True)
+            src = first if first.id == source_machine_id else second
+            dst = second if first.id == source_machine_id else first
+
+            if src.store_id != current.store_id or dst.store_id != current.store_id:
+                raise PermissionDeniedError(WRONG_STORE)
+            if not dst.is_active:
+                raise _conflict("target_machine_id", MACHINE_ARCHIVED)
+            if dst.status == MachineStatus.MAINTENANCE:
+                raise _conflict("target_machine_id", MACHINE_MAINTENANCE)
+            if dst.status != MachineStatus.AVAILABLE:
+                raise _conflict("target_machine_id", MACHINE_BUSY)
+            if self._sessions.get_active_by_machine(conn, dst.id, for_update=True) is not None:
+                raise _conflict("target_machine_id", MACHINE_BUSY)
+
+            session = self._sessions.get_active_by_machine(conn, src.id, for_update=True)
+            if session is None or src.status != MachineStatus.IN_USE:
+                raise _conflict("machine_id", NO_ACTIVE_SESSION)
+
+            customer = self._get_customer(conn, session.customer_id)
+            prior_segments = self._sessions.list_segments(conn, session.id)
+            seg_start = prior_segments[-1].ended_at if prior_segments else session.started_at
+            now = max(self._clock().replace(microsecond=0), seg_start)
+            seg_minutes, seg_cost = calculate_segment_charge(
+                seg_start, now, session.hourly_rate, allow_zero_minutes=True
+            )
+            seq_no = len(prior_segments) + 1
+            self._sessions.insert_segment(
+                conn,
+                session_id=session.id,
+                seq_no=seq_no,
+                machine_id=src.id,
+                hourly_rate=session.hourly_rate,
+                started_at=seg_start,
+                ended_at=now,
+                billed_minutes=seg_minutes,
+                segment_cost=seg_cost,
+                transferred_by=current.employee_id,
+            )
+            if not self._sessions.transfer_machine(
+                conn,
+                session_id=session.id,
+                from_machine_id=src.id,
+                to_machine_id=dst.id,
+                new_hourly_rate=dst.hourly_rate,
+            ):
+                raise _conflict("machine_id", NO_ACTIVE_SESSION)
+            if not self._machines.mark_available(conn, src.id):
+                raise _conflict("machine_id", NO_ACTIVE_SESSION)
+            if not self._machines.mark_in_use(conn, dst.id):
+                raise _conflict("target_machine_id", MACHINE_BUSY)
+
+            session.transfer_to(dst.id, dst.hourly_rate)
+            self._audit.audit(conn, current, SESSION_TRANSFER_AUDIT, session.id)
+            all_segments = tuple(self._sessions.list_segments(conn, session.id))
+            closed_segment = all_segments[-1]
+
+        return TransferMachineResult(
+            session=_session_summary(session, customer, dst),
+            from_machine_id=src.id,
+            from_machine_code=src.code,
+            to_machine_id=dst.id,
+            to_machine_code=dst.code,
+            closed_segment=closed_segment,
+            segments=all_segments,
+        )
 
     def _require_actor(
         self, conn: Any, requested_actor: EmployeeSession

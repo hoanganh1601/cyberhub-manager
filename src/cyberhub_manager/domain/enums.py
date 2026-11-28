@@ -42,6 +42,19 @@ class TransactionType(StrEnum):
     PROMOTION = "PROMOTION"
     USAGE_PAYMENT = "USAGE_PAYMENT"
     DEBT_SETTLEMENT = "DEBT_SETTLEMENT"
+    INVOICE_REFUND = "INVOICE_REFUND"
+
+
+class RefundMethod(StrEnum):
+    WALLET = "WALLET"
+    CASH = "CASH"
+    TRANSFER = "TRANSFER"
+
+
+class RefundStatus(StrEnum):
+    PENDING = "PENDING"
+    APPROVED = "APPROVED"
+    REJECTED = "REJECTED"
 
 class PaymentMethod(StrEnum):
     CASH = "CASH"

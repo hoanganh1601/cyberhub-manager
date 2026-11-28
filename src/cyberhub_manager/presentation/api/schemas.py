@@ -159,6 +159,8 @@ class ActiveSessionEstimateDTO(ApiModel):
     account_balance: int
     projected_balance: int
     bonus_balance: int = 0
+    segments_count: int = 0
+    estimated_remaining_minutes: int = 0
 
 
 class MachineDTO(ApiModel):
@@ -207,6 +209,40 @@ class OpenSessionRequest(ApiModel):
     customer_id: int = Field(ge=1)
 
 
+class SessionSegmentDTO(ApiModel):
+    seq_no: int
+    machine_id: int
+    machine_code: str
+    machine_name: str
+    hourly_rate: int
+    started_at: datetime
+    ended_at: datetime
+    billed_minutes: int
+    segment_cost: int
+
+
+class UnsettledPosOrderDTO(ApiModel):
+    order_id: int
+    order_code: str
+    status: str
+    total_amount: int
+    created_at: datetime
+
+
+class TransferMachineRequest(ApiModel):
+    target_machine_id: int = Field(ge=1)
+
+
+class TransferMachineResultDTO(ApiModel):
+    session: SessionSummaryDTO
+    from_machine_id: int
+    from_machine_code: str
+    to_machine_id: int
+    to_machine_code: str
+    closed_segment: SessionSegmentDTO
+    segments: list[SessionSegmentDTO] = Field(default_factory=list)
+
+
 class CheckoutPreviewDTO(ApiModel):
     session: SessionSummaryDTO
     calculated_at: datetime
@@ -218,6 +254,11 @@ class CheckoutPreviewDTO(ApiModel):
     settlement_required: int
     bonus_balance: int = 0
     bonus_used: int = 0
+    segments: list[SessionSegmentDTO] = Field(default_factory=list)
+    unsettled_pos_orders: list[UnsettledPosOrderDTO] = Field(default_factory=list)
+    unsettled_pos_total: int = 0
+    can_checkout: bool = True
+    blocked_reason: str | None = None
 
 
 class CheckoutRequest(ApiModel):
@@ -227,6 +268,61 @@ class CheckoutRequest(ApiModel):
 
 class MaintenanceToggleRequest(ApiModel):
     enabled: bool
+
+
+class CreateMachineRequest(ApiModel):
+    code: str = Field(min_length=1, max_length=20)
+    name: str = Field(min_length=1, max_length=100)
+    hourly_rate: int = Field(ge=1000, le=10_000_000)
+    room_type: Literal["STANDARD", "VIP", "COUPLE", "SUPER_VIP"] = "STANDARD"
+
+
+class UpdateMachineRequest(ApiModel):
+    name: str = Field(min_length=1, max_length=100)
+    hourly_rate: int = Field(ge=1000, le=10_000_000)
+    room_type: Literal["STANDARD", "VIP", "COUPLE", "SUPER_VIP"] | None = None
+
+
+class SetMachineRoomRequest(ApiModel):
+    room_type: Literal["STANDARD", "VIP", "COUPLE", "SUPER_VIP"]
+
+
+class MachineArchiveResultDTO(ApiModel):
+    machine_id: int
+    action: str
+
+
+class InvoiceRefundDTO(ApiModel):
+    refund_id: int
+    refund_code: str
+    invoice_id: int
+    invoice_code: str
+    store_id: int
+    customer_id: int
+    customer_name: str
+    amount: int
+    refund_method: Literal["WALLET", "CASH", "TRANSFER"]
+    reason: str
+    status: Literal["PENDING", "APPROVED", "REJECTED"]
+    requested_by: int
+    requested_by_name: str
+    requested_at: datetime
+    decided_by: int | None = None
+    decided_by_name: str | None = None
+    decided_at: datetime | None = None
+    decision_note: str | None = None
+    refund_transaction_id: int | None = None
+
+
+class CreateRefundRequest(ApiModel):
+    amount: int = Field(ge=1)
+    refund_method: Literal["WALLET", "CASH", "TRANSFER"] = "WALLET"
+    reason: str = Field(min_length=5, max_length=255)
+
+
+class DecideRefundRequest(ApiModel):
+    approve: bool
+    decision_note: str = Field(default="", max_length=255)
 
 
 # ---------------------------------------------------------------------------

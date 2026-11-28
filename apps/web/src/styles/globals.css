@@ -92,6 +92,12 @@ body {
   animation: ch-shimmer 1.6s ease-in-out infinite;
 }
 
+/* Subtle architectural dot grid for hero & showcase panels */
+.ch-dot-grid {
+  background-image: radial-gradient(rgba(148, 163, 184, 0.16) 1px, transparent 1px);
+  background-size: 24px 24px;
+}
+
 /* Gaming / Esports surface accent for Customer Portal preview */
 .ch-gaming-mesh {
   background-color: #060812;

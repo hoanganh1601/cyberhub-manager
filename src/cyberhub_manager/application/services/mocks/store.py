@@ -110,6 +110,7 @@ class MockDataStore:
         self.customers: dict[int, Customer] = {}
         self.machines: dict[int, Machine] = {}
         self.sessions: dict[int, UsageSession] = {}
+        self.session_segments: dict[int, list] = {}
         self.transactions: dict[int, AccountTransaction] = {}
         self.invoices: dict[int, Invoice] = {}
         self._last_ids: dict[str, int] = {}
@@ -301,15 +302,32 @@ class MockDataStore:
     def to_active_session_summary(
         self, session: UsageSession, at: datetime
     ) -> ActiveSessionSummary:
+        from cyberhub_manager.domain.usage_models import (
+            calculate_segment_charge,
+            estimate_play_minutes,
+        )
+
         balance = self.get_customer(session.customer_id).account.balance
-        estimated_cost = session.calculate_cost(at)
+        segments = self.session_segments.get(session.id, [])
+        if segments:
+            tail_start = segments[-1].ended_at
+            effective_at = max(at, tail_start)
+            _, tail_cost = calculate_segment_charge(
+                tail_start, effective_at, session.hourly_rate, allow_zero_minutes=True
+            )
+            estimated_cost = sum(seg.segment_cost for seg in segments) + tail_cost
+        else:
+            estimated_cost = session.calculate_cost(at)
+        projected = balance - estimated_cost
         return ActiveSessionSummary(
             session=self.to_session_summary(session),
             account_balance=balance,
             elapsed_seconds=session.elapsed_seconds(at),
             estimated_cost=estimated_cost,
-            projected_balance=balance - estimated_cost,
+            projected_balance=projected,
             as_of=at,
+            segments_count=len(segments),
+            estimated_remaining_minutes=estimate_play_minutes(projected, session.hourly_rate),
         )
 
     def to_machine_summary(

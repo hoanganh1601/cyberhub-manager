@@ -408,12 +408,37 @@ class MachineService:
         session: UsageSession,
         now: datetime,
     ) -> ActiveSessionSummary:
+        from cyberhub_manager.domain.usage_models import (
+            calculate_segment_charge,
+            estimate_play_minutes,
+        )
+
         customer = self._customers.get_by_id(conn, session.customer_id)
         if customer is None:
             raise ConflictError(INCONSISTENT_SESSION)
 
         balance = customer.account.balance
-        estimate = estimate_live_usage(session, balance, now)
+        segments = (
+            self._sessions.list_segments(conn, session.id)
+            if hasattr(self._sessions, "list_segments")
+            else []
+        )
+        if segments:
+            at = max(now, segments[-1].ended_at)
+            _, tail_cost = calculate_segment_charge(
+                segments[-1].ended_at, at, session.hourly_rate, allow_zero_minutes=True
+            )
+            estimated_cost = sum(seg.segment_cost for seg in segments) + tail_cost
+            elapsed = session.elapsed_seconds(at)
+            projected = balance - estimated_cost
+            as_of = at
+        else:
+            estimate = estimate_live_usage(session, balance, now)
+            estimated_cost = estimate.estimated_cost
+            elapsed = estimate.elapsed_seconds
+            projected = estimate.projected_balance
+            as_of = estimate.as_of
+
         return ActiveSessionSummary(
             session=SessionSummary(
                 session_id=session.id,
@@ -429,8 +454,10 @@ class MachineService:
                 status=session.status,
             ),
             account_balance=balance,
-            elapsed_seconds=estimate.elapsed_seconds,
-            estimated_cost=estimate.estimated_cost,
-            projected_balance=estimate.projected_balance,
-            as_of=estimate.as_of,
+            elapsed_seconds=elapsed,
+            estimated_cost=estimated_cost,
+            projected_balance=projected,
+            as_of=as_of,
+            segments_count=len(segments),
+            estimated_remaining_minutes=estimate_play_minutes(projected, session.hourly_rate),
         )

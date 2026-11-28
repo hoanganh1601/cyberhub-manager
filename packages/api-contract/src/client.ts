@@ -45,6 +45,12 @@ export type MachineCounts = ApiSchemas["MachineCountsDTO"];
 export type MachineList = ApiSchemas["MachineListResponse"];
 export type ActiveSessionEstimate = ApiSchemas["ActiveSessionEstimateDTO"];
 export type SessionSummary = ApiSchemas["SessionSummaryDTO"];
+export type SessionSegment = ApiSchemas["SessionSegmentDTO"];
+export type UnsettledPosOrder = ApiSchemas["UnsettledPosOrderDTO"];
+export type TransferMachineResult = ApiSchemas["TransferMachineResultDTO"];
+export type CreateMachinePayload = ApiSchemas["CreateMachineRequest"];
+export type UpdateMachinePayload = ApiSchemas["UpdateMachineRequest"];
+export type MachineArchiveResult = ApiSchemas["MachineArchiveResultDTO"];
 export type OpenSessionPreview = ApiSchemas["OpenSessionPreviewDTO"];
 export type CheckoutPreview = ApiSchemas["CheckoutPreviewDTO"];
 export type CheckoutRequestPayload = ApiSchemas["CheckoutRequest"];
@@ -56,6 +62,9 @@ export type TopUpRequestPayload = ApiSchemas["TopUpRequest"];
 export type TopUpResult = ApiSchemas["TopUpResultDTO"];
 export type InvoiceSummary = ApiSchemas["InvoiceSummaryDTO"];
 export type InvoiceDetail = ApiSchemas["InvoiceDetailDTO"];
+export type InvoiceRefund = ApiSchemas["InvoiceRefundDTO"];
+export type CreateRefundPayload = ApiSchemas["CreateRefundRequest"];
+export type DecideRefundPayload = ApiSchemas["DecideRefundRequest"];
 export type RevenueResponse = ApiSchemas["RevenueResponse"];
 export type DailyRevenue = ApiSchemas["DailyRevenueDTO"];
 
@@ -305,6 +314,18 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
 
     machines: {
       list: () => request<MachineList>("GET", "/api/v1/machines"),
+      create: (payload: CreateMachinePayload) =>
+        request<Machine>("POST", "/api/v1/machines", { body: payload }),
+      update: (machineId: number, payload: UpdateMachinePayload) =>
+        request<Machine>("PATCH", `/api/v1/machines/${machineId}`, { body: payload }),
+      setRoomType: (machineId: number, roomType: "STANDARD" | "VIP" | "COUPLE" | "SUPER_VIP") =>
+        request<{ machine_id: number; room_type: string }>(
+          "PATCH",
+          `/api/v1/machines/${machineId}/room-type`,
+          { body: { room_type: roomType } },
+        ),
+      archive: (machineId: number) =>
+        request<MachineArchiveResult>("POST", `/api/v1/machines/${machineId}/archive`),
       previewOpen: (machineId: number, customerId: number) =>
         request<OpenSessionPreview>("POST", `/api/v1/machines/${machineId}/open-preview`, {
           body: { customer_id: customerId },
@@ -312,6 +333,10 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
       openSession: (machineId: number, customerId: number) =>
         request<SessionSummary>("POST", `/api/v1/machines/${machineId}/open`, {
           body: { customer_id: customerId },
+        }),
+      transfer: (machineId: number, targetMachineId: number) =>
+        request<TransferMachineResult>("POST", `/api/v1/machines/${machineId}/transfer`, {
+          body: { target_machine_id: targetMachineId },
         }),
       previewCheckout: (machineId: number) =>
         request<CheckoutPreview>("GET", `/api/v1/machines/${machineId}/checkout-preview`),
@@ -347,6 +372,15 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
       get: (invoiceId: number) => request<InvoiceDetail>("GET", `/api/v1/invoices/${invoiceId}`),
       voidInvoice: (invoiceId: number) =>
         request<InvoiceDetail>("POST", `/api/v1/invoices/${invoiceId}/void`),
+    },
+
+    refunds: {
+      list: (status?: "PENDING" | "APPROVED" | "REJECTED") =>
+        request<InvoiceRefund[]>("GET", "/api/v1/refunds", { query: { status } }),
+      request: (invoiceId: number, payload: CreateRefundPayload) =>
+        request<InvoiceRefund>("POST", `/api/v1/invoices/${invoiceId}/refunds`, { body: payload }),
+      decide: (refundId: number, payload: DecideRefundPayload) =>
+        request<InvoiceRefund>("POST", `/api/v1/refunds/${refundId}/decide`, { body: payload }),
     },
 
     revenue: {

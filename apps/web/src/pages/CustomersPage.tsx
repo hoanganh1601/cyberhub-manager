@@ -27,25 +27,25 @@ export function CustomersPage() {
     <div className="space-y-6">
       <div className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
         <div>
-          <div className="flex items-center gap-2 text-xs font-medium text-cyan-600 dark:text-cyan-400">
-            <Users className="h-3.5 w-3.5" />
-            <span>Hội viên & Ví trả trước</span>
+          <div className="flex items-center gap-2 text-sm font-medium text-cyan-600 dark:text-cyan-400">
+            <Users className="h-4 w-4" />
+            <span>Hội viên &amp; Ví trả trước</span>
           </div>
-          <h1 className="mt-1 text-2xl font-bold tracking-tight text-fg">
-            Khách hàng & Quản trị ví
+          <h1 className="mt-1 text-3xl font-bold tracking-tight text-fg">
+            Khách hàng &amp; Quản trị ví
           </h1>
-          <p className="mt-1 text-xs text-fg-muted">
+          <p className="mt-1.5 text-sm text-fg-muted">
             Tách bạch số dư tiền mặt và thưởng khuyến mãi, tự động áp dụng ưu đãi khi nạp ví.
           </p>
         </div>
 
-        <div className="relative w-full sm:w-72">
-          <Search className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
+        <div className="relative w-full sm:w-80">
+          <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
           <input
             value={search}
             onChange={(e) => setSearch(e.target.value)}
             placeholder="Tìm tên, SĐT, mã khách..."
-            className="h-9 w-full rounded-xl border border-border bg-surface pl-9 pr-3 text-xs text-fg placeholder:text-fg-subtle focus:border-cyan-500 focus:outline-none"
+            className="h-10 w-full rounded-xl border border-border bg-surface pl-10 pr-3.5 text-sm text-fg placeholder:text-fg-subtle focus:border-cyan-500 focus:outline-none"
           />
         </div>
       </div>

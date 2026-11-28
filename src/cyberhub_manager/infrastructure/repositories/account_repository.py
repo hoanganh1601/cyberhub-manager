@@ -147,6 +147,24 @@ class AccountRepository:
                        "VALUES(%s,%s,%s,%s,%s,'PROMOTION',%s,'PROMOTION')",
                        (code,account_id,employee_id,store_id,promotion_id,amount))
 
+    def insert_refund_transaction(self, conn, *, code, account_id, employee_id, amount, store_id) -> int:
+        """Append an immutable INVOICE_REFUND wallet credit ledger entry."""
+        if isinstance(amount, bool) or not isinstance(amount, int) or amount <= 0:
+            raise ValueError("Refund amount must be a positive integer")
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                """
+                INSERT INTO account_transactions
+                    (code, account_id, employee_id, store_id, type, amount, method)
+                VALUES (%s, %s, %s, %s, 'INVOICE_REFUND', %s, 'ACCOUNT_BALANCE')
+                """,
+                (code, account_id, employee_id, store_id, amount),
+            )
+            return int(cursor.lastrowid)
+        finally:
+            cursor.close()
+
     @staticmethod
     def _resolve_store_id(
         conn: PooledMySQLConnection,

@@ -28,6 +28,29 @@ def estimate_play_minutes(balance: int, hourly_rate: int) -> int:
 
     return max(0, balance * 60 // hourly_rate)
 
+
+def calculate_segment_charge(
+    started_at: datetime,
+    ended_at: datetime,
+    hourly_rate: int,
+    *,
+    allow_zero_minutes: bool = False,
+) -> tuple[int, int]:
+    """Calculate `(billed_minutes, cost)` for a single rate segment using SES-07 ceiling rules."""
+    _require_datetime(started_at, "started_at")
+    _require_datetime(ended_at, "ended_at")
+    if ended_at < started_at:
+        raise ValidationError(
+            field_errors={"ended_at": "Thời gian kết thúc không được trước lúc bắt đầu"}
+        )
+    _require_positive_amount(hourly_rate, "hourly_rate", "Đơn giá")
+    seconds = int((ended_at - started_at).total_seconds())
+    if seconds == 0 and allow_zero_minutes:
+        return 0, 0
+    minutes = max(1, (seconds + 59) // 60)
+    cost = (minutes * hourly_rate + 59) // 60
+    return minutes, cost
+
 class UsageSession(Entity):
     __slots__ = (
         "__customer_id",
@@ -134,6 +157,29 @@ class UsageSession(Entity):
         self.__cost = calculated_cost
         self.__status = SessionStatus.COMPLETED
         return calculated_cost
+
+    def complete_with_cost(self, employee_id: int, ended_at: datetime, total_cost: int) -> int:
+        """Complete a multi-segment session with an already aggregated segment total."""
+        if not self.is_active():
+            raise ConflictError("Phiên sử dụng không còn hoạt động")
+        _require_positive_id(employee_id, "employee_id")
+        self.elapsed_seconds(ended_at)
+        if not isinstance(total_cost, int) or isinstance(total_cost, bool) or total_cost < 0:
+            raise ValidationError(field_errors={"cost": "Chi phí phải là số nguyên không âm"})
+        self.__closed_by = employee_id
+        self.__ended_at = ended_at
+        self.__cost = total_cost
+        self.__status = SessionStatus.COMPLETED
+        return total_cost
+
+    def transfer_to(self, new_machine_id: int, new_hourly_rate: int) -> None:
+        """Move an active session to another machine with a fresh snapshot hourly rate."""
+        if not self.is_active():
+            raise ConflictError("Phiên sử dụng không còn hoạt động")
+        _require_positive_id(new_machine_id, "machine_id")
+        _require_positive_amount(new_hourly_rate, "hourly_rate", "Đơn giá")
+        self.__machine_id = new_machine_id
+        self.__hourly_rate = new_hourly_rate
 
     def cancel(self, employee_id: int, ended_at: datetime) -> None:
         if not self.is_active():

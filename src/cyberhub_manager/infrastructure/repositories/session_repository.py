@@ -2,6 +2,7 @@
 
 from datetime import datetime, timezone
 from mysql.connector.pooling import PooledMySQLConnection
+from cyberhub_manager.domain.dtos import SessionSegmentSummary, UnsettledPosOrderSummary
 from cyberhub_manager.domain.enums import SessionStatus
 from cyberhub_manager.domain.models import UsageSession
 from typing import Any, Mapping
@@ -188,6 +189,144 @@ class SessionRepository:
                 (session_id,),
             )
             return cursor.fetchone() is not None
+        finally:
+            cursor.close()
+
+    def list_unsettled_pos_orders(
+        self,
+        conn: PooledMySQLConnection,
+        session_id: int,
+    ) -> list[UnsettledPosOrderSummary]:
+        """Return unpaid/open POS orders attached to an active usage session."""
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute(
+                """
+                SELECT id, code, status, total_amount, created_at
+                FROM menu_orders
+                WHERE session_id = %s
+                  AND status NOT IN ('PAID', 'CANCELLED', 'REFUNDED')
+                ORDER BY id ASC
+                """,
+                (session_id,),
+            )
+            rows = cursor.fetchall()
+        finally:
+            cursor.close()
+        return [
+            UnsettledPosOrderSummary(
+                order_id=int(row["id"]),
+                order_code=str(row["code"]),
+                status=str(row["status"]),
+                total_amount=int(row["total_amount"]),
+                created_at=row["created_at"].replace(tzinfo=timezone.utc),
+            )
+            for row in rows
+        ]
+
+    def list_segments(
+        self,
+        conn: PooledMySQLConnection,
+        session_id: int,
+    ) -> list[SessionSegmentSummary]:
+        """Return closed transfer pricing segments for a usage session in chronological order."""
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute(
+                """
+                SELECT seg.seq_no, seg.machine_id, m.code AS machine_code, m.name AS machine_name,
+                       seg.hourly_rate, seg.started_at, seg.ended_at,
+                       seg.billed_minutes, seg.segment_cost
+                FROM session_segments AS seg
+                JOIN machines AS m ON m.id = seg.machine_id
+                WHERE seg.session_id = %s
+                ORDER BY seg.seq_no ASC
+                """,
+                (session_id,),
+            )
+            rows = cursor.fetchall()
+        except Exception:  # noqa: BLE001
+            # Graceful compatibility if migration 034 has not been applied to an older DB.
+            return []
+        finally:
+            cursor.close()
+        return [
+            SessionSegmentSummary(
+                seq_no=int(row["seq_no"]),
+                machine_id=int(row["machine_id"]),
+                machine_code=str(row["machine_code"]),
+                machine_name=str(row["machine_name"]),
+                hourly_rate=int(row["hourly_rate"]),
+                started_at=row["started_at"].replace(tzinfo=timezone.utc),
+                ended_at=row["ended_at"].replace(tzinfo=timezone.utc),
+                billed_minutes=int(row["billed_minutes"]),
+                segment_cost=int(row["segment_cost"]),
+            )
+            for row in rows
+        ]
+
+    def insert_segment(
+        self,
+        conn: PooledMySQLConnection,
+        *,
+        session_id: int,
+        seq_no: int,
+        machine_id: int,
+        hourly_rate: int,
+        started_at: datetime,
+        ended_at: datetime,
+        billed_minutes: int,
+        segment_cost: int,
+        transferred_by: int,
+    ) -> int:
+        started_utc = started_at.astimezone(timezone.utc).replace(tzinfo=None)
+        ended_utc = ended_at.astimezone(timezone.utc).replace(tzinfo=None)
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                """
+                INSERT INTO session_segments
+                    (session_id, seq_no, machine_id, hourly_rate,
+                     started_at, ended_at, billed_minutes, segment_cost, transferred_by)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
+                """,
+                (
+                    session_id,
+                    seq_no,
+                    machine_id,
+                    hourly_rate,
+                    started_utc,
+                    ended_utc,
+                    billed_minutes,
+                    segment_cost,
+                    transferred_by,
+                ),
+            )
+            return int(cursor.lastrowid)
+        finally:
+            cursor.close()
+
+    def transfer_machine(
+        self,
+        conn: PooledMySQLConnection,
+        *,
+        session_id: int,
+        from_machine_id: int,
+        to_machine_id: int,
+        new_hourly_rate: int,
+    ) -> bool:
+        """Re-point an ACTIVE usage session to a new machine and snapshot rate."""
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                """
+                UPDATE usage_sessions
+                SET machine_id = %s, hourly_rate = %s
+                WHERE id = %s AND machine_id = %s AND status = 'ACTIVE'
+                """,
+                (to_machine_id, new_hourly_rate, session_id, from_machine_id),
+            )
+            return cursor.rowcount == 1
         finally:
             cursor.close()
 

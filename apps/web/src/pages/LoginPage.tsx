@@ -2,15 +2,19 @@ import { useState, type FormEvent } from "react";
 import { Navigate, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
+  Activity,
   ArrowRight,
+  Clock,
   Gamepad2,
   Lock,
+  Monitor,
   Moon,
   Radio,
   ShieldCheck,
   Sparkles,
   Sun,
   User,
+  Wallet,
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -21,10 +25,19 @@ import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const DEMO_ACCOUNTS = [
-  { label: "Quản lý", username: "quanly01", kind: "staff" as const },
-  { label: "Nhân viên", username: "nhanvien01", kind: "staff" as const },
-  { label: "Giám đốc", username: "giamdoc01", kind: "staff" as const },
-  { label: "Khách hàng", username: "nguyenvanan", kind: "customer" as const },
+  { label: "Quản lý cơ sở", username: "quanly01", kind: "staff" as const, roleTag: "MANAGER" },
+  { label: "Nhân viên quầy", username: "nhanvien01", kind: "staff" as const, roleTag: "STAFF" },
+  { label: "Giám đốc chuỗi", username: "giamdoc01", kind: "staff" as const, roleTag: "DIRECTOR" },
+  { label: "Hội viên phòng máy", username: "nguyenvanan", kind: "customer" as const, roleTag: "MEMBER" },
+];
+
+const PREVIEW_NODES = [
+  { code: "PC01", zone: "STD", state: "available" as const, meta: "Sẵn sàng" },
+  { code: "PC02", zone: "STD", state: "active" as const, meta: "01:42:18" },
+  { code: "PC09", zone: "VIP", state: "active" as const, meta: "02:15:04" },
+  { code: "PC10", zone: "VIP", state: "active" as const, meta: "00:54:12" },
+  { code: "PC17", zone: "CPL", state: "active" as const, meta: "01:08:30" },
+  { code: "PC19", zone: "S-VIP", state: "available" as const, meta: "35k / giờ" },
 ];
 
 export function LoginPage() {
@@ -66,166 +79,226 @@ export function LoginPage() {
   }
 
   return (
-    <div className="relative flex min-h-screen flex-col lg:flex-row">
-      {/* Theme switcher */}
+    <div className="relative flex min-h-screen w-full items-center justify-center overflow-x-hidden px-5 py-10 lg:px-10">
+      {/* Subtle full-bleed ambient mesh */}
+      <div
+        className="pointer-events-none fixed inset-0 -z-10"
+        style={{
+          background:
+            theme === "dark"
+              ? "radial-gradient(900px circle at 18% 20%, rgba(34,211,238,0.13), transparent 55%), radial-gradient(850px circle at 82% 80%, rgba(99,102,241,0.14), transparent 55%)"
+              : "radial-gradient(900px circle at 18% 20%, rgba(14,165,233,0.10), transparent 55%), radial-gradient(850px circle at 82% 80%, rgba(99,102,241,0.08), transparent 55%)",
+        }}
+      />
+
+      {/* Theme toggle */}
       <button
         type="button"
         onClick={toggleTheme}
-        className="fixed right-5 top-5 z-20 flex h-9 w-9 items-center justify-center rounded-xl border border-border bg-surface/80 text-fg-muted backdrop-blur-md transition hover:border-border-strong hover:text-fg cursor-pointer"
+        className="fixed right-6 top-6 z-20 flex h-10 w-10 items-center justify-center rounded-xl border border-border bg-surface/85 text-fg-muted shadow-sm backdrop-blur-md transition hover:border-border-strong hover:text-fg cursor-pointer"
         title="Đổi giao diện Sáng / Tối"
       >
         {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
       </button>
 
-      {/* Left showcase panel */}
-      <div className="relative hidden w-1/2 flex-col justify-between overflow-hidden border-r border-border bg-[#070b14] p-12 text-slate-100 lg:flex">
-        <div
-          className="pointer-events-none absolute inset-0 opacity-90"
-          style={{
-            background:
-              "radial-gradient(650px circle at 15% 15%, rgba(34,211,238,0.20), transparent 55%), radial-gradient(600px circle at 85% 80%, rgba(99,102,241,0.22), transparent 55%)",
-          }}
-        />
-        <div className="relative z-10 flex items-center gap-3">
-          <div className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-sky-600 text-slate-950 shadow-[0_0_28px_-4px_rgba(34,211,238,0.7)]">
-            <Zap className="h-5 w-5 fill-current" />
-          </div>
-          <div>
-            <div className="flex items-center gap-2">
-              <span className="text-lg font-bold tracking-tight">CyberHub Manager</span>
-              <span className="rounded-md bg-cyan-400/15 px-2 py-0.5 font-mono text-xs font-semibold text-cyan-300 ring-1 ring-cyan-400/30">
-                v2.0
-              </span>
-            </div>
-            <p className="text-xs text-slate-400">Next-Gen Gaming Center Operations Platform</p>
-          </div>
-        </div>
-
+      {/* Balanced centered 12-col stage — eliminates empty voids on 1080p/2K monitors */}
+      <div className="mx-auto grid w-full max-w-[1280px] grid-cols-1 items-center gap-10 lg:grid-cols-12 lg:gap-12">
+        {/* Left showcase column (7 cols) */}
         <motion.div
           initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.45, ease: "easeOut" }}
-          className="relative z-10 max-w-lg space-y-6"
+          transition={{ duration: 0.4, ease: "easeOut" }}
+          className="hidden flex-col justify-between space-y-8 lg:col-span-7 lg:flex"
         >
-          <div className="inline-flex items-center gap-2 rounded-full border border-cyan-400/25 bg-cyan-400/10 px-3 py-1 text-xs font-medium text-cyan-300">
-            <Sparkles className="h-3.5 w-3.5" />
-            FastAPI + React 19 + Realtime SSE + OpenAPI 3.1
-          </div>
-          <h1 className="text-4xl font-bold leading-tight tracking-tight text-white">
-            Điều hành phòng máy mượt mà, sắc nét đến từng mili-giây.
-          </h1>
-          <p className="text-sm leading-relaxed text-slate-400">
-            Kiến trúc tách biệt hoàn toàn với hợp đồng OpenAPI tự sinh TypeScript, xác thực kép Web
-            Cookie HttpOnly + Mobile JWT, cập nhật dàn máy theo thời gian thực qua Server-Sent
-            Events.
-          </p>
-
-          <div className="grid grid-cols-2 gap-3 pt-2">
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-sm">
-              <div className="mb-2 flex items-center gap-2 text-cyan-300">
-                <Radio className="h-4 w-4" />
-                <span className="text-xs font-semibold">Realtime SSE</span>
-              </div>
-              <p className="text-xs text-slate-400">
-                Mở máy, thanh toán, nạp ví đồng bộ tức thì trên mọi quầy thu ngân.
-              </p>
+          {/* Brand badge */}
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-sky-600 text-slate-950 shadow-[0_0_32px_-6px_rgba(34,211,238,0.75)]">
+              <Zap className="h-6 w-6 fill-current" />
             </div>
-            <div className="rounded-2xl border border-white/10 bg-white/[0.03] p-4 backdrop-blur-sm">
-              <div className="mb-2 flex items-center gap-2 text-emerald-300">
-                <ShieldCheck className="h-4 w-4" />
-                <span className="text-xs font-semibold">Dual Auth & CSRF</span>
+            <div>
+              <div className="flex items-center gap-2.5">
+                <span className="text-xl font-bold tracking-tight text-fg">CyberHub Manager</span>
+                <span className="rounded-md bg-cyan-500/15 px-2 py-0.5 font-mono text-xs font-semibold text-cyan-600 dark:text-cyan-300 ring-1 ring-cyan-500/30">
+                  v2.0
+                </span>
               </div>
-              <p className="text-xs text-slate-400">
-                Cookie HttpOnly chống XSS kết hợp xoay vòng refresh token chống tái sử dụng.
-              </p>
+              <p className="text-sm text-fg-muted">Nền tảng điều hành chuỗi phòng máy chuyên nghiệp</p>
+            </div>
+          </div>
+
+          {/* Main headline */}
+          <div className="space-y-4">
+            <div className="inline-flex items-center gap-2 rounded-full border border-cyan-500/30 bg-cyan-500/10 px-3.5 py-1.5 text-xs font-semibold text-cyan-700 dark:text-cyan-300">
+              <Sparkles className="h-3.5 w-3.5" />
+              FastAPI + React 19 + Realtime SSE + OpenAPI 3.1
+            </div>
+            <h1 className="text-4xl font-extrabold leading-[1.16] tracking-tight text-fg xl:text-5xl">
+              Điều hành phòng máy{" "}
+              <span className="bg-gradient-to-r from-cyan-400 via-sky-400 to-indigo-400 bg-clip-text text-transparent">
+                sắc nét &amp; tức thì
+              </span>{" "}
+              từng mili-giây.
+            </h1>
+            <p className="max-w-2xl text-base leading-relaxed text-fg-muted">
+              Quản lý dàn máy, mở phiên, thanh toán hóa đơn và ví hội viên đồng bộ thời gian thực
+              giữa mọi quầy thu ngân — bảo vệ bằng xác thực kép Cookie HttpOnly + Mobile JWT.
+            </p>
+          </div>
+
+          {/* Live Operations Telemetry Preview Card — anchors visual weight cleanly */}
+          <div className="ch-dot-grid relative overflow-hidden rounded-3xl border border-border-strong bg-surface/85 p-6 shadow-2xl backdrop-blur-xl">
+            <div className="mb-5 flex items-center justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-2.5 w-2.5 rounded-full bg-emerald-400 shadow-[0_0_10px_rgba(52,211,153,0.9)] animate-pulse" />
+                <span className="text-sm font-semibold text-fg">CyberHub Cầu Giấy — Live Floor</span>
+              </div>
+              <div className="flex items-center gap-3 font-mono text-xs text-fg-muted tabular-nums">
+                <span className="inline-flex items-center gap-1.5 rounded-full bg-cyan-500/12 px-2.5 py-1 font-semibold text-cyan-600 dark:text-cyan-300">
+                  <Activity className="h-3.5 w-3.5" />
+                  14/20 máy đang chơi
+                </span>
+              </div>
+            </div>
+
+            <div className="grid grid-cols-3 gap-3">
+              {PREVIEW_NODES.map((node) => (
+                <div
+                  key={node.code}
+                  className={cn(
+                    "rounded-2xl border p-3.5 transition",
+                    node.state === "active"
+                      ? "border-cyan-500/35 bg-cyan-500/[0.07]"
+                      : "border-border bg-surface-elevated/60",
+                  )}
+                >
+                  <div className="flex items-center justify-between">
+                    <span className="font-mono text-sm font-bold text-fg">{node.code}</span>
+                    <span className="rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-fg-muted">
+                      {node.zone}
+                    </span>
+                  </div>
+                  <div className="mt-2.5 flex items-center gap-1.5 font-mono text-xs tabular-nums">
+                    {node.state === "active" ? (
+                      <>
+                        <Clock className="h-3.5 w-3.5 text-cyan-500" />
+                        <span className="font-semibold text-cyan-600 dark:text-cyan-300">
+                          {node.meta}
+                        </span>
+                      </>
+                    ) : (
+                      <>
+                        <Monitor className="h-3.5 w-3.5 text-emerald-500" />
+                        <span className="text-emerald-600 dark:text-emerald-400">{node.meta}</span>
+                      </>
+                    )}
+                  </div>
+                </div>
+              ))}
+            </div>
+
+            {/* Bottom telemetry strip */}
+            <div className="mt-5 grid grid-cols-2 gap-3 border-t border-border pt-4">
+              <div className="flex items-center gap-3 rounded-xl bg-surface-elevated/60 px-3.5 py-2.5">
+                <Radio className="h-4 w-4 shrink-0 text-cyan-500" />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-fg">Realtime SSE Stream</div>
+                  <div className="truncate text-xs text-fg-muted">
+                    Đồng bộ dàn máy &amp; ví không cần F5
+                  </div>
+                </div>
+              </div>
+              <div className="flex items-center gap-3 rounded-xl bg-surface-elevated/60 px-3.5 py-2.5">
+                <ShieldCheck className="h-4 w-4 shrink-0 text-emerald-500" />
+                <div className="min-w-0">
+                  <div className="text-xs font-semibold text-fg">Dual Auth &amp; CSRF</div>
+                  <div className="truncate text-xs text-fg-muted">
+                    Cookie HttpOnly + xoay vòng refresh token
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
         </motion.div>
 
-        <div className="relative z-10 flex items-center justify-between text-xs text-slate-500">
-          <span className="font-mono">OpenAPI 3.1 • Strict 4-Layer Architecture</span>
-          <span>Be Vietnam Pro + JetBrains Mono</span>
-        </div>
-      </div>
-
-      {/* Right login form */}
-      <div className="flex flex-1 items-center justify-center px-6 py-12">
+        {/* Right login card column (5 cols) */}
         <motion.div
-          initial={{ opacity: 0, y: 12 }}
+          initial={{ opacity: 0, y: 14 }}
           animate={{ opacity: 1, y: 0 }}
-          transition={{ duration: 0.3 }}
-          className="w-full max-w-md"
+          transition={{ duration: 0.35, delay: 0.05 }}
+          className="mx-auto w-full max-w-[480px] lg:col-span-5"
         >
-          <div className="mb-8 flex items-center gap-3 lg:hidden">
-            <div className="flex h-9 w-9 items-center justify-center rounded-xl bg-gradient-to-br from-cyan-400 to-sky-600 text-slate-950">
+          {/* Mobile brand header */}
+          <div className="mb-6 flex items-center gap-3 lg:hidden">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-sky-600 text-slate-950">
               <Zap className="h-5 w-5 fill-current" />
             </div>
             <div>
-              <div className="text-base font-bold text-fg">CyberHub Manager v2</div>
-              <div className="text-xs text-fg-muted">Operations Platform</div>
+              <div className="text-lg font-bold text-fg">CyberHub Manager v2</div>
+              <div className="text-sm text-fg-muted">Operations Platform</div>
             </div>
           </div>
 
-          <div className="rounded-3xl border border-border bg-surface p-8 shadow-xl">
-            <div className="mb-6">
-              <h2 className="text-xl font-bold tracking-tight text-fg">Đăng nhập hệ thống</h2>
-              <p className="mt-1 text-xs text-fg-muted">
-                Chọn chế độ đăng nhập cho Nhân viên vận hành hoặc Hội viên phòng máy.
+          <div className="relative overflow-hidden rounded-3xl border border-border-strong bg-surface/95 p-8 shadow-2xl backdrop-blur-xl sm:p-9">
+            {/* Subtle top highlight bar */}
+            <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-400/70 to-transparent" />
+
+            <div className="mb-7">
+              <h2 className="text-2xl font-bold tracking-tight text-fg">Đăng nhập hệ thống</h2>
+              <p className="mt-1.5 text-sm text-fg-muted">
+                Chọn vai trò vận hành quầy hoặc đăng nhập cổng hội viên phòng máy.
               </p>
             </div>
 
-            {/* Staff / Customer switcher */}
-            <div className="mb-6 grid grid-cols-2 gap-1.5 rounded-xl border border-border bg-surface-elevated p-1">
+            {/* Staff / Customer mode switch */}
+            <div className="mb-6 grid grid-cols-2 gap-1.5 rounded-2xl border border-border bg-surface-elevated p-1.5">
               <button
                 type="button"
                 onClick={() => setKind("staff")}
                 className={cn(
-                  "flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-semibold transition cursor-pointer",
+                  "flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition cursor-pointer",
                   kind === "staff"
-                    ? "bg-surface text-fg shadow-sm ring-1 ring-border"
+                    ? "bg-surface text-fg shadow-sm ring-1 ring-border-strong"
                     : "text-fg-muted hover:text-fg",
                 )}
               >
-                <ShieldCheck className="h-3.5 w-3.5" />
+                <ShieldCheck className="h-4 w-4 text-cyan-500" />
                 Nhân viên quầy
               </button>
               <button
                 type="button"
                 onClick={() => setKind("customer")}
                 className={cn(
-                  "flex items-center justify-center gap-2 rounded-lg py-2 text-xs font-semibold transition cursor-pointer",
+                  "flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition cursor-pointer",
                   kind === "customer"
-                    ? "bg-surface text-fg shadow-sm ring-1 ring-border"
+                    ? "bg-surface text-fg shadow-sm ring-1 ring-border-strong"
                     : "text-fg-muted hover:text-fg",
                 )}
               >
-                <Gamepad2 className="h-3.5 w-3.5" />
+                <Gamepad2 className="h-4 w-4 text-fuchsia-400" />
                 Hội viên Gaming
               </button>
             </div>
 
-            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-fg-muted">
-                  Tên đăng nhập
-                </label>
+                <label className="mb-2 block text-sm font-medium text-fg">Tên đăng nhập</label>
                 <div className="relative">
-                  <User className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
+                  <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
                   <input
                     value={username}
                     onChange={(e) => setUsername(e.target.value)}
                     autoComplete="username"
                     required
                     placeholder={kind === "staff" ? "quanly01" : "nguyenvanan"}
-                    className="h-10 w-full rounded-xl border border-border bg-surface-elevated/70 pl-9 pr-3 text-sm text-fg placeholder:text-fg-subtle focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                    className="h-12 w-full rounded-xl border border-border-strong bg-surface-elevated/75 pl-10 pr-4 text-[15px] text-fg placeholder:text-fg-subtle transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-fg-muted">Mật khẩu</label>
+                <label className="mb-2 block text-sm font-medium text-fg">Mật khẩu</label>
                 <div className="relative">
-                  <Lock className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
+                  <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
                   <input
                     type="password"
                     value={password}
@@ -233,13 +306,13 @@ export function LoginPage() {
                     autoComplete="current-password"
                     required
                     placeholder="••••••••"
-                    className="h-10 w-full rounded-xl border border-border bg-surface-elevated/70 pl-9 pr-3 text-sm text-fg placeholder:text-fg-subtle focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                    className="h-12 w-full rounded-xl border border-border-strong bg-surface-elevated/75 pl-10 pr-4 text-[15px] text-fg placeholder:text-fg-subtle transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
                   />
                 </div>
               </div>
 
               {errorMessage && (
-                <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs font-medium text-rose-600 dark:text-rose-300">
+                <div className="rounded-xl border border-rose-500/35 bg-rose-500/12 px-4 py-3 text-sm font-medium text-rose-600 dark:text-rose-300">
                   {errorMessage}
                 </div>
               )}
@@ -249,7 +322,7 @@ export function LoginPage() {
                 variant="primary"
                 size="lg"
                 disabled={submitting}
-                className="w-full"
+                className="h-12 w-full rounded-xl text-[15px] font-semibold"
               >
                 {submitting ? "Đang xác thực..." : "Đăng nhập ngay"}
                 {!submitting && <ArrowRight className="h-4 w-4" />}
@@ -258,32 +331,51 @@ export function LoginPage() {
 
             {/* Demo quick-fill helper */}
             {(!session || session.mode === "demo") && (
-              <div className="mt-6 border-t border-border pt-5">
-                <div className="mb-2.5 flex items-center justify-between text-[11px] text-fg-subtle">
-                  <span className="font-medium">Tài khoản Demo nhanh</span>
-                  <span className="font-mono">pass: demo123</span>
+              <div className="mt-7 border-t border-border pt-6">
+                <div className="mb-3 flex items-center justify-between text-xs">
+                  <span className="flex items-center gap-1.5 font-semibold text-fg-muted">
+                    <Wallet className="h-3.5 w-3.5 text-cyan-500" />
+                    Chọn nhanh tài khoản Demo
+                  </span>
+                  <span className="rounded-md bg-surface-elevated px-2 py-0.5 font-mono text-xs text-fg-muted">
+                    pass: demo123
+                  </span>
                 </div>
-                <div className="grid grid-cols-2 gap-2">
-                  {DEMO_ACCOUNTS.map((acc) => (
-                    <button
-                      key={acc.username}
-                      type="button"
-                      onClick={() => {
-                        setKind(acc.kind);
-                        setUsername(acc.username);
-                        setPassword("demo123");
-                        setErrorMessage(null);
-                      }}
-                      className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated/60 px-3 py-2 text-left text-xs transition hover:border-cyan-500/40 hover:bg-surface-elevated cursor-pointer"
-                    >
-                      <span className="font-medium text-fg">{acc.label}</span>
-                      <span className="font-mono text-[11px] text-fg-subtle">{acc.username}</span>
-                    </button>
-                  ))}
+                <div className="grid grid-cols-2 gap-2.5">
+                  {DEMO_ACCOUNTS.map((acc) => {
+                    const selected = username === acc.username && kind === acc.kind;
+                    return (
+                      <button
+                        key={acc.username}
+                        type="button"
+                        onClick={() => {
+                          setKind(acc.kind);
+                          setUsername(acc.username);
+                          setPassword("demo123");
+                          setErrorMessage(null);
+                        }}
+                        className={cn(
+                          "flex flex-col rounded-xl border px-3.5 py-2.5 text-left transition cursor-pointer",
+                          selected
+                            ? "border-cyan-500/50 bg-cyan-500/10"
+                            : "border-border bg-surface-elevated/60 hover:border-border-strong hover:bg-surface-elevated",
+                        )}
+                      >
+                        <span className="text-sm font-semibold text-fg">{acc.label}</span>
+                        <span className="mt-0.5 font-mono text-xs text-fg-muted">
+                          @{acc.username}
+                        </span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             )}
           </div>
+
+          <p className="mt-5 text-center font-mono text-xs text-fg-subtle">
+            OpenAPI 3.1 Contract • Be Vietnam Pro + JetBrains Mono
+          </p>
         </motion.div>
       </div>
     </div>

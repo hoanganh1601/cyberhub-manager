@@ -184,7 +184,8 @@ export interface paths {
         /** List workstations & live session status */
         get: operations["list_machines_api_v1_machines_get"];
         put?: never;
-        post?: never;
+        /** Create a new workstation and assign its room category */
+        post: operations["create_machine_api_v1_machines_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -287,6 +288,74 @@ export interface paths {
         put?: never;
         /** Toggle machine maintenance status */
         post: operations["toggle_maintenance_api_v1_machines__machine_id__maintenance_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/machines/{machine_id}/transfer": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Transfer active session to another available machine preserving per-segment pricing */
+        post: operations["transfer_machine_api_v1_machines__machine_id__transfer_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/machines/{machine_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update workstation name, hourly rate, and optional room category */
+        patch: operations["update_machine_api_v1_machines__machine_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/machines/{machine_id}/room-type": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Change workstation room category */
+        patch: operations["set_machine_room_api_v1_machines__machine_id__room_type_patch"];
+        trace?: never;
+    };
+    "/api/v1/machines/{machine_id}/archive": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Archive or delete an idle workstation */
+        post: operations["archive_machine_api_v1_machines__machine_id__archive_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -412,6 +481,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Maker-Checker invoice refund requests */
+        get: operations["list_refunds_api_v1_refunds_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/{invoice_id}/refunds": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit a Maker-Checker refund request for a PAID invoice */
+        post: operations["request_invoice_refund_api_v1_invoices__invoice_id__refunds_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/refunds/{refund_id}/decide": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Approve or reject a pending invoice refund (Checker must differ from Maker) */
+        post: operations["decide_invoice_refund_api_v1_refunds__refund_id__decide_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/revenue": {
         parameters: {
             query?: never;
@@ -483,6 +603,16 @@ export interface components {
              * @default 0
              */
             bonus_balance: number;
+            /**
+             * Segments Count
+             * @default 0
+             */
+            segments_count: number;
+            /**
+             * Estimated Remaining Minutes
+             * @default 0
+             */
+            estimated_remaining_minutes: number;
         };
         /** AuthTokenResponse */
         AuthTokenResponse: {
@@ -559,6 +689,22 @@ export interface components {
              * @default 0
              */
             bonus_used: number;
+            /** Segments */
+            segments?: components["schemas"]["SessionSegmentDTO"][];
+            /** Unsettled Pos Orders */
+            unsettled_pos_orders?: components["schemas"]["UnsettledPosOrderDTO"][];
+            /**
+             * Unsettled Pos Total
+             * @default 0
+             */
+            unsettled_pos_total: number;
+            /**
+             * Can Checkout
+             * @default true
+             */
+            can_checkout: boolean;
+            /** Blocked Reason */
+            blocked_reason?: string | null;
         };
         /** CheckoutRequest */
         CheckoutRequest: {
@@ -585,6 +731,34 @@ export interface components {
              * @default 0
              */
             bonus_balance_after: number;
+        };
+        /** CreateMachineRequest */
+        CreateMachineRequest: {
+            /** Code */
+            code: string;
+            /** Name */
+            name: string;
+            /** Hourly Rate */
+            hourly_rate: number;
+            /**
+             * Room Type
+             * @default STANDARD
+             * @enum {string}
+             */
+            room_type: "STANDARD" | "VIP" | "COUPLE" | "SUPER_VIP";
+        };
+        /** CreateRefundRequest */
+        CreateRefundRequest: {
+            /** Amount */
+            amount: number;
+            /**
+             * Refund Method
+             * @default WALLET
+             * @enum {string}
+             */
+            refund_method: "WALLET" | "CASH" | "TRANSFER";
+            /** Reason */
+            reason: string;
         };
         /** CustomerDTO */
         CustomerDTO: {
@@ -646,6 +820,16 @@ export interface components {
             invoice_count: number;
             /** Revenue */
             revenue: number;
+        };
+        /** DecideRefundRequest */
+        DecideRefundRequest: {
+            /** Approve */
+            approve: boolean;
+            /**
+             * Decision Note
+             * @default
+             */
+            decision_note: string;
         };
         /** EmployeeSessionDTO */
         EmployeeSessionDTO: {
@@ -732,6 +916,56 @@ export interface components {
             /** Billed Minutes */
             billed_minutes: number;
         };
+        /** InvoiceRefundDTO */
+        InvoiceRefundDTO: {
+            /** Refund Id */
+            refund_id: number;
+            /** Refund Code */
+            refund_code: string;
+            /** Invoice Id */
+            invoice_id: number;
+            /** Invoice Code */
+            invoice_code: string;
+            /** Store Id */
+            store_id: number;
+            /** Customer Id */
+            customer_id: number;
+            /** Customer Name */
+            customer_name: string;
+            /** Amount */
+            amount: number;
+            /**
+             * Refund Method
+             * @enum {string}
+             */
+            refund_method: "WALLET" | "CASH" | "TRANSFER";
+            /** Reason */
+            reason: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PENDING" | "APPROVED" | "REJECTED";
+            /** Requested By */
+            requested_by: number;
+            /** Requested By Name */
+            requested_by_name: string;
+            /**
+             * Requested At
+             * Format: date-time
+             */
+            requested_at: string;
+            /** Decided By */
+            decided_by?: number | null;
+            /** Decided By Name */
+            decided_by_name?: string | null;
+            /** Decided At */
+            decided_at?: string | null;
+            /** Decision Note */
+            decision_note?: string | null;
+            /** Refund Transaction Id */
+            refund_transaction_id?: number | null;
+        };
         /** InvoiceSummaryDTO */
         InvoiceSummaryDTO: {
             /** Invoice Id */
@@ -804,6 +1038,13 @@ export interface components {
             logged_out: boolean;
             /** Csrf Token */
             csrf_token: string;
+        };
+        /** MachineArchiveResultDTO */
+        MachineArchiveResultDTO: {
+            /** Machine Id */
+            machine_id: number;
+            /** Action */
+            action: string;
         };
         /** MachineCountsDTO */
         MachineCountsDTO: {
@@ -943,6 +1184,33 @@ export interface components {
             /** Days */
             days: components["schemas"]["DailyRevenueDTO"][];
         };
+        /** SessionSegmentDTO */
+        SessionSegmentDTO: {
+            /** Seq No */
+            seq_no: number;
+            /** Machine Id */
+            machine_id: number;
+            /** Machine Code */
+            machine_code: string;
+            /** Machine Name */
+            machine_name: string;
+            /** Hourly Rate */
+            hourly_rate: number;
+            /**
+             * Started At
+             * Format: date-time
+             */
+            started_at: string;
+            /**
+             * Ended At
+             * Format: date-time
+             */
+            ended_at: string;
+            /** Billed Minutes */
+            billed_minutes: number;
+            /** Segment Cost */
+            segment_cost: number;
+        };
         /** SessionStateResponse */
         SessionStateResponse: {
             actor?: components["schemas"]["EmployeeSessionDTO"] | null;
@@ -999,6 +1267,14 @@ export interface components {
             hourly_rate: number;
             /** Status */
             status: string;
+        };
+        /** SetMachineRoomRequest */
+        SetMachineRoomRequest: {
+            /**
+             * Room Type
+             * @enum {string}
+             */
+            room_type: "STANDARD" | "VIP" | "COUPLE" | "SUPER_VIP";
         };
         /** StoreDTO */
         StoreDTO: {
@@ -1087,6 +1363,51 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** TransferMachineRequest */
+        TransferMachineRequest: {
+            /** Target Machine Id */
+            target_machine_id: number;
+        };
+        /** TransferMachineResultDTO */
+        TransferMachineResultDTO: {
+            session: components["schemas"]["SessionSummaryDTO"];
+            /** From Machine Id */
+            from_machine_id: number;
+            /** From Machine Code */
+            from_machine_code: string;
+            /** To Machine Id */
+            to_machine_id: number;
+            /** To Machine Code */
+            to_machine_code: string;
+            closed_segment: components["schemas"]["SessionSegmentDTO"];
+            /** Segments */
+            segments?: components["schemas"]["SessionSegmentDTO"][];
+        };
+        /** UnsettledPosOrderDTO */
+        UnsettledPosOrderDTO: {
+            /** Order Id */
+            order_id: number;
+            /** Order Code */
+            order_code: string;
+            /** Status */
+            status: string;
+            /** Total Amount */
+            total_amount: number;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
+        };
+        /** UpdateMachineRequest */
+        UpdateMachineRequest: {
+            /** Name */
+            name: string;
+            /** Hourly Rate */
+            hourly_rate: number;
+            /** Room Type */
+            room_type?: ("STANDARD" | "VIP" | "COUPLE" | "SUPER_VIP") | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -1408,6 +1729,39 @@ export interface operations {
             };
         };
     };
+    create_machine_api_v1_machines_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateMachineRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     preview_open_session_api_v1_machines__machine_id__open_preview_post: {
         parameters: {
             query?: never;
@@ -1599,6 +1953,144 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    transfer_machine_api_v1_machines__machine_id__transfer_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                machine_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TransferMachineRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TransferMachineResultDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_machine_api_v1_machines__machine_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                machine_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateMachineRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_machine_room_api_v1_machines__machine_id__room_type_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                machine_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetMachineRoomRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    archive_machine_api_v1_machines__machine_id__archive_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                machine_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["MachineArchiveResultDTO"];
                 };
             };
             /** @description Validation Error */
@@ -1827,6 +2319,107 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceDetailDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_refunds_api_v1_refunds_get: {
+        parameters: {
+            query?: {
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceRefundDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_invoice_refund_api_v1_invoices__invoice_id__refunds_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                invoice_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateRefundRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceRefundDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    decide_invoice_refund_api_v1_refunds__refund_id__decide_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                refund_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["DecideRefundRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["InvoiceRefundDTO"];
                 };
             };
             /** @description Validation Error */

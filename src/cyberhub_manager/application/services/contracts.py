@@ -552,3 +552,4 @@ class ServiceBundle:
     procurement: ProcurementServiceProtocol | None = None
     commercial: CommercialServiceProtocol | None = None
     customer_email: object | None = None
+    refunds: Any = None
