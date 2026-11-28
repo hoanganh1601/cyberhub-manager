@@ -67,6 +67,80 @@ class ForecastDashboardService:
             "planning": self._planning(summary, room_types, predictions),
         }
 
+    def demo_dashboard(self, *, horizon_days: int, store_id: int) -> dict[str, Any]:
+        """Deterministic seasonal preview for Demo Mode when no trained ML artifacts exist on disk."""
+        if horizon_days not in (7, 30):
+            raise ValidationError(
+                field_errors={"days": "Chỉ hỗ trợ dự báo 7 hoặc 30 ngày"}
+            )
+        today = datetime.now(VN_TZ).date()
+        start_day = today + timedelta(days=1)
+        store_scale = 1.0 + ((store_id % 3) * 0.08)
+        weekday_mult = {0: 0.86, 1: 0.88, 2: 0.92, 3: 0.96, 4: 1.14, 5: 1.34, 6: 1.28}
+        room_shares = {
+            "STANDARD": (0.42, 32_000),
+            "VIP": (0.34, 58_000),
+            "COUPLE": (0.14, 72_000),
+            "SUPER_VIP": (0.10, 110_000),
+        }
+
+        predictions: list[dict[str, Any]] = []
+        for idx in range(horizon_days):
+            day = start_day + timedelta(days=idx)
+            mult = weekday_mult[day.weekday()] * store_scale * (1.0 + 0.0025 * idx)
+            total_sessions = max(12, round(54 * mult))
+            total_customers = max(10, round(total_sessions * 0.82))
+            room_sessions: dict[str, int] = {}
+            room_revenue: dict[str, float] = {}
+            allocated = 0
+            for r_idx, rt in enumerate(ROOM_TYPES):
+                share, avg_rev = room_shares.get(rt, (0.25, 45_000))
+                if r_idx == len(ROOM_TYPES) - 1:
+                    cnt = max(1, total_sessions - allocated)
+                else:
+                    cnt = max(1, round(total_sessions * share))
+                    allocated += cnt
+                room_sessions[rt] = cnt
+                room_revenue[rt] = float(cnt * avg_rev)
+            pred_rev = sum(room_revenue.values())
+            predictions.append(
+                {
+                    "day": day.isoformat(),
+                    "predicted_revenue": round(pred_rev, 2),
+                    "predicted_customers": total_customers,
+                    "predicted_sessions": sum(room_sessions.values()),
+                    "room_sessions": room_sessions,
+                    "room_revenue": room_revenue,
+                }
+            )
+
+        summary = self._summary(predictions)
+        room_types = self._room_summary(predictions)
+        return {
+            "horizon_days": horizon_days,
+            "source": f"demo:store-{store_id}:seasonal-baseline",
+            "is_simulated": True,
+            "trained_at": datetime.now(timezone.utc).replace(microsecond=0).isoformat(),
+            "forecast_from": start_day,
+            "forecast_to": start_day + timedelta(days=horizon_days - 1),
+            "is_stale": False,
+            "selected_models": {
+                "revenue": "GradientBoostingRegressor (Demo Baseline)",
+                "customers": "RandomForestRegressor (Demo Baseline)",
+                "sessions": "GradientBoostingRegressor (Demo Baseline)",
+            },
+            "metrics": {
+                "revenue": {"selected_model": "GradientBoostingRegressor", "mae": 185000.0, "mape": 6.8},
+                "customers": {"selected_model": "RandomForestRegressor", "mae": 3.4, "mape": 7.1},
+                "sessions": {"selected_model": "GradientBoostingRegressor", "mae": 4.2, "mape": 6.5},
+            },
+            "split": {"train_days": 72, "test_days": 18},
+            "predictions": predictions,
+            "summary": summary,
+            "room_types": room_types,
+            "planning": self._planning(summary, room_types, predictions),
+        }
+
     def _read_json(self, directory: Path, name: str) -> dict[str, Any]:
         path = directory / name
         try:

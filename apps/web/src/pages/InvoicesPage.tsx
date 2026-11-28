@@ -3,7 +3,9 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
   CheckCircle2,
+  Download,
   Eye,
+  Printer,
   ReceiptText,
   RotateCcw,
   Search,
@@ -22,6 +24,8 @@ export function InvoicesPage() {
   const [activeTab, setActiveTab] = useState<"invoices" | "refunds">("invoices");
   const [keyword, setKeyword] = useState("");
   const [statusFilter, setStatusFilter] = useState<"" | "PAID" | "VOID">("");
+  const [dateFrom, setDateFrom] = useState("");
+  const [dateTo, setDateTo] = useState("");
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceSummary | null>(null);
   const [refundInvoice, setRefundInvoice] = useState<InvoiceSummary | null>(null);
   const [decideTarget, setDecideTarget] = useState<{
@@ -30,11 +34,13 @@ export function InvoicesPage() {
   } | null>(null);
 
   const invoicesQuery = useQuery({
-    queryKey: ["invoices", keyword, statusFilter],
+    queryKey: ["invoices", keyword, statusFilter, dateFrom, dateTo],
     queryFn: () =>
       api.invoices.list({
         keyword: keyword.trim() || undefined,
         status: statusFilter || undefined,
+        date_from: dateFrom || undefined,
+        date_to: dateTo || undefined,
       }),
   });
 
@@ -104,25 +110,57 @@ export function InvoicesPage() {
 
       {activeTab === "invoices" ? (
         <>
-          <div className="flex flex-wrap items-center gap-2.5">
-            <div className="relative">
-              <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-border bg-surface/85 p-4">
+            <div className="flex flex-wrap items-center gap-2.5">
+              <div className="relative">
+                <Search className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
+                <input
+                  value={keyword}
+                  onChange={(e) => setKeyword(e.target.value)}
+                  placeholder="Mã hóa đơn, khách hàng..."
+                  className="h-10 w-64 rounded-xl border border-border bg-surface-elevated/75 pl-10 pr-3.5 text-sm text-fg placeholder:text-fg-subtle focus:border-cyan-500 focus:outline-none"
+                />
+              </div>
               <input
-                value={keyword}
-                onChange={(e) => setKeyword(e.target.value)}
-                placeholder="Mã hóa đơn, khách hàng..."
-                className="h-10 w-72 rounded-xl border border-border bg-surface pl-10 pr-3.5 text-sm text-fg placeholder:text-fg-subtle focus:border-cyan-500 focus:outline-none"
+                type="date"
+                value={dateFrom}
+                onChange={(e) => setDateFrom(e.target.value)}
+                title="Từ ngày"
+                className="h-10 rounded-xl border border-border bg-surface-elevated px-3 font-mono text-xs text-fg focus:border-cyan-500 focus:outline-none"
               />
+              <input
+                type="date"
+                value={dateTo}
+                onChange={(e) => setDateTo(e.target.value)}
+                title="Đến ngày"
+                className="h-10 rounded-xl border border-border bg-surface-elevated px-3 font-mono text-xs text-fg focus:border-cyan-500 focus:outline-none"
+              />
+              <select
+                value={statusFilter}
+                onChange={(e) => setStatusFilter(e.target.value as "" | "PAID" | "VOID")}
+                className="h-10 rounded-xl border border-border bg-surface-elevated px-3 text-sm font-medium text-fg focus:border-cyan-500 focus:outline-none cursor-pointer"
+              >
+                <option value="">Tất cả trạng thái</option>
+                <option value="PAID">Đã thanh toán (PAID)</option>
+                <option value="VOID">Đã hủy / Đã hoàn (VOID)</option>
+              </select>
             </div>
-            <select
-              value={statusFilter}
-              onChange={(e) => setStatusFilter(e.target.value as "" | "PAID" | "VOID")}
-              className="h-10 rounded-xl border border-border bg-surface px-3.5 text-sm font-medium text-fg focus:border-cyan-500 focus:outline-none cursor-pointer"
-            >
-              <option value="">Tất cả trạng thái</option>
-              <option value="PAID">Đã thanh toán (PAID)</option>
-              <option value="VOID">Đã hủy / Đã hoàn (VOID)</option>
-            </select>
+
+            {can("export_invoice") && (
+              <a
+                href={api.invoices.bulkCsvUrl({
+                  keyword: keyword.trim() || undefined,
+                  status: statusFilter || undefined,
+                  date_from: dateFrom || undefined,
+                  date_to: dateTo || undefined,
+                })}
+                download="cyberhub_invoices.csv"
+                className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-surface-elevated px-4 text-sm font-semibold text-fg transition hover:border-cyan-500/50 hover:text-cyan-500"
+              >
+                <Download className="h-4 w-4" />
+                Xuất CSV ({items.length})
+              </a>
+            )}
           </div>
 
           <div className="overflow-hidden rounded-2xl border border-border bg-surface shadow-xs">
@@ -456,20 +494,37 @@ function InvoiceDetailModal({
             </div>
           </div>
 
-          <div className="flex items-center justify-between pt-1">
-            {canVoid && detail.invoice.status === "PAID" ? (
-              <Button
-                variant="danger"
-                size="sm"
-                disabled={voidMutation.isPending}
-                onClick={() => voidMutation.mutate()}
+          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+            <div className="flex items-center gap-2">
+              {canVoid && detail.invoice.status === "PAID" && (
+                <Button
+                  variant="danger"
+                  size="sm"
+                  disabled={voidMutation.isPending}
+                  onClick={() => voidMutation.mutate()}
+                >
+                  <Ban className="h-3.5 w-3.5" />
+                  {voidMutation.isPending ? "Đang hủy..." : "Hủy nhanh (VOID)"}
+                </Button>
+              )}
+              <a
+                href={api.invoices.exportUrl(detail.invoice.invoice_id, "html")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 text-xs font-semibold text-fg transition hover:border-cyan-500/50 hover:text-cyan-500"
               >
-                <Ban className="h-3.5 w-3.5" />
-                {voidMutation.isPending ? "Đang hủy..." : "Hủy nhanh (VOID)"}
-              </Button>
-            ) : (
-              <span />
-            )}
+                <Printer className="h-3.5 w-3.5" />
+                In biên lai
+              </a>
+              <a
+                href={api.invoices.exportUrl(detail.invoice.invoice_id, "csv")}
+                download={`${detail.invoice.invoice_code}.csv`}
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 text-xs font-semibold text-fg transition hover:border-cyan-500/50 hover:text-cyan-500"
+              >
+                <Download className="h-3.5 w-3.5" />
+                CSV
+              </a>
+            </div>
             <Button variant="secondary" onClick={onClose}>
               Đóng
             </Button>

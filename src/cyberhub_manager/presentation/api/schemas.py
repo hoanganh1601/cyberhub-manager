@@ -343,6 +343,22 @@ class CustomerDTO(ApiModel):
     cash_balance: int = 0
 
 
+class CreateCustomerRequest(ApiModel):
+    full_name: str = Field(min_length=2, max_length=100)
+    phone: str = Field(min_length=10, max_length=15)
+    username: str = Field(min_length=4, max_length=30)
+    password: str = Field(min_length=6, max_length=72)
+
+
+class UpdateCustomerRequest(ApiModel):
+    full_name: str = Field(min_length=2, max_length=100)
+    phone: str = Field(min_length=10, max_length=15)
+
+
+class SetCustomerStatusRequest(ApiModel):
+    status: Literal["ACTIVE", "INACTIVE"]
+
+
 class TransactionDTO(ApiModel):
     transaction_id: int
     transaction_code: str
@@ -414,7 +430,31 @@ class CheckoutResultDTO(ApiModel):
 
 class DailyRevenueDTO(ApiModel):
     date: date
+    invoice_count: int = 0
+    machine_revenue: int = 0
+    menu_order_count: int = 0
+    menu_revenue: int = 0
+    refund_count: int = 0
+    revenue: int = 0
+
+
+class TopMachineMetricDTO(ApiModel):
+    machine_code: str
+    machine_name: str
+    session_count: int
+    billed_minutes: int
+    revenue: int
+
+
+class PeakHourMetricDTO(ApiModel):
+    hour: int
     invoice_count: int
+    revenue: int
+
+
+class TopMenuItemMetricDTO(ApiModel):
+    item_name: str
+    quantity: int
     revenue: int
 
 
@@ -423,8 +463,73 @@ class RevenueResponse(ApiModel):
     date_from: date
     date_to: date
     total_revenue: int
+    machine_revenue: int = 0
+    menu_revenue: int = 0
     total_invoices: int
+    menu_order_count: int = 0
+    refund_count: int = 0
+    previous_total_revenue: int = 0
+    change_percent: float | None = None
     days: list[DailyRevenueDTO]
+    top_machines: list[TopMachineMetricDTO] = Field(default_factory=list)
+    peak_hours: list[PeakHourMetricDTO] = Field(default_factory=list)
+    top_menu_items: list[TopMenuItemMetricDTO] = Field(default_factory=list)
+
+
+class ForecastDayDTO(ApiModel):
+    day: date
+    predicted_revenue: float
+    predicted_customers: int
+    predicted_sessions: int
+    room_sessions: dict[str, int] = Field(default_factory=dict)
+    room_revenue: dict[str, float] = Field(default_factory=dict)
+
+
+class ForecastRoomSummaryDTO(ApiModel):
+    room_type: str
+    sessions: int
+    revenue: float
+    average_revenue_per_session: float
+
+
+class ForecastSummaryDTO(ApiModel):
+    total_revenue: float
+    average_daily_revenue: float
+    total_customers: int
+    average_daily_customers: float
+    total_sessions: int
+    average_daily_sessions: float
+    peak_customer_day: date
+    peak_customer_count: int
+    peak_revenue_day: date
+    peak_revenue: float
+
+
+class ForecastPlanningDTO(ApiModel):
+    revenue_target: float
+    busy_days: list[date] = Field(default_factory=list)
+    suggested_extra_staff: int
+    estimated_drinks: int
+    estimated_meals: int
+    room_focus: str
+    room_focus_revenue: float
+    note: str
+
+
+class ForecastingDashboardResponse(ApiModel):
+    horizon_days: int
+    source: str
+    is_simulated: bool
+    trained_at: str | None = None
+    forecast_from: date
+    forecast_to: date
+    is_stale: bool
+    selected_models: dict[str, Any] = Field(default_factory=dict)
+    metrics: dict[str, Any] = Field(default_factory=dict)
+    predictions: list[ForecastDayDTO]
+    summary: ForecastSummaryDTO
+    room_types: list[ForecastRoomSummaryDTO]
+    planning: ForecastPlanningDTO
 
 
 # ---------------------------------------------------------------------------

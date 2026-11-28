@@ -47,9 +47,9 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     ],
   },
   {
-    label: "Mở rộng v2",
+    label: "Phân tích & Mở rộng",
     items: [
-      { to: "/revenue", label: "Doanh thu", icon: BarChart3, permission: "view_revenue" },
+      { to: "/revenue", label: "Doanh thu & Dự báo", icon: BarChart3, permission: "view_revenue" },
       { to: "/pos", label: "POS & Bếp KDS", icon: UtensilsCrossed, tag: "S4" },
       { to: "/customer-preview", label: "Cổng Khách Gaming", icon: Gamepad2, tag: "UI" },
     ],
@@ -114,7 +114,7 @@ export function AppShell() {
   const sidebarContent = (
     <div className="flex h-full flex-col">
       {/* Brand header */}
-      <div className="flex h-16 items-center justify-between border-b border-border px-3.5">
+      <div className="flex h-[76px] items-center justify-between border-b border-border px-3.5">
         <div className="min-w-0 overflow-hidden">
           <BrandLogo size="sm" compact={collapsed} />
         </div>

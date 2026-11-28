@@ -2,20 +2,28 @@
 
 from __future__ import annotations
 
+import csv
 from datetime import date, datetime, timedelta, timezone
+from io import StringIO
+import os
+from pathlib import Path
 import secrets
 
 from fastapi import APIRouter, Depends, Query, Response
 
 from cyberhub_manager.application.events import publish_customer_event, publish_store_event
+from cyberhub_manager.application.services.forecasting.dashboard import ForecastDashboardService
+from cyberhub_manager.application.services.invoice_export import invoice_csv, invoice_html
 from cyberhub_manager.domain.dtos import EmployeeSession, InvoiceFilters
 from cyberhub_manager.domain.enums import (
+    CustomerStatus,
     InvoiceStatus,
     MachineStatus,
     PaymentMethod,
     RefundMethod,
     RefundStatus,
 )
+from cyberhub_manager.domain.exceptions import NotFoundError, PermissionDeniedError, ValidationError
 from cyberhub_manager.domain.policies import CustomerSession, Permission, permissions_for
 from cyberhub_manager.presentation.api.dependencies import (
     AuthContext,
@@ -33,12 +41,14 @@ from cyberhub_manager.presentation.api.schemas import (
     CheckoutPreviewDTO,
     CheckoutRequest,
     CheckoutResultDTO,
+    CreateCustomerRequest,
     CreateMachineRequest,
     CreateRefundRequest,
     CustomerDTO,
     DailyRevenueDTO,
     DecideRefundRequest,
     EmployeeSessionDTO,
+    ForecastingDashboardResponse,
     InvoiceDetailDTO,
     InvoiceRefundDTO,
     InvoiceSummaryDTO,
@@ -50,11 +60,15 @@ from cyberhub_manager.presentation.api.schemas import (
     OpenSessionPreviewDTO,
     OpenSessionPreviewRequest,
     OpenSessionRequest,
+    PeakHourMetricDTO,
     RevenueResponse,
     SessionSummaryDTO,
+    SetCustomerStatusRequest,
     SetMachineRoomRequest,
     StoreDTO,
     SwitchStoreRequest,
+    TopMachineMetricDTO,
+    TopMenuItemMetricDTO,
     TopUpPreviewRequest,
     TopUpQuoteDTO,
     TopUpRequest,
@@ -62,6 +76,7 @@ from cyberhub_manager.presentation.api.schemas import (
     TransactionDTO,
     TransferMachineRequest,
     TransferMachineResultDTO,
+    UpdateCustomerRequest,
     UpdateMachineRequest,
 )
 
@@ -495,6 +510,30 @@ def archive_machine(
     return MachineArchiveResultDTO(machine_id=res.machine_id, action=str(res.action))
 
 
+def _customer_entity_dto(customer) -> CustomerDTO:
+    account = customer.account
+    bonus = getattr(account, "bonus_balance", 0)
+    return CustomerDTO(
+        customer_id=customer.id,
+        customer_code=customer.code,
+        full_name=customer.full_name,
+        phone=customer.phone,
+        customer_status=str(customer.status),
+        account_id=account.id,
+        account_code=account.code,
+        username=account.username,
+        balance=account.balance,
+        account_status=str(account.status),
+        bonus_balance=bonus,
+        cash_balance=max(0, account.balance - bonus),
+    )
+
+
+def _safe_csv_cell(value: object) -> str:
+    text = str(value)
+    return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
+
+
 # ---------------------------------------------------------------------------
 # Customers & Wallet
 # ---------------------------------------------------------------------------
@@ -506,6 +545,78 @@ def list_customers(
 ) -> list[CustomerDTO]:
     items = runtime.services.customers.search_customers(q.strip())
     return [_customer_dto(c) for c in items]
+
+
+@router.post(
+    "/customers",
+    response_model=CustomerDTO,
+    status_code=201,
+    summary="Create a new customer and prepaid wallet account",
+)
+def create_customer(
+    payload: CreateCustomerRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.CREATE_CUSTOMERS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> CustomerDTO:
+    created = runtime.services.customers.create_customer(
+        payload.full_name, payload.phone, payload.username, payload.password
+    )
+    dto = _customer_entity_dto(created)
+    publish_store_event(
+        runtime.broker,
+        actor.store_id,
+        "customer.updated",
+        {"customer_id": dto.customer_id, "customer_code": dto.customer_code, "action": "CREATED"},
+    )
+    return dto
+
+
+@router.patch(
+    "/customers/{customer_id}",
+    response_model=CustomerDTO,
+    summary="Update customer profile name and phone",
+)
+def update_customer(
+    customer_id: int,
+    payload: UpdateCustomerRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.EDIT_CUSTOMERS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> CustomerDTO:
+    updated = runtime.services.customers.update_customer(
+        customer_id, payload.full_name, payload.phone
+    )
+    dto = _customer_entity_dto(updated)
+    publish_store_event(
+        runtime.broker,
+        actor.store_id,
+        "customer.updated",
+        {"customer_id": dto.customer_id, "customer_code": dto.customer_code, "action": "UPDATED"},
+    )
+    return dto
+
+
+@router.post(
+    "/customers/{customer_id}/status",
+    response_model=CustomerDTO,
+    summary="Lock or unlock customer account (ACTIVE / INACTIVE)",
+)
+def set_customer_status(
+    customer_id: int,
+    payload: SetCustomerStatusRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.LOCK_CUSTOMERS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> CustomerDTO:
+    updated = runtime.services.customers.set_customer_status(
+        customer_id, CustomerStatus(payload.status), actor
+    )
+    dto = _customer_entity_dto(updated)
+    publish_store_event(
+        runtime.broker,
+        actor.store_id,
+        "customer.updated",
+        {"customer_id": dto.customer_id, "status": dto.customer_status, "action": "STATUS_CHANGED"},
+    )
+    return dto
 
 
 @router.get("/customers/{customer_id}/transactions", response_model=list[TransactionDTO], summary="Customer wallet history")
@@ -591,6 +702,61 @@ def list_invoices(
     return [InvoiceSummaryDTO.model_validate(inv) for inv in items]
 
 
+@router.get("/invoices/export-csv", summary="Export filtered store invoices as CSV")
+def export_invoices_csv(
+    date_from: date | None = Query(default=None),
+    date_to: date | None = Query(default=None),
+    keyword: str = Query(default="", max_length=100),
+    status_filter: str | None = Query(default=None, alias="status"),
+    actor: EmployeeSession = Depends(require_permission(Permission.EXPORT_INVOICE)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> Response:
+    status_enum = InvoiceStatus(status_filter) if status_filter in ("PAID", "VOID") else None
+    filters = InvoiceFilters(
+        date_from=date_from,
+        date_to=date_to,
+        keyword=keyword.strip(),
+        status=status_enum,
+    )
+    items = runtime.services.reports.list_invoices(actor.store_id, filters)
+    out = StringIO(newline="")
+    writer = csv.writer(out)
+    writer.writerow(
+        [
+            "invoice_code",
+            "store_name",
+            "customer_name",
+            "employee_name",
+            "status",
+            "usage_cost_vnd",
+            "bonus_used_vnd",
+            "settlement_vnd",
+            "total_amount_vnd",
+            "created_at",
+        ]
+    )
+    for inv in items:
+        writer.writerow(
+            [
+                _safe_csv_cell(inv.invoice_code),
+                _safe_csv_cell(inv.store_name),
+                _safe_csv_cell(inv.customer_name),
+                _safe_csv_cell(inv.employee_name),
+                str(inv.status),
+                inv.usage_cost,
+                inv.bonus_used,
+                inv.settlement_amount,
+                inv.total_amount,
+                inv.created_at.isoformat(),
+            ]
+        )
+    return Response(
+        content="\ufeff" + out.getvalue(),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": 'attachment; filename="cyberhub_invoices.csv"'},
+    )
+
+
 @router.get("/invoices/{invoice_id}", response_model=InvoiceDetailDTO, summary="Get invoice detail")
 def get_invoice(
     invoice_id: int,
@@ -598,7 +764,36 @@ def get_invoice(
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> InvoiceDetailDTO:
     detail = runtime.services.reports.get_invoice(invoice_id)
+    if detail.invoice.store_id != actor.store_id:
+        raise PermissionDeniedError()
     return InvoiceDetailDTO.model_validate(detail)
+
+
+@router.get("/invoices/{invoice_id}/export", summary="Export single invoice receipt as printable HTML or CSV")
+def export_single_invoice(
+    invoice_id: int,
+    export_format: str = Query(default="html", alias="format"),
+    language: str = Query(default="vi"),
+    actor: EmployeeSession = Depends(require_permission(Permission.EXPORT_INVOICE)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> Response:
+    if export_format not in ("html", "csv"):
+        raise ValidationError(field_errors={"format": "Chỉ hỗ trợ định dạng html hoặc csv"})
+    detail = runtime.services.reports.get_invoice(invoice_id)
+    if detail.invoice.store_id != actor.store_id:
+        raise PermissionDeniedError()
+    code = detail.invoice.invoice_code
+    if export_format == "csv":
+        return Response(
+            content=invoice_csv(detail),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{code}.csv"'},
+        )
+    return Response(
+        content=invoice_html(detail, language="en" if language == "en" else "vi"),
+        media_type="text/html; charset=utf-8",
+        headers={"Content-Disposition": f'inline; filename="{code}.html"'},
+    )
 
 
 @router.post("/invoices/{invoice_id}/void", response_model=InvoiceDetailDTO, summary="Void a paid invoice (business manager only)")
@@ -710,7 +905,7 @@ def decide_invoice_refund(
     return dto
 
 
-@router.get("/revenue", response_model=RevenueResponse, summary="Daily paid revenue breakdown")
+@router.get("/revenue", response_model=RevenueResponse, summary="Combined daily machine + POS revenue with period comparison")
 def daily_revenue(
     date_from: date | None = Query(default=None),
     date_to: date | None = Query(default=None),
@@ -719,16 +914,133 @@ def daily_revenue(
 ) -> RevenueResponse:
     end = date_to or _vn_today()
     start = date_from or (end - timedelta(days=29))
-    days = runtime.services.reports.daily_revenue(actor.store_id, start, end)
-    dtos = [DailyRevenueDTO.model_validate(d) for d in days]
+    if start > end or (end - start).days > 3660:
+        raise ValidationError(field_errors={"date_to": "Chọn khoảng ngày hợp lệ, tối đa 10 năm"})
+
+    machine_days = runtime.services.reports.daily_revenue(actor.store_id, start, end)
+    pos_data: dict = {"days": [], "top_items": []}
+    if getattr(runtime.services, "menu", None) is not None and hasattr(runtime.services.menu, "paid_revenue"):
+        try:
+            pos_data = runtime.services.menu.paid_revenue(actor, start, end)
+        except Exception:  # noqa: BLE001
+            pos_data = {"days": [], "top_items": []}
+
+    by_day: dict[date, dict] = {
+        d.date: {
+            "date": d.date,
+            "invoice_count": d.invoice_count,
+            "machine_revenue": d.revenue,
+            "menu_order_count": 0,
+            "menu_revenue": 0,
+            "refund_count": 0,
+            "revenue": d.revenue,
+        }
+        for d in machine_days
+    }
+    for item in pos_data.get("days", []):
+        row = by_day.setdefault(
+            item["date"],
+            {
+                "date": item["date"],
+                "invoice_count": 0,
+                "machine_revenue": 0,
+                "menu_order_count": 0,
+                "menu_revenue": 0,
+                "refund_count": 0,
+                "revenue": 0,
+            },
+        )
+        row["menu_order_count"] = int(item.get("order_count", 0))
+        row["menu_revenue"] = int(item.get("revenue", 0))
+        row["refund_count"] = int(item.get("refund_count", 0))
+        row["revenue"] += int(item.get("revenue", 0))
+
+    combined_dtos = [DailyRevenueDTO(**by_day[k]) for k in sorted(by_day)]
+    machine_total = sum(d.machine_revenue for d in combined_dtos)
+    menu_total = sum(d.menu_revenue for d in combined_dtos)
+    total_revenue = machine_total + menu_total
+
+    # Previous period comparison (same number of days immediately preceding `start`)
+    period_days = (end - start).days + 1
+    prev_end = start - timedelta(days=1)
+    prev_start = prev_end - timedelta(days=period_days - 1)
+    prev_machine = sum(
+        d.revenue for d in runtime.services.reports.daily_revenue(actor.store_id, prev_start, prev_end)
+    )
+    prev_menu = 0
+    if getattr(runtime.services, "menu", None) is not None and hasattr(runtime.services.menu, "paid_revenue"):
+        try:
+            prev_pos = runtime.services.menu.paid_revenue(actor, prev_start, prev_end)
+            prev_menu = sum(int(x.get("revenue", 0)) for x in prev_pos.get("days", []))
+        except Exception:  # noqa: BLE001
+            prev_menu = 0
+    previous_total = prev_machine + prev_menu
+    change_percent = (
+        None if previous_total == 0 else round((total_revenue - previous_total) * 100.0 / previous_total, 1)
+    )
+
+    # Top machines & peak hours (reuse assistant_analytics when standard 7/30/90 window)
+    top_machines: list[TopMachineMetricDTO] = []
+    peak_hours: list[PeakHourMetricDTO] = []
+    if (end - start).days in (6, 29, 89) and hasattr(runtime.services.reports, "assistant_analytics"):
+        try:
+            snap = runtime.services.reports.assistant_analytics(actor, (actor.store_id,), start, end)
+            if snap.get("stores"):
+                st = snap["stores"][0]
+                top_machines = [TopMachineMetricDTO(**m) for m in st.get("top_machines", [])]
+                peak_hours = [PeakHourMetricDTO(**h) for h in st.get("peak_hours", [])]
+        except Exception:  # noqa: BLE001
+            top_machines, peak_hours = [], []
+
+    top_menu_items = [
+        TopMenuItemMetricDTO(
+            item_name=str(it.get("item_name") or it.get("name") or ""),
+            quantity=int(it.get("quantity", 0)),
+            revenue=int(it.get("revenue", 0)),
+        )
+        for it in pos_data.get("top_items", [])
+    ]
+
     return RevenueResponse(
         store_id=actor.store_id,
         date_from=start,
         date_to=end,
-        total_revenue=sum(d.revenue for d in dtos),
-        total_invoices=sum(d.invoice_count for d in dtos),
-        days=dtos,
+        total_revenue=total_revenue,
+        machine_revenue=machine_total,
+        menu_revenue=menu_total,
+        total_invoices=sum(d.invoice_count for d in combined_dtos),
+        menu_order_count=sum(d.menu_order_count for d in combined_dtos),
+        refund_count=sum(d.refund_count for d in combined_dtos),
+        previous_total_revenue=previous_total,
+        change_percent=change_percent,
+        days=combined_dtos,
+        top_machines=top_machines,
+        peak_hours=peak_hours,
+        top_menu_items=top_menu_items,
     )
+
+
+@router.get(
+    "/forecasting",
+    response_model=ForecastingDashboardResponse,
+    summary="ML revenue, customer & room-type forecasting dashboard (7 or 30 days)",
+)
+def forecasting_dashboard(
+    days: int = Query(default=7),
+    actor: EmployeeSession = Depends(require_permission(Permission.VIEW_REVENUE)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> ForecastingDashboardResponse:
+    project_root = Path(__file__).resolve().parents[4]
+    output_dir = Path(os.getenv("CYBERHUB_FORECAST_DIR", str(project_root / "runtime" / "forecasting")))
+    svc = ForecastDashboardService(output_dir)
+    try:
+        data = svc.dashboard(horizon_days=days, store_id=actor.store_id)
+    except NotFoundError:
+        if runtime.demo:
+            data = svc.demo_dashboard(horizon_days=days, store_id=actor.store_id)
+        else:
+            raise
+    return ForecastingDashboardResponse.model_validate(data)
 
 
 # ---------------------------------------------------------------------------

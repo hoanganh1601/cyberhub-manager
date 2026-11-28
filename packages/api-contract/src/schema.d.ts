@@ -372,7 +372,42 @@ export interface paths {
         /** Search customers */
         get: operations["list_customers_api_v1_customers_get"];
         put?: never;
+        /** Create a new customer and prepaid wallet account */
+        post: operations["create_customer_api_v1_customers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
         post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Update customer profile name and phone */
+        patch: operations["update_customer_api_v1_customers__customer_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Lock or unlock customer account (ACTIVE / INACTIVE) */
+        post: operations["set_customer_status_api_v1_customers__customer_id__status_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -447,6 +482,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/invoices/export-csv": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export filtered store invoices as CSV */
+        get: operations["export_invoices_csv_api_v1_invoices_export_csv_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/invoices/{invoice_id}": {
         parameters: {
             query?: never;
@@ -456,6 +508,23 @@ export interface paths {
         };
         /** Get invoice detail */
         get: operations["get_invoice_api_v1_invoices__invoice_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/invoices/{invoice_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export single invoice receipt as printable HTML or CSV */
+        get: operations["export_single_invoice_api_v1_invoices__invoice_id__export_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -539,8 +608,25 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Daily paid revenue breakdown */
+        /** Combined daily machine + POS revenue with period comparison */
         get: operations["daily_revenue_api_v1_revenue_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/forecasting": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** ML revenue, customer & room-type forecasting dashboard (7 or 30 days) */
+        get: operations["forecasting_dashboard_api_v1_forecasting_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -732,6 +818,17 @@ export interface components {
              */
             bonus_balance_after: number;
         };
+        /** CreateCustomerRequest */
+        CreateCustomerRequest: {
+            /** Full Name */
+            full_name: string;
+            /** Phone */
+            phone: string;
+            /** Username */
+            username: string;
+            /** Password */
+            password: string;
+        };
         /** CreateMachineRequest */
         CreateMachineRequest: {
             /** Code */
@@ -816,9 +913,35 @@ export interface components {
              * Format: date
              */
             date: string;
-            /** Invoice Count */
+            /**
+             * Invoice Count
+             * @default 0
+             */
             invoice_count: number;
-            /** Revenue */
+            /**
+             * Machine Revenue
+             * @default 0
+             */
+            machine_revenue: number;
+            /**
+             * Menu Order Count
+             * @default 0
+             */
+            menu_order_count: number;
+            /**
+             * Menu Revenue
+             * @default 0
+             */
+            menu_revenue: number;
+            /**
+             * Refund Count
+             * @default 0
+             */
+            refund_count: number;
+            /**
+             * Revenue
+             * @default 0
+             */
             revenue: number;
         };
         /** DecideRefundRequest */
@@ -857,6 +980,124 @@ export interface components {
              * @default false
              */
             credential_update_required: boolean;
+        };
+        /** ForecastDayDTO */
+        ForecastDayDTO: {
+            /**
+             * Day
+             * Format: date
+             */
+            day: string;
+            /** Predicted Revenue */
+            predicted_revenue: number;
+            /** Predicted Customers */
+            predicted_customers: number;
+            /** Predicted Sessions */
+            predicted_sessions: number;
+            /** Room Sessions */
+            room_sessions?: {
+                [key: string]: number;
+            };
+            /** Room Revenue */
+            room_revenue?: {
+                [key: string]: number;
+            };
+        };
+        /** ForecastPlanningDTO */
+        ForecastPlanningDTO: {
+            /** Revenue Target */
+            revenue_target: number;
+            /** Busy Days */
+            busy_days?: string[];
+            /** Suggested Extra Staff */
+            suggested_extra_staff: number;
+            /** Estimated Drinks */
+            estimated_drinks: number;
+            /** Estimated Meals */
+            estimated_meals: number;
+            /** Room Focus */
+            room_focus: string;
+            /** Room Focus Revenue */
+            room_focus_revenue: number;
+            /** Note */
+            note: string;
+        };
+        /** ForecastRoomSummaryDTO */
+        ForecastRoomSummaryDTO: {
+            /** Room Type */
+            room_type: string;
+            /** Sessions */
+            sessions: number;
+            /** Revenue */
+            revenue: number;
+            /** Average Revenue Per Session */
+            average_revenue_per_session: number;
+        };
+        /** ForecastSummaryDTO */
+        ForecastSummaryDTO: {
+            /** Total Revenue */
+            total_revenue: number;
+            /** Average Daily Revenue */
+            average_daily_revenue: number;
+            /** Total Customers */
+            total_customers: number;
+            /** Average Daily Customers */
+            average_daily_customers: number;
+            /** Total Sessions */
+            total_sessions: number;
+            /** Average Daily Sessions */
+            average_daily_sessions: number;
+            /**
+             * Peak Customer Day
+             * Format: date
+             */
+            peak_customer_day: string;
+            /** Peak Customer Count */
+            peak_customer_count: number;
+            /**
+             * Peak Revenue Day
+             * Format: date
+             */
+            peak_revenue_day: string;
+            /** Peak Revenue */
+            peak_revenue: number;
+        };
+        /** ForecastingDashboardResponse */
+        ForecastingDashboardResponse: {
+            /** Horizon Days */
+            horizon_days: number;
+            /** Source */
+            source: string;
+            /** Is Simulated */
+            is_simulated: boolean;
+            /** Trained At */
+            trained_at?: string | null;
+            /**
+             * Forecast From
+             * Format: date
+             */
+            forecast_from: string;
+            /**
+             * Forecast To
+             * Format: date
+             */
+            forecast_to: string;
+            /** Is Stale */
+            is_stale: boolean;
+            /** Selected Models */
+            selected_models?: {
+                [key: string]: unknown;
+            };
+            /** Metrics */
+            metrics?: {
+                [key: string]: unknown;
+            };
+            /** Predictions */
+            predictions: components["schemas"]["ForecastDayDTO"][];
+            summary: components["schemas"]["ForecastSummaryDTO"];
+            /** Room Types */
+            room_types: components["schemas"]["ForecastRoomSummaryDTO"][];
+            planning: components["schemas"]["ForecastPlanningDTO"];
         };
         /** HTTPValidationError */
         HTTPValidationError: {
@@ -1129,6 +1370,15 @@ export interface components {
             /** Customer Id */
             customer_id: number;
         };
+        /** PeakHourMetricDTO */
+        PeakHourMetricDTO: {
+            /** Hour */
+            hour: number;
+            /** Invoice Count */
+            invoice_count: number;
+            /** Revenue */
+            revenue: number;
+        };
         /** RefreshRequest */
         RefreshRequest: {
             /** Refresh Token */
@@ -1179,10 +1429,43 @@ export interface components {
             date_to: string;
             /** Total Revenue */
             total_revenue: number;
+            /**
+             * Machine Revenue
+             * @default 0
+             */
+            machine_revenue: number;
+            /**
+             * Menu Revenue
+             * @default 0
+             */
+            menu_revenue: number;
             /** Total Invoices */
             total_invoices: number;
+            /**
+             * Menu Order Count
+             * @default 0
+             */
+            menu_order_count: number;
+            /**
+             * Refund Count
+             * @default 0
+             */
+            refund_count: number;
+            /**
+             * Previous Total Revenue
+             * @default 0
+             */
+            previous_total_revenue: number;
+            /** Change Percent */
+            change_percent?: number | null;
             /** Days */
             days: components["schemas"]["DailyRevenueDTO"][];
+            /** Top Machines */
+            top_machines?: components["schemas"]["TopMachineMetricDTO"][];
+            /** Peak Hours */
+            peak_hours?: components["schemas"]["PeakHourMetricDTO"][];
+            /** Top Menu Items */
+            top_menu_items?: components["schemas"]["TopMenuItemMetricDTO"][];
         };
         /** SessionSegmentDTO */
         SessionSegmentDTO: {
@@ -1268,6 +1551,14 @@ export interface components {
             /** Status */
             status: string;
         };
+        /** SetCustomerStatusRequest */
+        SetCustomerStatusRequest: {
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "ACTIVE" | "INACTIVE";
+        };
         /** SetMachineRoomRequest */
         SetMachineRoomRequest: {
             /**
@@ -1293,6 +1584,28 @@ export interface components {
         SwitchStoreRequest: {
             /** Store Id */
             store_id: number;
+        };
+        /** TopMachineMetricDTO */
+        TopMachineMetricDTO: {
+            /** Machine Code */
+            machine_code: string;
+            /** Machine Name */
+            machine_name: string;
+            /** Session Count */
+            session_count: number;
+            /** Billed Minutes */
+            billed_minutes: number;
+            /** Revenue */
+            revenue: number;
+        };
+        /** TopMenuItemMetricDTO */
+        TopMenuItemMetricDTO: {
+            /** Item Name */
+            item_name: string;
+            /** Quantity */
+            quantity: number;
+            /** Revenue */
+            revenue: number;
         };
         /** TopUpPreviewRequest */
         TopUpPreviewRequest: {
@@ -1399,6 +1712,13 @@ export interface components {
              * Format: date-time
              */
             created_at: string;
+        };
+        /** UpdateCustomerRequest */
+        UpdateCustomerRequest: {
+            /** Full Name */
+            full_name: string;
+            /** Phone */
+            phone: string;
         };
         /** UpdateMachineRequest */
         UpdateMachineRequest: {
@@ -2135,6 +2455,109 @@ export interface operations {
             };
         };
     };
+    create_customer_api_v1_customers_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCustomerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    update_customer_api_v1_customers__customer_id__patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateCustomerRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_customer_status_api_v1_customers__customer_id__status_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetCustomerStatusRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     customer_transactions_api_v1_customers__customer_id__transactions_get: {
         parameters: {
             query?: never;
@@ -2270,6 +2693,40 @@ export interface operations {
             };
         };
     };
+    export_invoices_csv_api_v1_invoices_export_csv_get: {
+        parameters: {
+            query?: {
+                date_from?: string | null;
+                date_to?: string | null;
+                keyword?: string;
+                status?: string | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     get_invoice_api_v1_invoices__invoice_id__get: {
         parameters: {
             query?: never;
@@ -2288,6 +2745,40 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["InvoiceDetailDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    export_single_invoice_api_v1_invoices__invoice_id__export_get: {
+        parameters: {
+            query?: {
+                format?: string;
+                language?: string;
+            };
+            header?: never;
+            path: {
+                invoice_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
                 };
             };
             /** @description Validation Error */
@@ -2452,6 +2943,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["RevenueResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    forecasting_dashboard_api_v1_forecasting_get: {
+        parameters: {
+            query?: {
+                days?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ForecastingDashboardResponse"];
                 };
             };
             /** @description Validation Error */

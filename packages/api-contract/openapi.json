@@ -947,6 +947,149 @@
             }
           }
         }
+      },
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Create a new customer and prepaid wallet account",
+        "operationId": "create_customer_api_v1_customers_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCustomerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/{customer_id}": {
+      "patch": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Update customer profile name and phone",
+        "operationId": "update_customer_api_v1_customers__customer_id__patch",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateCustomerRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/{customer_id}/status": {
+      "post": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Lock or unlock customer account (ACTIVE / INACTIVE)",
+        "operationId": "set_customer_status_api_v1_customers__customer_id__status_post",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCustomerStatusRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
       }
     },
     "/api/v1/customers/{customer_id}/transactions": {
@@ -1197,6 +1340,98 @@
         }
       }
     },
+    "/api/v1/invoices/export-csv": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Export filtered store invoices as CSV",
+        "operationId": "export_invoices_csv_api_v1_invoices_export_csv_get",
+        "parameters": [
+          {
+            "name": "date_from",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date From"
+            }
+          },
+          {
+            "name": "date_to",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string",
+                  "format": "date"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Date To"
+            }
+          },
+          {
+            "name": "keyword",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Keyword"
+            }
+          },
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/invoices/{invoice_id}": {
       "get": {
         "tags": [
@@ -1223,6 +1458,66 @@
                 "schema": {
                   "$ref": "#/components/schemas/InvoiceDetailDTO"
                 }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/invoices/{invoice_id}/export": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "Export single invoice receipt as printable HTML or CSV",
+        "operationId": "export_single_invoice_api_v1_invoices__invoice_id__export_get",
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Invoice Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "html",
+              "title": "Format"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "vi",
+              "title": "Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
               }
             }
           },
@@ -1443,7 +1738,7 @@
         "tags": [
           "operations"
         ],
-        "summary": "Daily paid revenue breakdown",
+        "summary": "Combined daily machine + POS revenue with period comparison",
         "operationId": "daily_revenue_api_v1_revenue_get",
         "parameters": [
           {
@@ -1488,6 +1783,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/RevenueResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/forecasting": {
+      "get": {
+        "tags": [
+          "operations"
+        ],
+        "summary": "ML revenue, customer & room-type forecasting dashboard (7 or 30 days)",
+        "operationId": "forecasting_dashboard_api_v1_forecasting_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 7,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ForecastingDashboardResponse"
                 }
               }
             }
@@ -1927,6 +2265,42 @@
         ],
         "title": "CheckoutResultDTO"
       },
+      "CreateCustomerRequest": {
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Full Name"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 15,
+            "minLength": 10,
+            "title": "Phone"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 4,
+            "title": "Username"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 6,
+            "title": "Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "full_name",
+          "phone",
+          "username",
+          "password"
+        ],
+        "title": "CreateCustomerRequest"
+      },
       "CreateMachineRequest": {
         "properties": {
           "code": {
@@ -2108,18 +2482,38 @@
           },
           "invoice_count": {
             "type": "integer",
-            "title": "Invoice Count"
+            "title": "Invoice Count",
+            "default": 0
+          },
+          "machine_revenue": {
+            "type": "integer",
+            "title": "Machine Revenue",
+            "default": 0
+          },
+          "menu_order_count": {
+            "type": "integer",
+            "title": "Menu Order Count",
+            "default": 0
+          },
+          "menu_revenue": {
+            "type": "integer",
+            "title": "Menu Revenue",
+            "default": 0
+          },
+          "refund_count": {
+            "type": "integer",
+            "title": "Refund Count",
+            "default": 0
           },
           "revenue": {
             "type": "integer",
-            "title": "Revenue"
+            "title": "Revenue",
+            "default": 0
           }
         },
         "type": "object",
         "required": [
-          "date",
-          "invoice_count",
-          "revenue"
+          "date"
         ],
         "title": "DailyRevenueDTO"
       },
@@ -2194,6 +2588,273 @@
           "store_name"
         ],
         "title": "EmployeeSessionDTO"
+      },
+      "ForecastDayDTO": {
+        "properties": {
+          "day": {
+            "type": "string",
+            "format": "date",
+            "title": "Day"
+          },
+          "predicted_revenue": {
+            "type": "number",
+            "title": "Predicted Revenue"
+          },
+          "predicted_customers": {
+            "type": "integer",
+            "title": "Predicted Customers"
+          },
+          "predicted_sessions": {
+            "type": "integer",
+            "title": "Predicted Sessions"
+          },
+          "room_sessions": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Room Sessions"
+          },
+          "room_revenue": {
+            "additionalProperties": {
+              "type": "number"
+            },
+            "type": "object",
+            "title": "Room Revenue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "day",
+          "predicted_revenue",
+          "predicted_customers",
+          "predicted_sessions"
+        ],
+        "title": "ForecastDayDTO"
+      },
+      "ForecastPlanningDTO": {
+        "properties": {
+          "revenue_target": {
+            "type": "number",
+            "title": "Revenue Target"
+          },
+          "busy_days": {
+            "items": {
+              "type": "string",
+              "format": "date"
+            },
+            "type": "array",
+            "title": "Busy Days"
+          },
+          "suggested_extra_staff": {
+            "type": "integer",
+            "title": "Suggested Extra Staff"
+          },
+          "estimated_drinks": {
+            "type": "integer",
+            "title": "Estimated Drinks"
+          },
+          "estimated_meals": {
+            "type": "integer",
+            "title": "Estimated Meals"
+          },
+          "room_focus": {
+            "type": "string",
+            "title": "Room Focus"
+          },
+          "room_focus_revenue": {
+            "type": "number",
+            "title": "Room Focus Revenue"
+          },
+          "note": {
+            "type": "string",
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revenue_target",
+          "suggested_extra_staff",
+          "estimated_drinks",
+          "estimated_meals",
+          "room_focus",
+          "room_focus_revenue",
+          "note"
+        ],
+        "title": "ForecastPlanningDTO"
+      },
+      "ForecastRoomSummaryDTO": {
+        "properties": {
+          "room_type": {
+            "type": "string",
+            "title": "Room Type"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "revenue": {
+            "type": "number",
+            "title": "Revenue"
+          },
+          "average_revenue_per_session": {
+            "type": "number",
+            "title": "Average Revenue Per Session"
+          }
+        },
+        "type": "object",
+        "required": [
+          "room_type",
+          "sessions",
+          "revenue",
+          "average_revenue_per_session"
+        ],
+        "title": "ForecastRoomSummaryDTO"
+      },
+      "ForecastSummaryDTO": {
+        "properties": {
+          "total_revenue": {
+            "type": "number",
+            "title": "Total Revenue"
+          },
+          "average_daily_revenue": {
+            "type": "number",
+            "title": "Average Daily Revenue"
+          },
+          "total_customers": {
+            "type": "integer",
+            "title": "Total Customers"
+          },
+          "average_daily_customers": {
+            "type": "number",
+            "title": "Average Daily Customers"
+          },
+          "total_sessions": {
+            "type": "integer",
+            "title": "Total Sessions"
+          },
+          "average_daily_sessions": {
+            "type": "number",
+            "title": "Average Daily Sessions"
+          },
+          "peak_customer_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Peak Customer Day"
+          },
+          "peak_customer_count": {
+            "type": "integer",
+            "title": "Peak Customer Count"
+          },
+          "peak_revenue_day": {
+            "type": "string",
+            "format": "date",
+            "title": "Peak Revenue Day"
+          },
+          "peak_revenue": {
+            "type": "number",
+            "title": "Peak Revenue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_revenue",
+          "average_daily_revenue",
+          "total_customers",
+          "average_daily_customers",
+          "total_sessions",
+          "average_daily_sessions",
+          "peak_customer_day",
+          "peak_customer_count",
+          "peak_revenue_day",
+          "peak_revenue"
+        ],
+        "title": "ForecastSummaryDTO"
+      },
+      "ForecastingDashboardResponse": {
+        "properties": {
+          "horizon_days": {
+            "type": "integer",
+            "title": "Horizon Days"
+          },
+          "source": {
+            "type": "string",
+            "title": "Source"
+          },
+          "is_simulated": {
+            "type": "boolean",
+            "title": "Is Simulated"
+          },
+          "trained_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Trained At"
+          },
+          "forecast_from": {
+            "type": "string",
+            "format": "date",
+            "title": "Forecast From"
+          },
+          "forecast_to": {
+            "type": "string",
+            "format": "date",
+            "title": "Forecast To"
+          },
+          "is_stale": {
+            "type": "boolean",
+            "title": "Is Stale"
+          },
+          "selected_models": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Selected Models"
+          },
+          "metrics": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Metrics"
+          },
+          "predictions": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastDayDTO"
+            },
+            "type": "array",
+            "title": "Predictions"
+          },
+          "summary": {
+            "$ref": "#/components/schemas/ForecastSummaryDTO"
+          },
+          "room_types": {
+            "items": {
+              "$ref": "#/components/schemas/ForecastRoomSummaryDTO"
+            },
+            "type": "array",
+            "title": "Room Types"
+          },
+          "planning": {
+            "$ref": "#/components/schemas/ForecastPlanningDTO"
+          }
+        },
+        "type": "object",
+        "required": [
+          "horizon_days",
+          "source",
+          "is_simulated",
+          "forecast_from",
+          "forecast_to",
+          "is_stale",
+          "predictions",
+          "summary",
+          "room_types",
+          "planning"
+        ],
+        "title": "ForecastingDashboardResponse"
       },
       "HTTPValidationError": {
         "properties": {
@@ -2836,6 +3497,29 @@
         ],
         "title": "OpenSessionRequest"
       },
+      "PeakHourMetricDTO": {
+        "properties": {
+          "hour": {
+            "type": "integer",
+            "title": "Hour"
+          },
+          "invoice_count": {
+            "type": "integer",
+            "title": "Invoice Count"
+          },
+          "revenue": {
+            "type": "integer",
+            "title": "Revenue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "hour",
+          "invoice_count",
+          "revenue"
+        ],
+        "title": "PeakHourMetricDTO"
+      },
       "RefreshRequest": {
         "properties": {
           "refresh_token": {
@@ -2937,9 +3621,45 @@
             "type": "integer",
             "title": "Total Revenue"
           },
+          "machine_revenue": {
+            "type": "integer",
+            "title": "Machine Revenue",
+            "default": 0
+          },
+          "menu_revenue": {
+            "type": "integer",
+            "title": "Menu Revenue",
+            "default": 0
+          },
           "total_invoices": {
             "type": "integer",
             "title": "Total Invoices"
+          },
+          "menu_order_count": {
+            "type": "integer",
+            "title": "Menu Order Count",
+            "default": 0
+          },
+          "refund_count": {
+            "type": "integer",
+            "title": "Refund Count",
+            "default": 0
+          },
+          "previous_total_revenue": {
+            "type": "integer",
+            "title": "Previous Total Revenue",
+            "default": 0
+          },
+          "change_percent": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Change Percent"
           },
           "days": {
             "items": {
@@ -2947,6 +3667,27 @@
             },
             "type": "array",
             "title": "Days"
+          },
+          "top_machines": {
+            "items": {
+              "$ref": "#/components/schemas/TopMachineMetricDTO"
+            },
+            "type": "array",
+            "title": "Top Machines"
+          },
+          "peak_hours": {
+            "items": {
+              "$ref": "#/components/schemas/PeakHourMetricDTO"
+            },
+            "type": "array",
+            "title": "Peak Hours"
+          },
+          "top_menu_items": {
+            "items": {
+              "$ref": "#/components/schemas/TopMenuItemMetricDTO"
+            },
+            "type": "array",
+            "title": "Top Menu Items"
           }
         },
         "type": "object",
@@ -3148,6 +3889,23 @@
         ],
         "title": "SessionSummaryDTO"
       },
+      "SetCustomerStatusRequest": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "SetCustomerStatusRequest"
+      },
       "SetMachineRoomRequest": {
         "properties": {
           "room_type": {
@@ -3213,6 +3971,62 @@
           "store_id"
         ],
         "title": "SwitchStoreRequest"
+      },
+      "TopMachineMetricDTO": {
+        "properties": {
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code"
+          },
+          "machine_name": {
+            "type": "string",
+            "title": "Machine Name"
+          },
+          "session_count": {
+            "type": "integer",
+            "title": "Session Count"
+          },
+          "billed_minutes": {
+            "type": "integer",
+            "title": "Billed Minutes"
+          },
+          "revenue": {
+            "type": "integer",
+            "title": "Revenue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "machine_code",
+          "machine_name",
+          "session_count",
+          "billed_minutes",
+          "revenue"
+        ],
+        "title": "TopMachineMetricDTO"
+      },
+      "TopMenuItemMetricDTO": {
+        "properties": {
+          "item_name": {
+            "type": "string",
+            "title": "Item Name"
+          },
+          "quantity": {
+            "type": "integer",
+            "title": "Quantity"
+          },
+          "revenue": {
+            "type": "integer",
+            "title": "Revenue"
+          }
+        },
+        "type": "object",
+        "required": [
+          "item_name",
+          "quantity",
+          "revenue"
+        ],
+        "title": "TopMenuItemMetricDTO"
       },
       "TopUpPreviewRequest": {
         "properties": {
@@ -3474,6 +4288,28 @@
           "created_at"
         ],
         "title": "UnsettledPosOrderDTO"
+      },
+      "UpdateCustomerRequest": {
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Full Name"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 15,
+            "minLength": 10,
+            "title": "Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "full_name",
+          "phone"
+        ],
+        "title": "UpdateCustomerRequest"
       },
       "UpdateMachineRequest": {
         "properties": {

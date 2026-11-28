@@ -56,6 +56,8 @@ export type CheckoutPreview = ApiSchemas["CheckoutPreviewDTO"];
 export type CheckoutRequestPayload = ApiSchemas["CheckoutRequest"];
 export type CheckoutResult = ApiSchemas["CheckoutResultDTO"];
 export type Customer = ApiSchemas["CustomerDTO"];
+export type CreateCustomerPayload = ApiSchemas["CreateCustomerRequest"];
+export type UpdateCustomerPayload = ApiSchemas["UpdateCustomerRequest"];
 export type Transaction = ApiSchemas["TransactionDTO"];
 export type TopUpQuote = ApiSchemas["TopUpQuoteDTO"];
 export type TopUpRequestPayload = ApiSchemas["TopUpRequest"];
@@ -67,6 +69,7 @@ export type CreateRefundPayload = ApiSchemas["CreateRefundRequest"];
 export type DecideRefundPayload = ApiSchemas["DecideRefundRequest"];
 export type RevenueResponse = ApiSchemas["RevenueResponse"];
 export type DailyRevenue = ApiSchemas["DailyRevenueDTO"];
+export type ForecastingDashboard = ApiSchemas["ForecastingDashboardResponse"];
 
 export interface MobileTokenStore {
   getAccessToken(): Promise<string | null> | string | null;
@@ -356,6 +359,12 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
 
     customers: {
       list: (q = "") => request<Customer[]>("GET", "/api/v1/customers", { query: { q } }),
+      create: (payload: CreateCustomerPayload) =>
+        request<Customer>("POST", "/api/v1/customers", { body: payload }),
+      update: (customerId: number, payload: UpdateCustomerPayload) =>
+        request<Customer>("PATCH", `/api/v1/customers/${customerId}`, { body: payload }),
+      setStatus: (customerId: number, status: "ACTIVE" | "INACTIVE") =>
+        request<Customer>("POST", `/api/v1/customers/${customerId}/status`, { body: { status } }),
       transactions: (customerId: number) =>
         request<Transaction[]>("GET", `/api/v1/customers/${customerId}/transactions`),
       previewTopUp: (customerId: number, amount: number) =>
@@ -372,6 +381,16 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
       get: (invoiceId: number) => request<InvoiceDetail>("GET", `/api/v1/invoices/${invoiceId}`),
       voidInvoice: (invoiceId: number) =>
         request<InvoiceDetail>("POST", `/api/v1/invoices/${invoiceId}/void`),
+      exportUrl: (invoiceId: number, format: "html" | "csv" = "html") =>
+        `${baseUrl}/api/v1/invoices/${invoiceId}/export?format=${format}`,
+      bulkCsvUrl: (params: { date_from?: string; date_to?: string; keyword?: string; status?: string } = {}) => {
+        const qs = new URLSearchParams();
+        for (const [k, v] of Object.entries(params)) {
+          if (v) qs.set(k, v);
+        }
+        const suffix = qs.toString();
+        return `${baseUrl}/api/v1/invoices/export-csv${suffix ? `?${suffix}` : ""}`;
+      },
     },
 
     refunds: {
@@ -386,6 +405,11 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
     revenue: {
       daily: (params: { date_from?: string; date_to?: string } = {}) =>
         request<RevenueResponse>("GET", "/api/v1/revenue", { query: params }),
+    },
+
+    forecasting: {
+      dashboard: (days: 7 | 30 = 7) =>
+        request<ForecastingDashboard>("GET", "/api/v1/forecasting", { query: { days } }),
     },
 
     portal: {

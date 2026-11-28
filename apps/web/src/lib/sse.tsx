@@ -31,6 +31,7 @@ const TRACKED_EVENTS = [
   "session.checked_out",
   "session.cancelled",
   "machine.updated",
+  "customer.updated",
   "wallet.topped_up",
   "wallet.updated",
   "invoice.voided",
@@ -76,7 +77,7 @@ export function SseProvider({ children }: { children: ReactNode }) {
           void queryClient.invalidateQueries({ queryKey: ["invoices"] });
           void queryClient.invalidateQueries({ queryKey: ["revenue"] });
         }
-        if (parsed.event.startsWith("wallet.")) {
+        if (parsed.event.startsWith("wallet.") || parsed.event.startsWith("customer.")) {
           void queryClient.invalidateQueries({ queryKey: ["customers"] });
           void queryClient.invalidateQueries({ queryKey: ["portal"] });
         }
