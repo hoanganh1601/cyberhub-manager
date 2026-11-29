@@ -3552,6 +3552,2597 @@
         }
       }
     },
+    "/api/v1/backoffice/stores": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Create a store branch",
+        "operationId": "create_store_api_v1_backoffice_stores_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveStoreRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/stores/{store_id}": {
+      "patch": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Update store details or status",
+        "operationId": "update_store_api_v1_backoffice_stores__store_id__patch",
+        "parameters": [
+          {
+            "name": "store_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Store Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveStoreRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/StoreDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/employees": {
+      "get": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "List staff accounts",
+        "operationId": "list_employees_api_v1_backoffice_employees_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/EmployeeDTO"
+                  },
+                  "type": "array",
+                  "title": "Response List Employees Api V1 Backoffice Employees Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Create employee account",
+        "operationId": "create_employee_api_v1_backoffice_employees_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEmployeeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/employees/{employee_id}": {
+      "patch": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Update employee profile or status",
+        "operationId": "update_employee_api_v1_backoffice_employees__employee_id__patch",
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Employee Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEmployeeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/employees/{employee_id}/reset-password": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Reset employee password & revoke sessions (ADMIN)",
+        "operationId": "reset_employee_password_api_v1_backoffice_employees__employee_id__reset_password_post",
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Employee Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ResetEmployeePasswordRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/employee-profiles": {
+      "get": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "List HR employee profiles",
+        "operationId": "list_employee_profiles_api_v1_backoffice_employee_profiles_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": true,
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "title": "Response List Employee Profiles Api V1 Backoffice Employee Profiles Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Create HR employee profile",
+        "operationId": "create_employee_profile_api_v1_backoffice_employee_profiles_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEmployeeProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Employee Profile Api V1 Backoffice Employee Profiles Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/employee-profiles/{profile_id}": {
+      "patch": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Update HR employee profile",
+        "operationId": "update_employee_profile_api_v1_backoffice_employee_profiles__profile_id__patch",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Profile Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveEmployeeProfileRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Employee Profile Api V1 Backoffice Employee Profiles  Profile Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/promotions": {
+      "get": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "List wallet top-up promotions",
+        "operationId": "list_topup_promotions_api_v1_backoffice_promotions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TopUpPromotionDTO"
+                  },
+                  "type": "array",
+                  "title": "Response List Topup Promotions Api V1 Backoffice Promotions Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Create wallet top-up promotion",
+        "operationId": "create_topup_promotion_api_v1_backoffice_promotions_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTopUpPromotionRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpPromotionDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/promotions/{promotion_id}": {
+      "patch": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Update wallet top-up promotion",
+        "operationId": "update_topup_promotion_api_v1_backoffice_promotions__promotion_id__patch",
+        "parameters": [
+          {
+            "name": "promotion_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Promotion Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveTopUpPromotionRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TopUpPromotionDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/loyalty": {
+      "get": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Get loyalty tier & earning thresholds",
+        "operationId": "get_loyalty_settings_api_v1_backoffice_loyalty_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoyaltySettingsDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Update loyalty tier settings (optimistic lock)",
+        "operationId": "update_loyalty_settings_api_v1_backoffice_loyalty_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LoyaltySettingsDTO"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/LoyaltySettingsDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/vouchers": {
+      "get": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Voucher catalog & redemption audit overview",
+        "operationId": "voucher_admin_overview_api_v1_backoffice_vouchers_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Voucher Admin Overview Api V1 Backoffice Vouchers Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/vouchers/catalog": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Create voucher reward catalog item",
+        "operationId": "create_reward_catalog_api_v1_backoffice_vouchers_catalog_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRewardCatalogRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Reward Catalog Api V1 Backoffice Vouchers Catalog Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/vouchers/catalog/{catalog_id}": {
+      "patch": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Update voucher reward catalog item",
+        "operationId": "update_reward_catalog_api_v1_backoffice_vouchers_catalog__catalog_id__patch",
+        "parameters": [
+          {
+            "name": "catalog_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Catalog Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveRewardCatalogRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Reward Catalog Api V1 Backoffice Vouchers Catalog  Catalog Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/vouchers/issue": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Manually issue a voucher to a customer",
+        "operationId": "issue_manual_voucher_api_v1_backoffice_vouchers_issue_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/IssueManualVoucherRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Issue Manual Voucher Api V1 Backoffice Vouchers Issue Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/vouchers/{voucher_id}/revoke": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Revoke an unused voucher",
+        "operationId": "revoke_voucher_api_v1_backoffice_vouchers__voucher_id__revoke_post",
+        "parameters": [
+          {
+            "name": "voucher_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Voucher Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RevokeVoucherRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Revoke Voucher Api V1 Backoffice Vouchers  Voucher Id  Revoke Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/game": {
+      "get": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Lucky Wheel config, statistics & locked wallets",
+        "operationId": "game_admin_overview_api_v1_backoffice_game_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Game Admin Overview Api V1 Backoffice Game Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Save Lucky Wheel configuration (chain director)",
+        "operationId": "save_game_config_api_v1_backoffice_game_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveGameConfigRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Save Game Config Api V1 Backoffice Game Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/game/wallets/{account_id}/lock": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Lock or unlock customer game coin wallet",
+        "operationId": "set_game_wallet_lock_api_v1_backoffice_game_wallets__account_id__lock_post",
+        "parameters": [
+          {
+            "name": "account_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Account Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetGameWalletLockRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Set Game Wallet Lock Api V1 Backoffice Game Wallets  Account Id  Lock Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/ads": {
+      "get": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Rewarded Ads settings, creatives & daily stats",
+        "operationId": "ads_admin_overview_api_v1_backoffice_ads_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Ads Admin Overview Api V1 Backoffice Ads Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/ads/settings": {
+      "put": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Update Rewarded Ads settings",
+        "operationId": "save_ad_settings_api_v1_backoffice_ads_settings_put",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAdSettingsRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Save Ad Settings Api V1 Backoffice Ads Settings Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/ads/creatives": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Create house ad creative",
+        "operationId": "create_ad_creative_api_v1_backoffice_ads_creatives_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAdCreativeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Ad Creative Api V1 Backoffice Ads Creatives Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/ads/creatives/{creative_id}": {
+      "patch": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Update house ad creative",
+        "operationId": "update_ad_creative_api_v1_backoffice_ads_creatives__creative_id__patch",
+        "parameters": [
+          {
+            "name": "creative_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Creative Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveAdCreativeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Ad Creative Api V1 Backoffice Ads Creatives  Creative Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/inventory": {
+      "get": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Store ingredient stock, movements, counts & recipes",
+        "operationId": "inventory_overview_api_v1_backoffice_inventory_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Inventory Overview Api V1 Backoffice Inventory Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/inventory/ingredients": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Add store ingredient",
+        "operationId": "add_ingredient_api_v1_backoffice_inventory_ingredients_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateIngredientRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Add Ingredient Api V1 Backoffice Inventory Ingredients Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/inventory/ingredients/{ingredient_id}/receive": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Receive stock into inventory (idempotent UUID)",
+        "operationId": "receive_ingredient_api_v1_backoffice_inventory_ingredients__ingredient_id__receive_post",
+        "parameters": [
+          {
+            "name": "ingredient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ingredient Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceiveIngredientRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Receive Ingredient Api V1 Backoffice Inventory Ingredients  Ingredient Id  Receive Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/inventory/ingredients/{ingredient_id}/move": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Manual stock issue or return",
+        "operationId": "move_ingredient_api_v1_backoffice_inventory_ingredients__ingredient_id__move_post",
+        "parameters": [
+          {
+            "name": "ingredient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ingredient Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/MoveIngredientRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Move Ingredient Api V1 Backoffice Inventory Ingredients  Ingredient Id  Move Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/inventory/ingredients/{ingredient_id}/counts": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Propose physical stock count adjustment",
+        "operationId": "propose_inventory_count_api_v1_backoffice_inventory_ingredients__ingredient_id__counts_post",
+        "parameters": [
+          {
+            "name": "ingredient_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Ingredient Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ProposeInventoryCountRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Propose Inventory Count Api V1 Backoffice Inventory Ingredients  Ingredient Id  Counts Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/inventory/counts/{count_id}/decide": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Approve or reject stock count (Maker-Checker SoD)",
+        "operationId": "decide_inventory_count_api_v1_backoffice_inventory_counts__count_id__decide_post",
+        "parameters": [
+          {
+            "name": "count_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Count Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecideInventoryCountRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Decide Inventory Count Api V1 Backoffice Inventory Counts  Count Id  Decide Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/shifts": {
+      "get": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Cash shifts overview & active shift ledger",
+        "operationId": "shifts_overview_api_v1_backoffice_shifts_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Shifts Overview Api V1 Backoffice Shifts Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/shifts/open": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Open a new cashier shift",
+        "operationId": "open_shift_api_v1_backoffice_shifts_open_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/OpenShiftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Open Shift Api V1 Backoffice Shifts Open Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/shifts/entries": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Record cash shift expense, drop, refund, or adjustment",
+        "operationId": "add_shift_entry_api_v1_backoffice_shifts_entries_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ShiftEntryRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Add Shift Entry Api V1 Backoffice Shifts Entries Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/shifts/close": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Submit cash count & close active shift",
+        "operationId": "close_shift_api_v1_backoffice_shifts_close_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseShiftRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Close Shift Api V1 Backoffice Shifts Close Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/shifts/{shift_id}/review": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Manager review of shift variance (Maker-Checker SoD)",
+        "operationId": "review_shift_api_v1_backoffice_shifts__shift_id__review_post",
+        "parameters": [
+          {
+            "name": "shift_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Shift Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReviewShiftRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Review Shift Api V1 Backoffice Shifts  Shift Id  Review Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/maintenance": {
+      "get": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "List hardware maintenance incidents & store machines",
+        "operationId": "maintenance_overview_api_v1_backoffice_maintenance_get",
+        "parameters": [
+          {
+            "name": "status",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "string"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Status"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Maintenance Overview Api V1 Backoffice Maintenance Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/maintenance/incidents": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Report a machine maintenance incident",
+        "operationId": "report_incident_api_v1_backoffice_maintenance_incidents_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReportIncidentRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Report Incident Api V1 Backoffice Maintenance Incidents Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/maintenance/incidents/{incident_id}/transition": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Transition maintenance incident workflow",
+        "operationId": "transition_incident_api_v1_backoffice_maintenance_incidents__incident_id__transition_post",
+        "parameters": [
+          {
+            "name": "incident_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Incident Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TransitionIncidentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Transition Incident Api V1 Backoffice Maintenance Incidents  Incident Id  Transition Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/procurement": {
+      "get": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Suppliers, purchase requests, orders & payables",
+        "operationId": "procurement_overview_api_v1_backoffice_procurement_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Procurement Overview Api V1 Backoffice Procurement Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/procurement/suppliers": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Create supplier",
+        "operationId": "create_supplier_api_v1_backoffice_procurement_suppliers_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSupplierRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Supplier Api V1 Backoffice Procurement Suppliers Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/procurement/suppliers/{supplier_id}": {
+      "patch": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Update supplier",
+        "operationId": "update_supplier_api_v1_backoffice_procurement_suppliers__supplier_id__patch",
+        "parameters": [
+          {
+            "name": "supplier_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Supplier Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveSupplierRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Supplier Api V1 Backoffice Procurement Suppliers  Supplier Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/procurement/requests": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Create purchase request",
+        "operationId": "create_purchase_request_api_v1_backoffice_procurement_requests_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePurchaseRequestPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Purchase Request Api V1 Backoffice Procurement Requests Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/procurement/requests/{request_id}/decide": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Approve or reject purchase request (Maker-Checker SoD)",
+        "operationId": "decide_purchase_request_api_v1_backoffice_procurement_requests__request_id__decide_post",
+        "parameters": [
+          {
+            "name": "request_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Request Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DecidePurchaseRequestPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Decide Purchase Request Api V1 Backoffice Procurement Requests  Request Id  Decide Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/procurement/orders": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Issue purchase order from approved request",
+        "operationId": "create_purchase_order_api_v1_backoffice_procurement_orders_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePurchaseOrderPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Purchase Order Api V1 Backoffice Procurement Orders Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/procurement/orders/{order_id}/receive": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Receive goods against purchase order",
+        "operationId": "receive_purchase_order_api_v1_backoffice_procurement_orders__order_id__receive_post",
+        "parameters": [
+          {
+            "name": "order_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Order Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ReceivePurchaseOrderPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Receive Purchase Order Api V1 Backoffice Procurement Orders  Order Id  Receive Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/procurement/payables/{payable_id}/approve": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Approve supplier payable",
+        "operationId": "approve_payable_api_v1_backoffice_procurement_payables__payable_id__approve_post",
+        "parameters": [
+          {
+            "name": "payable_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Payable Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ApprovePayablePayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Approve Payable Api V1 Backoffice Procurement Payables  Payable Id  Approve Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/procurement/payables/{payable_id}/pay": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Pay supplier payable",
+        "operationId": "pay_payable_api_v1_backoffice_procurement_payables__payable_id__pay_post",
+        "parameters": [
+          {
+            "name": "payable_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Payable Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PayPayablePayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Pay Payable Api V1 Backoffice Procurement Payables  Payable Id  Pay Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/commercial": {
+      "get": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Commercial partners, contracts, campaigns & settlements",
+        "operationId": "commercial_overview_api_v1_backoffice_commercial_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Commercial Overview Api V1 Backoffice Commercial Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/commercial/partners": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Create commercial partner",
+        "operationId": "create_commercial_partner_api_v1_backoffice_commercial_partners_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCommercialPartnerPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Commercial Partner Api V1 Backoffice Commercial Partners Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/commercial/partners/{partner_id}": {
+      "patch": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Update commercial partner",
+        "operationId": "update_commercial_partner_api_v1_backoffice_commercial_partners__partner_id__patch",
+        "parameters": [
+          {
+            "name": "partner_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Partner Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveCommercialPartnerPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Update Commercial Partner Api V1 Backoffice Commercial Partners  Partner Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/commercial/contracts": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Create commercial contract",
+        "operationId": "create_commercial_contract_api_v1_backoffice_commercial_contracts_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCommercialContractPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Commercial Contract Api V1 Backoffice Commercial Contracts Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/commercial/contracts/{contract_id}/activate": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Activate commercial contract (Maker-Checker SoD)",
+        "operationId": "activate_commercial_contract_api_v1_backoffice_commercial_contracts__contract_id__activate_post",
+        "parameters": [
+          {
+            "name": "contract_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Contract Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Activate Commercial Contract Api V1 Backoffice Commercial Contracts  Contract Id  Activate Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/commercial/campaigns": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Create commercial campaign",
+        "operationId": "create_commercial_campaign_api_v1_backoffice_commercial_campaigns_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCommercialCampaignPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Commercial Campaign Api V1 Backoffice Commercial Campaigns Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/commercial/campaigns/{campaign_id}/status": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Set commercial campaign status",
+        "operationId": "set_commercial_campaign_status_api_v1_backoffice_commercial_campaigns__campaign_id__status_post",
+        "parameters": [
+          {
+            "name": "campaign_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Campaign Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetCampaignStatusPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Set Commercial Campaign Status Api V1 Backoffice Commercial Campaigns  Campaign Id  Status Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/commercial/settlements": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Generate commercial settlement statement",
+        "operationId": "generate_commercial_settlement_api_v1_backoffice_commercial_settlements_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/GenerateSettlementPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Generate Commercial Settlement Api V1 Backoffice Commercial Settlements Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/commercial/settlements/{settlement_id}/approve": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Approve commercial settlement (Maker-Checker SoD)",
+        "operationId": "approve_commercial_settlement_api_v1_backoffice_commercial_settlements__settlement_id__approve_post",
+        "parameters": [
+          {
+            "name": "settlement_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Settlement Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Approve Commercial Settlement Api V1 Backoffice Commercial Settlements  Settlement Id  Approve Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/assistant/context": {
+      "get": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Live role-scoped operational telemetry context for AI Assistant",
+        "operationId": "assistant_context_api_v1_backoffice_assistant_context_get",
+        "parameters": [
+          {
+            "name": "days",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "default": 30,
+              "title": "Days"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Assistant Context Api V1 Backoffice Assistant Context Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/assistant/chat": {
+      "post": {
+        "tags": [
+          "backoffice"
+        ],
+        "summary": "Ask Gemini AI Assistant grounded in live store metrics",
+        "operationId": "assistant_chat_api_v1_backoffice_assistant_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/events/stream": {
       "get": {
         "tags": [
@@ -3747,6 +6338,131 @@
           "reward_amount"
         ],
         "title": "AdStartResultDTO"
+      },
+      "ApprovePayablePayload": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note"
+        ],
+        "title": "ApprovePayablePayload"
+      },
+      "AssistantChatRequest": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 2000,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "analytics",
+              "knowledge"
+            ],
+            "title": "Mode",
+            "default": "analytics"
+          },
+          "days": {
+            "type": "integer",
+            "enum": [
+              7,
+              30,
+              90
+            ],
+            "title": "Days",
+            "default": 30
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "AssistantChatRequest"
+      },
+      "AssistantChatResponse": {
+        "properties": {
+          "answer": {
+            "type": "string",
+            "title": "Answer"
+          },
+          "mode": {
+            "type": "string",
+            "title": "Mode"
+          },
+          "provider": {
+            "type": "string",
+            "title": "Provider"
+          },
+          "model": {
+            "type": "string",
+            "title": "Model"
+          },
+          "grounded": {
+            "type": "boolean",
+            "title": "Grounded"
+          },
+          "citations": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantCitationDTO"
+            },
+            "type": "array",
+            "title": "Citations"
+          },
+          "context": {
+            "additionalProperties": true,
+            "type": "object",
+            "title": "Context"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "answer",
+          "mode",
+          "provider",
+          "model",
+          "grounded",
+          "citations",
+          "context",
+          "generated_at"
+        ],
+        "title": "AssistantChatResponse"
+      },
+      "AssistantCitationDTO": {
+        "properties": {
+          "id": {
+            "type": "string",
+            "title": "Id"
+          },
+          "title": {
+            "type": "string",
+            "title": "Title"
+          },
+          "section": {
+            "type": "string",
+            "title": "Section"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "title",
+          "section"
+        ],
+        "title": "AssistantCitationDTO"
       },
       "AuthTokenResponse": {
         "properties": {
@@ -4073,6 +6789,21 @@
         ],
         "title": "CheckoutResultDTO"
       },
+      "CloseShiftRequest": {
+        "properties": {
+          "counted_cash": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "Counted Cash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "counted_cash"
+        ],
+        "title": "CloseShiftRequest"
+      },
       "CoinLedgerEntryDTO": {
         "properties": {
           "id": {
@@ -4172,6 +6903,134 @@
         ],
         "title": "CoinShopItemDTO"
       },
+      "CreateCommercialCampaignPayload": {
+        "properties": {
+          "contract_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Contract Id"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 24,
+            "minLength": 3,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "kind": {
+            "type": "string",
+            "enum": [
+              "AD",
+              "GAME"
+            ],
+            "title": "Kind",
+            "default": "AD"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "budget_amount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Budget Amount"
+          },
+          "reward_type": {
+            "type": "string",
+            "enum": [
+              "NONE",
+              "COINS",
+              "VOUCHER",
+              "EXTRA_SPIN"
+            ],
+            "title": "Reward Type",
+            "default": "NONE"
+          },
+          "reward_amount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Reward Amount",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "contract_id",
+          "code",
+          "name",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "CreateCommercialCampaignPayload"
+      },
+      "CreateCommercialContractPayload": {
+        "properties": {
+          "partner_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Partner Id"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 24,
+            "minLength": 3,
+            "title": "Code"
+          },
+          "revenue_model": {
+            "type": "string",
+            "enum": [
+              "CPM",
+              "CPC",
+              "CPA",
+              "FIXED"
+            ],
+            "title": "Revenue Model",
+            "default": "FIXED"
+          },
+          "rate_amount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Rate Amount"
+          },
+          "starts_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Starts On"
+          },
+          "ends_on": {
+            "type": "string",
+            "format": "date",
+            "title": "Ends On"
+          }
+        },
+        "type": "object",
+        "required": [
+          "partner_id",
+          "code",
+          "rate_amount",
+          "starts_on",
+          "ends_on"
+        ],
+        "title": "CreateCommercialContractPayload"
+      },
       "CreateCustomerRequest": {
         "properties": {
           "full_name": {
@@ -4207,6 +7066,37 @@
           "password"
         ],
         "title": "CreateCustomerRequest"
+      },
+      "CreateIngredientRequest": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "unit": {
+            "type": "string",
+            "enum": [
+              "g",
+              "ml",
+              "each"
+            ],
+            "title": "Unit"
+          },
+          "reorder_point": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Reorder Point",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "unit"
+        ],
+        "title": "CreateIngredientRequest"
       },
       "CreateMachineRequest": {
         "properties": {
@@ -4247,6 +7137,72 @@
           "hourly_rate"
         ],
         "title": "CreateMachineRequest"
+      },
+      "CreatePurchaseOrderPayload": {
+        "properties": {
+          "request_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Request Id"
+          },
+          "supplier_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Supplier Id"
+          },
+          "expected_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Expected At"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLineInput"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "supplier_id",
+          "lines"
+        ],
+        "title": "CreatePurchaseOrderPayload"
+      },
+      "CreatePurchaseRequestPayload": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Reason"
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/PurchaseLineInput"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason",
+          "lines"
+        ],
+        "title": "CreatePurchaseRequestPayload"
       },
       "CreateRefundRequest": {
         "properties": {
@@ -4424,6 +7380,19 @@
         ],
         "title": "DailyRevenueDTO"
       },
+      "DecideInventoryCountRequest": {
+        "properties": {
+          "approve": {
+            "type": "boolean",
+            "title": "Approve"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approve"
+        ],
+        "title": "DecideInventoryCountRequest"
+      },
       "DecidePosReversalRequest": {
         "properties": {
           "approve": {
@@ -4469,6 +7438,19 @@
         ],
         "title": "DecidePosReversalRequest"
       },
+      "DecidePurchaseRequestPayload": {
+        "properties": {
+          "approve": {
+            "type": "boolean",
+            "title": "Approve"
+          }
+        },
+        "type": "object",
+        "required": [
+          "approve"
+        ],
+        "title": "DecidePurchaseRequestPayload"
+      },
       "DecideRefundRequest": {
         "properties": {
           "approve": {
@@ -4487,6 +7469,54 @@
           "approve"
         ],
         "title": "DecideRefundRequest"
+      },
+      "EmployeeDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "status": {
+            "type": "string",
+            "title": "Status"
+          },
+          "credential_update_required": {
+            "type": "boolean",
+            "title": "Credential Update Required",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "store_id",
+          "full_name",
+          "username",
+          "role",
+          "status"
+        ],
+        "title": "EmployeeDTO"
       },
       "EmployeeSessionDTO": {
         "properties": {
@@ -5012,6 +8042,49 @@
         ],
         "title": "GameWalletDTO"
       },
+      "GenerateSettlementPayload": {
+        "properties": {
+          "contract_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Contract Id"
+          },
+          "period_start": {
+            "type": "string",
+            "format": "date",
+            "title": "Period Start"
+          },
+          "period_end": {
+            "type": "string",
+            "format": "date",
+            "title": "Period End"
+          },
+          "adjustment_amount": {
+            "type": "integer",
+            "title": "Adjustment Amount",
+            "default": 0
+          },
+          "adjustment_reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Adjustment Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "contract_id",
+          "period_start",
+          "period_end"
+        ],
+        "title": "GenerateSettlementPayload"
+      },
       "HTTPValidationError": {
         "properties": {
           "detail": {
@@ -5097,6 +8170,35 @@
           "database_ok"
         ],
         "title": "HealthReadyResponse"
+      },
+      "IncidentPartItem": {
+        "properties": {
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "quantity": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Quantity"
+          },
+          "unit_cost": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "Unit Cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "name",
+          "quantity",
+          "unit_cost"
+        ],
+        "title": "IncidentPartItem"
       },
       "InvoiceDetailDTO": {
         "properties": {
@@ -5354,6 +8456,26 @@
         ],
         "title": "InvoiceSummaryDTO"
       },
+      "IssueManualVoucherRequest": {
+        "properties": {
+          "catalog_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Catalog Id"
+          },
+          "customer_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Customer Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "catalog_id",
+          "customer_id"
+        ],
+        "title": "IssueManualVoucherRequest"
+      },
       "LoginRequest": {
         "properties": {
           "username": {
@@ -5417,6 +8539,50 @@
           "csrf_token"
         ],
         "title": "LogoutResponse"
+      },
+      "LoyaltySettingsDTO": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "unit_amount": {
+            "type": "integer",
+            "maximum": 100000000.0,
+            "minimum": 1.0,
+            "title": "Unit Amount"
+          },
+          "silver_spend": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Silver Spend"
+          },
+          "gold_spend": {
+            "type": "integer",
+            "minimum": 2.0,
+            "title": "Gold Spend"
+          },
+          "platinum_spend": {
+            "type": "integer",
+            "minimum": 3.0,
+            "title": "Platinum Spend"
+          },
+          "version": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Version"
+          }
+        },
+        "type": "object",
+        "required": [
+          "unit_amount",
+          "silver_spend",
+          "gold_spend",
+          "platinum_spend",
+          "version"
+        ],
+        "title": "LoyaltySettingsDTO"
       },
       "MachineArchiveResultDTO": {
         "properties": {
@@ -5959,6 +9125,50 @@
         ],
         "title": "MenuOrderLineDTO"
       },
+      "MoveIngredientRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "ISSUE",
+              "RETURN"
+            ],
+            "title": "Kind"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Quantity"
+          },
+          "reference_code": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Reference Code"
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 32,
+            "title": "Request Id"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "quantity",
+          "reference_code",
+          "request_id",
+          "note"
+        ],
+        "title": "MoveIngredientRequest"
+      },
       "OpenSessionPreviewDTO": {
         "properties": {
           "customer_id": {
@@ -6046,6 +9256,36 @@
           "customer_id"
         ],
         "title": "OpenSessionRequest"
+      },
+      "OpenShiftRequest": {
+        "properties": {
+          "opening_cash": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": 0.0,
+            "title": "Opening Cash"
+          }
+        },
+        "type": "object",
+        "required": [
+          "opening_cash"
+        ],
+        "title": "OpenShiftRequest"
+      },
+      "PayPayablePayload": {
+        "properties": {
+          "method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "TRANSFER"
+            ],
+            "title": "Method",
+            "default": "TRANSFER"
+          }
+        },
+        "type": "object",
+        "title": "PayPayablePayload"
       },
       "PayPosOrderRequest": {
         "properties": {
@@ -7744,6 +10984,163 @@
         ],
         "title": "PosVoucherRedeemResultDTO"
       },
+      "ProposeInventoryCountRequest": {
+        "properties": {
+          "counted_on_hand": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Counted On Hand"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Reason"
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 32,
+            "title": "Request Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "counted_on_hand",
+          "reason",
+          "request_id"
+        ],
+        "title": "ProposeInventoryCountRequest"
+      },
+      "PurchaseLineInput": {
+        "properties": {
+          "ingredient_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Ingredient Id"
+          },
+          "quantity": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Quantity"
+          },
+          "unit_cost": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Unit Cost"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ingredient_id",
+          "quantity"
+        ],
+        "title": "PurchaseLineInput"
+      },
+      "ReceiveIngredientRequest": {
+        "properties": {
+          "quantity": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Quantity"
+          },
+          "reference_code": {
+            "type": "string",
+            "maxLength": 60,
+            "minLength": 1,
+            "title": "Reference Code"
+          },
+          "request_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 32,
+            "title": "Request Id"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Note",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "quantity",
+          "reference_code",
+          "request_id"
+        ],
+        "title": "ReceiveIngredientRequest"
+      },
+      "ReceiveLineInput": {
+        "properties": {
+          "ingredient_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Ingredient Id"
+          },
+          "accepted_quantity": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Accepted Quantity",
+            "default": 0
+          },
+          "damaged_quantity": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Damaged Quantity",
+            "default": 0
+          },
+          "missing_quantity": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Missing Quantity",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "ingredient_id"
+        ],
+        "title": "ReceiveLineInput"
+      },
+      "ReceivePurchaseOrderPayload": {
+        "properties": {
+          "request_id": {
+            "type": "string",
+            "maxLength": 64,
+            "minLength": 32,
+            "title": "Request Id"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Note",
+            "default": ""
+          },
+          "lines": {
+            "items": {
+              "$ref": "#/components/schemas/ReceiveLineInput"
+            },
+            "type": "array",
+            "maxItems": 50,
+            "minItems": 1,
+            "title": "Lines"
+          }
+        },
+        "type": "object",
+        "required": [
+          "request_id",
+          "lines"
+        ],
+        "title": "ReceivePurchaseOrderPayload"
+      },
       "RedeemCoinRewardRequest": {
         "properties": {
           "catalog_id": {
@@ -7868,6 +11265,45 @@
         ],
         "title": "RegisterCustomerRequest"
       },
+      "ReportIncidentRequest": {
+        "properties": {
+          "machine_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Machine Id"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "LOW",
+              "MEDIUM",
+              "HIGH",
+              "CRITICAL"
+            ],
+            "title": "Severity",
+            "default": "MEDIUM"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "description": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Description"
+          }
+        },
+        "type": "object",
+        "required": [
+          "machine_id",
+          "title",
+          "description"
+        ],
+        "title": "ReportIncidentRequest"
+      },
       "RequestPosReversalRequest": {
         "properties": {
           "reason": {
@@ -7891,6 +11327,21 @@
           "reason"
         ],
         "title": "RequestPosReversalRequest"
+      },
+      "ResetEmployeePasswordRequest": {
+        "properties": {
+          "temporary_password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 8,
+            "title": "Temporary Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "temporary_password"
+        ],
+        "title": "ResetEmployeePasswordRequest"
       },
       "RevenueResponse": {
         "properties": {
@@ -7991,6 +11442,354 @@
           "days"
         ],
         "title": "RevenueResponse"
+      },
+      "ReviewShiftRequest": {
+        "properties": {
+          "note": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "note"
+        ],
+        "title": "ReviewShiftRequest"
+      },
+      "RevokeVoucherRequest": {
+        "properties": {
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "minLength": 3,
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reason"
+        ],
+        "title": "RevokeVoucherRequest"
+      },
+      "SaveAdCreativeRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 2,
+            "title": "Code"
+          },
+          "title": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Title"
+          },
+          "body": {
+            "type": "string",
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Body"
+          },
+          "cta": {
+            "type": "string",
+            "maxLength": 40,
+            "title": "Cta",
+            "default": ""
+          },
+          "duration_seconds": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Duration Seconds",
+            "default": 15
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "title",
+          "body"
+        ],
+        "title": "SaveAdCreativeRequest"
+      },
+      "SaveAdSettingsRequest": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled",
+            "default": true
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "HOUSE",
+              "NETWORK"
+            ],
+            "title": "Mode",
+            "default": "HOUSE"
+          },
+          "daily_cap": {
+            "type": "integer",
+            "maximum": 10.0,
+            "minimum": 1.0,
+            "title": "Daily Cap"
+          },
+          "reward_type": {
+            "type": "string",
+            "enum": [
+              "EXTRA_SPIN",
+              "COINS"
+            ],
+            "title": "Reward Type",
+            "default": "EXTRA_SPIN"
+          },
+          "reward_amount": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 1.0,
+            "title": "Reward Amount"
+          }
+        },
+        "type": "object",
+        "required": [
+          "daily_cap",
+          "reward_amount"
+        ],
+        "title": "SaveAdSettingsRequest"
+      },
+      "SaveCommercialPartnerPayload": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 24,
+            "minLength": 3,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "partner_type": {
+            "type": "string",
+            "enum": [
+              "GAME",
+              "AD_NETWORK",
+              "BOTH"
+            ],
+            "title": "Partner Type",
+            "default": "BOTH"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "SUSPENDED",
+              "TERMINATED"
+            ],
+            "title": "Status",
+            "default": "ACTIVE"
+          },
+          "callback_secret_ref": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 20,
+            "title": "Callback Secret Ref"
+          },
+          "contact_name": {
+            "type": "string",
+            "maxLength": 100,
+            "title": "Contact Name",
+            "default": ""
+          },
+          "contact_email": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Contact Email",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "callback_secret_ref"
+        ],
+        "title": "SaveCommercialPartnerPayload"
+      },
+      "SaveEmployeeProfileRequest": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Store Id"
+          },
+          "full_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Full Name"
+          },
+          "employment_status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "title": "Employment Status",
+            "default": "ACTIVE"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id",
+          "full_name"
+        ],
+        "title": "SaveEmployeeProfileRequest"
+      },
+      "SaveEmployeeRequest": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Store Id"
+          },
+          "full_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Full Name"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 4,
+            "title": "Username"
+          },
+          "role": {
+            "type": "string",
+            "enum": [
+              "STAFF",
+              "KITCHEN",
+              "INVENTORY",
+              "MANAGER",
+              "DIRECTOR",
+              "ADMIN"
+            ],
+            "title": "Role",
+            "default": "STAFF"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE",
+              "LOCKED"
+            ],
+            "title": "Status",
+            "default": "ACTIVE"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "title": "Password",
+            "default": ""
+          },
+          "profile_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id",
+          "full_name",
+          "username"
+        ],
+        "title": "SaveEmployeeRequest"
+      },
+      "SaveGameConfigRequest": {
+        "properties": {
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          },
+          "daily_limit": {
+            "type": "integer",
+            "maximum": 20.0,
+            "minimum": 1.0,
+            "title": "Daily Limit"
+          },
+          "min_interval_seconds": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 1.0,
+            "title": "Min Interval Seconds"
+          },
+          "prizes": {
+            "items": {
+              "$ref": "#/components/schemas/SaveGamePrizeItem"
+            },
+            "type": "array",
+            "maxItems": 12,
+            "minItems": 2,
+            "title": "Prizes"
+          }
+        },
+        "type": "object",
+        "required": [
+          "daily_limit",
+          "min_interval_seconds",
+          "prizes"
+        ],
+        "title": "SaveGameConfigRequest"
+      },
+      "SaveGamePrizeItem": {
+        "properties": {
+          "label": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 1,
+            "title": "Label"
+          },
+          "coins": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 0.0,
+            "title": "Coins"
+          },
+          "weight": {
+            "type": "integer",
+            "maximum": 1000.0,
+            "minimum": 1.0,
+            "title": "Weight"
+          }
+        },
+        "type": "object",
+        "required": [
+          "label",
+          "coins",
+          "weight"
+        ],
+        "title": "SaveGamePrizeItem"
       },
       "SaveMenuCategoryRequest": {
         "properties": {
@@ -8168,6 +11967,264 @@
           "ends_at"
         ],
         "title": "SavePosPromotionRequest"
+      },
+      "SaveRewardCatalogRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 2,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "reward_type": {
+            "type": "string",
+            "enum": [
+              "FOOD_DISCOUNT",
+              "FREE_DRINK",
+              "PLAYTIME_CREDIT",
+              "MEMBER_POINTS"
+            ],
+            "title": "Reward Type"
+          },
+          "value": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Value"
+          },
+          "min_order_amount": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Min Order Amount",
+            "default": 0
+          },
+          "valid_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 1.0,
+            "title": "Valid Days",
+            "default": 30
+          },
+          "coin_cost": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Coin Cost"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          },
+          "all_stores": {
+            "type": "boolean",
+            "title": "All Stores",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "reward_type",
+          "value"
+        ],
+        "title": "SaveRewardCatalogRequest"
+      },
+      "SaveStoreRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Address"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "title": "Status",
+            "default": "ACTIVE"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "address"
+        ],
+        "title": "SaveStoreRequest"
+      },
+      "SaveSupplierRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 24,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 120,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "payment_terms_days": {
+            "type": "integer",
+            "maximum": 365.0,
+            "minimum": 0.0,
+            "title": "Payment Terms Days",
+            "default": 0
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 20,
+            "title": "Phone",
+            "default": ""
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 120,
+            "title": "Email",
+            "default": ""
+          },
+          "address": {
+            "type": "string",
+            "maxLength": 255,
+            "title": "Address",
+            "default": ""
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name"
+        ],
+        "title": "SaveSupplierRequest"
+      },
+      "SaveTopUpPromotionRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 20,
+            "minLength": 1,
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 1,
+            "title": "Name"
+          },
+          "store_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Id"
+          },
+          "minimum_amount": {
+            "type": "integer",
+            "maximum": 100000000.0,
+            "minimum": 1.0,
+            "title": "Minimum Amount"
+          },
+          "bonus_percent": {
+            "type": "integer",
+            "maximum": 100.0,
+            "minimum": 0.0,
+            "title": "Bonus Percent"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          },
+          "minimum_tier": {
+            "type": "string",
+            "enum": [
+              "BRONZE",
+              "SILVER",
+              "GOLD",
+              "PLATINUM"
+            ],
+            "title": "Minimum Tier",
+            "default": "BRONZE"
+          },
+          "minimum_points": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Minimum Points",
+            "default": 0
+          },
+          "target_customer_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Customer Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "name",
+          "minimum_amount",
+          "bonus_percent",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "SaveTopUpPromotionRequest"
       },
       "SessionSegmentDTO": {
         "properties": {
@@ -8357,6 +12414,24 @@
         ],
         "title": "SessionSummaryDTO"
       },
+      "SetCampaignStatusPayload": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "PAUSED",
+              "ENDED"
+            ],
+            "title": "Status"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "SetCampaignStatusPayload"
+      },
       "SetCustomerStatusRequest": {
         "properties": {
           "status": {
@@ -8373,6 +12448,25 @@
           "status"
         ],
         "title": "SetCustomerStatusRequest"
+      },
+      "SetGameWalletLockRequest": {
+        "properties": {
+          "locked": {
+            "type": "boolean",
+            "title": "Locked"
+          },
+          "reason": {
+            "type": "string",
+            "maxLength": 200,
+            "title": "Reason",
+            "default": ""
+          }
+        },
+        "type": "object",
+        "required": [
+          "locked"
+        ],
+        "title": "SetGameWalletLockRequest"
       },
       "SetMachineRoomRequest": {
         "properties": {
@@ -8405,6 +12499,49 @@
           "available"
         ],
         "title": "SetMenuItemAvailabilityRequest"
+      },
+      "ShiftEntryRequest": {
+        "properties": {
+          "kind": {
+            "type": "string",
+            "enum": [
+              "EXPENSE",
+              "REFUND",
+              "CASH_DROP",
+              "ADJUSTMENT_IN",
+              "ADJUSTMENT_OUT"
+            ],
+            "title": "Kind"
+          },
+          "payment_method": {
+            "type": "string",
+            "enum": [
+              "CASH",
+              "TRANSFER"
+            ],
+            "title": "Payment Method",
+            "default": "CASH"
+          },
+          "amount": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": 1.0,
+            "title": "Amount"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 255,
+            "minLength": 1,
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "kind",
+          "amount",
+          "note"
+        ],
+        "title": "ShiftEntryRequest"
       },
       "StoreDTO": {
         "properties": {
@@ -8523,6 +12660,88 @@
           "amount"
         ],
         "title": "TopUpPreviewRequest"
+      },
+      "TopUpPromotionDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "store_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Id"
+          },
+          "minimum_amount": {
+            "type": "integer",
+            "title": "Minimum Amount"
+          },
+          "bonus_percent": {
+            "type": "integer",
+            "title": "Bonus Percent"
+          },
+          "starts_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Starts At"
+          },
+          "ends_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Ends At"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          },
+          "minimum_tier": {
+            "type": "string",
+            "title": "Minimum Tier",
+            "default": "BRONZE"
+          },
+          "minimum_points": {
+            "type": "integer",
+            "title": "Minimum Points",
+            "default": 0
+          },
+          "target_customer_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Target Customer Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "name",
+          "minimum_amount",
+          "bonus_percent",
+          "starts_at",
+          "ends_at"
+        ],
+        "title": "TopUpPromotionDTO"
       },
       "TopUpQuoteDTO": {
         "properties": {
@@ -8735,6 +12954,69 @@
           "closed_segment"
         ],
         "title": "TransferMachineResultDTO"
+      },
+      "TransitionIncidentRequest": {
+        "properties": {
+          "status": {
+            "type": "string",
+            "enum": [
+              "ASSIGNED",
+              "IN_PROGRESS",
+              "COMPLETED",
+              "VERIFIED",
+              "CANCELLED"
+            ],
+            "title": "Status"
+          },
+          "assigned_to": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Assigned To"
+          },
+          "note": {
+            "type": "string",
+            "maxLength": 500,
+            "title": "Note",
+            "default": ""
+          },
+          "resolution": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 1000
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Resolution"
+          },
+          "labor_cost": {
+            "type": "integer",
+            "minimum": 0.0,
+            "title": "Labor Cost",
+            "default": 0
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/IncidentPartItem"
+            },
+            "type": "array",
+            "title": "Parts"
+          }
+        },
+        "type": "object",
+        "required": [
+          "status"
+        ],
+        "title": "TransitionIncidentRequest"
       },
       "UnsettledPosOrderDTO": {
         "properties": {

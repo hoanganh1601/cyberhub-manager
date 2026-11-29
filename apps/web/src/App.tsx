@@ -7,6 +7,9 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { SseProvider } from "@/lib/sse";
 import { ThemeProvider, useTheme } from "@/lib/theme";
+import { AdminHubPage } from "@/pages/AdminHubPage";
+import { AssistantPage } from "@/pages/AssistantPage";
+import { BackofficeOpsPage } from "@/pages/BackofficeOpsPage";
 import { CustomerPortalPage } from "@/pages/CustomerPortalPage";
 import { CustomersPage } from "@/pages/CustomersPage";
 import { DashboardPage } from "@/pages/DashboardPage";
@@ -87,6 +90,9 @@ export function App() {
                   <Route path="/invoices" element={<InvoicesPage />} />
                   <Route path="/revenue" element={<RevenuePage />} />
                   <Route path="/pos" element={<PosKdsPage />} />
+                  <Route path="/backoffice" element={<BackofficeOpsPage />} />
+                  <Route path="/admin" element={<AdminHubPage />} />
+                  <Route path="/assistant" element={<AssistantPage />} />
                   <Route
                     path="/customer-preview"
                     element={<CustomerPortalPage previewMode />}

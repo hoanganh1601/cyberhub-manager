@@ -1,0 +1,80 @@
+import { expect, test } from "@playwright/test";
+
+test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
+  test("Staff portal end-to-end navigation across all v2 modules with zero console errors", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
+    });
+    page.on("pageerror", (err) => {
+      errors.push(`pageerror: ${err.message}`);
+    });
+
+    await page.goto("/login");
+    await expect(page.getByText("Đăng nhập hệ thống")).toBeVisible();
+
+    // Quick-login as quanly01 (MANAGER)
+    await page.getByRole("button", { name: /Quản lý cơ sở/i }).click();
+    await page.getByRole("button", { name: /Đăng nhập ngay/i }).click();
+
+    // Dashboard Floor Plan loads
+    await expect(page.getByRole("heading", { name: /Trung tâm điều hành dàn máy/i })).toBeVisible();
+
+    // Navigate through core + Stage 3 + Stage 4 + Stage 5 routes
+    for (const [path, headingRegex] of [
+      ["/customers", /Khách hàng & Quản trị ví/i],
+      ["/invoices", /Quản lý hóa đơn & Hoàn tiền/i],
+      ["/revenue", /Doanh thu & Dự báo vận hành/i],
+      ["/pos", /POS F&B & Bếp KDS/i],
+      ["/backoffice", /Hậu cần & Vận hành Back-Office/i],
+      ["/admin", /Quản trị Chuỗi & Nhân sự/i],
+      ["/assistant", /Trợ lý Quản trị AI/i],
+    ] as const) {
+      await page.goto(path);
+      await expect(page.getByRole("heading", { name: headingRegex })).toBeVisible();
+    }
+
+    // Trigger AI Assistant live analysis
+    await page.getByPlaceholder(/Hỏi trợ lý về doanh thu/i).fill("Tổng hợp doanh thu và cảnh báo kho?");
+    await page.getByRole("button", { name: /^Gửi$/i }).click();
+    await expect(page.getByText(/Engine:/i)).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+
+  test("Customer Gaming Portal mobile & desktop ordering, wheel, and voucher flow", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
+    });
+    page.on("pageerror", (err) => {
+      errors.push(`pageerror: ${err.message}`);
+    });
+
+    await page.goto("/login");
+    await page.getByRole("button", { name: /Hội viên \(ngồi PC05\)/i }).click();
+    await page.getByRole("button", { name: /Đăng nhập ngay/i }).click();
+
+    await expect(page).toHaveURL(/\/customer$/);
+    await expect(page.getByText(/Ví Gaming Realtime/i)).toBeVisible();
+    await expect(page.getByText(/Đang chơi tại PC05/i)).toBeVisible();
+
+    // Switch to Food & Drink Menu tab and verify PC05 ordering ready
+    await page.locator("button:visible", { hasText: /Đặt đồ ăn/i }).first().click();
+    await expect(page.getByText(/Đang ngồi máy/i)).toBeVisible();
+
+    // Switch to Game & Xu tab
+    await page.locator("button:visible", { hasText: /Game & Xu/i }).first().click();
+    await expect(page.getByText(/Vòng quay CyberHub/i)).toBeVisible();
+
+    // Switch to Vouchers tab
+    await page.locator("button:visible", { hasText: /Voucher/i }).first().click();
+    await expect(page.getByText(/Kho Voucher của tôi/i)).toBeVisible();
+
+    expect(errors).toEqual([]);
+  });
+});

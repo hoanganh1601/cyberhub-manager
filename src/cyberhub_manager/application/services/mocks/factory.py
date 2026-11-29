@@ -158,7 +158,40 @@ def build_mock_services(
                 except PermissionDeniedError:
                     return None
 
+    from cyberhub_manager.application.services.cash_shift_service import CashShiftService
+    from cyberhub_manager.application.services.commercial_service import CommercialService
     from cyberhub_manager.application.services.invoice_refund_service import InvoiceRefundService
+    from cyberhub_manager.application.services.maintenance_service import MaintenanceService
+    from cyberhub_manager.application.services.mocks.backoffice import (
+        MemoryCashShiftRepository,
+        MemoryCommercialRepository,
+        MemoryMaintenanceRepository,
+        MemoryOperationalAuthAdapter,
+        MemoryProcurementRepository,
+    )
+    from cyberhub_manager.application.services.procurement_service import ProcurementService
+
+    op_auth = MemoryOperationalAuthAdapter(data, repo)
+    shift_repo = MemoryCashShiftRepository(data, repo, clock.now)
+    shift_repo.seed_demo()
+    shifts_service = CashShiftService(
+        repo=shift_repo, auth_repo=op_auth, audit_repo=repo, transaction_factory=repo.transaction
+    )
+    maint_repo = MemoryMaintenanceRepository(data, repo, clock.now)
+    maint_repo.seed_demo()
+    maint_service = MaintenanceService(
+        repo=maint_repo, auth_repo=op_auth, audit_repo=repo, transaction_factory=repo.transaction
+    )
+    proc_repo = MemoryProcurementRepository(data, repo, inventory_repo, clock.now)
+    proc_repo.seed_demo()
+    proc_service = ProcurementService(
+        repo=proc_repo, shifts=shifts_service, auth_repo=op_auth, audit_repo=repo, transaction_factory=repo.transaction
+    )
+    comm_repo = MemoryCommercialRepository(data, repo, clock.now)
+    comm_repo.seed_demo()
+    comm_service = CommercialService(
+        repo=comm_repo, clock=clock.now, auth_repo=op_auth, audit_repo=repo, transaction_factory=repo.transaction
+    )
 
     return ServiceBundle(
         auth=MockAuthService(data, clock, scenario),
@@ -177,6 +210,10 @@ def build_mock_services(
                           transaction_factory=game_repo.transaction,clock=clock.now),
         ads=AdService(repo=ad_repo,game_repo=game_repo,vouchers=vouchers,p1_repo=repo,
                       transaction_factory=ad_repo.transaction,clock=clock.now),
+        shifts=shifts_service,
+        maintenance=maint_service,
+        procurement=proc_service,
+        commercial=comm_service,
         refunds=InvoiceRefundService(
             memory_data=data,
             memory_mgmt_repo=repo,

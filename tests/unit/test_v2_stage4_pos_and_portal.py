@@ -53,7 +53,12 @@ def test_customer_order_to_kds_lifecycle_and_dual_sse_fanout() -> None:
             kitchen_headers = await _bearer(client, "bep01", kind="staff")
             staff_headers = await _bearer(client, "nhanvien01", kind="staff")
 
-            # 1. Customer seated at PC05 reads menu
+            # 1. Customer seated at PC05 reads dashboard (with active_sessions) & menu
+            dash_res = await client.get("/api/v1/portal/dashboard?days=30", headers=cust_headers)
+            assert dash_res.status_code == 200, dash_res.text
+            assert len(dash_res.json()["active_sessions"]) == 1
+            assert dash_res.json()["active_sessions"][0]["machine_code"] == "PC05"
+
             menu_res = await client.get("/api/v1/portal/menu", headers=cust_headers)
             assert menu_res.status_code == 200, menu_res.text
             menu = menu_res.json()

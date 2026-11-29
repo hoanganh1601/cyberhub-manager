@@ -35,6 +35,11 @@ _SEPARATED_ADMIN_ALLOWED: tuple[tuple[str, str], ...] = (
     ("POST", r"^/api/v1/auth/password$"),
     ("GET", r"^/api/v1/stores$"),
     ("GET", r"^/api/v1/events/stream$"),
+    ("GET", r"^/api/v1/backoffice/employees$"),
+    ("POST", r"^/api/v1/backoffice/employees$"),
+    ("PATCH", r"^/api/v1/backoffice/employees/\d+$"),
+    ("POST", r"^/api/v1/backoffice/employees/\d+/reset-password$"),
+    ("GET", r"^/api/v1/backoffice/employee-profiles$"),
 )
 
 

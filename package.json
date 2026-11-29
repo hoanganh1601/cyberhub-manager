@@ -10,6 +10,10 @@
     "contract:generate": "npm --workspace @cyberhub/api-contract run generate",
     "dev:web": "npm --workspace @cyberhub/web run dev",
     "build:web": "npm --workspace @cyberhub/web run build",
-    "typecheck": "npm --workspace @cyberhub/api-contract run typecheck && npm --workspace @cyberhub/web run typecheck"
+    "typecheck": "npm --workspace @cyberhub/api-contract run typecheck && npm --workspace @cyberhub/web run typecheck",
+    "test:e2e": "playwright test"
+  },
+  "devDependencies": {
+    "@playwright/test": "^1.65.1"
   }
 }

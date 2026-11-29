@@ -4,6 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
   BarChart3,
+  Bot,
+  Briefcase,
   Building2,
   ChevronLeft,
   ChevronRight,
@@ -15,6 +17,7 @@ import {
   Moon,
   Radio,
   ReceiptText,
+  Shield,
   Sun,
   Users,
   UtensilsCrossed,
@@ -47,10 +50,13 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
     ],
   },
   {
-    label: "Phân tích & Mở rộng",
+    label: "Phân tích & Hậu cần",
     items: [
-      { to: "/revenue", label: "Doanh thu & Dự báo", icon: BarChart3, permission: "view_revenue" },
       { to: "/pos", label: "POS & Bếp KDS", icon: UtensilsCrossed, permission: "pos_view_orders" },
+      { to: "/revenue", label: "Doanh thu & Dự báo", icon: BarChart3, permission: "view_revenue" },
+      { to: "/backoffice", label: "Kho · Ca · Bảo trì", icon: Briefcase },
+      { to: "/admin", label: "Quản trị & Nhân sự", icon: Shield },
+      { to: "/assistant", label: "Trợ lý Gemini AI", icon: Bot, tag: "AI" },
       { to: "/customer-preview", label: "Cổng Khách Gaming", icon: Gamepad2, tag: "UI" },
     ],
   },
@@ -237,7 +243,7 @@ export function AppShell() {
   );
 
   return (
-    <div className="flex min-h-screen w-full">
+    <div className="flex min-h-screen w-full overflow-x-clip">
       {/* Desktop sidebar */}
       <aside
         className={cn(
@@ -263,12 +269,12 @@ export function AppShell() {
 
       {/* Main content area */}
       <div className="flex min-w-0 flex-1 flex-col">
-        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-3 border-b border-border bg-surface/80 px-5 backdrop-blur-xl lg:px-8">
-          <div className="flex items-center gap-3">
+        <header className="sticky top-0 z-30 flex h-16 items-center justify-between gap-2 border-b border-border bg-surface/80 px-4 backdrop-blur-xl sm:gap-3 sm:px-5 lg:px-8">
+          <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
             <button
               type="button"
               onClick={() => setMobileMenuOpen(true)}
-              className="rounded-lg p-2 text-fg-muted hover:bg-surface-elevated hover:text-fg lg:hidden cursor-pointer"
+              className="shrink-0 rounded-lg p-2 text-fg-muted hover:bg-surface-elevated hover:text-fg lg:hidden cursor-pointer"
               aria-label="Mở menu"
             >
               <Menu className="h-5 w-5" />
@@ -276,17 +282,17 @@ export function AppShell() {
             <button
               type="button"
               onClick={() => setPaletteOpen(true)}
-              className="flex items-center gap-2.5 rounded-xl border border-border bg-surface-elevated/75 px-3.5 py-2 text-sm text-fg-muted transition hover:border-border-strong hover:text-fg sm:w-80 cursor-pointer"
+              className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-surface-elevated/75 px-3 py-2 text-sm text-fg-muted transition hover:border-border-strong hover:text-fg sm:max-w-80 sm:px-3.5 cursor-pointer"
             >
               <Command className="h-4 w-4 shrink-0 text-fg-subtle" />
-              <span className="flex-1 truncate text-left">Tìm máy, khách hoặc lệnh nhanh...</span>
+              <span className="min-w-0 flex-1 truncate text-left">Tìm máy, khách hoặc lệnh nhanh...</span>
               <kbd className="hidden rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] text-fg-subtle sm:inline">
                 Ctrl K
               </kbd>
             </button>
           </div>
 
-          <div className="flex items-center gap-2.5">
+          <div className="flex shrink-0 items-center gap-2 sm:gap-2.5">
             {session?.mode === "demo" && (
               <span className="hidden rounded-full border border-indigo-500/30 bg-indigo-500/10 px-3 py-1 font-mono text-xs font-medium text-indigo-600 dark:text-indigo-300 md:inline-flex">
                 DEMO MODE
@@ -326,13 +332,13 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="flex-1 px-5 py-7 lg:px-8">
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-5 sm:py-7 lg:px-8">
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="mx-auto max-w-[1480px]"
+            className="mx-auto min-w-0 max-w-[1480px]"
           >
             <Outlet />
           </motion.div>

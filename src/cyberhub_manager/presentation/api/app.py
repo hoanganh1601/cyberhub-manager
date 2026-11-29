@@ -13,7 +13,7 @@ from fastapi.responses import JSONResponse
 
 from cyberhub_manager.domain.exceptions import ApplicationError
 from cyberhub_manager.presentation.api.config import load_api_settings
-from cyberhub_manager.presentation.api.routers import auth, events, health, operations, portal, pos
+from cyberhub_manager.presentation.api.routers import auth, backoffice, events, health, operations, portal, pos
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 
 logger = logging.getLogger(__name__)
@@ -179,5 +179,6 @@ def create_api_app(settings_overrides: dict[str, Any] | None = None) -> FastAPI:
     app.include_router(operations.router)
     app.include_router(pos.router)
     app.include_router(portal.router)
+    app.include_router(backoffice.router)
     app.include_router(events.router)
     return app

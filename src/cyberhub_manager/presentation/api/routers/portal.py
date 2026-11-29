@@ -170,7 +170,7 @@ def portal_dashboard(
                 code=str(s["code"]),
                 machine_code=str(s["machine_code"]),
                 machine_name=str(s.get("machine_name", s["machine_code"])),
-                store_id=int(s["store_id"]),
+                store_id=int(s.get("store_id") or raw.get("store_id") or 0),
                 store_name=str(s.get("store_name", "")),
                 hourly_rate=int(s["hourly_rate"]),
                 started_at=s["started_at"],

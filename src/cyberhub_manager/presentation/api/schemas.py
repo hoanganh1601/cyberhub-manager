@@ -1106,6 +1106,332 @@ class AvatarUpdateResponse(ApiModel):
 
 
 # ---------------------------------------------------------------------------
+# Stage 5: Full Back-Office Administration & Gemini AI Assistant
+# ---------------------------------------------------------------------------
+class SaveStoreRequest(ApiModel):
+    code: str = Field(min_length=1, max_length=20)
+    name: str = Field(min_length=1, max_length=100)
+    address: str = Field(min_length=1, max_length=255)
+    status: Literal["ACTIVE", "INACTIVE"] = "ACTIVE"
+
+
+class EmployeeDTO(ApiModel):
+    id: int
+    code: str
+    store_id: int
+    full_name: str
+    username: str
+    role: str
+    status: str
+    credential_update_required: bool = False
+
+
+class SaveEmployeeRequest(ApiModel):
+    store_id: int = Field(ge=1)
+    full_name: str = Field(min_length=2, max_length=100)
+    username: str = Field(min_length=4, max_length=30)
+    role: Literal["STAFF", "KITCHEN", "INVENTORY", "MANAGER", "DIRECTOR", "ADMIN"] = "STAFF"
+    status: Literal["ACTIVE", "INACTIVE", "LOCKED"] = "ACTIVE"
+    password: str = Field(default="", max_length=72)
+    profile_id: int | None = Field(default=None, ge=1)
+
+
+class ResetEmployeePasswordRequest(ApiModel):
+    temporary_password: str = Field(min_length=8, max_length=72)
+
+
+class SaveEmployeeProfileRequest(ApiModel):
+    store_id: int = Field(ge=1)
+    full_name: str = Field(min_length=2, max_length=100)
+    employment_status: Literal["ACTIVE", "INACTIVE"] = "ACTIVE"
+
+
+class TopUpPromotionDTO(ApiModel):
+    id: int
+    code: str
+    name: str
+    store_id: int | None = None
+    minimum_amount: int
+    bonus_percent: int
+    starts_at: datetime
+    ends_at: datetime
+    is_active: bool = True
+    minimum_tier: str = "BRONZE"
+    minimum_points: int = 0
+    target_customer_id: int | None = None
+
+
+class SaveTopUpPromotionRequest(ApiModel):
+    code: str = Field(min_length=1, max_length=20)
+    name: str = Field(min_length=1, max_length=100)
+    store_id: int | None = Field(default=None, ge=1)
+    minimum_amount: int = Field(ge=1, le=100_000_000)
+    bonus_percent: int = Field(ge=0, le=100)
+    starts_at: datetime
+    ends_at: datetime
+    is_active: bool = True
+    minimum_tier: Literal["BRONZE", "SILVER", "GOLD", "PLATINUM"] = "BRONZE"
+    minimum_points: int = Field(default=0, ge=0)
+    target_customer_id: int | None = Field(default=None, ge=1)
+
+
+class LoyaltySettingsDTO(ApiModel):
+    enabled: bool = True
+    unit_amount: int = Field(ge=1, le=100_000_000)
+    silver_spend: int = Field(ge=1)
+    gold_spend: int = Field(ge=2)
+    platinum_spend: int = Field(ge=3)
+    version: int = Field(ge=1)
+
+
+class SaveRewardCatalogRequest(ApiModel):
+    code: str = Field(min_length=2, max_length=20)
+    name: str = Field(min_length=1, max_length=80)
+    reward_type: Literal["FOOD_DISCOUNT", "FREE_DRINK", "PLAYTIME_CREDIT", "MEMBER_POINTS"]
+    value: int = Field(ge=1)
+    min_order_amount: int = Field(default=0, ge=0)
+    valid_days: int = Field(default=30, ge=1, le=365)
+    coin_cost: int | None = Field(default=None, ge=1)
+    is_active: bool = True
+    all_stores: bool = False
+
+
+class IssueManualVoucherRequest(ApiModel):
+    catalog_id: int = Field(ge=1)
+    customer_id: int = Field(ge=1)
+
+
+class RevokeVoucherRequest(ApiModel):
+    reason: str = Field(min_length=3, max_length=200)
+
+
+class SaveGamePrizeItem(ApiModel):
+    label: str = Field(min_length=1, max_length=40)
+    coins: int = Field(ge=0, le=1000)
+    weight: int = Field(ge=1, le=1000)
+
+
+class SaveGameConfigRequest(ApiModel):
+    is_active: bool = True
+    daily_limit: int = Field(ge=1, le=20)
+    min_interval_seconds: int = Field(ge=1, le=60)
+    prizes: list[SaveGamePrizeItem] = Field(min_length=2, max_length=12)
+
+
+class SetGameWalletLockRequest(ApiModel):
+    locked: bool
+    reason: str = Field(default="", max_length=200)
+
+
+class SaveAdSettingsRequest(ApiModel):
+    enabled: bool = True
+    mode: Literal["HOUSE", "NETWORK"] = "HOUSE"
+    daily_cap: int = Field(ge=1, le=10)
+    reward_type: Literal["EXTRA_SPIN", "COINS"] = "EXTRA_SPIN"
+    reward_amount: int = Field(ge=1, le=100)
+
+
+class SaveAdCreativeRequest(ApiModel):
+    code: str = Field(min_length=2, max_length=20)
+    title: str = Field(min_length=1, max_length=80)
+    body: str = Field(min_length=1, max_length=300)
+    cta: str = Field(default="", max_length=40)
+    duration_seconds: int = Field(default=15, ge=5, le=60)
+    is_active: bool = True
+
+
+class CreateIngredientRequest(ApiModel):
+    name: str = Field(min_length=1, max_length=100)
+    unit: Literal["g", "ml", "each"]
+    reorder_point: int = Field(default=0, ge=0)
+
+
+class ReceiveIngredientRequest(ApiModel):
+    quantity: int = Field(ge=1)
+    reference_code: str = Field(min_length=1, max_length=60)
+    request_id: str = Field(min_length=32, max_length=64)
+    note: str = Field(default="", max_length=255)
+
+
+class MoveIngredientRequest(ApiModel):
+    kind: Literal["ISSUE", "RETURN"]
+    quantity: int = Field(ge=1)
+    reference_code: str = Field(min_length=1, max_length=60)
+    request_id: str = Field(min_length=32, max_length=64)
+    note: str = Field(min_length=1, max_length=255)
+
+
+class ProposeInventoryCountRequest(ApiModel):
+    counted_on_hand: int = Field(ge=0)
+    reason: str = Field(min_length=1, max_length=255)
+    request_id: str = Field(min_length=32, max_length=64)
+
+
+class DecideInventoryCountRequest(ApiModel):
+    approve: bool
+
+
+class OpenShiftRequest(ApiModel):
+    opening_cash: int = Field(ge=0, le=1_000_000_000)
+
+
+class ShiftEntryRequest(ApiModel):
+    kind: Literal["EXPENSE", "REFUND", "CASH_DROP", "ADJUSTMENT_IN", "ADJUSTMENT_OUT"]
+    payment_method: Literal["CASH", "TRANSFER"] = "CASH"
+    amount: int = Field(ge=1, le=1_000_000_000)
+    note: str = Field(min_length=1, max_length=255)
+
+
+class CloseShiftRequest(ApiModel):
+    counted_cash: int = Field(ge=0, le=1_000_000_000)
+
+
+class ReviewShiftRequest(ApiModel):
+    note: str = Field(min_length=1, max_length=255)
+
+
+class ReportIncidentRequest(ApiModel):
+    machine_id: int = Field(ge=1)
+    severity: Literal["LOW", "MEDIUM", "HIGH", "CRITICAL"] = "MEDIUM"
+    title: str = Field(min_length=1, max_length=120)
+    description: str = Field(min_length=1, max_length=1000)
+
+
+class IncidentPartItem(ApiModel):
+    name: str = Field(min_length=1, max_length=120)
+    quantity: int = Field(ge=1, le=1000)
+    unit_cost: int = Field(ge=0, le=1_000_000_000)
+
+
+class TransitionIncidentRequest(ApiModel):
+    status: Literal["ASSIGNED", "IN_PROGRESS", "COMPLETED", "VERIFIED", "CANCELLED"]
+    assigned_to: int | None = Field(default=None, ge=1)
+    note: str = Field(default="", max_length=500)
+    resolution: str | None = Field(default=None, max_length=1000)
+    labor_cost: int = Field(default=0, ge=0)
+    parts: list[IncidentPartItem] = Field(default_factory=list)
+
+
+class SaveSupplierRequest(ApiModel):
+    code: str = Field(min_length=1, max_length=24)
+    name: str = Field(min_length=1, max_length=120)
+    payment_terms_days: int = Field(default=0, ge=0, le=365)
+    phone: str = Field(default="", max_length=20)
+    email: str = Field(default="", max_length=120)
+    address: str = Field(default="", max_length=255)
+    is_active: bool = True
+
+
+class PurchaseLineInput(ApiModel):
+    ingredient_id: int = Field(ge=1)
+    quantity: int = Field(ge=1)
+    unit_cost: int | None = Field(default=None, ge=0)
+
+
+class CreatePurchaseRequestPayload(ApiModel):
+    reason: str = Field(min_length=1, max_length=255)
+    lines: list[PurchaseLineInput] = Field(min_length=1, max_length=50)
+
+
+class DecidePurchaseRequestPayload(ApiModel):
+    approve: bool
+
+
+class CreatePurchaseOrderPayload(ApiModel):
+    request_id: int = Field(ge=1)
+    supplier_id: int = Field(ge=1)
+    expected_at: str | None = None
+    lines: list[PurchaseLineInput] = Field(min_length=1, max_length=50)
+
+
+class ReceiveLineInput(ApiModel):
+    ingredient_id: int = Field(ge=1)
+    accepted_quantity: int = Field(default=0, ge=0)
+    damaged_quantity: int = Field(default=0, ge=0)
+    missing_quantity: int = Field(default=0, ge=0)
+
+
+class ReceivePurchaseOrderPayload(ApiModel):
+    request_id: str = Field(min_length=32, max_length=64)
+    note: str = Field(default="", max_length=255)
+    lines: list[ReceiveLineInput] = Field(min_length=1, max_length=50)
+
+
+class ApprovePayablePayload(ApiModel):
+    note: str = Field(min_length=1, max_length=255)
+
+
+class PayPayablePayload(ApiModel):
+    method: Literal["CASH", "TRANSFER"] = "TRANSFER"
+
+
+class SaveCommercialPartnerPayload(ApiModel):
+    code: str = Field(min_length=3, max_length=24)
+    name: str = Field(min_length=1, max_length=120)
+    partner_type: Literal["GAME", "AD_NETWORK", "BOTH"] = "BOTH"
+    status: Literal["ACTIVE", "SUSPENDED", "TERMINATED"] = "ACTIVE"
+    callback_secret_ref: str = Field(min_length=20, max_length=80)
+    contact_name: str = Field(default="", max_length=100)
+    contact_email: str = Field(default="", max_length=120)
+
+
+class CreateCommercialContractPayload(ApiModel):
+    partner_id: int = Field(ge=1)
+    code: str = Field(min_length=3, max_length=24)
+    revenue_model: Literal["CPM", "CPC", "CPA", "FIXED"] = "FIXED"
+    rate_amount: int = Field(ge=0)
+    starts_on: date
+    ends_on: date
+
+
+class CreateCommercialCampaignPayload(ApiModel):
+    contract_id: int = Field(ge=1)
+    code: str = Field(min_length=3, max_length=24)
+    name: str = Field(min_length=1, max_length=120)
+    kind: Literal["AD", "GAME"] = "AD"
+    starts_at: datetime
+    ends_at: datetime
+    budget_amount: int | None = Field(default=None, ge=0)
+    reward_type: Literal["NONE", "COINS", "VOUCHER", "EXTRA_SPIN"] = "NONE"
+    reward_amount: int = Field(default=0, ge=0)
+
+
+class SetCampaignStatusPayload(ApiModel):
+    status: Literal["ACTIVE", "PAUSED", "ENDED"]
+
+
+class GenerateSettlementPayload(ApiModel):
+    contract_id: int = Field(ge=1)
+    period_start: date
+    period_end: date
+    adjustment_amount: int = 0
+    adjustment_reason: str | None = Field(default=None, max_length=255)
+
+
+class AssistantChatRequest(ApiModel):
+    question: str = Field(min_length=1, max_length=2000)
+    mode: Literal["analytics", "knowledge"] = "analytics"
+    days: Literal[7, 30, 90] = 30
+
+
+class AssistantCitationDTO(ApiModel):
+    id: str
+    title: str
+    section: str
+
+
+class AssistantChatResponse(ApiModel):
+    answer: str
+    mode: str
+    provider: str
+    model: str
+    grounded: bool
+    citations: list[AssistantCitationDTO]
+    context: dict[str, Any]
+    generated_at: datetime
+
+
+# ---------------------------------------------------------------------------
 # SSE Real-Time Event Contract
 # ---------------------------------------------------------------------------
 class DomainEventDTO(ApiModel):

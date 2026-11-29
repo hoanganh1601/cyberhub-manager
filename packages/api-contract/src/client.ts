@@ -114,6 +114,17 @@ export type UpdatePortalProfilePayload = ApiSchemas["UpdatePortalProfileRequest"
 export type ChangePortalPasswordPayload = ApiSchemas["ChangePortalPasswordRequest"];
 export type AvatarUpdateResult = ApiSchemas["AvatarUpdateResponse"];
 
+// Stage 5: Full Back-Office Administration & Gemini AI Assistant
+export type SaveStorePayload = ApiSchemas["SaveStoreRequest"];
+export type EmployeeItem = ApiSchemas["EmployeeDTO"];
+export type SaveEmployeePayload = ApiSchemas["SaveEmployeeRequest"];
+export type TopUpPromotion = ApiSchemas["TopUpPromotionDTO"];
+export type SaveTopUpPromotionPayload = ApiSchemas["SaveTopUpPromotionRequest"];
+export type LoyaltySettings = ApiSchemas["LoyaltySettingsDTO"];
+export type SaveRewardCatalogPayload = ApiSchemas["SaveRewardCatalogRequest"];
+export type AssistantChatPayload = ApiSchemas["AssistantChatRequest"];
+export type AssistantChatResponse = ApiSchemas["AssistantChatResponse"];
+
 export interface MobileTokenStore {
   getAccessToken(): Promise<string | null> | string | null;
   getRefreshToken(): Promise<string | null> | string | null;
@@ -597,6 +608,168 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         `${baseUrl}/api/v1/portal/avatar${version ? `?v=${encodeURIComponent(version)}` : ""}`,
       uploadAvatar: (file: Blob) => requestBinary<AvatarUpdateResult>("POST", "/api/v1/portal/avatar", file),
       deleteAvatar: () => request<AvatarUpdateResult>("DELETE", "/api/v1/portal/avatar"),
+    },
+
+    backoffice: {
+      // Stores & Employees HR
+      createStore: (payload: SaveStorePayload) =>
+        request<Store>("POST", "/api/v1/backoffice/stores", { body: payload }),
+      updateStore: (storeId: number, payload: SaveStorePayload) =>
+        request<Store>("PATCH", `/api/v1/backoffice/stores/${storeId}`, { body: payload }),
+      employees: () => request<EmployeeItem[]>("GET", "/api/v1/backoffice/employees"),
+      createEmployee: (payload: SaveEmployeePayload) =>
+        request<EmployeeItem>("POST", "/api/v1/backoffice/employees", { body: payload }),
+      updateEmployee: (employeeId: number, payload: SaveEmployeePayload) =>
+        request<EmployeeItem>("PATCH", `/api/v1/backoffice/employees/${employeeId}`, { body: payload }),
+      resetEmployeePassword: (employeeId: number, temporaryPassword: string) =>
+        request<EmployeeItem>("POST", `/api/v1/backoffice/employees/${employeeId}/reset-password`, {
+          body: { temporary_password: temporaryPassword },
+        }),
+      employeeProfiles: () => request<Record<string, unknown>[]>("GET", "/api/v1/backoffice/employee-profiles"),
+      createEmployeeProfile: (payload: { store_id: number; full_name: string; employment_status?: "ACTIVE" | "INACTIVE" }) =>
+        request<Record<string, unknown>>("POST", "/api/v1/backoffice/employee-profiles", { body: payload }),
+
+      // Top-up Promotions & Loyalty
+      promotions: () => request<TopUpPromotion[]>("GET", "/api/v1/backoffice/promotions"),
+      createPromotion: (payload: SaveTopUpPromotionPayload) =>
+        request<TopUpPromotion>("POST", "/api/v1/backoffice/promotions", { body: payload }),
+      updatePromotion: (promotionId: number, payload: SaveTopUpPromotionPayload) =>
+        request<TopUpPromotion>("PATCH", `/api/v1/backoffice/promotions/${promotionId}`, { body: payload }),
+      loyalty: () => request<LoyaltySettings>("GET", "/api/v1/backoffice/loyalty"),
+      updateLoyalty: (payload: LoyaltySettings) =>
+        request<LoyaltySettings>("PUT", "/api/v1/backoffice/loyalty", { body: payload }),
+
+      // Rewards, Vouchers, Game & Ads Admin
+      vouchers: () => request<Record<string, unknown>>("GET", "/api/v1/backoffice/vouchers"),
+      createReward: (payload: SaveRewardCatalogPayload) =>
+        request<Record<string, unknown>>("POST", "/api/v1/backoffice/vouchers/catalog", { body: payload }),
+      issueVoucher: (catalogId: number, customerId: number) =>
+        request<Record<string, unknown>>("POST", "/api/v1/backoffice/vouchers/issue", {
+          body: { catalog_id: catalogId, customer_id: customerId },
+        }),
+      game: () => request<Record<string, unknown>>("GET", "/api/v1/backoffice/game"),
+      setGameWalletLock: (accountId: number, locked: boolean, reason = "") =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/game/wallets/${accountId}/lock`, {
+          body: { locked, reason },
+        }),
+      ads: () => request<Record<string, unknown>>("GET", "/api/v1/backoffice/ads"),
+      saveAdSettings: (payload: Record<string, unknown>) =>
+        request<Record<string, unknown>>("PUT", "/api/v1/backoffice/ads/settings", { body: payload }),
+
+      // Inventory
+      inventory: () => request<Record<string, unknown>>("GET", "/api/v1/backoffice/inventory"),
+      addIngredient: (payload: { name: string; unit: "g" | "ml" | "each"; reorder_point: number }) =>
+        request<Record<string, unknown>>("POST", "/api/v1/backoffice/inventory/ingredients", { body: payload }),
+      receiveIngredient: (
+        ingredientId: number,
+        payload: { quantity: number; reference_code: string; request_id: string; note?: string },
+      ) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/inventory/ingredients/${ingredientId}/receive`, {
+          body: payload,
+        }),
+      moveIngredient: (
+        ingredientId: number,
+        payload: { kind: "ISSUE" | "RETURN"; quantity: number; reference_code: string; request_id: string; note: string },
+      ) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/inventory/ingredients/${ingredientId}/move`, {
+          body: payload,
+        }),
+      proposeCount: (
+        ingredientId: number,
+        payload: { counted_on_hand: number; reason: string; request_id: string },
+      ) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/inventory/ingredients/${ingredientId}/counts`, {
+          body: payload,
+        }),
+      decideCount: (countId: number, approve: boolean) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/inventory/counts/${countId}/decide`, {
+          body: { approve },
+        }),
+
+      // Cash Shifts
+      shifts: () => request<Record<string, unknown>>("GET", "/api/v1/backoffice/shifts"),
+      openShift: (openingCash: number) =>
+        request<Record<string, unknown>>("POST", "/api/v1/backoffice/shifts/open", {
+          body: { opening_cash: openingCash },
+        }),
+      addShiftEntry: (payload: {
+        kind: "EXPENSE" | "REFUND" | "CASH_DROP" | "ADJUSTMENT_IN" | "ADJUSTMENT_OUT";
+        payment_method: "CASH" | "TRANSFER";
+        amount: number;
+        note: string;
+      }) => request<Record<string, unknown>>("POST", "/api/v1/backoffice/shifts/entries", { body: payload }),
+      closeShift: (countedCash: number) =>
+        request<Record<string, unknown>>("POST", "/api/v1/backoffice/shifts/close", {
+          body: { counted_cash: countedCash },
+        }),
+      reviewShift: (shiftId: number, note: string) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/shifts/${shiftId}/review`, {
+          body: { note },
+        }),
+
+      // Maintenance
+      maintenance: (status?: string) =>
+        request<Record<string, unknown>>("GET", "/api/v1/backoffice/maintenance", { query: { status } }),
+      reportIncident: (payload: {
+        machine_id: number;
+        severity: "LOW" | "MEDIUM" | "HIGH" | "CRITICAL";
+        title: string;
+        description: string;
+      }) => request<Record<string, unknown>>("POST", "/api/v1/backoffice/maintenance/incidents", { body: payload }),
+      transitionIncident: (incidentId: number, payload: Record<string, unknown>) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/maintenance/incidents/${incidentId}/transition`, {
+          body: payload,
+        }),
+
+      // Procurement
+      procurement: () => request<Record<string, unknown>>("GET", "/api/v1/backoffice/procurement"),
+      createSupplier: (payload: Record<string, unknown>) =>
+        request<Record<string, unknown>>("POST", "/api/v1/backoffice/procurement/suppliers", { body: payload }),
+      createPurchaseRequest: (payload: { reason: string; lines: { ingredient_id: number; quantity: number }[] }) =>
+        request<Record<string, unknown>>("POST", "/api/v1/backoffice/procurement/requests", { body: payload }),
+      decidePurchaseRequest: (requestId: number, approve: boolean) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/procurement/requests/${requestId}/decide`, {
+          body: { approve },
+        }),
+      createPurchaseOrder: (payload: Record<string, unknown>) =>
+        request<Record<string, unknown>>("POST", "/api/v1/backoffice/procurement/orders", { body: payload }),
+      receivePurchaseOrder: (orderId: number, payload: Record<string, unknown>) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/procurement/orders/${orderId}/receive`, {
+          body: payload,
+        }),
+      approvePayable: (payableId: number, note: string) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/procurement/payables/${payableId}/approve`, {
+          body: { note },
+        }),
+      payPayable: (payableId: number, method: "CASH" | "TRANSFER") =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/procurement/payables/${payableId}/pay`, {
+          body: { method },
+        }),
+
+      // Commercial Partners
+      commercial: () => request<Record<string, unknown>>("GET", "/api/v1/backoffice/commercial"),
+      createPartner: (payload: Record<string, unknown>) =>
+        request<Record<string, unknown>>("POST", "/api/v1/backoffice/commercial/partners", { body: payload }),
+      createContract: (payload: Record<string, unknown>) =>
+        request<Record<string, unknown>>("POST", "/api/v1/backoffice/commercial/contracts", { body: payload }),
+      activateContract: (contractId: number) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/commercial/contracts/${contractId}/activate`),
+      createCampaign: (payload: Record<string, unknown>) =>
+        request<Record<string, unknown>>("POST", "/api/v1/backoffice/commercial/campaigns", { body: payload }),
+      setCampaignStatus: (campaignId: number, status: "ACTIVE" | "PAUSED" | "ENDED") =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/commercial/campaigns/${campaignId}/status`, {
+          body: { status },
+        }),
+      generateSettlement: (payload: Record<string, unknown>) =>
+        request<Record<string, unknown>>("POST", "/api/v1/backoffice/commercial/settlements", { body: payload }),
+      approveSettlement: (settlementId: number) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/commercial/settlements/${settlementId}/approve`),
+
+      // Gemini AI Business Assistant
+      assistantContext: (days: 7 | 30 | 90 = 30) =>
+        request<Record<string, unknown>>("GET", "/api/v1/backoffice/assistant/context", { query: { days } }),
+      assistantChat: (payload: AssistantChatPayload) =>
+        request<AssistantChatResponse>("POST", "/api/v1/backoffice/assistant/chat", { body: payload }),
     },
   };
 }
