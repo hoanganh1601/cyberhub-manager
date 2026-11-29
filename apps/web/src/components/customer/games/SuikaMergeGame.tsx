@@ -74,6 +74,10 @@ export function SuikaMergeGame({
   const scoreRef = useRef(0);
   const wonRef = useRef(false);
   const overRef = useRef(false);
+  const onScoreRef = useRef(onScore);
+  const onWinRef = useRef(onWin);
+  onScoreRef.current = onScore;
+  onWinRef.current = onWin;
 
   const [nextTier, setNextTier] = useState(nextTierRef.current);
   const [over, setOver] = useState(false);
@@ -89,8 +93,8 @@ export function SuikaMergeGame({
     aimXRef.current = WIDTH / 2;
     setNextTier(nextTierRef.current);
     setOver(false);
-    onScore(0);
-  }, [onScore]);
+    onScoreRef.current(0);
+  }, []);
 
   const dropFruit = useCallback(() => {
     if (overRef.current) return;
@@ -215,11 +219,11 @@ export function SuikaMergeGame({
                     });
                   }
                   scoreRef.current += meta.points;
-                  onScore(scoreRef.current);
+                  onScoreRef.current(scoreRef.current);
                   playCustomerChime();
                   if (!wonRef.current && scoreRef.current >= GOAL_SCORE) {
                     wonRef.current = true;
-                    onWin();
+                    onWinRef.current();
                   }
                   break;
                 }
@@ -351,7 +355,7 @@ export function SuikaMergeGame({
 
     rafId = window.requestAnimationFrame(tick);
     return () => window.cancelAnimationFrame(rafId);
-  }, [onScore, onWin]);
+  }, []);
 
   function updateAimFromClientX(clientX: number) {
     const rect = canvasRef.current?.getBoundingClientRect();

@@ -388,9 +388,14 @@ function SnakeArenaGame({
 }) {
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const [runId, setRunId] = useState(0);
-  const [status, setStatus] = useState<"playing" | "lost" | "won">("playing");
+  const [status, setStatus] = useState<"ready" | "playing" | "lost" | "won">("ready");
+  const statusRef = useRef<"ready" | "playing" | "lost" | "won">("ready");
   const dirRef = useRef<GridPoint>({ x: 1, y: 0 });
-  const nextDirRef = useRef<GridPoint>({ x: 1, y: 0 });
+  const queueRef = useRef<GridPoint[]>([]);
+  const onScoreRef = useRef(onScore);
+  const onWinRef = useRef(onWin);
+  onScoreRef.current = onScore;
+  onWinRef.current = onWin;
 
   const setDirection = useCallback((name: "up" | "down" | "left" | "right") => {
     const map: Record<string, GridPoint> = {
@@ -400,19 +405,40 @@ function SnakeArenaGame({
       right: { x: 1, y: 0 },
     };
     const d = map[name];
-    const cur = dirRef.current;
-    if (d && !(d.x === -cur.x && d.y === -cur.y)) {
-      nextDirRef.current = d;
+    if (!d) return;
+    if (statusRef.current === "lost" || statusRef.current === "won") return;
+
+    // Compare against the last queued direction (or current direction) to prevent 180-degree self-collision
+    const refDir =
+      queueRef.current.length > 0
+        ? queueRef.current[queueRef.current.length - 1]
+        : dirRef.current;
+
+    if (statusRef.current === "ready") {
+      // Initial body is horizontal to the left of head: (10,10), (9,10), (8,10), so ignore initial "left" into neck
+      if (d.x === -1 && d.y === 0) return;
+      dirRef.current = d;
+      queueRef.current = [];
+      statusRef.current = "playing";
+      setStatus("playing");
+      return;
+    }
+
+    if (d.x === -refDir.x && d.y === -refDir.y) return;
+    if (d.x === refDir.x && d.y === refDir.y) return;
+    if (queueRef.current.length < 2) {
+      queueRef.current.push(d);
     }
   }, []);
 
   const restart = useCallback(() => {
     dirRef.current = { x: 1, y: 0 };
-    nextDirRef.current = { x: 1, y: 0 };
-    setStatus("playing");
-    onScore(0);
+    queueRef.current = [];
+    statusRef.current = "ready";
+    setStatus("ready");
+    onScoreRef.current(0);
     setRunId((n) => n + 1);
-  }, [onScore]);
+  }, []);
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -451,9 +477,8 @@ function SnakeArenaGame({
       { x: 9, y: 10 },
       { x: 8, y: 10 },
     ];
-    let food: GridPoint = { x: 15, y: 10 };
+    let food: GridPoint = { x: 14, y: 7 };
     let score = 0;
-    let ended = false;
 
     const draw = () => {
       const size = SNAKE_GRID * SNAKE_CELL;
@@ -476,6 +501,9 @@ function SnakeArenaGame({
       }
 
       // Target energy orb
+      ctx.save();
+      ctx.shadowColor = "rgba(251, 191, 36, 0.65)";
+      ctx.shadowBlur = 10;
       ctx.fillStyle = "#fbbf24";
       ctx.beginPath();
       ctx.arc(
@@ -486,6 +514,7 @@ function SnakeArenaGame({
         Math.PI * 2,
       );
       ctx.fill();
+      ctx.restore();
 
       // Snake segments
       snake.forEach((seg, i) => {
@@ -497,39 +526,63 @@ function SnakeArenaGame({
           SNAKE_CELL - 4,
         );
       });
+
+      if (statusRef.current === "ready") {
+        ctx.fillStyle = "rgba(2, 6, 23, 0.68)";
+        ctx.fillRect(24, size - 78, size - 48, 48);
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.4)";
+        ctx.lineWidth = 1;
+        ctx.strokeRect(24, size - 78, size - 48, 48);
+        ctx.fillStyle = "#e2e8f0";
+        ctx.font = "600 13px sans-serif";
+        ctx.textAlign = "center";
+        ctx.fillText("Bấm mũi tên / WASD hoặc nút để chạy!", size / 2, size - 50);
+      }
     };
 
     draw();
     const timer = window.setInterval(() => {
-      if (ended) return;
-      dirRef.current = nextDirRef.current;
+      if (statusRef.current !== "playing") {
+        draw();
+        return;
+      }
+
+      if (queueRef.current.length > 0) {
+        dirRef.current = queueRef.current.shift()!;
+      }
+
       const head: GridPoint = {
         x: snake[0].x + dirRef.current.x,
         y: snake[0].y + dirRef.current.y,
       };
+      const willEat = head.x === food.x && head.y === food.y;
+      // Exclude tail cell from self-collision check when snake is not growing this tick
+      const bodyToCheck = willEat ? snake : snake.slice(0, -1);
+
       if (
         head.x < 0 ||
         head.y < 0 ||
         head.x >= SNAKE_GRID ||
         head.y >= SNAKE_GRID ||
-        snake.some((p) => p.x === head.x && p.y === head.y)
+        bodyToCheck.some((p) => p.x === head.x && p.y === head.y)
       ) {
-        ended = true;
+        statusRef.current = "lost";
         window.clearInterval(timer);
         setStatus("lost");
+        draw();
         return;
       }
 
       snake.unshift(head);
-      if (head.x === food.x && head.y === food.y) {
+      if (willEat) {
         score += 1;
-        onScore(score);
+        onScoreRef.current(score);
         playCustomerChime();
         if (score >= SNAKE_GOAL) {
-          ended = true;
+          statusRef.current = "won";
           window.clearInterval(timer);
           setStatus("won");
-          onWin();
+          onWinRef.current();
         } else {
           food = randomFreeFood(snake);
         }
@@ -537,10 +590,10 @@ function SnakeArenaGame({
         snake.pop();
       }
       draw();
-    }, 125);
+    }, 140);
 
     return () => window.clearInterval(timer);
-  }, [onScore, onWin, runId]);
+  }, [runId]);
 
   return (
     <div className="flex flex-col items-center gap-4">
@@ -736,6 +789,7 @@ export function CustomerMiniGameModal({
   const [score, setScore] = useState(0);
   const [won, setWon] = useState(false);
   const [claimed, setClaimed] = useState(false);
+  const handleWin = useCallback(() => setWon(true), []);
 
   useEffect(() => {
     setScore(0);
@@ -823,14 +877,14 @@ export function CustomerMiniGameModal({
             <span className="font-mono font-semibold text-amber-300">Lượt thưởng: {spinsLeft}</span>
           </div>
 
-          {code === "suika" && <SuikaMergeGame onScore={setScore} onWin={() => setWon(true)} />}
-          {code === "aim" && <AimLabProGame onScore={setScore} onWin={() => setWon(true)} />}
-          {code === "wordle" && <CyberWordleGame onScore={setScore} onWin={() => setWon(true)} />}
-          {code === "flappy" && <FlappyCyberGame onScore={setScore} onWin={() => setWon(true)} />}
-          {code === "mines" && <NeonMinesGame onScore={setScore} onWin={() => setWon(true)} />}
-          {code === "2048" && <Cyber2048Game onScore={setScore} onWin={() => setWon(true)} />}
-          {code === "snake" && <SnakeArenaGame onScore={setScore} onWin={() => setWon(true)} />}
-          {code === "memory" && <MemoryPuzzleGame onScore={setScore} onWin={() => setWon(true)} />}
+          {code === "suika" && <SuikaMergeGame onScore={setScore} onWin={handleWin} />}
+          {code === "aim" && <AimLabProGame onScore={setScore} onWin={handleWin} />}
+          {code === "wordle" && <CyberWordleGame onScore={setScore} onWin={handleWin} />}
+          {code === "flappy" && <FlappyCyberGame onScore={setScore} onWin={handleWin} />}
+          {code === "mines" && <NeonMinesGame onScore={setScore} onWin={handleWin} />}
+          {code === "2048" && <Cyber2048Game onScore={setScore} onWin={handleWin} />}
+          {code === "snake" && <SnakeArenaGame onScore={setScore} onWin={handleWin} />}
+          {code === "memory" && <MemoryPuzzleGame onScore={setScore} onWin={handleWin} />}
 
           {won && (
             <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/12 p-5 text-center">

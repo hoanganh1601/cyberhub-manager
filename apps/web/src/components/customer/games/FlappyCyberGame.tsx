@@ -32,6 +32,10 @@ export function FlappyCyberGame({
   const trailRef = useRef<{ x: number; y: number; life: number }[]>([]);
   const scoreRef = useRef(0);
   const wonRef = useRef(false);
+  const onScoreRef = useRef(onScore);
+  const onWinRef = useRef(onWin);
+  onScoreRef.current = onScore;
+  onWinRef.current = onWin;
 
   const [uiStatus, setUiStatus] = useState<"ready" | "playing" | "lost">("ready");
 
@@ -44,8 +48,8 @@ export function FlappyCyberGame({
     scoreRef.current = 0;
     wonRef.current = false;
     setUiStatus("ready");
-    onScore(0);
-  }, [onScore]);
+    onScoreRef.current(0);
+  }, []);
 
   const flap = useCallback(() => {
     if (stateRef.current === "lost") {
@@ -103,11 +107,11 @@ export function FlappyCyberGame({
           if (!g.passed && g.x + GATE_W < DRONE_X) {
             g.passed = true;
             scoreRef.current += 1;
-            onScore(scoreRef.current);
+            onScoreRef.current(scoreRef.current);
             playCustomerChime();
             if (!wonRef.current && scoreRef.current >= GOAL_GATES) {
               wonRef.current = true;
-              onWin();
+              onWinRef.current();
             }
           }
           // Collision check
@@ -225,7 +229,7 @@ export function FlappyCyberGame({
 
     rafId = window.requestAnimationFrame(frame);
     return () => window.cancelAnimationFrame(rafId);
-  }, [onScore, onWin]);
+  }, []);
 
   return (
     <div className="flex flex-col items-center gap-3">
