@@ -14,6 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { AssistantChatResponse } from "@cyberhub/api-contract";
+import { ChatMarkdown } from "@/components/ChatMarkdown";
 import { Button, Skeleton } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -108,12 +109,12 @@ export function AiAssistantPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-cyan-600 dark:text-cyan-400">
+          <div className="flex items-center gap-2 text-sm font-semibold text-cyan-600 dark:text-cyan-400">
             <Sparkles className="h-4 w-4" />
             <span>{actor?.store_name} • Gemini AI &amp; Live Operational Grounding</span>
           </div>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-fg">Trợ lý Quản trị AI</h1>
-          <p className="mt-1 text-sm text-fg-muted">
+          <p className="mt-1.5 text-[15px] text-fg-muted">
             Hỏi đáp doanh thu, cảnh báo kho, bảo trì thiết bị và đề xuất vận hành dựa trên dữ liệu sống theo quyền RBAC.
           </p>
         </div>
@@ -126,7 +127,7 @@ export function AiAssistantPage() {
                 type="button"
                 onClick={() => setDays(d)}
                 className={cn(
-                  "rounded-lg px-3 py-1 font-mono text-xs font-semibold cursor-pointer",
+                  "rounded-lg px-3.5 py-1.5 font-mono text-xs font-semibold cursor-pointer",
                   days === d ? "bg-cyan-500/15 text-cyan-600 dark:text-cyan-300" : "text-fg-muted",
                 )}
               >
@@ -138,7 +139,7 @@ export function AiAssistantPage() {
             <select
               value={mode}
               onChange={(e) => setMode(e.target.value as "analytics" | "knowledge")}
-              className="h-9 rounded-xl border border-border bg-surface px-3 text-xs font-semibold text-fg"
+              className="h-10 rounded-xl border border-border bg-surface px-3.5 text-sm font-semibold text-fg"
             >
               <option value="analytics">Phân tích doanh thu &amp; KPI</option>
               <option value="knowledge">Vận hành &amp; Quy trình</option>
@@ -151,14 +152,14 @@ export function AiAssistantPage() {
         {/* Left Telemetry Grounding Rail */}
         <div className="min-w-0 space-y-4 lg:col-span-4">
           <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-            <div className="flex items-center justify-between">
-              <span className="flex items-center gap-2 text-sm font-bold text-fg">
-                <Cpu className="h-4 w-4 text-cyan-500" />
+            <div className="flex items-center justify-between gap-2">
+              <span className="flex items-center gap-2 text-base font-bold text-fg">
+                <Cpu className="h-4.5 w-4.5 text-cyan-500" />
                 Ngữ cảnh dữ liệu sống
               </span>
               <span
                 className={cn(
-                  "rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold",
+                  "rounded-full px-2.5 py-0.5 font-mono text-xs font-bold",
                   ctx?.gemini_configured
                     ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                     : "bg-indigo-500/15 text-indigo-600 dark:text-indigo-300",
@@ -171,8 +172,8 @@ export function AiAssistantPage() {
             {contextQuery.isLoading ? (
               <Skeleton className="mt-4 h-44 rounded-xl" />
             ) : (
-              <div className="mt-4 space-y-3 text-xs">
-                <div className="flex items-center justify-between rounded-xl bg-surface-elevated/60 p-3">
+              <div className="mt-4 space-y-3 text-sm">
+                <div className="flex items-center justify-between rounded-xl bg-surface-elevated/60 p-3.5">
                   <span className="flex items-center gap-2 text-fg-muted">
                     <Monitor className="h-4 w-4 text-cyan-500" /> Công suất máy
                   </span>
@@ -182,7 +183,7 @@ export function AiAssistantPage() {
                 </div>
 
                 {ctx?.revenue && (
-                  <div className="flex items-center justify-between rounded-xl bg-surface-elevated/60 p-3">
+                  <div className="flex items-center justify-between rounded-xl bg-surface-elevated/60 p-3.5">
                     <span className="text-fg-muted">Doanh thu ({days} ngày)</span>
                     <strong className="font-mono text-emerald-600 dark:text-emerald-300 tabular-nums">
                       {formatVnd(ctx.revenue.total_revenue)}
@@ -190,7 +191,7 @@ export function AiAssistantPage() {
                   </div>
                 )}
 
-                <div className="flex items-center justify-between rounded-xl bg-surface-elevated/60 p-3">
+                <div className="flex items-center justify-between rounded-xl bg-surface-elevated/60 p-3.5">
                   <span className="flex items-center gap-2 text-fg-muted">
                     <Package className="h-4 w-4 text-amber-500" /> Cảnh báo kho
                   </span>
@@ -199,7 +200,7 @@ export function AiAssistantPage() {
                   </strong>
                 </div>
 
-                <div className="flex items-center justify-between rounded-xl bg-surface-elevated/60 p-3">
+                <div className="flex items-center justify-between rounded-xl bg-surface-elevated/60 p-3.5">
                   <span className="flex items-center gap-2 text-fg-muted">
                     <Wrench className="h-4 w-4 text-rose-500" /> Sự cố bảo trì mở
                   </span>
@@ -210,7 +211,7 @@ export function AiAssistantPage() {
               </div>
             )}
 
-            <div className="mt-4 flex items-start gap-2 rounded-xl border border-emerald-500/25 bg-emerald-500/8 p-3 text-[11px] text-emerald-700 dark:text-emerald-300">
+            <div className="mt-4 flex items-start gap-2.5 rounded-xl border border-emerald-500/25 bg-emerald-500/8 p-3.5 text-xs leading-relaxed text-emerald-700 dark:text-emerald-300">
               <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" />
               <span>
                 An toàn tuyệt đối: Không cấp quyền SQL, không gửi dữ liệu cá nhân (SĐT/mật khẩu) tới AI và mọi câu trả lời đều kèm nguồn [S1]/[S2].
@@ -219,12 +220,12 @@ export function AiAssistantPage() {
           </div>
 
           {(ctx?.inventory_alerts?.length ?? 0) > 0 && (
-            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/8 p-4 text-xs">
+            <div className="rounded-2xl border border-amber-500/30 bg-amber-500/8 p-4 text-sm">
               <div className="flex items-center gap-1.5 font-bold text-amber-700 dark:text-amber-300">
                 <AlertTriangle className="h-4 w-4" />
                 Nguyên liệu sắp chạm ngưỡng
               </div>
-              <ul className="mt-2 space-y-1 text-fg-muted">
+              <ul className="mt-2.5 space-y-1.5 text-fg-muted">
                 {ctx!.inventory_alerts!.map((a) => (
                   <li key={a.name} className="flex justify-between">
                     <span>{a.name}</span>
@@ -239,7 +240,7 @@ export function AiAssistantPage() {
         </div>
 
         {/* Right Chat Surface */}
-        <div className="flex h-[540px] min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm sm:h-[620px] lg:col-span-8">
+        <div className="flex h-[560px] min-w-0 flex-col overflow-hidden rounded-2xl border border-border bg-surface shadow-sm sm:h-[640px] lg:col-span-8">
           <div className="min-h-0 flex-1 space-y-4 overflow-y-auto p-5">
             {messages.map((msg) => (
               <div
@@ -247,46 +248,50 @@ export function AiAssistantPage() {
                 className={cn("flex gap-3", msg.role === "user" ? "justify-end" : "justify-start")}
               >
                 {msg.role === "assistant" && (
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 ring-1 ring-cyan-500/30">
-                    <Bot className="h-4 w-4" />
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 ring-1 ring-cyan-500/30">
+                    <Bot className="h-4.5 w-4.5" />
                   </div>
                 )}
                 <div
                   className={cn(
-                    "max-w-[85%] rounded-2xl px-4 py-3 text-sm leading-relaxed",
+                    "max-w-[85%] rounded-2xl px-4 py-3.5 text-[15px] leading-relaxed",
                     msg.role === "user"
                       ? "bg-gradient-to-br from-cyan-500 to-sky-600 text-white"
                       : "border border-border bg-surface-elevated/70 text-fg",
                   )}
                 >
-                  <div className="whitespace-pre-line">{msg.text}</div>
+                  {msg.role === "assistant" ? (
+                    <ChatMarkdown text={msg.text} />
+                  ) : (
+                    <div className="whitespace-pre-wrap">{msg.text}</div>
+                  )}
                   {msg.meta && (
-                    <div className="mt-3 border-t border-border pt-2 text-[11px] text-fg-subtle">
+                    <div className="mt-3.5 border-t border-border pt-2.5 text-xs text-fg-subtle">
                       <div className="flex flex-wrap gap-2">
                         {msg.meta.citations.map((c) => (
                           <span
                             key={c.id}
-                            className="rounded-md bg-surface px-2 py-0.5 font-mono text-[10px] text-fg-muted ring-1 ring-border"
+                            className="rounded-md bg-surface px-2.5 py-0.5 font-mono text-xs text-fg-muted ring-1 ring-border"
                           >
                             [{c.id}] {c.title}
                           </span>
                         ))}
                       </div>
-                      <div className="mt-1 font-mono text-[10px]">
+                      <div className="mt-1.5 font-mono text-xs">
                         Engine: {msg.meta.provider} ({msg.meta.model})
                       </div>
                     </div>
                   )}
                 </div>
                 {msg.role === "user" && (
-                  <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl bg-surface-elevated text-fg-muted ring-1 ring-border">
-                    <User className="h-4 w-4" />
+                  <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl bg-surface-elevated text-fg-muted ring-1 ring-border">
+                    <User className="h-4.5 w-4.5" />
                   </div>
                 )}
               </div>
             ))}
             {chatMutation.isPending && (
-              <div className="flex items-center gap-2 text-xs text-fg-muted">
+              <div className="flex items-center gap-2 text-sm text-fg-muted">
                 <span className="h-2 w-2 animate-ping rounded-full bg-cyan-400" />
                 Đang tổng hợp dữ liệu vận hành...
               </div>
