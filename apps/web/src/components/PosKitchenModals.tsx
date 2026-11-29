@@ -499,9 +499,9 @@ export function MenuItemModal({
                     {h.old_value ? `${h.old_value} → ` : ""}
                     <strong className="text-fg">{h.new_value ?? "—"}</strong>
                   </span>
-                  <div className="mt-0.5 text-[11px] text-fg-subtle">Bởi {h.employee_name}</div>
+                  <div className="mt-0.5 text-xs text-fg-subtle">Bởi {h.employee_name}</div>
                 </div>
-                <span className="shrink-0 font-mono text-[11px] text-fg-subtle">
+                <span className="shrink-0 font-mono text-xs text-fg-subtle">
                   {formatDateTime(h.created_at)}
                 </span>
               </div>
@@ -805,7 +805,7 @@ export function RequestPosReversalModal({
                 )}
               >
                 <div className="text-xs font-semibold text-fg">{opt.label}</div>
-                <div className="mt-0.5 text-[11px] text-fg-muted">{opt.desc}</div>
+                <div className="mt-0.5 text-xs text-fg-muted">{opt.desc}</div>
               </button>
             ))}
           </div>
@@ -1074,7 +1074,7 @@ export function CounterVoucherModal({ open, onClose }: { open: boolean; onClose:
             </div>
             <span
               className={cn(
-                "rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold",
+                "rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold",
                 lookup.voucher.state === "ACTIVE"
                   ? "bg-emerald-500/15 text-emerald-600 dark:text-emerald-300"
                   : "bg-rose-500/15 text-rose-600 dark:text-rose-300",

@@ -7,6 +7,18 @@
   --font-display: "Plus Jakarta Sans Variable", "Plus Jakarta Sans", "Inter Variable", ui-sans-serif, system-ui, sans-serif;
   --font-mono: "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
 
+  /* Balanced, eye-friendly typography scale (lifts small/body sizes without bloating large headings) */
+  --text-xs: 0.8125rem;
+  --text-xs--line-height: 1.45;
+  --text-sm: 0.9375rem;
+  --text-sm--line-height: 1.5;
+  --text-base: 1.03125rem;
+  --text-base--line-height: 1.55;
+  --text-lg: 1.1875rem;
+  --text-lg--line-height: 1.45;
+  --text-xl: 1.3125rem;
+  --text-xl--line-height: 1.38;
+
   --color-bg: var(--ch-bg);
   --color-surface: var(--ch-surface);
   --color-surface-elevated: var(--ch-surface-elevated);

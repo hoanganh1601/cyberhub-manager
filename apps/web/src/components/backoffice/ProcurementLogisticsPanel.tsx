@@ -557,7 +557,7 @@ export function ProcurementLogisticsPanel() {
                   </div>
                 </div>
                 <div className="col-span-6">
-                  <label className="mb-0.5 block text-[11px] text-fg-subtle">Đơn giá (VND)</label>
+                  <label className="mb-0.5 block text-xs text-fg-subtle">Đơn giá (VND)</label>
                   <input
                     type="number"
                     required
@@ -597,7 +597,7 @@ export function ProcurementLogisticsPanel() {
               </div>
               <div className="grid grid-cols-3 gap-2">
                 <div>
-                  <label className="mb-0.5 block text-[11px] text-fg-subtle">Đạt chuẩn</label>
+                  <label className="mb-0.5 block text-xs text-fg-subtle">Đạt chuẩn</label>
                   <input
                     type="number"
                     min={0}
@@ -610,7 +610,7 @@ export function ProcurementLogisticsPanel() {
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-[11px] text-fg-subtle">Hư hỏng</label>
+                  <label className="mb-0.5 block text-xs text-fg-subtle">Hư hỏng</label>
                   <input
                     type="number"
                     min={0}
@@ -623,7 +623,7 @@ export function ProcurementLogisticsPanel() {
                   />
                 </div>
                 <div>
-                  <label className="mb-0.5 block text-[11px] text-fg-subtle">Thiếu hàng</label>
+                  <label className="mb-0.5 block text-xs text-fg-subtle">Thiếu hàng</label>
                   <input
                     type="number"
                     min={0}

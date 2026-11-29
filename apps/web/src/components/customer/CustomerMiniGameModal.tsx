@@ -784,16 +784,16 @@ export function CustomerMiniGameModal({
         role="dialog"
         aria-modal="true"
         aria-label={meta.name}
-        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-white/15 bg-slate-900 shadow-2xl"
+        className="max-h-[92vh] w-full max-w-xl overflow-y-auto rounded-3xl border border-white/15 bg-slate-900 shadow-2xl"
       >
         <div className={cn("flex items-center justify-between gap-3 border-b border-white/10 bg-gradient-to-r p-5", meta.accentClass)}>
-          <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-slate-950/60 text-2xl">
+          <div className="flex items-center gap-3.5">
+            <div className="flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-slate-950/60 text-2xl">
               {meta.icon}
             </div>
             <div>
-              <h2 className="font-display text-lg font-bold text-white">{meta.name}</h2>
-              <p className="text-xs text-slate-300">{meta.help}</p>
+              <h2 className="font-display text-xl font-bold text-white">{meta.name}</h2>
+              <p className="mt-0.5 text-sm leading-snug text-slate-200">{meta.help}</p>
             </div>
           </div>
           <button
@@ -807,7 +807,7 @@ export function CustomerMiniGameModal({
         </div>
 
         <div className="space-y-4 p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-3 text-sm">
             <span className="font-mono font-bold text-cyan-300">
               {code === "memory"
                 ? `Đã ghép: ${score}/6`
@@ -819,8 +819,8 @@ export function CustomerMiniGameModal({
                       ? `Trúng: ${score}/25`
                       : `Điểm: ${score}`}
             </span>
-            <span className="font-semibold text-slate-300">{meta.goalLabel}</span>
-            <span className="font-mono text-amber-300">Lượt thưởng: {spinsLeft}</span>
+            <span className="font-semibold text-slate-200">{meta.goalLabel}</span>
+            <span className="font-mono font-semibold text-amber-300">Lượt thưởng: {spinsLeft}</span>
           </div>
 
           {code === "suika" && <SuikaMergeGame onScore={setScore} onWin={() => setWon(true)} />}
@@ -833,15 +833,15 @@ export function CustomerMiniGameModal({
           {code === "memory" && <MemoryPuzzleGame onScore={setScore} onWin={() => setWon(true)} />}
 
           {won && (
-            <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/12 p-4 text-center">
-              <div className="flex items-center justify-center gap-2 font-display text-sm font-bold text-emerald-200">
-                <Trophy className="h-4 w-4 text-amber-300" />
-                Hoàn thành thử thách! Bạn đã mở khóa lượt rút thưởng máy chủ.
+            <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/12 p-5 text-center">
+              <div className="flex items-center justify-center gap-2 font-display text-base font-bold text-emerald-200">
+                <Trophy className="h-5 w-5 shrink-0 text-amber-300" />
+                <span>Hoàn thành thử thách! Bạn đã mở khóa lượt rút thưởng máy chủ.</span>
               </div>
-              <p className="mt-1 text-xs text-slate-300">
+              <p className="mt-1.5 text-sm text-slate-200">
                 Xu do máy chủ bốc thăm CSPRNG chống gian lận theo giới hạn lượt trong ngày.
               </p>
-              <div className="mt-3 flex flex-wrap items-center justify-center gap-2">
+              <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
                 {!claimed && !previewMode && spinsLeft > 0 ? (
                   <Button
                     variant="primary"
@@ -852,16 +852,16 @@ export function CustomerMiniGameModal({
                     {claimMutation.isPending ? "Đang bốc thưởng..." : "Nhận thưởng từ máy chủ"}
                   </Button>
                 ) : claimed ? (
-                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/20 px-3 py-1.5 text-xs font-semibold text-emerald-200">
-                    <Sparkles className="h-3.5 w-3.5" />
+                  <span className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-500/20 px-4 py-2 text-sm font-semibold text-emerald-200">
+                    <Sparkles className="h-4 w-4" />
                     Đã nhận thưởng lượt này!
                   </span>
                 ) : previewMode ? (
-                  <span className="text-xs text-amber-200">
+                  <span className="text-sm text-amber-200">
                     Chế độ xem thử giao diện — đăng nhập tài khoản hội viên để nhận xu thật.
                   </span>
                 ) : (
-                  <span className="text-xs text-amber-200">
+                  <span className="text-sm text-amber-200">
                     Hết lượt nhận thưởng hôm nay — xem Quảng cáo nhận thưởng để nhận thêm lượt!
                   </span>
                 )}

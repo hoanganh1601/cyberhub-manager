@@ -290,7 +290,7 @@ export function PosKitchenPage() {
               {formatDuration(elapsedSec)}
             </div>
             {order.status === "NEW" && holdLeftMin !== null && (
-              <div className="mt-1 font-mono text-[11px] text-amber-600 dark:text-amber-300">
+              <div className="mt-1 font-mono text-xs text-amber-600 dark:text-amber-300">
                 Giữ nguyên liệu: {holdLeftMin}p
               </div>
             )}
@@ -324,7 +324,7 @@ export function PosKitchenPage() {
         <div className="mt-3 flex items-center justify-between text-xs">
           <div className="text-fg-muted">
             {order.discount_amount > 0 ? (
-              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 font-mono text-[11px] text-emerald-700 dark:text-emerald-300">
+              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 font-mono text-xs text-emerald-700 dark:text-emerald-300">
                 <Sparkles className="h-3 w-3" />-{formatVnd(order.discount_amount)}
                 {order.promotion_code ? ` (${order.promotion_code})` : ""}
               </span>
@@ -697,7 +697,7 @@ export function PosKitchenPage() {
                         {catItems.length} món
                       </span>
                       {!category.is_active && (
-                        <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-[11px] font-semibold text-rose-500">
+                        <span className="rounded-full bg-rose-500/15 px-2 py-0.5 text-xs font-semibold text-rose-500">
                           Đang ẩn
                         </span>
                       )}
@@ -745,7 +745,7 @@ export function PosKitchenPage() {
                             <div className="flex items-center gap-1.5">
                               <span className="truncate text-sm font-semibold text-fg">{it.name}</span>
                               {!it.is_visible && (
-                                <span className="rounded bg-slate-500/20 px-1.5 py-0.5 text-[10px] text-fg-muted">
+                                <span className="rounded bg-slate-500/20 px-1.5 py-0.5 text-xs text-fg-muted">
                                   Ẩn
                                 </span>
                               )}
@@ -822,7 +822,7 @@ export function PosKitchenPage() {
                     </div>
                     <span
                       className={cn(
-                        "rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                        "rounded-full px-2.5 py-0.5 text-xs font-semibold",
                         p.is_active
                           ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                           : "bg-slate-500/15 text-fg-muted",
@@ -909,7 +909,7 @@ export function PosKitchenPage() {
                             <span className="font-mono font-bold text-fg">
                               {ord?.code ?? `Đơn #${r.order_id}`}
                             </span>
-                            <span className="rounded bg-surface px-2 py-0.5 font-mono text-[11px] text-fg-muted">
+                            <span className="rounded bg-surface px-2 py-0.5 font-mono text-xs text-fg-muted">
                               {r.disposition}
                             </span>
                             {r.refund_amount > 0 && (

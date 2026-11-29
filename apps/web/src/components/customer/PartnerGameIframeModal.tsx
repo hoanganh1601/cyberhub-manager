@@ -38,13 +38,13 @@ export function PartnerGameIframeModal({ game, onClose }: PartnerGameIframeModal
         <div className="flex flex-wrap items-center justify-between gap-3 border-b border-white/10 bg-slate-900/90 px-4 py-3 sm:px-6">
           <div className="min-w-0">
             <div className="flex flex-wrap items-center gap-2">
-              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-[10px] font-bold text-emerald-300">
+              <span className="inline-flex items-center gap-1 rounded-full border border-emerald-400/35 bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-emerald-300">
                 <ShieldCheck className="h-3 w-3" />
                 IFRAME SANDBOX ({game.sandbox})
               </span>
-              <span className="font-mono text-[11px] text-slate-400">{game.partner_name}</span>
+              <span className="font-mono text-xs text-slate-400">{game.partner_name}</span>
               {game.reward_type !== "NONE" && game.reward_amount > 0 && (
-                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-amber-300">
+                <span className="rounded-full bg-amber-500/15 px-2 py-0.5 font-mono text-xs font-bold text-amber-300">
                   +{game.reward_amount} {game.reward_type} (SSV HMAC)
                 </span>
               )}
@@ -85,7 +85,7 @@ export function PartnerGameIframeModal({ game, onClose }: PartnerGameIframeModal
         </div>
 
         {/* Anti-Fraud Security Footer */}
-        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-slate-900/80 px-4 py-2 text-[11px] text-slate-400 sm:px-6">
+        <div className="flex flex-wrap items-center justify-between gap-2 border-t border-white/10 bg-slate-900/80 px-4 py-2 text-xs text-slate-400 sm:px-6">
           <span>
             Origin cho phép: <strong className="font-mono text-cyan-300">{game.allowed_origin}</strong> • Phiên{" "}
             <strong className="font-mono text-white">#{game.session_id}</strong>

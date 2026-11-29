@@ -78,7 +78,7 @@ export function FloorPlanView({
               Bảo trì
             </span>
           </div>
-          <span className="font-mono text-[11px] text-fg-subtle">
+          <span className="font-mono text-xs text-fg-subtle">
             Nhấn vào từng vị trí máy để điều khiển nhanh
           </span>
         </div>
@@ -169,7 +169,7 @@ export function FloorPlanView({
                             <div className="truncate text-xs font-semibold text-fg">
                               {active.session.customer_name}
                             </div>
-                            <div className="flex items-center justify-between font-mono text-[11px] tabular-nums">
+                            <div className="flex items-center justify-between font-mono text-xs tabular-nums">
                               <span className="text-cyan-600 dark:text-cyan-300">
                                 {formatDuration(liveElapsed)}
                               </span>
@@ -185,7 +185,7 @@ export function FloorPlanView({
                             </div>
                           </div>
                         ) : (
-                          <div className="mt-2 flex items-center justify-between text-[11px] text-fg-muted">
+                          <div className="mt-2 flex items-center justify-between text-xs text-fg-muted">
                             <span>{m.status === "MAINTENANCE" ? "Bảo trì" : "Trống"}</span>
                             <span className="font-mono tabular-nums">
                               {Math.round(m.hourly_rate / 1000)}k/h

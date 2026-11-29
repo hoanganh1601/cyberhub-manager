@@ -240,7 +240,7 @@ export function FlappyCyberGame({
         className="w-full max-w-[340px] cursor-pointer rounded-2xl border border-cyan-400/30 shadow-lg touch-none select-none"
       />
 
-      <div className="flex items-center gap-3 text-xs text-slate-400">
+      <div className="flex flex-wrap items-center justify-center gap-3 text-sm text-slate-300">
         <span>Chạm / Space / ↑ để tăng độ cao</span>
         <Button size="sm" variant="secondary" onClick={reset}>
           <RotateCcw className="h-3.5 w-3.5" />
@@ -249,7 +249,7 @@ export function FlappyCyberGame({
       </div>
 
       {uiStatus === "lost" && !wonRef.current && (
-        <div className="rounded-xl border border-rose-500/35 bg-rose-500/12 px-4 py-2 text-xs font-semibold text-rose-200">
+        <div className="rounded-xl border border-rose-500/35 bg-rose-500/12 px-4 py-2.5 text-sm font-semibold text-rose-200">
           Va chạm cổng laser! Chạm màn hình hoặc bấm <strong>Chơi lại</strong> để bay tiếp.
         </div>
       )}

@@ -387,7 +387,7 @@ export function SuikaMergeGame({
         className="w-full max-w-[340px] cursor-crosshair rounded-2xl border border-cyan-400/30 shadow-lg touch-none select-none"
       />
 
-      <div className="flex flex-wrap justify-center gap-1 text-[11px] text-slate-400">
+      <div className="flex flex-wrap justify-center gap-1 text-xs text-slate-400">
         {FRUITS.map((f, i) => (
           <span key={f.label} className="rounded bg-white/[0.04] px-1.5 py-0.5">
             {f.emoji}

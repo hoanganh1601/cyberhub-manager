@@ -260,7 +260,7 @@ export function AppShell() {
                         {!collapsed && <span className="truncate">{label}</span>}
                       </span>
                       {!collapsed && item.tag && (
-                        <span className="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-[11px] text-fg-subtle">
+                        <span className="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-xs text-fg-subtle">
                           {item.tag}
                         </span>
                       )}
@@ -363,7 +363,7 @@ export function AppShell() {
               <span className="min-w-0 flex-1 truncate text-left">
                 {isSeparatedAdmin ? "Tìm nhanh chức năng quản trị..." : "Tìm máy, khách hoặc lệnh nhanh..."}
               </span>
-              <kbd className="hidden rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] text-fg-subtle sm:inline">
+              <kbd className="hidden rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-xs text-fg-subtle sm:inline">
                 Ctrl K
               </kbd>
             </button>

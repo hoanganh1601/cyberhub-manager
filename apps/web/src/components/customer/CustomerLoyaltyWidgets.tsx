@@ -128,13 +128,13 @@ export function MetallicTierCard({
 
       <div className="mt-4 flex items-baseline justify-between">
         <div>
-          <div className="text-[11px] uppercase tracking-wider text-slate-400">Điểm tích lũy</div>
+          <div className="text-xs uppercase tracking-wider text-slate-400">Điểm tích lũy</div>
           <div className="mt-0.5 font-mono text-2xl font-extrabold text-white tabular-nums">
             {points.toLocaleString("vi-VN")} <span className="text-xs font-semibold text-cyan-300">PTS</span>
           </div>
         </div>
         <div className="text-right">
-          <div className="text-[11px] uppercase tracking-wider text-slate-400">Chi tiêu xét hạng</div>
+          <div className="text-xs uppercase tracking-wider text-slate-400">Chi tiêu xét hạng</div>
           <div className="mt-0.5 font-mono text-sm font-semibold text-slate-200 tabular-nums">
             {formatVnd(eligibleSpend)}
           </div>
@@ -142,7 +142,7 @@ export function MetallicTierCard({
       </div>
 
       <div className="mt-4">
-        <div className="mb-1.5 flex items-center justify-between text-[11px] text-slate-300">
+        <div className="mb-1.5 flex items-center justify-between text-xs text-slate-300">
           <span>{nextTier ? `Tiến độ lên ${nextTier}` : "Đạt hạng cao nhất!"}</span>
           <span className="font-mono font-bold">{progressPercent}%</span>
         </div>
@@ -155,7 +155,7 @@ export function MetallicTierCard({
           />
         </div>
         {nextTier && remainingSpend > 0 && (
-          <div className="mt-1.5 text-[11px] text-slate-400">
+          <div className="mt-1.5 text-xs text-slate-400">
             Cần thêm <strong className="font-mono text-slate-200">{formatVnd(remainingSpend)}</strong> để thăng hạng{" "}
             <strong className="text-cyan-300">{nextTier}</strong>
           </div>
@@ -263,14 +263,14 @@ export function LuckyWheelCard({
         </div>
         <div className="flex items-center gap-2">
           <div className="rounded-xl border border-amber-400/30 bg-amber-400/12 px-3.5 py-2 text-right">
-            <div className="text-[11px] text-amber-200/80">Ví Xu Game</div>
+            <div className="text-xs text-amber-200/80">Ví Xu Game</div>
             <div className="flex items-center gap-1 font-mono text-lg font-extrabold text-amber-300 tabular-nums">
               <Coins className="h-4 w-4" />
               {gameData.wallet.balance.toLocaleString("vi-VN")}
             </div>
           </div>
           <div className="rounded-xl border border-cyan-400/30 bg-cyan-400/12 px-3.5 py-2 text-right">
-            <div className="text-[11px] text-cyan-200/80">Lượt còn lại</div>
+            <div className="text-xs text-cyan-200/80">Lượt còn lại</div>
             <div className="font-mono text-lg font-extrabold text-cyan-300 tabular-nums">
               {gameData.spins_left}
               <span className="ml-1 text-xs font-medium text-slate-400">
@@ -332,7 +332,7 @@ export function LuckyWheelCard({
           disabled={!canSpin}
           onClick={() => spinMutation.mutate()}
           className={cn(
-            "absolute z-10 flex h-14 w-14 flex-col items-center justify-center rounded-full border-2 border-cyan-300 bg-gradient-to-b from-cyan-400 to-sky-600 text-[11px] font-extrabold text-slate-950 shadow-lg transition cursor-pointer",
+            "absolute z-10 flex h-14 w-14 flex-col items-center justify-center rounded-full border-2 border-cyan-300 bg-gradient-to-b from-cyan-400 to-sky-600 text-xs font-extrabold text-slate-950 shadow-lg transition cursor-pointer",
             "hover:scale-105 active:scale-95 disabled:opacity-45 disabled:hover:scale-100",
           )}
         >

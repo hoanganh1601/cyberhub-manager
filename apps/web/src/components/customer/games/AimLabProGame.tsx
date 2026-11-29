@@ -110,21 +110,21 @@ export function AimLabProGame({
     <div className="flex flex-col items-center gap-3.5">
       <div className="grid w-full max-w-[380px] grid-cols-4 gap-2 text-center text-xs">
         <div className="rounded-xl border border-white/10 bg-slate-950/70 py-2">
-          <div className="text-[10px] text-slate-400">Thời gian</div>
+          <div className="text-xs text-slate-400">Thời gian</div>
           <div className={cn("font-mono text-base font-extrabold", timeLeft <= 5 ? "text-rose-400" : "text-cyan-300")}>
             {timeLeft}s
           </div>
         </div>
         <div className="rounded-xl border border-white/10 bg-slate-950/70 py-2">
-          <div className="text-[10px] text-slate-400">Chuẩn xác</div>
+          <div className="text-xs text-slate-400">Chuẩn xác</div>
           <div className="font-mono text-base font-extrabold text-emerald-300">{accuracy}%</div>
         </div>
         <div className="rounded-xl border border-white/10 bg-slate-950/70 py-2">
-          <div className="text-[10px] text-slate-400">Combo</div>
+          <div className="text-xs text-slate-400">Combo</div>
           <div className="font-mono text-base font-extrabold text-amber-300">×{combo}</div>
         </div>
         <div className="rounded-xl border border-white/10 bg-slate-950/70 py-2">
-          <div className="text-[10px] text-slate-400">Phản xạ</div>
+          <div className="text-xs text-slate-400">Phản xạ</div>
           <div className="font-mono text-base font-extrabold text-fuchsia-300">
             {avgMs ? `${avgMs}ms` : "—"}
           </div>

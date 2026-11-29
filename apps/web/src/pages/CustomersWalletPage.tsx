@@ -215,7 +215,7 @@ export function CustomersWalletPage() {
                         <div className="font-mono text-xs text-fg">@{c.username}</div>
                         <span
                           className={cn(
-                            "mt-0.5 inline-block rounded px-2 py-0.5 text-[11px] font-semibold",
+                            "mt-0.5 inline-block rounded px-2 py-0.5 text-xs font-semibold",
                             isActive
                               ? "bg-emerald-500/12 text-emerald-600 dark:text-emerald-300"
                               : "bg-rose-500/12 text-rose-600 dark:text-rose-300",
@@ -647,7 +647,7 @@ function TransactionHistoryModal({
             >
               <div>
                 <div className="font-semibold text-fg">{tx.type}</div>
-                <div className="font-mono text-[11px] text-fg-subtle">
+                <div className="font-mono text-xs text-fg-subtle">
                   {tx.transaction_code} • {formatDateTime(tx.created_at)}
                 </div>
               </div>
@@ -661,7 +661,7 @@ function TransactionHistoryModal({
                   {tx.amount >= 0 ? "+" : ""}
                   {formatVnd(tx.amount)}
                 </div>
-                <div className="font-mono text-[11px] text-fg-subtle">
+                <div className="font-mono text-xs text-fg-subtle">
                   {tx.method} • {tx.employee_name}
                 </div>
               </div>

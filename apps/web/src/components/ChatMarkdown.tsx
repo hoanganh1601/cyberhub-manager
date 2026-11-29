@@ -53,7 +53,7 @@ function renderInline(text: string, keyPrefix: string): ReactNode[] {
       nodes.push(
         <span
           key={`${keyPrefix}-s-${idx}`}
-          className="mx-0.5 inline-flex items-center rounded-md bg-cyan-500/15 px-1.5 py-0.5 font-mono text-[11px] font-bold text-cyan-700 dark:text-cyan-300 align-baseline"
+          className="mx-0.5 inline-flex items-center rounded-md bg-cyan-500/15 px-1.5 py-0.5 font-mono text-xs font-bold text-cyan-700 dark:text-cyan-300 align-baseline"
         >
           {token}
         </span>,

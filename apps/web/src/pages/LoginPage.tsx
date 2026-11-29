@@ -212,7 +212,7 @@ export function LoginPage() {
                 >
                   <div className="flex items-center justify-between">
                     <span className="font-mono text-sm font-bold text-fg">{node.code}</span>
-                    <span className="rounded bg-surface px-1.5 py-0.5 font-mono text-[10px] font-semibold text-fg-muted">
+                    <span className="rounded bg-surface px-1.5 py-0.5 font-mono text-xs font-semibold text-fg-muted">
                       {node.zone}
                     </span>
                   </div>
@@ -510,7 +510,7 @@ export function LoginPage() {
                           <span className="truncate text-xs font-semibold text-fg">{acc.label}</span>
                           <span
                             className={cn(
-                              "shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold",
+                              "shrink-0 rounded px-1.5 py-0.5 font-mono text-xs font-bold",
                               acc.roleTag === "ADMIN"
                                 ? "bg-rose-500/15 text-rose-500 dark:text-rose-300"
                                 : acc.kind === "customer"
@@ -521,7 +521,7 @@ export function LoginPage() {
                             {acc.roleTag}
                           </span>
                         </div>
-                        <span className="mt-0.5 font-mono text-[11px] text-fg-muted">
+                        <span className="mt-0.5 font-mono text-xs text-fg-muted">
                           @{acc.username}
                         </span>
                       </button>

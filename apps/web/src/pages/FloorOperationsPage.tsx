@@ -542,7 +542,7 @@ function MachineCard({
               </span>
               <span
                 className={cn(
-                  "rounded-md px-2 py-0.5 font-mono text-[11px] font-semibold",
+                  "rounded-md px-2 py-0.5 font-mono text-xs font-semibold",
                   room.tone,
                 )}
               >
@@ -590,7 +590,7 @@ function MachineCard({
             </div>
 
             {lowTime && (
-              <div className="flex items-center gap-1.5 rounded-lg bg-rose-500/12 px-2.5 py-1 text-[11px] font-semibold text-rose-500">
+              <div className="flex items-center gap-1.5 rounded-lg bg-rose-500/12 px-2.5 py-1 text-xs font-semibold text-rose-500">
                 <AlertTriangle className="h-3.5 w-3.5 shrink-0" />
                 Còn dưới 15 phút ({active.estimated_remaining_minutes}p)
               </div>
@@ -601,7 +601,7 @@ function MachineCard({
                 <div className="flex items-center gap-1 text-fg-subtle">
                   <span>Tạm tính giờ</span>
                   {active.segments_count > 0 && (
-                    <span className="rounded bg-cyan-500/15 px-1 font-mono text-[10px] text-cyan-500">
+                    <span className="rounded bg-cyan-500/15 px-1 font-mono text-xs text-cyan-500">
                       {active.segments_count + 1} chặng
                     </span>
                   )}
@@ -783,7 +783,7 @@ function OpenSessionModal({
                     <div className="font-mono text-sm font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
                       {formatVnd(c.balance)}
                     </div>
-                    <div className="text-[11px] text-fg-subtle">{c.account_status}</div>
+                    <div className="text-xs text-fg-subtle">{c.account_status}</div>
                   </div>
                 </button>
               );
@@ -909,7 +909,7 @@ function TransferMachineModal({
                   <div>
                     <div className="flex items-center gap-1.5">
                       <span className="font-mono text-sm font-bold text-fg">{m.machine_code}</span>
-                      <span className={cn("rounded px-1.5 py-0.5 font-mono text-[10px]", room.tone)}>
+                      <span className={cn("rounded px-1.5 py-0.5 font-mono text-xs", room.tone)}>
                         {room.short}
                       </span>
                     </div>
@@ -1061,7 +1061,7 @@ function CheckoutModal({
                       <span className="ml-2 text-fg-muted">
                         {seg.billed_minutes} phút × {formatVnd(seg.hourly_rate)}/h
                       </span>
-                      <div className="font-mono text-[10px] text-fg-subtle">
+                      <div className="font-mono text-xs text-fg-subtle">
                         {formatDateTime(seg.started_at)} → {formatDateTime(seg.ended_at)}
                       </div>
                     </div>

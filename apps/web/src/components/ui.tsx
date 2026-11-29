@@ -93,8 +93,8 @@ export function Modal({
           >
             <div className="mb-5 flex items-start justify-between gap-4">
               <div>
-                <h2 className="text-base font-semibold tracking-tight text-fg">{title}</h2>
-                {subtitle && <p className="mt-1 text-xs text-fg-muted">{subtitle}</p>}
+                <h2 className="text-lg font-bold tracking-tight text-fg">{title}</h2>
+                {subtitle && <p className="mt-1 text-sm text-fg-muted">{subtitle}</p>}
               </div>
               {dismissible && (
                 <button

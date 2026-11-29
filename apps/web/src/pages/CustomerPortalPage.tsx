@@ -915,7 +915,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                           </span>
                         </div>
                         {quoteMutation.data.next_tier && (
-                          <div className="mt-1.5 text-[11px] text-slate-300">
+                          <div className="mt-1.5 text-xs text-slate-300">
                             Nạp thêm {formatVnd(quoteMutation.data.amount_to_next)} để đạt ưu đãi{" "}
                             <strong>+{quoteMutation.data.next_tier.bonus_percent}%</strong>!
                           </div>
@@ -1253,7 +1253,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                                 <span className="text-2xl leading-none" aria-hidden="true">{emoji}</span>
                                 <div className="flex flex-wrap items-center justify-end gap-1.5">
                                   {miniMeta?.badge && (
-                                    <span className="rounded-full bg-fuchsia-500/25 px-2 py-0.5 font-mono text-[11px] font-extrabold text-fuchsia-200">
+                                    <span className="rounded-full bg-fuchsia-500/25 px-2 py-0.5 font-mono text-xs font-extrabold text-fuchsia-200">
                                       {miniMeta.badge}
                                     </span>
                                   )}
@@ -1423,7 +1423,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                               {copiedCode === v.code ? "Đã chép" : "Sao chép"}
                             </button>
                           </div>
-                          <div className="mt-3 text-[11px] text-slate-400">
+                          <div className="mt-3 text-xs text-slate-400">
                             Hạn sử dụng: <span className="font-mono text-slate-300">{formatDateTime(v.expires_at)}</span>
                           </div>
                         </div>
@@ -1616,7 +1616,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                 type="button"
                 onClick={() => setTab(t.id)}
                 className={cn(
-                  "flex flex-col items-center gap-1 rounded-xl py-1.5 text-[10px] font-semibold transition cursor-pointer",
+                  "flex flex-col items-center gap-1 rounded-xl py-1.5 text-[11px] font-semibold transition cursor-pointer",
                   active ? "bg-cyan-500/18 text-cyan-300" : "text-slate-400",
                 )}
               >
@@ -1695,7 +1695,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                     >
                       <div className="flex items-center justify-between gap-2">
                         <span className="font-mono font-bold text-cyan-300">{n.kind}</span>
-                        <span className="font-mono text-[10px] text-slate-400">
+                        <span className="font-mono text-xs text-slate-400">
                           {formatDateTime(n.created_at)}
                         </span>
                       </div>

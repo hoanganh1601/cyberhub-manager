@@ -241,7 +241,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                 placeholder="Tìm máy (PC01, VIP...), chuyển trang hoặc chạy lệnh nhanh..."
                 className="w-full bg-transparent text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
               />
-              <kbd className="rounded border border-border bg-surface-elevated px-1.5 py-0.5 font-mono text-[10px] text-fg-muted">
+              <kbd className="rounded border border-border bg-surface-elevated px-1.5 py-0.5 font-mono text-xs text-fg-muted">
                 ESC
               </kbd>
             </div>
@@ -288,18 +288,18 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                       </div>
                       <div className="flex shrink-0 items-center gap-2">
                         {item.badge && (
-                          <span className="rounded-md bg-surface-elevated px-2 py-0.5 text-[11px] font-medium text-fg-muted">
+                          <span className="rounded-md bg-surface-elevated px-2 py-0.5 text-xs font-medium text-fg-muted">
                             {item.badge}
                           </span>
                         )}
-                        <span className="text-[11px] text-fg-subtle">{item.group}</span>
+                        <span className="text-xs text-fg-subtle">{item.group}</span>
                       </div>
                     </button>
                   );
                 })
               )}
             </div>
-            <div className="flex items-center justify-between border-t border-border bg-surface-elevated/50 px-4 py-2 text-[11px] text-fg-subtle">
+            <div className="flex items-center justify-between border-t border-border bg-surface-elevated/50 px-4 py-2 text-xs text-fg-subtle">
               <div className="flex items-center gap-3">
                 <span>↑↓ Di chuyển</span>
                 <span>↵ Chọn</span>

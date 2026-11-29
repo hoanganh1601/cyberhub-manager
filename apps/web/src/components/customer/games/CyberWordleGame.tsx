@@ -220,7 +220,7 @@ export function CyberWordleGame({
                   onClick={() => pressKey(k)}
                   className={cn(
                     "flex h-9 items-center justify-center rounded-lg border font-mono text-xs font-bold transition cursor-pointer",
-                    k.length > 1 ? "px-2.5 text-[11px]" : "w-8 sm:w-9",
+                    k.length > 1 ? "px-2.5 text-xs" : "w-8 sm:w-9",
                     st === "correct"
                       ? "border-emerald-400/60 bg-emerald-500 text-slate-950"
                       : st === "present"

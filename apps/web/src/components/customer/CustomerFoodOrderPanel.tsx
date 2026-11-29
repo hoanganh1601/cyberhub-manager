@@ -185,7 +185,7 @@ export function CustomerFoodOrderPanel({
               <ChefHat className="h-4 w-4 text-cyan-400" />
               Đơn gọi món gần đây (Cập nhật SSE trực tiếp)
             </h3>
-            <span className="font-mono text-[11px] text-cyan-300">LIVE</span>
+            <span className="font-mono text-xs text-cyan-300">LIVE</span>
           </div>
           <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
             {menu.orders.map((order: MenuOrder) => {
@@ -199,7 +199,7 @@ export function CustomerFoodOrderPanel({
                   <div className="flex items-center justify-between gap-2">
                     <div className="flex items-center gap-2">
                       <span className="font-mono font-bold text-cyan-300">{order.code}</span>
-                      <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-[11px] text-slate-200">
+                      <span className="rounded bg-white/10 px-1.5 py-0.5 font-mono text-xs text-slate-200">
                         {order.machine_code}
                       </span>
                     </div>
@@ -212,7 +212,7 @@ export function CustomerFoodOrderPanel({
                   </div>
 
                   {cancelled ? (
-                    <div className="mt-2.5 rounded-lg bg-rose-500/15 px-2.5 py-1.5 text-[11px] font-semibold text-rose-300">
+                    <div className="mt-2.5 rounded-lg bg-rose-500/15 px-2.5 py-1.5 text-xs font-semibold text-rose-300">
                       {order.status === "REFUNDED" ? "Đơn đã hoàn tiền" : "Đơn đã bị hủy"}
                       {order.cancel_reason ? ` — ${order.cancel_reason}` : ""}
                     </div>
@@ -232,7 +232,7 @@ export function CustomerFoodOrderPanel({
                             />
                             <div
                               className={cn(
-                                "text-center text-[10px] font-medium",
+                                "text-center text-xs font-medium",
                                 done ? "text-cyan-200" : "text-slate-500",
                               )}
                             >
@@ -243,7 +243,7 @@ export function CustomerFoodOrderPanel({
                       })}
                     </div>
                   )}
-                  <div className="mt-2 text-[10px] text-slate-400">{formatDateTime(order.created_at)}</div>
+                  <div className="mt-2 text-xs text-slate-400">{formatDateTime(order.created_at)}</div>
                 </div>
               );
             })}
@@ -552,7 +552,7 @@ export function CustomerFoodOrderPanel({
                     </>
                   )}
                 </Button>
-                <div className="flex items-center justify-center gap-1.5 text-[11px] text-slate-400">
+                <div className="flex items-center justify-center gap-1.5 text-xs text-slate-400">
                   <CheckCircle2 className="h-3.5 w-3.5 text-cyan-400" />
                   Không trừ ví giờ chơi — thanh toán tại quầy khi nhận món.
                 </div>
