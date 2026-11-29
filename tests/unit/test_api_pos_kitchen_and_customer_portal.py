@@ -9,7 +9,7 @@ import httpx
 
 from cyberhub_manager.presentation.api.app import create_api_app
 
-TEST_SECRET = "cyberhub-v2-stage4-secret-key-at-least-32-characters!"
+TEST_SECRET = "cyberhub-pos-portal-test-secret-key-32-characters!"
 
 
 def _make_app():

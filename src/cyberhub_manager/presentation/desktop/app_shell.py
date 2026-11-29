@@ -1,7 +1,7 @@
 """NG-02 — Ngát: App Shell theo Stitch export (sidebar 240 px + header 64 px).
 
 Quy định:
-- Bố cục/màu: Stitch export (code.html, DESIGN.md) — token STITCH_* trong theme.py.
+- Bố cục/màu: Stitch export (code.html, DESIGN.md) — token UI_* trong theme.py.
 - Phân quyền menu theo domain/policies.py, đăng xuất an toàn và nhận ServiceBundle từ ngoài.
 
 Shell không import repository/database và không tự khởi tạo service.
@@ -31,40 +31,40 @@ from cyberhub_manager.presentation.desktop.i18n import Language, normalize_langu
 from cyberhub_manager.presentation.desktop.messages import MSG_CANCEL, MSG_OPERATION_FAILED, get_user_friendly_error
 from cyberhub_manager.presentation.desktop.navigation import DEFAULT_NAV_KEY, NavKey, can_access, get_nav_item, visible_nav_items
 from cyberhub_manager.presentation.desktop.theme import (
-    FONT_ST_BODY,
-    FONT_ST_BODY_STRONG,
-    FONT_ST_BRAND,
-    FONT_ST_MONO_BODY,
-    FONT_ST_MONO_SM,
-    FONT_ST_MONO_XS,
-    FONT_ST_MONO_XS_STRONG,
-    FONT_ST_PAGE_TITLE,
-    STITCH_AVATAR_BG,
-    STITCH_BG_CANVAS,
-    STITCH_BG_CHROME,
-    STITCH_BG_CHROME_FOOT,
-    STITCH_BORDER,
-    STITCH_BRAND_HEIGHT,
-    STITCH_CHIP_BG,
-    STITCH_CHIP_BORDER,
-    STITCH_CONTENT_PADX,
-    STITCH_CONTENT_PADY,
-    STITCH_CYAN,
-    STITCH_DANGER,
-    STITCH_DANGER_HOVER_BG,
-    STITCH_INPUT_BG,
-    STITCH_INPUT_BORDER,
-    STITCH_NAV_HOVER,
-    STITCH_NAV_ITEM_GAP,
-    STITCH_RADIUS,
-    STITCH_SIDEBAR_WIDTH,
-    STITCH_SUCCESS,
-    STITCH_TEXT,
-    STITCH_TEXT_DIM,
-    STITCH_TEXT_MUTED,
-    STITCH_TEXT_ON_CYAN,
-    STITCH_TEXT_STRONG,
-    STITCH_TOPBAR_HEIGHT,
+    FONT_UI_BODY,
+    FONT_UI_BODY_STRONG,
+    FONT_UI_BRAND,
+    FONT_UI_MONO_BODY,
+    FONT_UI_MONO_SM,
+    FONT_UI_MONO_XS,
+    FONT_UI_MONO_XS_STRONG,
+    FONT_UI_PAGE_TITLE,
+    UI_AVATAR_BG,
+    UI_BG_CANVAS,
+    UI_BG_CHROME,
+    UI_BG_CHROME_FOOT,
+    UI_BORDER,
+    UI_BRAND_HEIGHT,
+    UI_CHIP_BG,
+    UI_CHIP_BORDER,
+    UI_CONTENT_PADX,
+    UI_CONTENT_PADY,
+    UI_CYAN,
+    UI_DANGER,
+    UI_DANGER_HOVER_BG,
+    UI_INPUT_BG,
+    UI_INPUT_BORDER,
+    UI_NAV_HOVER,
+    UI_NAV_ITEM_GAP,
+    UI_RADIUS,
+    UI_SIDEBAR_WIDTH,
+    UI_SUCCESS,
+    UI_TEXT,
+    UI_TEXT_DIM,
+    UI_TEXT_MUTED,
+    UI_TEXT_ON_CYAN,
+    UI_TEXT_STRONG,
+    UI_TOPBAR_HEIGHT,
 )
 
 logger = logging.getLogger(__name__)
@@ -129,20 +129,20 @@ class PlaceholderView(ctk.CTkFrame):
         ctk.CTkLabel(
             header,
             text=title,
-            font=FONT_ST_PAGE_TITLE,
-            text_color=STITCH_TEXT_STRONG,
+            font=FONT_UI_PAGE_TITLE,
+            text_color=UI_TEXT_STRONG,
         ).pack(side="left")
         ctk.CTkLabel(
             header,
             text=translate("view.placeholder_title", language),
-            font=FONT_ST_MONO_BODY,
-            text_color=STITCH_TEXT_MUTED,
+            font=FONT_UI_MONO_BODY,
+            text_color=UI_TEXT_MUTED,
         ).pack(side="left", padx=(10, 0), pady=(4, 0))
         ctk.CTkLabel(
             self,
             text=translate("view.placeholder_message", language),
-            font=FONT_ST_BODY,
-            text_color=STITCH_TEXT_MUTED,
+            font=FONT_UI_BODY,
+            text_color=UI_TEXT_MUTED,
             anchor="w",
         ).pack(fill="x", pady=(10, 0))
 
@@ -176,12 +176,12 @@ def _load_brand_logo() -> ctk.CTkImage | None:
 
 def _hline(master: Any) -> tk.Frame:
     """Đường kẻ ngang 1px. Dùng tk.Frame vì CTkFrame 1px không được vẽ ổn định."""
-    return tk.Frame(master, height=1, bg=STITCH_BORDER, bd=0, highlightthickness=0)
+    return tk.Frame(master, height=1, bg=UI_BORDER, bd=0, highlightthickness=0)
 
 
 def _vline(master: Any, height: int | None = None) -> tk.Frame:
     """Đường kẻ dọc 1px."""
-    frame = tk.Frame(master, width=1, bg=STITCH_BORDER, bd=0, highlightthickness=0)
+    frame = tk.Frame(master, width=1, bg=UI_BORDER, bd=0, highlightthickness=0)
     if height is not None:
         frame.configure(height=height)
     return frame
@@ -200,7 +200,7 @@ class AppShell(ctk.CTkFrame):
         language: str | None = None,
         on_store_change: Callable[[EmployeeSession], None] | None = None,
     ) -> None:
-        super().__init__(master, fg_color=STITCH_BG_CANVAS, corner_radius=0)
+        super().__init__(master, fg_color=UI_BG_CANVAS, corner_radius=0)
         self._services = services
         self._session: EmployeeSession | None = session
         self._on_logout = on_logout
@@ -263,39 +263,39 @@ class AppShell(ctk.CTkFrame):
     def _build_sidebar(self) -> None:
         assert self._session is not None
         sidebar = ctk.CTkFrame(
-            self, width=STITCH_SIDEBAR_WIDTH, fg_color=STITCH_BG_CHROME, corner_radius=0
+            self, width=UI_SIDEBAR_WIDTH, fg_color=UI_BG_CHROME, corner_radius=0
         )
         sidebar.grid(row=0, column=0, sticky="ns")
         sidebar.pack_propagate(False)
 
         # One intact wordmark on the sidebar surface, without a badge or extra text.
         brand = ctk.CTkFrame(
-            sidebar, height=STITCH_BRAND_HEIGHT, fg_color="transparent", corner_radius=0
+            sidebar, height=UI_BRAND_HEIGHT, fg_color="transparent", corner_radius=0
         )
         brand.pack(fill="x")
         brand.pack_propagate(False)
         if self._brand_logo is not None:
             ctk.CTkLabel(brand, text="", image=self._brand_logo).pack(side="left", padx=24)
         else:
-            ctk.CTkLabel(brand, text="CyberHub Manager", font=FONT_ST_BRAND,
-                         text_color=STITCH_TEXT_STRONG).pack(side="left", padx=24)
+            ctk.CTkLabel(brand, text="CyberHub Manager", font=FONT_UI_BRAND,
+                         text_color=UI_TEXT_STRONG).pack(side="left", padx=24)
         _hline(sidebar).pack(fill="x")
 
         # Khối trạng thái ở đáy (pack trước với side=bottom để luôn nằm dưới cùng).
-        foot = ctk.CTkFrame(sidebar, fg_color=STITCH_BG_CHROME_FOOT, corner_radius=0)
+        foot = ctk.CTkFrame(sidebar, fg_color=UI_BG_CHROME_FOOT, corner_radius=0)
         foot.pack(side="bottom", fill="x")
         _hline(sidebar).pack(side="bottom", fill="x")
         foot_row = ctk.CTkFrame(foot, fg_color="transparent")
         foot_row.pack(fill="x", padx=12, pady=10)
         self._status_label = ctk.CTkLabel(
-            foot_row, text="", font=FONT_ST_MONO_SM, text_color=STITCH_SUCCESS, height=16
+            foot_row, text="", font=FONT_UI_MONO_SM, text_color=UI_SUCCESS, height=16
         )
         self._status_label.pack(side="left")
         ctk.CTkLabel(
             foot_row,
             text=self._session.store_code,
-            font=FONT_ST_MONO_XS,
-            text_color=STITCH_TEXT_MUTED,
+            font=FONT_UI_MONO_XS,
+            text_color=UI_TEXT_MUTED,
             height=16,
         ).pack(side="right")
 
@@ -304,14 +304,14 @@ class AppShell(ctk.CTkFrame):
         nav.pack(fill="x", padx=12, pady=(8, 12))
         for item in visible_nav_items(self._session.role):
             button = SidebarButton(nav, item.key.value, command=lambda key=item.key: self.navigate(key))
-            button.pack(fill="x", pady=(0, STITCH_NAV_ITEM_GAP))
+            button.pack(fill="x", pady=(0, UI_NAV_ITEM_GAP))
             self._nav_buttons[item.key] = button
 
     # ------------------------------------------------------------------
     # Main = topbar + content
     # ------------------------------------------------------------------
     def _build_main(self) -> None:
-        main = ctk.CTkFrame(self, fg_color=STITCH_BG_CANVAS, corner_radius=0)
+        main = ctk.CTkFrame(self, fg_color=UI_BG_CANVAS, corner_radius=0)
         main.grid(row=0, column=2, sticky="nsew")
         main.grid_columnconfigure(0, weight=1)
         main.grid_rowconfigure(2, weight=1)
@@ -319,14 +319,14 @@ class AppShell(ctk.CTkFrame):
         self._build_topbar(main)
         _hline(main).grid(row=1, column=0, sticky="ew")
 
-        self._content = ctk.CTkFrame(main, fg_color=STITCH_BG_CANVAS, corner_radius=0)
+        self._content = ctk.CTkFrame(main, fg_color=UI_BG_CANVAS, corner_radius=0)
         self._content.grid(row=2, column=0, sticky="nsew")
 
     def _build_topbar(self, parent: Any) -> None:
         assert self._session is not None
         session = self._session
         topbar = ctk.CTkFrame(
-            parent, height=STITCH_TOPBAR_HEIGHT, fg_color=STITCH_BG_CHROME, corner_radius=0
+            parent, height=UI_TOPBAR_HEIGHT, fg_color=UI_BG_CHROME, corner_radius=0
         )
         topbar.grid(row=0, column=0, sticky="ew")
         topbar.pack_propagate(False)
@@ -334,51 +334,51 @@ class AppShell(ctk.CTkFrame):
         # --- Trái: chip cửa hàng + mã cửa hàng ---
         chip = ctk.CTkFrame(
             topbar,
-            fg_color=STITCH_CHIP_BG,
+            fg_color=UI_CHIP_BG,
             border_width=1,
-            border_color=STITCH_CHIP_BORDER,
-            corner_radius=STITCH_RADIUS,
+            border_color=UI_CHIP_BORDER,
+            corner_radius=UI_RADIUS,
         )
         chip.pack(side="left", padx=(20, 12))
         if can(session.role, Permission.SWITCH_STORE) and self._on_store_change:
             ctk.CTkButton(chip,text="⌄",width=26,height=24,command=self._choose_store).pack(side="right",padx=4)
         ctk.CTkLabel(
-            chip, text="⌂", font=FONT_ST_BODY_STRONG, text_color=STITCH_CYAN, height=24
+            chip, text="⌂", font=FONT_UI_BODY_STRONG, text_color=UI_CYAN, height=24
         ).pack(side="left", padx=(10, 6), pady=2)
         ctk.CTkLabel(
             chip,
             text=session.store_name,
-            font=FONT_ST_BODY_STRONG,
-            text_color=STITCH_TEXT,
+            font=FONT_UI_BODY_STRONG,
+            text_color=UI_TEXT,
             height=24,
         ).pack(side="left", padx=(0, 10), pady=2)
         ctk.CTkLabel(
             topbar,
             text=f"•   {session.store_code}",
-            font=FONT_ST_BODY,
-            text_color=STITCH_TEXT_MUTED,
+            font=FONT_UI_BODY,
+            text_color=UI_TEXT_MUTED,
         ).pack(side="left")
 
         # --- Phải (pack từ phải sang trái) ---
         self._logout_button = ctk.CTkButton(
             topbar,
             text="",
-            image=sidebar_icon("logout", STITCH_TEXT_MUTED),
+            image=sidebar_icon("logout", UI_TEXT_MUTED),
             width=32,
             height=32,
-            corner_radius=STITCH_RADIUS,
+            corner_radius=UI_RADIUS,
             fg_color="transparent",
-            hover_color=STITCH_DANGER_HOVER_BG,
-            text_color=STITCH_TEXT_MUTED,
-            font=FONT_ST_BRAND,
+            hover_color=UI_DANGER_HOVER_BG,
+            text_color=UI_TEXT_MUTED,
+            font=FONT_UI_BRAND,
             command=self._on_logout_clicked,
         )
         self._logout_button.pack(side="right", padx=(10, 20))
         self._logout_button.bind(
-            "<Enter>", lambda _e: self._logout_button.configure(image=sidebar_icon("logout", STITCH_DANGER))
+            "<Enter>", lambda _e: self._logout_button.configure(image=sidebar_icon("logout", UI_DANGER))
         )
         self._logout_button.bind(
-            "<Leave>", lambda _e: self._logout_button.configure(image=sidebar_icon("logout", STITCH_TEXT_MUTED))
+            "<Leave>", lambda _e: self._logout_button.configure(image=sidebar_icon("logout", UI_TEXT_MUTED))
         )
 
         ctk.CTkLabel(
@@ -387,9 +387,9 @@ class AppShell(ctk.CTkFrame):
             width=32,
             height=32,
             corner_radius=16,
-            fg_color=STITCH_AVATAR_BG,
-            font=FONT_ST_BODY_STRONG,
-            text_color=STITCH_TEXT,
+            fg_color=UI_AVATAR_BG,
+            font=FONT_UI_BODY_STRONG,
+            text_color=UI_TEXT,
         ).pack(side="right")
 
         identity = ctk.CTkFrame(topbar, fg_color="transparent")
@@ -397,12 +397,12 @@ class AppShell(ctk.CTkFrame):
         ctk.CTkLabel(
             identity,
             text=session.full_name,
-            font=FONT_ST_BODY_STRONG,
-            text_color=STITCH_TEXT,
+            font=FONT_UI_BODY_STRONG,
+            text_color=UI_TEXT,
             height=16,
         ).pack(anchor="e")
         self._role_label = ctk.CTkLabel(
-            identity, text="", font=FONT_ST_MONO_XS_STRONG, text_color=STITCH_CYAN, height=14
+            identity, text="", font=FONT_UI_MONO_XS_STRONG, text_color=UI_CYAN, height=14
         )
         self._role_label.pack(anchor="e")
 
@@ -410,9 +410,9 @@ class AppShell(ctk.CTkFrame):
 
         lang_box = ctk.CTkFrame(
             topbar,
-            fg_color=STITCH_INPUT_BG,
+            fg_color=UI_INPUT_BG,
             border_width=1,
-            border_color=STITCH_CHIP_BORDER,
+            border_color=UI_CHIP_BORDER,
             corner_radius=6,
         )
         lang_box.pack(side="right", padx=(14, 8))
@@ -422,8 +422,8 @@ class AppShell(ctk.CTkFrame):
                 text=code.upper(),
                 width=30,
                 height=22,
-                corner_radius=STITCH_RADIUS,
-                font=FONT_ST_MONO_SM,
+                corner_radius=UI_RADIUS,
+                font=FONT_UI_MONO_SM,
                 command=lambda c=code: self.set_language(c),
             )
             button.pack(side="left", padx=2, pady=2)
@@ -434,12 +434,12 @@ class AppShell(ctk.CTkFrame):
             width=192,
             height=32,
             corner_radius=6,
-            fg_color=STITCH_INPUT_BG,
-            border_color=STITCH_INPUT_BORDER,
+            fg_color=UI_INPUT_BG,
+            border_color=UI_INPUT_BORDER,
             border_width=1,
-            text_color=STITCH_TEXT,
-            placeholder_text_color=STITCH_TEXT_DIM,
-            font=FONT_ST_BODY,
+            text_color=UI_TEXT,
+            placeholder_text_color=UI_TEXT_DIM,
+            font=FONT_UI_BODY,
         )
         self._search_entry.pack(side="right")
         self._search_entry.bind("<Return>", self._on_search_submitted)
@@ -480,7 +480,7 @@ class AppShell(ctk.CTkFrame):
             return False
 
         self._dispose_current_view()
-        new_view.pack(fill="both", expand=True, padx=STITCH_CONTENT_PADX, pady=STITCH_CONTENT_PADY)
+        new_view.pack(fill="both", expand=True, padx=UI_CONTENT_PADX, pady=UI_CONTENT_PADY)
         self._current_view = new_view
         self._current_key = nav_key
         self._refresh_nav_styles()
@@ -612,9 +612,9 @@ class AppShell(ctk.CTkFrame):
         for code, button in self._lang_buttons.items():
             active = code == lang
             button.configure(
-                fg_color=STITCH_CYAN if active else "transparent",
-                hover_color=STITCH_CYAN if active else STITCH_NAV_HOVER,
-                text_color=STITCH_TEXT_ON_CYAN if active else STITCH_TEXT_MUTED,
+                fg_color=UI_CYAN if active else "transparent",
+                hover_color=UI_CYAN if active else UI_NAV_HOVER,
+                text_color=UI_TEXT_ON_CYAN if active else UI_TEXT_MUTED,
             )
         self._status_label.configure(text=f"● {translate('status.ready', lang)}")
         self._role_label.configure(text=role_label(self._session, lang))
@@ -679,8 +679,8 @@ def _run_demo() -> None:
 
     from cyberhub_manager.application.services.mocks.factory import build_mock_services
     from cyberhub_manager.application.services.mocks.fixtures import DEMO_PASSWORD
-    from cyberhub_manager.presentation.desktop.theme import SHELL_HEIGHT, SHELL_WIDTH, load_stitch_fonts, setup_theme
-    from cyberhub_manager.presentation.desktop.theme import SHELL_HEIGHT, SHELL_WIDTH, load_stitch_fonts, setup_theme
+    from cyberhub_manager.presentation.desktop.theme import SHELL_HEIGHT, SHELL_WIDTH, load_ui_fonts, setup_theme
+    from cyberhub_manager.presentation.desktop.theme import SHELL_HEIGHT, SHELL_WIDTH, load_ui_fonts, setup_theme
     from cyberhub_manager.presentation.desktop.views import default_view_factories
 
     username = sys.argv[1] if len(sys.argv) > 1 else "quanly01"
@@ -689,7 +689,7 @@ def _run_demo() -> None:
     session = services.auth.login(username, DEMO_PASSWORD)
 
     root = ctk.CTk()
-    load_stitch_fonts()  # sau khi có root; trước khi tạo widget
+    load_ui_fonts()  # sau khi có root; trước khi tạo widget
     root.title("CyberHub Manager")
     root.geometry(f"{SHELL_WIDTH}x{SHELL_HEIGHT}")
     root.minsize(SHELL_WIDTH, SHELL_HEIGHT)

@@ -1053,7 +1053,7 @@ def test_gallery_submit_handler_ignores_when_busy(tk_root) -> None:
 
 
 # ==============================================================================
-# 12. TEST KEYBOARD NAVIGATION & MAINTENANCE SERVICE CALL (P1 - NG01)
+# 12. TEST KEYBOARD NAVIGATION & MAINTENANCE SERVICE CALL (Keyboard & Maintenance)
 # ==============================================================================
 def test_form_field_bind_return(tk_root) -> None:
     """FormField.bind_return gắn phím Enter (<Return>) kích hoạt callback submit.

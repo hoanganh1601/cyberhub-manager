@@ -5,10 +5,10 @@ from __future__ import annotations
 import customtkinter as ctk
 from PIL import Image, ImageDraw
 
-from cyberhub_manager.presentation.desktop.theme import STITCH_NAV_ICON_SIZE
+from cyberhub_manager.presentation.desktop.theme import UI_NAV_ICON_SIZE
 
 
-def sidebar_icon(name: str, color: str, size: int = STITCH_NAV_ICON_SIZE) -> ctk.CTkImage:
+def sidebar_icon(name: str, color: str, size: int = UI_NAV_ICON_SIZE) -> ctk.CTkImage:
     name = {"employees": "customers"}.get(name, name)
     image = Image.new("RGBA", (size * 4, size * 4))
     draw = ImageDraw.Draw(image)

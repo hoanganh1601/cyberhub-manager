@@ -1,4 +1,4 @@
-"""Native P1 administration and customer workspace, using shared service contracts."""
+"""Native store administration and customer workspace, using shared service contracts."""
 
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
@@ -16,8 +16,8 @@ from cyberhub_manager.domain.policies import Permission, Promotion, can, separat
 from cyberhub_manager.application.services.invoice_export import invoice_html, invoice_csv
 import cyberhub_manager.presentation.desktop.theme as t
 from cyberhub_manager.presentation.desktop.background import default_runner
-from cyberhub_manager.presentation.desktop.components.stitch_field import StitchField
-from cyberhub_manager.presentation.desktop.components.stitch_button import stitch_button
+from cyberhub_manager.presentation.desktop.components.themed_field import ThemedField
+from cyberhub_manager.presentation.desktop.components.themed_button import themed_button
 from cyberhub_manager.presentation.desktop.components.workspace import (
     PageHeader,
     MetricTile,
@@ -25,7 +25,7 @@ from cyberhub_manager.presentation.desktop.components.workspace import (
     icon_action,
     row_action,
 )
-from cyberhub_manager.presentation.desktop.dialogs.stitch_dialog import StitchDialog
+from cyberhub_manager.presentation.desktop.dialogs.modal_dialog import ModalDialog
 from cyberhub_manager.presentation.desktop.formatters import format_money, format_datetime
 from cyberhub_manager.presentation.desktop.i18n import UIStrings
 from cyberhub_manager.presentation.desktop.feedback import notify_error, notify_success
@@ -80,7 +80,7 @@ def export_detail(parent, detail, language="vi", print_view=False):
             notify_error(parent, exc)
 
 
-class StorePicker(StitchDialog):
+class StorePicker(ModalDialog):
     def __init__(self, parent, services, actor, stores, on_change, language):
         self.services, self.actor, self.on_change = services, actor, on_change
         self.stores = {
@@ -97,7 +97,7 @@ class StorePicker(StitchDialog):
             confirm_text=copy("Áp dụng"),
         )
         self.option = ctk.CTkOptionMenu(
-            self.body, values=list(self.stores), height=40, font=t.FONT_ST_BODY
+            self.body, values=list(self.stores), height=40, font=t.FONT_UI_BODY
         )
         self.option.pack(fill="x")
         self.finish()
@@ -126,7 +126,7 @@ class StorePicker(StitchDialog):
         )
 
 
-class ManagementForm(StitchDialog):
+class ManagementForm(ModalDialog):
     def __init__(
         self,
         parent,
@@ -253,18 +253,18 @@ class ManagementForm(StitchDialog):
                 ctk.CTkLabel(
                     box,
                     text=self._t(label),
-                    font=t.FONT_ST_LABEL_CAPS,
-                    text_color=t.STITCH_TEXT_MUTED,
+                    font=t.FONT_UI_LABEL_CAPS,
+                    text_color=t.UI_TEXT_MUTED,
                     anchor="w",
                 ).pack(fill="x")
                 menu = ctk.CTkOptionMenu(
                     box,
                     values=list(choices.values()),
                     height=36,
-                    font=t.FONT_ST_BODY,
-                    fg_color=t.STITCH_BG_CANVAS,
-                    button_color=t.STITCH_CHIP_BG,
-                    button_hover_color=t.STITCH_TAB_HOVER,
+                    font=t.FONT_UI_BODY,
+                    fg_color=t.UI_BG_CANVAS,
+                    button_color=t.UI_CHIP_BG,
+                    button_hover_color=t.UI_TAB_HOVER,
                 )
                 menu.pack(fill="x", pady=(5, 0))
                 menu.set(choices.get(value, next(iter(choices.values()), "")))
@@ -279,7 +279,7 @@ class ManagementForm(StitchDialog):
             else:
                 if field_type == "date":
                     value = value.astimezone(VN).strftime("%d/%m/%Y %H:%M")
-                field = StitchField(
+                field = ThemedField(
                     self.grid,
                     self._t(label),
                     password=field_type == "password",
@@ -302,8 +302,8 @@ class ManagementForm(StitchDialog):
         self.error_label = ctk.CTkLabel(
             self.body,
             text="",
-            text_color=t.STITCH_DANGER,
-            font=t.FONT_ST_BODY,
+            text_color=t.UI_DANGER,
+            font=t.FONT_UI_BODY,
             wraplength=620,
             justify="left",
         )
@@ -389,7 +389,7 @@ class ManagementForm(StitchDialog):
             )
             for key, message in exc.field_errors.items():
                 field = self.fields.get(key)
-                if isinstance(field, StitchField):
+                if isinstance(field, ThemedField):
                     field.set_error(
                         message
                         if self._t.language == "vi"
@@ -401,7 +401,7 @@ class ManagementForm(StitchDialog):
             )
 
 
-class EmployeeProfileForm(StitchDialog):
+class EmployeeProfileForm(ModalDialog):
     """Business-owned personnel profile, deliberately separate from credentials."""
 
     def __init__(self, parent, context, stores, *, profile=None, runner=None, on_saved=None):
@@ -418,7 +418,7 @@ class EmployeeProfileForm(StitchDialog):
             language=context.language,
             confirm_text=self._t("Lưu hồ sơ"),
         )
-        self.name = StitchField(self.body, self._t("Họ và tên"))
+        self.name = ThemedField(self.body, self._t("Họ và tên"))
         self.name.pack(fill="x", pady=(0, 12))
         if profile:
             self.name.set_value(profile["full_name"])
@@ -429,18 +429,18 @@ class EmployeeProfileForm(StitchDialog):
         ctk.CTkLabel(
             self.body,
             text=self._t("CƠ SỞ CHÍNH"),
-            font=t.FONT_ST_LABEL_CAPS,
-            text_color=t.STITCH_TEXT,
+            font=t.FONT_UI_LABEL_CAPS,
+            text_color=t.UI_TEXT,
             anchor="w",
         ).pack(fill="x")
         self.store = ctk.CTkOptionMenu(
             self.body,
             values=list(self.store_values),
             height=38,
-            font=t.FONT_ST_BODY,
-            fg_color=t.STITCH_BG_CANVAS,
-            button_color=t.STITCH_CHIP_BG,
-            button_hover_color=t.STITCH_TAB_HOVER,
+            font=t.FONT_UI_BODY,
+            fg_color=t.UI_BG_CANVAS,
+            button_color=t.UI_CHIP_BG,
+            button_hover_color=t.UI_TAB_HOVER,
         )
         self.store.pack(fill="x", pady=(6, 12))
         selected_store = profile["home_store_id"] if profile else context.session.store_id
@@ -455,24 +455,24 @@ class EmployeeProfileForm(StitchDialog):
         ctk.CTkLabel(
             self.body,
             text=self._t("TRẠNG THÁI LÀM VIỆC"),
-            font=t.FONT_ST_LABEL_CAPS,
-            text_color=t.STITCH_TEXT,
+            font=t.FONT_UI_LABEL_CAPS,
+            text_color=t.UI_TEXT,
             anchor="w",
         ).pack(fill="x")
         self.status = ctk.CTkOptionMenu(
             self.body,
             values=list(self.status_values),
             height=38,
-            font=t.FONT_ST_BODY,
-            fg_color=t.STITCH_BG_CANVAS,
-            button_color=t.STITCH_CHIP_BG,
-            button_hover_color=t.STITCH_TAB_HOVER,
+            font=t.FONT_UI_BODY,
+            fg_color=t.UI_BG_CANVAS,
+            button_color=t.UI_CHIP_BG,
+            button_hover_color=t.UI_TAB_HOVER,
         )
         self.status.pack(fill="x", pady=(6, 0))
         if profile and profile["employment_status"] == "INACTIVE":
             self.status.set(self._t("Ngừng hoạt động"))
         self.error_label = ctk.CTkLabel(
-            self.body, text="", font=t.FONT_ST_BODY, text_color=t.STITCH_DANGER
+            self.body, text="", font=t.FONT_UI_BODY, text_color=t.UI_DANGER
         )
         self.error_label.pack(fill="x", pady=(8, 0))
         self.finish(self.name.focus)
@@ -506,7 +506,7 @@ class EmployeeProfileForm(StitchDialog):
         self.error_label.configure(text=getattr(exc, "message", str(exc)))
 
 
-class EmployeePasswordResetForm(StitchDialog):
+class EmployeePasswordResetForm(ModalDialog):
     """ADMIN-only temporary-password reset; the service enforces revocation and audit."""
 
     def __init__(self, parent, context, employee, *, runner=None, on_saved=None):
@@ -523,14 +523,14 @@ class EmployeePasswordResetForm(StitchDialog):
             language=context.language,
             confirm_text=self._t("Đặt mật khẩu tạm"),
         )
-        self.password = StitchField(
+        self.password = ThemedField(
             self.body,
             self._t("Mật khẩu tạm thời"),
             password=True,
             hint=self._t("Người dùng phải đổi mật khẩu ở lần đăng nhập tiếp theo"),
         )
         self.password.pack(fill="x")
-        generate = stitch_button(
+        generate = themed_button(
             self.body,
             self._t("Tạo mật khẩu an toàn"),
             command=self._generate,
@@ -538,7 +538,7 @@ class EmployeePasswordResetForm(StitchDialog):
         )
         generate.pack(anchor="e", pady=(10, 0))
         self.error_label = ctk.CTkLabel(
-            self.body, text="", font=t.FONT_ST_BODY, text_color=t.STITCH_DANGER
+            self.body, text="", font=t.FONT_UI_BODY, text_color=t.UI_DANGER
         )
         self.error_label.pack(fill="x", pady=(8, 0))
         self.finish(self.password.focus)
@@ -574,7 +574,7 @@ class EmployeePasswordResetForm(StitchDialog):
         self.error_label.configure(text=getattr(exc, "message", str(exc)))
 
 
-class ManagerStoreAssignmentForm(StitchDialog):
+class ManagerStoreAssignmentForm(ModalDialog):
     """ADMIN-owned grant/revoke dialog for a manager's additional stores."""
 
     def __init__(self, parent, context, employee, stores, assigned, *, runner=None, on_saved=None):
@@ -602,8 +602,8 @@ class ManagerStoreAssignmentForm(StitchDialog):
         ctk.CTkLabel(
             self.body,
             text=self._t("Cơ sở phụ hiện tại") + ": " + (", ".join(assigned_names) or "—"),
-            font=t.FONT_ST_BODY,
-            text_color=t.STITCH_TEXT_MUTED,
+            font=t.FONT_UI_BODY,
+            text_color=t.UI_TEXT_MUTED,
             anchor="w",
             wraplength=570,
         ).pack(fill="x", pady=(0, 12))
@@ -611,10 +611,10 @@ class ManagerStoreAssignmentForm(StitchDialog):
             self.body,
             values=list(self.store_values) or [self._t("Không có cơ sở phụ")],
             height=38,
-            font=t.FONT_ST_BODY,
-            fg_color=t.STITCH_BG_CANVAS,
-            button_color=t.STITCH_CHIP_BG,
-            button_hover_color=t.STITCH_TAB_HOVER,
+            font=t.FONT_UI_BODY,
+            fg_color=t.UI_BG_CANVAS,
+            button_color=t.UI_CHIP_BG,
+            button_hover_color=t.UI_TAB_HOVER,
         )
         self.store.pack(fill="x", pady=(0, 12))
         self.action_values = {
@@ -625,14 +625,14 @@ class ManagerStoreAssignmentForm(StitchDialog):
             self.body,
             values=list(self.action_values),
             height=38,
-            font=t.FONT_ST_BODY,
-            fg_color=t.STITCH_BG_CANVAS,
-            button_color=t.STITCH_CHIP_BG,
-            button_hover_color=t.STITCH_TAB_HOVER,
+            font=t.FONT_UI_BODY,
+            fg_color=t.UI_BG_CANVAS,
+            button_color=t.UI_CHIP_BG,
+            button_hover_color=t.UI_TAB_HOVER,
         )
         self.action.pack(fill="x")
         self.error_label = ctk.CTkLabel(
-            self.body, text="", font=t.FONT_ST_BODY, text_color=t.STITCH_DANGER
+            self.body, text="", font=t.FONT_UI_BODY, text_color=t.UI_DANGER
         )
         self.error_label.pack(fill="x", pady=(8, 0))
         if not self.store_values:
@@ -736,7 +736,7 @@ class ManagementView(ctk.CTkFrame):
                 self.metrics,
                 self._t(label),
                 icon=icon,
-                color=t.STITCH_CYAN if index == 0 else t.STITCH_SUCCESS,
+                color=t.UI_CYAN if index == 0 else t.UI_SUCCESS,
             )
             tile.grid(
                 row=0, column=index, sticky="nsew", padx=(0 if index == 0 else 10, 0)
@@ -749,22 +749,22 @@ class ManagementView(ctk.CTkFrame):
                 bar,
                 values=[self._t("Tài khoản đăng nhập"), self._t("Hồ sơ nhân sự")],
                 command=self._set_employee_mode,
-                font=t.FONT_ST_BODY,
+                font=t.FONT_UI_BODY,
             )
             self.employee_tabs.set(self._t("Tài khoản đăng nhập"))
             self.employee_tabs.pack(side="left", padx=(12, 0), pady=10)
         self.search = ctk.CTkEntry(
             bar,
             placeholder_text=self._t("Tìm kiếm…"),
-            font=t.FONT_ST_BODY,
+            font=t.FONT_UI_BODY,
             height=36,
-            fg_color=t.STITCH_BG_CANVAS,
-            border_color=t.STITCH_BORDER,
+            fg_color=t.UI_BG_CANVAS,
+            border_color=t.UI_BORDER,
         )
         self.search.pack(side="left", fill="x", expand=True, padx=12, pady=10)
         self.search.bind("<KeyRelease>", lambda _: self.render())
         self.table = ctk.CTkScrollableFrame(
-            self, fg_color=t.STITCH_CARD_BG, corner_radius=12
+            self, fg_color=t.UI_CARD_BG, corner_radius=12
         )
         self.table.pack(fill="both", expand=True)
         note = (
@@ -779,8 +779,8 @@ class ManagementView(ctk.CTkFrame):
         ctk.CTkLabel(
             self,
             text=self._t(note),
-            font=t.FONT_ST_MONO_11,
-            text_color=t.STITCH_TEXT_DIM,
+            font=t.FONT_UI_MONO_11,
+            text_color=t.UI_TEXT_DIM,
         ).pack(anchor="w", pady=(10, 0))
         self.reload()
 
@@ -864,7 +864,7 @@ class ManagementView(ctk.CTkFrame):
                 "Phạm vi áp dụng",
             ],
         }[self.kind]
-        header = ctk.CTkFrame(self.table, fg_color=t.STITCH_BG_CHROME, corner_radius=6)
+        header = ctk.CTkFrame(self.table, fg_color=t.UI_BG_CHROME, corner_radius=6)
         header.pack(fill="x", pady=(4, 8), padx=4)
         for column, label in enumerate(headers + ["Thao tác"]):
             header.grid_columnconfigure(
@@ -873,8 +873,8 @@ class ManagementView(ctk.CTkFrame):
             ctk.CTkLabel(
                 header,
                 text=self._t(label),
-                font=t.FONT_ST_LABEL_CAPS,
-                text_color=t.STITCH_TEXT_MUTED,
+                font=t.FONT_UI_LABEL_CAPS,
+                text_color=t.UI_TEXT_MUTED,
                 anchor="w",
                 wraplength=180,
             ).grid(row=0, column=column, sticky="ew", padx=10, pady=10)
@@ -919,8 +919,8 @@ class ManagementView(ctk.CTkFrame):
                 ctk.CTkLabel(
                     row,
                     text=value,
-                    font=t.FONT_ST_BODY,
-                    text_color=t.STITCH_TEXT,
+                    font=t.FONT_UI_BODY,
+                    text_color=t.UI_TEXT,
                     anchor="w",
                     justify="left",
                     wraplength=180,
@@ -971,16 +971,16 @@ class ManagementView(ctk.CTkFrame):
                 ctk.CTkLabel(
                     actions,
                     text="—",
-                    font=t.FONT_ST_BODY,
-                    text_color=t.STITCH_TEXT_DIM,
+                    font=t.FONT_UI_BODY,
+                    text_color=t.UI_TEXT_DIM,
                 ).pack()
             actions.grid(row=0, column=4, padx=10, pady=10, sticky="e")
         if not rows:
             ctk.CTkLabel(
                 self.table,
                 text=self._t("Chưa có dữ liệu. Thêm mới để bắt đầu."),
-                font=t.FONT_ST_BODY,
-                text_color=t.STITCH_TEXT_MUTED,
+                font=t.FONT_UI_BODY,
+                text_color=t.UI_TEXT_MUTED,
             ).pack(pady=60)
 
     def _render_employee_profiles(self):
@@ -1001,7 +1001,7 @@ class ManagementView(ctk.CTkFrame):
             if not search
             or search in " ".join(str(value) for value in profile.values()).casefold()
         ]
-        header = ctk.CTkFrame(self.table, fg_color=t.STITCH_BG_CHROME, corner_radius=6)
+        header = ctk.CTkFrame(self.table, fg_color=t.UI_BG_CHROME, corner_radius=6)
         header.pack(fill="x", pady=(4, 8), padx=4)
         labels = ["Mã hồ sơ", "Họ và tên", "Cơ sở chính", "Tài khoản", "Trạng thái", "Thao tác"]
         for column, label in enumerate(labels):
@@ -1009,8 +1009,8 @@ class ManagementView(ctk.CTkFrame):
             ctk.CTkLabel(
                 header,
                 text=self._t(label),
-                font=t.FONT_ST_LABEL_CAPS,
-                text_color=t.STITCH_TEXT_MUTED,
+                font=t.FONT_UI_LABEL_CAPS,
+                text_color=t.UI_TEXT_MUTED,
                 anchor="w",
             ).grid(row=0, column=column, sticky="ew", padx=10, pady=10)
         store_names = {store.id: store.code for store in self.stores}
@@ -1038,8 +1038,8 @@ class ManagementView(ctk.CTkFrame):
                 ctk.CTkLabel(
                     row,
                     text=value,
-                    font=t.FONT_ST_BODY,
-                    text_color=t.STITCH_TEXT,
+                    font=t.FONT_UI_BODY,
+                    text_color=t.UI_TEXT,
                     anchor="w",
                 ).grid(row=0, column=column, sticky="ew", padx=10, pady=12)
             row.grid_columnconfigure(5, weight=1, uniform="profiles")
@@ -1052,15 +1052,15 @@ class ManagementView(ctk.CTkFrame):
                 )
                 button.grid(row=0, column=5, padx=10, pady=10, sticky="e")
             else:
-                ctk.CTkLabel(row, text="—", text_color=t.STITCH_TEXT_DIM).grid(
+                ctk.CTkLabel(row, text="—", text_color=t.UI_TEXT_DIM).grid(
                     row=0, column=5, padx=10, pady=10, sticky="e"
                 )
         if not profiles:
             ctk.CTkLabel(
                 self.table,
                 text=self._t("Chưa có hồ sơ nhân sự phù hợp."),
-                font=t.FONT_ST_BODY,
-                text_color=t.STITCH_TEXT_MUTED,
+                font=t.FONT_UI_BODY,
+                text_color=t.UI_TEXT_MUTED,
             ).pack(pady=60)
 
     def open_form(self, item=None):
@@ -1141,7 +1141,7 @@ class CustomerPortalView(ctk.CTkFrame):
     def __init__(
         self, master, services, principal, *, language="vi", on_logout=None, runner=None
     ):
-        super().__init__(master, fg_color=t.STITCH_BG_CANVAS)
+        super().__init__(master, fg_color=t.UI_BG_CANVAS)
         self.services, self.principal, self.language = services, principal, language
         self._t = UIStrings(language)
         self.runner = runner or default_runner()
@@ -1170,7 +1170,7 @@ class CustomerPortalView(ctk.CTkFrame):
             values=["VI", "EN"],
             command=lambda value: self.set_language(value.lower()),
             width=90,
-            font=t.FONT_ST_BODY,
+            font=t.FONT_UI_BODY,
         )
         self.language_control.set(language.upper())
         self.language_control.pack(side="right", padx=8)
@@ -1211,9 +1211,9 @@ class CustomerPortalView(ctk.CTkFrame):
         metrics.pack(fill="x")
         for index, (key, label, color) in enumerate(
             (
-                ("cash_balance", "Số dư chính", t.STITCH_TEXT_STRONG),
-                ("bonus_balance", "Số dư khuyến mãi", t.STITCH_SUCCESS),
-                ("balance", "Tổng số dư sử dụng", t.STITCH_CYAN),
+                ("cash_balance", "Số dư chính", t.UI_TEXT_STRONG),
+                ("bonus_balance", "Số dư khuyến mãi", t.UI_SUCCESS),
+                ("balance", "Tổng số dư sử dụng", t.UI_CYAN),
             )
         ):
             metrics.grid_columnconfigure(index, weight=1, uniform="wallet")
@@ -1246,11 +1246,11 @@ class CustomerPortalView(ctk.CTkFrame):
                 panel,
                 text=self._t(title),
                 font=t.FONT_WORKSPACE_SECTION,
-                text_color=t.STITCH_TEXT_STRONG,
+                text_color=t.UI_TEXT_STRONG,
             ).pack(anchor="w", padx=18, pady=12)
             if not snapshot[key]:
                 ctk.CTkLabel(
-                    panel, text=self._t("Chưa có dữ liệu"), text_color=t.STITCH_TEXT_DIM
+                    panel, text=self._t("Chưa có dữ liệu"), text_color=t.UI_TEXT_DIM
                 ).pack(pady=20)
             for item in snapshot[key]:
                 row = ctk.CTkFrame(panel, fg_color="transparent")
@@ -1309,14 +1309,14 @@ class CustomerPortalView(ctk.CTkFrame):
                 ctk.CTkLabel(
                     row,
                     text=value,
-                    font=t.FONT_ST_BODY_STRONG,
-                    text_color=t.STITCH_CYAN,
+                    font=t.FONT_UI_BODY_STRONG,
+                    text_color=t.UI_CYAN,
                 ).pack(side="right")
                 ctk.CTkLabel(
                     row,
                     text=caption,
-                    font=t.FONT_ST_BODY,
-                    text_color=t.STITCH_TEXT_MUTED,
+                    font=t.FONT_UI_BODY,
+                    text_color=t.UI_TEXT_MUTED,
                     wraplength=600,
                     justify="left",
                 ).pack(side="left", fill="x", expand=True)

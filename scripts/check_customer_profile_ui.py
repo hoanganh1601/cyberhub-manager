@@ -24,7 +24,7 @@ def main():
     if args.screenshots:
         args.screenshots.mkdir(parents=True, exist_ok=True)
     app = create_app(
-        dict(TESTING=True, WEB_MODE="demo", SECRET_KEY="phase2-browser-local-only")
+        dict(TESTING=True, WEB_MODE="demo", SECRET_KEY="customer-profile-browser-local-only")
     )
     server = make_server("127.0.0.1", 0, app, request_handler=QuietHandler)
     worker = Thread(target=server.serve_forever, daemon=True)
@@ -54,8 +54,8 @@ def main():
 
             def tab(name):
                 if name=='profile':
-                    page.locator('#p3-account-toggle').click()
-                    page.locator('#p3-account-menu [data-tab="profile"]').click()
+                    page.locator('#member-account-toggle').click()
+                    page.locator('#member-account-menu [data-tab="profile"]').click()
                     expect(page.locator('.p2-profile-identity')).to_be_visible()
                     return
                 page.locator(f'.pc-nav [data-tab="{name}"]').click()

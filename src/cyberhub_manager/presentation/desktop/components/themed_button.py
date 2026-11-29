@@ -6,31 +6,31 @@ from collections.abc import Callable
 from typing import Any
 
 from cyberhub_manager.presentation.desktop.theme import (
-    FONT_ST_BODY_STRONG,
-    STITCH_CHIP_BG,
-    STITCH_CHIP_BORDER,
-    STITCH_CYAN,
-    STITCH_DANGER,
-    STITCH_DANGER_SOFT_BG,
-    STITCH_NAV_ACTIVE_BORDER,
-    STITCH_RADIUS,
-    STITCH_ROSE,
-    STITCH_TAB_HOVER,
-    STITCH_TEXT,
-    STITCH_TEXT_ON_CYAN,
+    FONT_UI_BODY_STRONG,
+    UI_CHIP_BG,
+    UI_CHIP_BORDER,
+    UI_CYAN,
+    UI_DANGER,
+    UI_DANGER_SOFT_BG,
+    UI_NAV_ACTIVE_BORDER,
+    UI_RADIUS,
+    UI_ROSE,
+    UI_TAB_HOVER,
+    UI_TEXT,
+    UI_TEXT_ON_CYAN,
 )
 from cyberhub_manager.presentation.desktop.components.action_button import ActionButton
 
 # kind -> (nền, hover, chữ, viền)
 _STYLES: dict[str, tuple[str, str, str, str]] = {
-    "primary": (STITCH_CYAN, "#33D1FF", STITCH_TEXT_ON_CYAN, STITCH_CYAN),
-    "secondary": (STITCH_CHIP_BG, STITCH_TAB_HOVER, STITCH_TEXT, STITCH_CHIP_BORDER),
-    "danger": (STITCH_DANGER_SOFT_BG, "#3A1D2C", STITCH_DANGER, STITCH_ROSE),
-    "ghost": ("transparent", STITCH_TAB_HOVER, STITCH_TEXT, STITCH_NAV_ACTIVE_BORDER),
+    "primary": (UI_CYAN, "#33D1FF", UI_TEXT_ON_CYAN, UI_CYAN),
+    "secondary": (UI_CHIP_BG, UI_TAB_HOVER, UI_TEXT, UI_CHIP_BORDER),
+    "danger": (UI_DANGER_SOFT_BG, "#3A1D2C", UI_DANGER, UI_ROSE),
+    "ghost": ("transparent", UI_TAB_HOVER, UI_TEXT, UI_NAV_ACTIVE_BORDER),
 }
 
 
-def stitch_button(
+def themed_button(
     master: Any,
     text: str,
     *,
@@ -47,7 +47,7 @@ def stitch_button(
         text_color=text_color,
         border_width=1,
         border_color=border,
-        corner_radius=STITCH_RADIUS,
-        font=FONT_ST_BODY_STRONG,
+        corner_radius=UI_RADIUS,
+        font=FONT_UI_BODY_STRONG,
     )
     return button

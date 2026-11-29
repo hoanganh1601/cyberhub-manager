@@ -1,4 +1,4 @@
-"""Run P1 money and ownership rules against the migrated real MySQL schema."""
+"""Run wallet, promotion, and ownership rules against the migrated real MySQL schema."""
 
 from contextlib import contextmanager
 from datetime import datetime, timedelta, timezone
@@ -17,7 +17,7 @@ from cyberhub_manager.application.services.management_service import ManagementS
 from cyberhub_manager.application.services.portal_service import PortalService
 
 
-def test_p1_real_money_receipt_and_customer_history(db_conn, test_scenario):
+def test_topup_receipt_and_customer_history(db_conn, test_scenario):
     scenario = test_scenario(db_conn, hourly_rate=10000)
     execute(
         db_conn,
@@ -39,7 +39,7 @@ def test_p1_real_money_receipt_and_customer_history(db_conn, test_scenario):
         Promotion(
             0,
             "P" + scenario.token,
-            "P1 reward",
+            "Top-up bonus reward",
             actor.store_id,
             100000,
             10,
@@ -89,7 +89,7 @@ def test_p1_real_money_receipt_and_customer_history(db_conn, test_scenario):
         portal.snapshot(replace(principal, customer_id=scenario.customer_id + 1))
 
 
-def test_p1_real_admin_store_employee_and_overlap(db_conn, test_scenario):
+def test_admin_store_employee_and_promotion_overlap(db_conn, test_scenario):
     scenario = test_scenario(db_conn)
     execute(
         db_conn,
@@ -145,7 +145,7 @@ def test_p1_real_admin_store_employee_and_overlap(db_conn, test_scenario):
     )
 
 
-def test_p1_money_rolls_back_if_bonus_ledger_fails(db_conn, test_scenario):
+def test_topup_rolls_back_if_bonus_ledger_fails(db_conn, test_scenario):
     scenario = test_scenario(db_conn)
     actor = AuthRepository().get_active_session_by_id(db_conn, scenario.employee_id)
     now = datetime.now(timezone.utc)
@@ -165,11 +165,11 @@ def test_p1_money_rolls_back_if_bonus_ledger_fails(db_conn, test_scenario):
 
     @contextmanager
     def boundary():
-        execute(db_conn, "SAVEPOINT wallet_p1")
+        execute(db_conn, "SAVEPOINT wallet_topup_rollback")
         try:
             yield db_conn
         except Exception:
-            execute(db_conn, "ROLLBACK TO SAVEPOINT wallet_p1")
+            execute(db_conn, "ROLLBACK TO SAVEPOINT wallet_topup_rollback")
             raise
 
     class FailingBonusLedger(AccountRepository):

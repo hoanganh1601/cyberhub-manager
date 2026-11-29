@@ -5,7 +5,7 @@ from flask import g, request
 from cyberhub_manager.domain.exceptions import ServiceUnavailableError
 
 
-def register_business_routes(app, *, reply, body):
+def register_logistics_routes(app, *, reply, body):
     def service(name):
         value = getattr(g.services, name, None)
         if value is None:

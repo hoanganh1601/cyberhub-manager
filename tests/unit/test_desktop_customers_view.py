@@ -27,7 +27,7 @@ from cyberhub_manager.presentation.desktop.customers_view import (
 from cyberhub_manager.presentation.desktop.navigation import NavKey
 from cyberhub_manager.presentation.desktop.state import ViewState
 from cyberhub_manager.presentation.desktop.table_kit import paginate
-from cyberhub_manager.presentation.desktop.theme import STITCH_DANGER, STITCH_SUCCESS, STITCH_TEXT_MUTED, STITCH_WARNING
+from cyberhub_manager.presentation.desktop.theme import UI_DANGER, UI_SUCCESS, UI_TEXT_MUTED, UI_WARNING
 from cyberhub_manager.presentation.desktop.views import default_view_factories
 
 RUNNER = ImmediateTaskRunner()
@@ -80,24 +80,24 @@ def test_count_by_status() -> None:
 
 
 def test_balance_color_negative_is_red() -> None:
-    assert balance_color(-1) == STITCH_DANGER
-    assert balance_color(0) == STITCH_TEXT_MUTED
-    assert balance_color(50_000) == STITCH_SUCCESS
+    assert balance_color(-1) == UI_DANGER
+    assert balance_color(0) == UI_TEXT_MUTED
+    assert balance_color(50_000) == UI_SUCCESS
 
 
 def test_row_badge_warns_when_account_locked() -> None:
     customers = _customers()
     assert row_badge(customers["KH001"]).label == "Hoạt động"
     locked_account = row_badge(customers["KH003"])  # khách ACTIVE nhưng tài khoản LOCKED
-    assert (locked_account.label, locked_account.text_color) == ("TK đã khóa", STITCH_WARNING)
+    assert (locked_account.label, locked_account.text_color) == ("TK đã khóa", UI_WARNING)
     assert row_badge(customers["KH004"]).label == "Ngừng hoạt động"
 
 
 def test_transaction_line() -> None:
     top_up = transaction_line(_transaction(50_000, TransactionType.TOP_UP, PaymentMethod.CASH))
-    assert top_up == customers_module.TransactionLine("+50.000 VND", STITCH_SUCCESS, "Nạp tiền • Tiền mặt", "14:30 24/02")
+    assert top_up == customers_module.TransactionLine("+50.000 VND", UI_SUCCESS, "Nạp tiền • Tiền mặt", "14:30 24/02")
     usage = transaction_line(_transaction(-25_000, TransactionType.USAGE_PAYMENT, PaymentMethod.ACCOUNT_BALANCE))
-    assert (usage.amount, usage.color) == ("-25.000 VND", STITCH_DANGER)
+    assert (usage.amount, usage.color) == ("-25.000 VND", UI_DANGER)
     assert usage.description == "Thanh toán phiên • Số dư tài khoản"
 
 
@@ -137,7 +137,7 @@ def test_view_search_filter_and_select(tk_root) -> None:
     assert view.selected_customer.customer_code == "KH004"
     assert len(view.history) == 2
     assert view._balance_label.cget("text") == "-5.000 VND"
-    assert view._balance_label.cget("text_color") == STITCH_DANGER
+    assert view._balance_label.cget("text_color") == UI_DANGER
     view.handle_search("không-có-khách-này")
     assert view.state == ViewState.EMPTY
     view.destroy()

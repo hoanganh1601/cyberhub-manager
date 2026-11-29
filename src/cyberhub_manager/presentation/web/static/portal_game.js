@@ -128,7 +128,7 @@ async function dot3Spin() {
   const ui = portalUI;
   if (!ui?.game || ui.gameBusy) return;
   ui.gameBusy = true;
-  ui.p2Busy = true; // cổng khách không tự làm mới giữa lúc quay
+  ui.profileLoading = true; // cổng khách không tự làm mới giữa lúc quay
   dot3Redraw();
   try {
     const result = await api("/portal/game/spin", { method: "POST", body: {} });
@@ -150,7 +150,7 @@ async function dot3Spin() {
     toast(error.message, true);
   } finally {
     ui.gameBusy = false;
-    ui.p2Busy = false;
+    ui.profileLoading = false;
     ui.gameAt = 0;
     await loadCustomerGame();
   }
@@ -162,7 +162,7 @@ async function dot3Redeem(catalogId) {
   // Giữ cùng khóa khi thử lại sau lỗi mạng để không bị trừ xu hai lần.
   ui.redeemKey = ui.redeemKey?.catalog === catalogId ? ui.redeemKey : { catalog: catalogId, key: crypto.randomUUID() };
   ui.gameBusy = true;
-  ui.p2Busy = true;
+  ui.profileLoading = true;
   dot3Redraw();
   try {
     await api("/portal/game/redeem", { method: "POST", body: { catalog_id: catalogId, request_key: ui.redeemKey.key } });
@@ -174,7 +174,7 @@ async function dot3Redeem(catalogId) {
     toast(Object.values(error.field_errors || {}).join(" · ") || error.message, true);
   } finally {
     ui.gameBusy = false;
-    ui.p2Busy = false;
+    ui.profileLoading = false;
     ui.gameAt = 0;
     await loadCustomerGame();
   }

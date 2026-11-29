@@ -24,54 +24,54 @@ from cyberhub_manager.presentation.desktop.formatters import format_duration, fo
 from cyberhub_manager.presentation.desktop.i18n import UIStrings
 from cyberhub_manager.presentation.desktop.messages import MSG_PROCESSING
 from cyberhub_manager.presentation.desktop.theme import (
-    FONT_ST_BODY,
-    FONT_ST_BODY_STRONG,
-    FONT_ST_CARD_CODE,
-    FONT_ST_MONO_11,
-    FONT_ST_MONO_VALUE,
-    FONT_ST_MONO_XS,
-    FONT_ST_MONO_XS_STRONG,
-    STITCH_AMBER,
-    STITCH_AMBER_HOVER,
-    STITCH_BADGE_DANGER_BG,
-    STITCH_BADGE_DANGER_BORDER,
-    STITCH_BADGE_SUCCESS_BG,
-    STITCH_BADGE_SUCCESS_BORDER,
-    STITCH_BADGE_WARNING_BG,
-    STITCH_BADGE_WARNING_BORDER,
-    STITCH_CARD_BG,
-    STITCH_CARD_BORDER,
-    STITCH_DANGER,
-    STITCH_EMERALD,
-    STITCH_EMERALD_HOVER,
-    STITCH_INFO_BOX_BG,
-    STITCH_INFO_BOX_BORDER,
-    STITCH_MACHINE_CARD_HEIGHT,
-    STITCH_MAINT_BOX_BG,
-    STITCH_RADIUS,
-    STITCH_RADIUS_LG,
-    STITCH_ROSE,
-    STITCH_ROSE_HOVER,
-    STITCH_SUCCESS,
-    STITCH_TEXT,
-    STITCH_TEXT_MUTED,
-    STITCH_TEXT_ON_CYAN,
-    STITCH_TEXT_STRONG,
-    STITCH_WARNING,
+    FONT_UI_BODY,
+    FONT_UI_BODY_STRONG,
+    FONT_UI_CARD_CODE,
+    FONT_UI_MONO_11,
+    FONT_UI_MONO_VALUE,
+    FONT_UI_MONO_XS,
+    FONT_UI_MONO_XS_STRONG,
+    UI_AMBER,
+    UI_AMBER_HOVER,
+    UI_BADGE_DANGER_BG,
+    UI_BADGE_DANGER_BORDER,
+    UI_BADGE_SUCCESS_BG,
+    UI_BADGE_SUCCESS_BORDER,
+    UI_BADGE_WARNING_BG,
+    UI_BADGE_WARNING_BORDER,
+    UI_CARD_BG,
+    UI_CARD_BORDER,
+    UI_DANGER,
+    UI_EMERALD,
+    UI_EMERALD_HOVER,
+    UI_INFO_BOX_BG,
+    UI_INFO_BOX_BORDER,
+    UI_MACHINE_CARD_HEIGHT,
+    UI_MAINT_BOX_BG,
+    UI_RADIUS,
+    UI_RADIUS_LG,
+    UI_ROSE,
+    UI_ROSE_HOVER,
+    UI_SUCCESS,
+    UI_TEXT,
+    UI_TEXT_MUTED,
+    UI_TEXT_ON_CYAN,
+    UI_TEXT_STRONG,
+    UI_WARNING,
 )
 
 # status -> (nhãn, chữ, nền badge, viền badge)
 _BADGE_STYLE: dict[MachineStatus, tuple[str, str, str, str]] = {
-    MachineStatus.AVAILABLE: ("Trống", STITCH_SUCCESS, STITCH_BADGE_SUCCESS_BG, STITCH_BADGE_SUCCESS_BORDER),
-    MachineStatus.IN_USE: ("Đang dùng", STITCH_DANGER, STITCH_BADGE_DANGER_BG, STITCH_BADGE_DANGER_BORDER),
-    MachineStatus.MAINTENANCE: ("Bảo trì", STITCH_WARNING, STITCH_BADGE_WARNING_BG, STITCH_BADGE_WARNING_BORDER),
+    MachineStatus.AVAILABLE: ("Trống", UI_SUCCESS, UI_BADGE_SUCCESS_BG, UI_BADGE_SUCCESS_BORDER),
+    MachineStatus.IN_USE: ("Đang dùng", UI_DANGER, UI_BADGE_DANGER_BG, UI_BADGE_DANGER_BORDER),
+    MachineStatus.MAINTENANCE: ("Bảo trì", UI_WARNING, UI_BADGE_WARNING_BG, UI_BADGE_WARNING_BORDER),
 }
 
 # action -> (nhãn nút, nền, hover, chữ)
 _ACTIONS: dict[str, tuple[str, str, str, str]] = {
-    "open": ("Mở phiên", STITCH_EMERALD, STITCH_EMERALD_HOVER, STITCH_TEXT_ON_CYAN),
-    "checkout": ("Thanh toán", STITCH_ROSE, STITCH_ROSE_HOVER, STITCH_TEXT_STRONG),
-    "maintenance": ("Kết thúc bảo trì", STITCH_AMBER, STITCH_AMBER_HOVER, STITCH_TEXT_ON_CYAN),
+    "open": ("Mở phiên", UI_EMERALD, UI_EMERALD_HOVER, UI_TEXT_ON_CYAN),
+    "checkout": ("Thanh toán", UI_ROSE, UI_ROSE_HOVER, UI_TEXT_STRONG),
+    "maintenance": ("Kết thúc bảo trì", UI_AMBER, UI_AMBER_HOVER, UI_TEXT_ON_CYAN),
 }
 
 
@@ -86,7 +86,7 @@ def card_action(machine: MachineSummary, actor: EmployeeSession) -> str | None:
     return None
 
 
-class StitchMachineCard(ctk.CTkFrame):
+class WorkstationTile(ctk.CTkFrame):
     """Card một máy: mã + badge, tên, hộp thông tin, nút hành động."""
 
     def __init__(
@@ -104,11 +104,11 @@ class StitchMachineCard(ctk.CTkFrame):
     ) -> None:
         super().__init__(
             master,
-            fg_color=STITCH_CARD_BG,
+            fg_color=UI_CARD_BG,
             border_width=1,
-            border_color=STITCH_CARD_BORDER,
-            corner_radius=STITCH_RADIUS_LG,
-            height=STITCH_MACHINE_CARD_HEIGHT,
+            border_color=UI_CARD_BORDER,
+            corner_radius=UI_RADIUS_LG,
+            height=UI_MACHINE_CARD_HEIGHT,
             **kwargs,
         )
         self.pack_propagate(False)
@@ -130,20 +130,20 @@ class StitchMachineCard(ctk.CTkFrame):
         head = ctk.CTkFrame(inner, fg_color="transparent")
         head.pack(fill="x")
         self._code_label = ctk.CTkLabel(
-            head, text="", font=FONT_ST_CARD_CODE, text_color=STITCH_TEXT_STRONG, height=20
+            head, text="", font=FONT_UI_CARD_CODE, text_color=UI_TEXT_STRONG, height=20
         )
         self._code_label.pack(side="left")
-        self._badge = ctk.CTkFrame(head, border_width=1, corner_radius=STITCH_RADIUS)
+        self._badge = ctk.CTkFrame(head, border_width=1, corner_radius=UI_RADIUS)
         self._badge.pack(side="right")
-        self._badge_label = ctk.CTkLabel(self._badge, text="", font=FONT_ST_MONO_XS_STRONG, height=16)
+        self._badge_label = ctk.CTkLabel(self._badge, text="", font=FONT_UI_MONO_XS_STRONG, height=16)
         self._badge_label.pack(padx=8, pady=1)
 
         self._name_label = ctk.CTkLabel(
-            inner, text="", font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED, anchor="w", height=16
+            inner, text="", font=FONT_UI_BODY, text_color=UI_TEXT_MUTED, anchor="w", height=16
         )
         self._name_label.pack(fill="x", pady=(2, 8))
 
-        self._info_box = ctk.CTkFrame(inner, border_width=1, corner_radius=STITCH_RADIUS)
+        self._info_box = ctk.CTkFrame(inner, border_width=1, corner_radius=UI_RADIUS)
         self._info_box.pack(fill="x")
 
         # Nút luôn nằm ở đáy card.
@@ -152,8 +152,8 @@ class StitchMachineCard(ctk.CTkFrame):
             self._action_row,
             text="",
             height=30,
-            corner_radius=STITCH_RADIUS,
-            font=FONT_ST_BODY_STRONG,
+            corner_radius=UI_RADIUS,
+            font=FONT_UI_BODY_STRONG,
             command=self._on_click,
         )
         self._cancel_button = ctk.CTkButton(
@@ -161,17 +161,17 @@ class StitchMachineCard(ctk.CTkFrame):
             text=self._t("Hủy phiên"),
             width=78,
             height=30,
-            corner_radius=STITCH_RADIUS,
-            fg_color=STITCH_BADGE_DANGER_BG,
-            hover_color=STITCH_ROSE_HOVER,
+            corner_radius=UI_RADIUS,
+            fg_color=UI_BADGE_DANGER_BG,
+            hover_color=UI_ROSE_HOVER,
             border_width=1,
-            border_color=STITCH_BADGE_DANGER_BORDER,
-            text_color=STITCH_DANGER,
-            font=FONT_ST_BODY_STRONG,
+            border_color=UI_BADGE_DANGER_BORDER,
+            text_color=UI_DANGER,
+            font=FONT_UI_BODY_STRONG,
             command=self._on_cancel_click,
         )
         self._note_label = ctk.CTkLabel(
-            inner, text=self._t('▲  Đang bảo trì'), font=FONT_ST_BODY_STRONG, text_color=STITCH_WARNING, height=30
+            inner, text=self._t('▲  Đang bảo trì'), font=FONT_UI_BODY_STRONG, text_color=UI_WARNING, height=30
         )
 
         if machine is not None and actor is not None:
@@ -234,7 +234,7 @@ class StitchMachineCard(ctk.CTkFrame):
         self._name_label.configure(text=machine.name)
 
         label, color, bg, border = _BADGE_STYLE.get(
-            machine.status, (str(machine.status), STITCH_TEXT_MUTED, STITCH_CARD_BG, STITCH_CARD_BORDER)
+            machine.status, (str(machine.status), UI_TEXT_MUTED, UI_CARD_BG, UI_CARD_BORDER)
         )
         self._badge.configure(fg_color=bg, border_color=border)
         self._badge_label.configure(text=self._t(label), text_color=color)
@@ -251,46 +251,46 @@ class StitchMachineCard(ctk.CTkFrame):
         box = self._info_box
 
         if machine.status == MachineStatus.MAINTENANCE:
-            box.configure(fg_color=STITCH_MAINT_BOX_BG, border_color=STITCH_BADGE_WARNING_BORDER)
-            self._caption(box, self._t('TRẠNG THÁI'), STITCH_WARNING).pack(fill="x", padx=8, pady=(8, 0))
+            box.configure(fg_color=UI_MAINT_BOX_BG, border_color=UI_BADGE_WARNING_BORDER)
+            self._caption(box, self._t('TRẠNG THÁI'), UI_WARNING).pack(fill="x", padx=8, pady=(8, 0))
             ctk.CTkLabel(
-                box, text=self._t('Máy tạm ngừng phục vụ'), font=FONT_ST_BODY, text_color=STITCH_TEXT, anchor="w"
+                box, text=self._t('Máy tạm ngừng phục vụ'), font=FONT_UI_BODY, text_color=UI_TEXT, anchor="w"
             ).pack(fill="x", padx=8, pady=(0, 8))
             return
 
-        box.configure(fg_color=STITCH_INFO_BOX_BG, border_color=STITCH_INFO_BOX_BORDER)
+        box.configure(fg_color=UI_INFO_BOX_BG, border_color=UI_INFO_BOX_BORDER)
         active = machine.active_session
         if machine.status == MachineStatus.IN_USE and active is not None:
             balance = active.projected_balance
             rows = (
-                (self._t('Khách:'), active.session.customer_name, STITCH_TEXT_STRONG, FONT_ST_BODY_STRONG),
-                (self._t('Thời gian:'), format_duration(active.elapsed_seconds, language=self._t.language), STITCH_TEXT, FONT_ST_MONO_11),
+                (self._t('Khách:'), active.session.customer_name, UI_TEXT_STRONG, FONT_UI_BODY_STRONG),
+                (self._t('Thời gian:'), format_duration(active.elapsed_seconds, language=self._t.language), UI_TEXT, FONT_UI_MONO_11),
                 (
                     self._t('Số dư dự kiến:'),
                     format_money(balance, language=self._t.language),
-                    STITCH_DANGER if balance < 0 else STITCH_SUCCESS,
-                    FONT_ST_MONO_XS_STRONG,
+                    UI_DANGER if balance < 0 else UI_SUCCESS,
+                    FONT_UI_MONO_XS_STRONG,
                 ),
             )
             for index, (caption, value, color, font) in enumerate(rows):
                 row = ctk.CTkFrame(box, fg_color="transparent")
                 row.pack(fill="x", padx=8, pady=(8 if index == 0 else 0, 8 if index == 2 else 0))
-                self._caption(row, caption, STITCH_TEXT_MUTED).pack(side="left")
+                self._caption(row, caption, UI_TEXT_MUTED).pack(side="left")
                 ctk.CTkLabel(row, text=value, font=font, text_color=color, height=18).pack(side="right")
             return
 
-        self._caption(box, self._t('ĐƠN GIÁ ÁP DỤNG'), STITCH_TEXT_MUTED).pack(fill="x", padx=8, pady=(8, 0))
+        self._caption(box, self._t('ĐƠN GIÁ ÁP DỤNG'), UI_TEXT_MUTED).pack(fill="x", padx=8, pady=(8, 0))
         ctk.CTkLabel(
             box,
             text=self._t('{v0}/giờ', v0=f'{format_money(machine.hourly_rate, language=self._t.language)}'),
-            font=FONT_ST_MONO_VALUE,
-            text_color=STITCH_TEXT_STRONG,
+            font=FONT_UI_MONO_VALUE,
+            text_color=UI_TEXT_STRONG,
             anchor="w",
         ).pack(fill="x", padx=8, pady=(0, 8))
 
     @staticmethod
     def _caption(master: Any, text: str, color: str) -> ctk.CTkLabel:
-        return ctk.CTkLabel(master, text=text, font=FONT_ST_MONO_XS, text_color=color, anchor="w", height=16)
+        return ctk.CTkLabel(master, text=text, font=FONT_UI_MONO_XS, text_color=color, anchor="w", height=16)
 
     def _render_action(self, action: str | None) -> None:
         self._action = action

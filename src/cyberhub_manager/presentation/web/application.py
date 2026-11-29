@@ -40,9 +40,9 @@ from cyberhub_manager.domain.policies import Permission, can, permissions_for
 from cyberhub_manager.presentation.web.demo import DemoRegistry, build_demo_bundle
 from cyberhub_manager.presentation.web.config import configure_web_app
 from cyberhub_manager.presentation.web.serialization import serialize
-from cyberhub_manager.presentation.web.feature_routes import register_feature_routes
-from cyberhub_manager.presentation.web.operations_routes import register_operations_routes
-from cyberhub_manager.presentation.web.business_routes import register_business_routes
+from cyberhub_manager.presentation.web.pos_and_rewards_routes import register_pos_and_rewards_routes
+from cyberhub_manager.presentation.web.core_operations_routes import register_core_operations_routes
+from cyberhub_manager.presentation.web.logistics_routes import register_logistics_routes
 from cyberhub_manager.presentation.web.forecasting_routes import register_forecasting_routes
 
 UTC = timezone.utc
@@ -523,7 +523,7 @@ def create_app(config: dict | None = None) -> Flask:
         session["csrf"] = secrets.token_urlsafe(32)
         return reply(dict(csrf_token=session["csrf"]))
 
-    register_operations_routes(
+    register_core_operations_routes(
         app,
         reply=reply,
         body=body,
@@ -539,7 +539,7 @@ def create_app(config: dict | None = None) -> Flask:
         demo=demo,
     )
 
-    register_feature_routes(
+    register_pos_and_rewards_routes(
         app,
         reply=reply,
         body=body,
@@ -547,7 +547,7 @@ def create_app(config: dict | None = None) -> Flask:
         real_services=real_services,
     )
 
-    register_business_routes(app, reply=reply, body=body)
+    register_logistics_routes(app, reply=reply, body=body)
 
     register_forecasting_routes(app, reply=reply, revenue_reader=revenue_reader)
 

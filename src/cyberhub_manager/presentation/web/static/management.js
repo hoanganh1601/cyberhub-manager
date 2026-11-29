@@ -50,13 +50,13 @@ Object.assign(copy, {
 const managementKinds = ["employees","promotions","stores"];
 const storeLabel = (id) => (state.stores || []).find((s) => s.id === id)?.code || t("global");
 const customerRoute = () => document.body.dataset.customerPortal === "true";
-function installP1Login() {
+function installCustomerLoginActions() {
   const form=$("#login-form");
   const link=document.createElement("a"); link.className="cyan login-hint";
   link.href=customerRoute()?"/":"/customer";link.textContent=t(customerRoute()?"staffLink":"customerLink");form.append(link);
   if(!customerRoute()) return;
   $(".login-top .eyebrow").textContent=t("customerPortal");$(".subtitle",form).textContent=t("customerSub");
-  const register=document.createElement("button");register.type="button";register.className="btn full";register.dataset.p1="register";register.textContent=t("registerAccount");form.insertBefore(register,link);
+  const register=document.createElement("button");register.type="button";register.className="btn full";register.dataset.mgmtAction="register";register.textContent=t("registerAccount");form.insertBefore(register,link);
   if(state.mode==="mysql" && state.emailVerification){
     const recover=document.createElement("a");recover.href="/reset-password";recover.className="login-hint";recover.textContent=state.lang==="vi"?"Quên mật khẩu?":"Forgot password?";form.insertBefore(recover,link);
     const resend=document.createElement("a");resend.href="/activate";resend.className="login-hint";resend.textContent=state.lang==="vi"?"Gửi lại email kích hoạt":"Resend activation email";form.insertBefore(resend,link);
@@ -77,7 +77,7 @@ function showCustomerRegistration(){
   $("[name=username]",$("#modal")).setAttribute("autocomplete","username");
   for(const input of $("#modal").querySelectorAll('[type="password"]'))input.setAttribute("autocomplete","new-password");
 }
-function installP1Shell() {
+function installManagementNavigation() {
   if(!hasPermission("switch_store") && !(state.rbacPolicy==="separated"&&state.actor?.role==="MANAGER"))return;
   const chip=$(".store-chip");chip.tabIndex=0;chip.role="button";chip.title=t("switchStore");
   chip.addEventListener("click",showStoreSwitch);
@@ -93,9 +93,9 @@ function managementPage(){
   const rows=items.map(item=>{
     const vals=kind==="employees"?[esc(item.full_name),esc(item.username),badge(item.role),esc(storeLabel(item.store_id)),`${badge(item.status)}${item.credential_update_required?`<small class="amber">${t("passwordPending")}</small>`:""}`]:kind==="stores"?[esc(item.code),esc(item.name),esc(item.address),badge(item.status)]:[`${esc(item.name)}<br><small>${esc(item.code)}</small>`,money(item.minimum_amount),item.bonus_percent+"%",`${dt(item.starts_at)}<br>${dt(item.ends_at)}`,esc(storeLabel(item.store_id)),badge(item.is_active?"ACTIVE":"INACTIVE")];
     const editable=kind==="employees" ? (hasPermission("manage_employee_credentials") || hasPermission("manage_employees") && item.role!=="ADMIN" && (state.actor.role==="DIRECTOR" || item.role==="STAFF")) : kind==="stores" ? hasPermission("manage_stores") : hasPermission("manage_promotions") && (hasPermission("switch_store") || item.store_id===state.actor.store_id);
-    const reset=kind==="employees"&&hasPermission("manage_employee_credentials")&&item.id!==state.actor.employee_id?`<button class="btn small" data-p1="reset-password" data-id="${item.id}">${icon("lock")}${t("resetPassword")}</button>`:"";
-    const assignment=kind==="employees"&&state.mode==="mysql"&&state.rbacPolicy==="separated"&&item.role==="MANAGER"&&hasPermission("manage_employee_credentials")?`<button class="btn small" data-p1="manager-assignment" data-id="${item.id}">${state.lang==="vi"?"Cơ sở được giao":"Store access"}</button>`:"";
-    return `<tr>${vals.map(v=>`<td>${v}</td>`).join("")}<td><div class="actions"><button class="btn small" data-p1="edit" data-id="${item.id}" ${editable?"":"disabled"}>${icon("edit")}${t("edit")}</button>${reset}${assignment}</div></td></tr>`;
+    const reset=kind==="employees"&&hasPermission("manage_employee_credentials")&&item.id!==state.actor.employee_id?`<button class="btn small" data-mgmt-action="reset-password" data-id="${item.id}">${icon("lock")}${t("resetPassword")}</button>`:"";
+    const assignment=kind==="employees"&&state.mode==="mysql"&&state.rbacPolicy==="separated"&&item.role==="MANAGER"&&hasPermission("manage_employee_credentials")?`<button class="btn small" data-mgmt-action="manager-assignment" data-id="${item.id}">${state.lang==="vi"?"Cơ sở được giao":"Store access"}</button>`:"";
+    return `<tr>${vals.map(v=>`<td>${v}</td>`).join("")}<td><div class="actions"><button class="btn small" data-mgmt-action="edit" data-id="${item.id}" ${editable?"":"disabled"}>${icon("edit")}${t("edit")}</button>${reset}${assignment}</div></td></tr>`;
   }).join("");
   const separatedMysql = kind==="employees" && state.mode==="mysql" && state.rbacPolicy==="separated";
   const canManageProfiles = hasPermission("manage_employees");
@@ -107,10 +107,10 @@ function managementPage(){
     && !(state.employeeProfiles||[]).some(p=>!p.employee_id&&p.employment_status==="ACTIVE");
   const createButton = !mayCreate ? "" : awaitingProfile
     ? `<button class="btn primary" type="button" disabled title="${esc(t("noPendingProfiles"))}">${icon("plus")}${t("addNew")}</button>`
-    : `<button class="btn primary" data-p1="new">${icon("plus")}${t("addNew")}</button>`;
+    : `<button class="btn primary" data-mgmt-action="new">${icon("plus")}${t("addNew")}</button>`;
   const profileNotice = awaitingProfile ? `<div class="notice info page-notice">${t("noPendingProfiles")}</div>` : "";
   const profileButton = separatedMysql && canManageProfiles
-    ? `<button class="btn" data-p1="profile-new">${icon("plus")}${t("addEmployeeProfile")}</button>` : "";
+    ? `<button class="btn" data-mgmt-action="profile-new">${icon("plus")}${t("addEmployeeProfile")}</button>` : "";
   const accountById = new Map(all.map(e=>[e.id,e]));
   const showProfileActions = canManageProfiles || canIssueAccounts;
   const profileCols = showProfileActions
@@ -122,9 +122,9 @@ function managementPage(){
         const accountCell = p.employee_id
           ? `<span class="badge green"><span class="dot"></span>${esc(linked ? linked.username : t("linkedAccount"))}</span>`
           : `<span class="badge amber"><span class="dot"></span>${t("unlinkedAccount")}</span>`;
-        const editBtn = canManageProfiles ? `<button class="btn small" data-p1="profile-edit" data-id="${p.id}">${icon("edit")}${t("edit")}</button>` : "";
+        const editBtn = canManageProfiles ? `<button class="btn small" data-mgmt-action="profile-edit" data-id="${p.id}">${icon("edit")}${t("edit")}</button>` : "";
         const issueBtn = canIssueAccounts && !p.employee_id && p.employment_status==="ACTIVE"
-          ? `<button class="btn primary small" data-p1="issue-account" data-id="${p.id}">${icon("plus")}${t("issueAccount")}</button>` : "";
+          ? `<button class="btn primary small" data-mgmt-action="issue-account" data-id="${p.id}">${icon("plus")}${t("issueAccount")}</button>` : "";
         const actionCell = showProfileActions ? `<td><div class="actions">${issueBtn}${editBtn}</div></td>` : "";
         return `<tr><td>${esc(p.code)}</td><td>${esc(p.full_name)}</td><td>${esc(storeLabel(p.home_store_id))}</td><td>${badge(p.employment_status)}</td><td>${accountCell}</td>${actionCell}</tr>`;
       }).join("")):empty()}</section>` : "";
@@ -225,7 +225,7 @@ async function submitManagement(context,values){
   }catch(error){busyModal(false);formError(error);}
 }
 function showPasswordReset(item){
-  modal("resetPassword","",`<div class="form-card"><strong>${esc(item.full_name)}</strong><p>${esc(item.username)} · ${t(item.role.toLowerCase())}</p></div><div class="form-grid">${field("temporary_password","temporaryPassword","","password")}${field("confirm_password","confirmPassword","","password")}</div><button class="btn small" type="button" data-p1="generate-temp">${icon("lock")}${t("generateTemporary")}</button><div class="notice info">${t("passwordResetNote")}</div>`,"reset-password",{id:item.id},"resetPassword");
+  modal("resetPassword","",`<div class="form-card"><strong>${esc(item.full_name)}</strong><p>${esc(item.username)} · ${t(item.role.toLowerCase())}</p></div><div class="form-grid">${field("temporary_password","temporaryPassword","","password")}${field("confirm_password","confirmPassword","","password")}</div><button class="btn small" type="button" data-mgmt-action="generate-temp">${icon("lock")}${t("generateTemporary")}</button><div class="notice info">${t("passwordResetNote")}</div>`,"reset-password",{id:item.id},"resetPassword");
 }
 function generateTemporaryPassword(){
   const alphabet="ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789!@#$%";
@@ -246,13 +246,13 @@ async function exportInvoice(id,format="html",download=false,portal=false){
     setTimeout(()=>URL.revokeObjectURL(url),60000);
   }catch(error){tab?.close();toast(error.message,true);}
 }
-function decorateP1Details(){
+function decorateReceiptDetails(){
   if(state.page==="customers"&&state.detail?.customer){
     const c=state.detail.customer;const box=$(".balance-box");
     if(box)box.insertAdjacentHTML("beforeend",`<div class="key-values">${kv("cashBalance",money(c.cash_balance))}${kv("bonusBalance",`<span class="cyan">${money(c.bonus_balance)}</span>`)}</div><small>${t("bonusNote")}</small>`);
   }
   if(state.page==="invoices"&&state.detail?.invoice){
-    const inv=state.detail.invoice;$(".detail-panel .panel-body")?.insertAdjacentHTML("beforeend",`<div class="key-values">${kv("bonusUsed",money(inv.bonus_used))}</div><div class="actions"><button class="btn primary small" data-p1="print" data-id="${inv.invoice_id}">${t("print")}</button><button class="btn small" data-p1="export" data-id="${inv.invoice_id}">${t("export")}</button></div>`);
+    const inv=state.detail.invoice;$(".detail-panel .panel-body")?.insertAdjacentHTML("beforeend",`<div class="key-values">${kv("bonusUsed",money(inv.bonus_used))}</div><div class="actions"><button class="btn primary small" data-mgmt-action="print" data-id="${inv.invoice_id}">${t("print")}</button><button class="btn small" data-mgmt-action="export" data-id="${inv.invoice_id}">${t("export")}</button></div>`);
   }
 }
 let quoteSeq=0,quoteTimer;
@@ -275,8 +275,8 @@ async function renderPortal(){
   return renderCustomerPortal();
 }
 document.addEventListener("click",async event=>{
-  const button=event.target.closest("[data-p1]");if(!button||button.disabled)return;
-  const id=Number(button.dataset.id),action=button.dataset.p1;
+  const button=event.target.closest("[data-mgmt-action]");if(!button||button.disabled)return;
+  const id=Number(button.dataset.id),action=button.dataset.mgmtAction;
   if(action==="new")showManagement();
   if(action==="issue-account")showManagement(null,id);
   if(action==="profile-new")showEmployeeProfile();

@@ -155,66 +155,66 @@ def setup_theme() -> None:
 # Token mới, không sửa token cũ ở trên để không ảnh hưởng component NG-01.
 # Tkinter không hỗ trợ alpha: màu dạng "cyan 15%" đã được trộn sẵn trên nền chrome.
 
-STITCH_BG_CANVAS = "#0B101B"          # nền vùng nội dung
-STITCH_BG_CHROME = "#0E131E"          # nền sidebar + topbar
-STITCH_BG_CHROME_FOOT = "#0A0E17"     # khối trạng thái đáy sidebar
-STITCH_BORDER = "#222A3D"             # đường kẻ 1px giữa các vùng
-STITCH_CHIP_BG = "#171F30"            # chip cửa hàng, nút phụ
-STITCH_CHIP_BORDER = "#27344E"
-STITCH_INPUT_BG = "#131926"           # ô tìm kiếm, công tắc VI/EN
-STITCH_INPUT_BORDER = "#263147"
-STITCH_AVATAR_BG = "#1E273A"
-STITCH_CARD_BG = "#121824"            # dùng cho view NG-03 trở đi
-STITCH_CARD_BORDER = "#212B3E"
+UI_BG_CANVAS = "#0B101B"          # nền vùng nội dung
+UI_BG_CHROME = "#0E131E"          # nền sidebar + topbar
+UI_BG_CHROME_FOOT = "#0A0E17"     # khối trạng thái đáy sidebar
+UI_BORDER = "#222A3D"             # đường kẻ 1px giữa các vùng
+UI_CHIP_BG = "#171F30"            # chip cửa hàng, nút phụ
+UI_CHIP_BORDER = "#27344E"
+UI_INPUT_BG = "#131926"           # ô tìm kiếm, công tắc VI/EN
+UI_INPUT_BORDER = "#263147"
+UI_AVATAR_BG = "#1E273A"
+UI_CARD_BG = "#121824"            # dùng cho view NG-03 trở đi
+UI_CARD_BORDER = "#212B3E"
 
-STITCH_CYAN = "#00C6FF"               # màu nhấn chính
-STITCH_NAV_ACTIVE_BG = "#0C2E40"      # cyan 15% trên STITCH_BG_CHROME
-STITCH_NAV_ACTIVE_BORDER = "#085B78"  # cyan 40% trên STITCH_BG_CHROME
-STITCH_NAV_HOVER = "#161D2D"
-STITCH_DANGER_HOVER_BG = "#251724"    # rose 10% trên STITCH_BG_CHROME
+UI_CYAN = "#00C6FF"               # màu nhấn chính
+UI_NAV_ACTIVE_BG = "#0C2E40"      # cyan 15% trên UI_BG_CHROME
+UI_NAV_ACTIVE_BORDER = "#085B78"  # cyan 40% trên UI_BG_CHROME
+UI_NAV_HOVER = "#161D2D"
+UI_DANGER_HOVER_BG = "#251724"    # rose 10% trên UI_BG_CHROME
 
-STITCH_TEXT_STRONG = "#FFFFFF"
-STITCH_TEXT = "#E2E8F0"               # slate-200
-STITCH_TEXT_MUTED = "#94A3B8"         # slate-400
-STITCH_TEXT_DIM = "#64748B"           # slate-500
-STITCH_TEXT_ON_CYAN = "#020617"       # slate-950
-STITCH_SUCCESS = "#34D399"            # emerald-400
-STITCH_DANGER = "#FB7185"             # rose-400
-STITCH_WARNING = "#FBBF24"            # amber-400
+UI_TEXT_STRONG = "#FFFFFF"
+UI_TEXT = "#E2E8F0"               # slate-200
+UI_TEXT_MUTED = "#94A3B8"         # slate-400
+UI_TEXT_DIM = "#64748B"           # slate-500
+UI_TEXT_ON_CYAN = "#020617"       # slate-950
+UI_SUCCESS = "#34D399"            # emerald-400
+UI_DANGER = "#FB7185"             # rose-400
+UI_WARNING = "#FBBF24"            # amber-400
 
-STITCH_SIDEBAR_WIDTH = 240
-STITCH_BRAND_HEIGHT = 64
-STITCH_TOPBAR_HEIGHT = 64
-STITCH_NAV_ITEM_HEIGHT = 44
-STITCH_NAV_ITEM_GAP = 6
-STITCH_NAV_ICON_SIZE = 20
-STITCH_NAV_TEXT = "#B6C2D5"
-FONT_ST_NAV = ("Segoe UI", 13, "normal")
-FONT_ST_NAV_ACTIVE = ("Segoe UI Semibold", 13, "normal")
-STITCH_CONTENT_PADX = 20
-STITCH_CONTENT_PADY = 14
-STITCH_RADIUS = 4
-STITCH_RADIUS_LG = 8
+UI_SIDEBAR_WIDTH = 240
+UI_BRAND_HEIGHT = 64
+UI_TOPBAR_HEIGHT = 64
+UI_NAV_ITEM_HEIGHT = 44
+UI_NAV_ITEM_GAP = 6
+UI_NAV_ICON_SIZE = 20
+UI_NAV_TEXT = "#B6C2D5"
+FONT_UI_NAV = ("Segoe UI", 13, "normal")
+FONT_UI_NAV_ACTIVE = ("Segoe UI Semibold", 13, "normal")
+UI_CONTENT_PADX = 20
+UI_CONTENT_PADY = 14
+UI_RADIUS = 4
+UI_RADIUS_LG = 8
 
 # Windows application typography: one soft, legible family across shell and views.
 # The legacy *_MONO tokens remain API-compatible and use the same UI family, so
 # missing custom fonts cannot fall back to a serif face for data/table labels.
 # Login keeps its separately bundled Inter / Space Grotesk design tokens below.
-STITCH_FONT = "Segoe UI"
-STITCH_FONT_STRONG = "Segoe UI Semibold"
-STITCH_FONT_MONO = STITCH_FONT
+UI_FONT = "Segoe UI"
+UI_FONT_STRONG = "Segoe UI Semibold"
+UI_FONT_MONO = UI_FONT
 
-FONT_ST_BRAND = (STITCH_FONT_STRONG, 14, "normal")
-FONT_ST_PAGE_TITLE = (STITCH_FONT_STRONG, 18, "normal")
-FONT_ST_BODY = (STITCH_FONT, 12, "normal")
-FONT_ST_BODY_STRONG = (STITCH_FONT_STRONG, 12, "normal")
-FONT_ST_MONO_XS = (STITCH_FONT_MONO, 10, "normal")
-FONT_ST_MONO_XS_STRONG = (STITCH_FONT_MONO, 10, "bold")
-FONT_ST_MONO_SM = (STITCH_FONT_MONO, 11, "bold")
-FONT_ST_MONO_BODY = (STITCH_FONT_MONO, 12, "normal")
+FONT_UI_BRAND = (UI_FONT_STRONG, 14, "normal")
+FONT_UI_PAGE_TITLE = (UI_FONT_STRONG, 18, "normal")
+FONT_UI_BODY = (UI_FONT, 12, "normal")
+FONT_UI_BODY_STRONG = (UI_FONT_STRONG, 12, "normal")
+FONT_UI_MONO_XS = (UI_FONT_MONO, 10, "normal")
+FONT_UI_MONO_XS_STRONG = (UI_FONT_MONO, 10, "bold")
+FONT_UI_MONO_SM = (UI_FONT_MONO, 11, "bold")
+FONT_UI_MONO_BODY = (UI_FONT_MONO, 12, "normal")
 
 
-def load_stitch_fonts() -> None:
+def load_ui_fonts() -> None:
     """Nạp mọi file .ttf trong ui/assets/fonts (nếu có) cho phiên chạy hiện tại."""
     from importlib.resources import as_file, files
 
@@ -230,50 +230,50 @@ def load_stitch_fonts() -> None:
 # 5. NG-03 — DASHBOARD & QUẢN LÝ MÁY THEO STITCH EXPORT
 # ==============================================================================
 # Màu Tailwind đặc (dùng cho nút và số liệu).
-STITCH_EMERALD = "#10B981"            # emerald-500: nút "Mở phiên"
-STITCH_EMERALD_HOVER = "#34D399"      # emerald-400
-STITCH_ROSE = "#F43F5E"               # rose-500: nút "Thanh toán"
-STITCH_ROSE_HOVER = "#E11D48"         # rose-600
-STITCH_AMBER = "#F59E0B"              # amber-500: nút "Kết thúc bảo trì"
-STITCH_AMBER_HOVER = "#FBBF24"        # amber-400
+UI_EMERALD = "#10B981"            # emerald-500: nút "Mở phiên"
+UI_EMERALD_HOVER = "#34D399"      # emerald-400
+UI_ROSE = "#F43F5E"               # rose-500: nút "Thanh toán"
+UI_ROSE_HOVER = "#E11D48"         # rose-600
+UI_AMBER = "#F59E0B"              # amber-500: nút "Kết thúc bảo trì"
+UI_AMBER_HOVER = "#FBBF24"        # amber-400
 
-# Màu pha sẵn trên nền STITCH_CARD_BG (#121824) — Tk không hỗ trợ alpha.
-STITCH_BADGE_SUCCESS_BG = "#082423"      # emerald-950/60
-STITCH_BADGE_SUCCESS_BORDER = "#114840"  # emerald-500/30
-STITCH_BADGE_DANGER_BG = "#350D1D"       # rose-950/60
-STITCH_BADGE_DANGER_BORDER = "#562435"   # rose-500/30
-STITCH_BADGE_WARNING_BG = "#311910"      # amber-950/60
-STITCH_BADGE_WARNING_BORDER = "#56401C"  # amber-500/30
-STITCH_MAINT_BOX_BG = "#1C181D"          # amber-950/20
-STITCH_INFO_BOX_BG = "#0E131E"           # hộp thông tin trong card
-STITCH_INFO_BOX_BORDER = "#1E273A"
+# Màu pha sẵn trên nền UI_CARD_BG (#121824) — Tk không hỗ trợ alpha.
+UI_BADGE_SUCCESS_BG = "#082423"      # emerald-950/60
+UI_BADGE_SUCCESS_BORDER = "#114840"  # emerald-500/30
+UI_BADGE_DANGER_BG = "#350D1D"       # rose-950/60
+UI_BADGE_DANGER_BORDER = "#562435"   # rose-500/30
+UI_BADGE_WARNING_BG = "#311910"      # amber-950/60
+UI_BADGE_WARNING_BORDER = "#56401C"  # amber-500/30
+UI_MAINT_BOX_BG = "#1C181D"          # amber-950/20
+UI_INFO_BOX_BG = "#0E131E"           # hộp thông tin trong card
+UI_INFO_BOX_BORDER = "#1E273A"
 
-STITCH_KPI_SUCCESS_CARD_BG = "#101A24"   # thẻ KPI "Máy trống" nổi bật
-STITCH_ICON_SUCCESS_BG = "#123837"
-STITCH_ICON_SUCCESS_BORDER = "#115849"
-STITCH_ICON_DANGER_BG = "#3F2030"
-STITCH_ICON_DANGER_BORDER = "#6C283B"
-STITCH_ICON_WARNING_BG = "#3F331F"
-STITCH_ICON_WARNING_BORDER = "#6D4E1A"
-STITCH_ICON_CYAN_BG = "#0E3B50"
-STITCH_ICON_CYAN_BORDER = "#0B5E7C"
+UI_KPI_SUCCESS_CARD_BG = "#101A24"   # thẻ KPI "Máy trống" nổi bật
+UI_ICON_SUCCESS_BG = "#123837"
+UI_ICON_SUCCESS_BORDER = "#115849"
+UI_ICON_DANGER_BG = "#3F2030"
+UI_ICON_DANGER_BORDER = "#6C283B"
+UI_ICON_WARNING_BG = "#3F331F"
+UI_ICON_WARNING_BORDER = "#6D4E1A"
+UI_ICON_CYAN_BG = "#0E3B50"
+UI_ICON_CYAN_BORDER = "#0B5E7C"
 
-# Viền tab lọc (pha trên STITCH_CHIP_BG #171F30).
-STITCH_TAB_SUCCESS_BORDER = "#154D48"
-STITCH_TAB_DANGER_BORDER = "#59293E"
-STITCH_TAB_WARNING_BORDER = "#5A4525"
-STITCH_TAB_HOVER = "#1E273A"
-STITCH_DANGER_SOFT_BG = "#291C2A"     # rose-500/10 trên STITCH_CARD_BG (nút nguy hiểm dạng viền)
+# Viền tab lọc (pha trên UI_CHIP_BG #171F30).
+UI_TAB_SUCCESS_BORDER = "#154D48"
+UI_TAB_DANGER_BORDER = "#59293E"
+UI_TAB_WARNING_BORDER = "#5A4525"
+UI_TAB_HOVER = "#1E273A"
+UI_DANGER_SOFT_BG = "#291C2A"     # rose-500/10 trên UI_CARD_BG (nút nguy hiểm dạng viền)
 
-STITCH_MACHINE_CARD_HEIGHT = 196
-STITCH_GRID_COLUMNS = 4
-STITCH_GAP = 12
+UI_MACHINE_CARD_HEIGHT = 196
+UI_GRID_COLUMNS = 4
+UI_GAP = 12
 
-FONT_ST_CARD_CODE = (STITCH_FONT_MONO, 16, "bold")
-FONT_ST_KPI_VALUE = (STITCH_FONT_MONO, 20, "bold")
-FONT_ST_MONO_VALUE = (STITCH_FONT_MONO, 14, "bold")
-FONT_ST_MONO_11 = (STITCH_FONT_MONO, 11, "normal")
-FONT_ST_LABEL_CAPS = (STITCH_FONT, 10, "bold")
+FONT_UI_CARD_CODE = (UI_FONT_MONO, 16, "bold")
+FONT_UI_KPI_VALUE = (UI_FONT_MONO, 20, "bold")
+FONT_UI_MONO_VALUE = (UI_FONT_MONO, 14, "bold")
+FONT_UI_MONO_11 = (UI_FONT_MONO, 11, "normal")
+FONT_UI_LABEL_CAPS = (UI_FONT, 10, "bold")
 
 # HA-11 — Login, translated directly from the supplied Stitch HTML.
 LOGIN_BG = "#090E19"
@@ -318,8 +318,8 @@ WORKSPACE_CHART_FILL = "#103242"
 WORKSPACE_VIOLET = "#A78BFA"
 WORKSPACE_VIOLET_FILL = "#28223D"
 WORKSPACE_GRID = "#253248"
-FONT_WORKSPACE_TITLE = (STITCH_FONT_STRONG, 22, "normal")
-FONT_WORKSPACE_METRIC = (STITCH_FONT_STRONG, 24, "normal")
-FONT_WORKSPACE_SECTION = (STITCH_FONT_STRONG, 13, "normal")
+FONT_WORKSPACE_TITLE = (UI_FONT_STRONG, 22, "normal")
+FONT_WORKSPACE_METRIC = (UI_FONT_STRONG, 24, "normal")
+FONT_WORKSPACE_SECTION = (UI_FONT_STRONG, 13, "normal")
 
 

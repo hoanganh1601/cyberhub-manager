@@ -27,7 +27,7 @@ from cyberhub_manager.presentation.desktop.i18n import UIStrings
 from cyberhub_manager.presentation.desktop.background import TaskRunner, default_runner
 from cyberhub_manager.presentation.desktop.components import ConfirmDialog
 from cyberhub_manager.presentation.desktop.components.action_button import ActionButton
-from cyberhub_manager.presentation.desktop.components.stitch_button import stitch_button
+from cyberhub_manager.presentation.desktop.components.themed_button import themed_button
 from cyberhub_manager.presentation.desktop.components.workspace import PageHeader, MetricTile, icon_action, row_action, surface
 from cyberhub_manager.presentation.desktop.sidebar_icons import sidebar_icon
 import cyberhub_manager.presentation.desktop.theme as workspace_theme
@@ -40,51 +40,51 @@ from cyberhub_manager.presentation.desktop.state import ViewState
 from cyberhub_manager.presentation.desktop.table_kit import Page, bind_hover, build_pager
 from cyberhub_manager.presentation.desktop.table_kit import paginate as _paginate
 from cyberhub_manager.presentation.desktop.theme import (
-    FONT_ST_BODY,
-    FONT_ST_BODY_STRONG,
-    FONT_ST_KPI_VALUE,
-    FONT_ST_LABEL_CAPS,
-    FONT_ST_MONO_11,
-    FONT_ST_MONO_BODY,
-    FONT_ST_MONO_SM,
-    FONT_ST_MONO_XS_STRONG,
-    FONT_ST_PAGE_TITLE,
-    STITCH_AMBER,
-    STITCH_AMBER_HOVER,
-    STITCH_BADGE_DANGER_BG,
-    STITCH_BADGE_DANGER_BORDER,
-    STITCH_BADGE_SUCCESS_BG,
-    STITCH_BADGE_SUCCESS_BORDER,
-    STITCH_BADGE_WARNING_BG,
-    STITCH_BADGE_WARNING_BORDER,
-    STITCH_CARD_BG,
-    STITCH_CARD_BORDER,
-    STITCH_CHIP_BG,
-    STITCH_CHIP_BORDER,
-    STITCH_CYAN,
-    STITCH_DANGER,
-    STITCH_GAP,
-    STITCH_ICON_DANGER_BG,
-    STITCH_ICON_DANGER_BORDER,
-    STITCH_ICON_SUCCESS_BG,
-    STITCH_ICON_SUCCESS_BORDER,
-    STITCH_ICON_WARNING_BG,
-    STITCH_ICON_WARNING_BORDER,
-    STITCH_INPUT_BG,
-    STITCH_INPUT_BORDER,
-    STITCH_RADIUS,
-    STITCH_RADIUS_LG,
-    STITCH_SUCCESS,
-    STITCH_TAB_DANGER_BORDER,
-    STITCH_TAB_HOVER,
-    STITCH_TAB_SUCCESS_BORDER,
-    STITCH_TAB_WARNING_BORDER,
-    STITCH_TEXT,
-    STITCH_TEXT_DIM,
-    STITCH_TEXT_MUTED,
-    STITCH_TEXT_ON_CYAN,
-    STITCH_TEXT_STRONG,
-    STITCH_WARNING,
+    FONT_UI_BODY,
+    FONT_UI_BODY_STRONG,
+    FONT_UI_KPI_VALUE,
+    FONT_UI_LABEL_CAPS,
+    FONT_UI_MONO_11,
+    FONT_UI_MONO_BODY,
+    FONT_UI_MONO_SM,
+    FONT_UI_MONO_XS_STRONG,
+    FONT_UI_PAGE_TITLE,
+    UI_AMBER,
+    UI_AMBER_HOVER,
+    UI_BADGE_DANGER_BG,
+    UI_BADGE_DANGER_BORDER,
+    UI_BADGE_SUCCESS_BG,
+    UI_BADGE_SUCCESS_BORDER,
+    UI_BADGE_WARNING_BG,
+    UI_BADGE_WARNING_BORDER,
+    UI_CARD_BG,
+    UI_CARD_BORDER,
+    UI_CHIP_BG,
+    UI_CHIP_BORDER,
+    UI_CYAN,
+    UI_DANGER,
+    UI_GAP,
+    UI_ICON_DANGER_BG,
+    UI_ICON_DANGER_BORDER,
+    UI_ICON_SUCCESS_BG,
+    UI_ICON_SUCCESS_BORDER,
+    UI_ICON_WARNING_BG,
+    UI_ICON_WARNING_BORDER,
+    UI_INPUT_BG,
+    UI_INPUT_BORDER,
+    UI_RADIUS,
+    UI_RADIUS_LG,
+    UI_SUCCESS,
+    UI_TAB_DANGER_BORDER,
+    UI_TAB_HOVER,
+    UI_TAB_SUCCESS_BORDER,
+    UI_TAB_WARNING_BORDER,
+    UI_TEXT,
+    UI_TEXT_DIM,
+    UI_TEXT_MUTED,
+    UI_TEXT_ON_CYAN,
+    UI_TEXT_STRONG,
+    UI_WARNING,
 )
 
 IN_USE_HINT = "Máy đang có phiên hoạt động: không thể bảo trì hoặc ngừng sử dụng."
@@ -174,25 +174,25 @@ def archive_message(result: MachineArchiveResult) -> str:
 # ----------------------------------------------------------------------
 # (tiêu đề, thuộc tính MachineCounts, màu chữ, nền icon, viền icon, icon)
 _KPI_SPECS = (
-    ("TỔNG SỐ MÁY", "total", STITCH_TEXT_STRONG, STITCH_CHIP_BG, STITCH_CHIP_BORDER, "▤"),
-    ("TRỐNG SẴN SÀNG", "available", STITCH_SUCCESS, STITCH_ICON_SUCCESS_BG, STITCH_ICON_SUCCESS_BORDER, "✓"),
-    ("ĐANG SỬ DỤNG", "in_use", STITCH_DANGER, STITCH_ICON_DANGER_BG, STITCH_ICON_DANGER_BORDER, "◷"),
-    ("BẢO TRÌ KỸ THUẬT", "maintenance", STITCH_WARNING, STITCH_ICON_WARNING_BG, STITCH_ICON_WARNING_BORDER, "⚒"),
+    ("TỔNG SỐ MÁY", "total", UI_TEXT_STRONG, UI_CHIP_BG, UI_CHIP_BORDER, "▤"),
+    ("TRỐNG SẴN SÀNG", "available", UI_SUCCESS, UI_ICON_SUCCESS_BG, UI_ICON_SUCCESS_BORDER, "✓"),
+    ("ĐANG SỬ DỤNG", "in_use", UI_DANGER, UI_ICON_DANGER_BG, UI_ICON_DANGER_BORDER, "◷"),
+    ("BẢO TRÌ KỸ THUẬT", "maintenance", UI_WARNING, UI_ICON_WARNING_BG, UI_ICON_WARNING_BORDER, "⚒"),
 )
 
 # (status, nhãn, màu chữ, viền)
 _TAB_SPECS = (
-    (None, "Tất cả", STITCH_TEXT, STITCH_CHIP_BORDER),
-    (MachineStatus.AVAILABLE, "Trống", STITCH_SUCCESS, STITCH_TAB_SUCCESS_BORDER),
-    (MachineStatus.IN_USE, "Đang dùng", STITCH_DANGER, STITCH_TAB_DANGER_BORDER),
-    (MachineStatus.MAINTENANCE, "Bảo trì", STITCH_WARNING, STITCH_TAB_WARNING_BORDER),
+    (None, "Tất cả", UI_TEXT, UI_CHIP_BORDER),
+    (MachineStatus.AVAILABLE, "Trống", UI_SUCCESS, UI_TAB_SUCCESS_BORDER),
+    (MachineStatus.IN_USE, "Đang dùng", UI_DANGER, UI_TAB_DANGER_BORDER),
+    (MachineStatus.MAINTENANCE, "Bảo trì", UI_WARNING, UI_TAB_WARNING_BORDER),
 )
 
 # status -> (nhãn, chữ, nền, viền)
 STATUS_BADGES: dict[MachineStatus, tuple[str, str, str, str]] = {
-    MachineStatus.AVAILABLE: ("Trống", STITCH_SUCCESS, STITCH_BADGE_SUCCESS_BG, STITCH_BADGE_SUCCESS_BORDER),
-    MachineStatus.IN_USE: ("Đang dùng", STITCH_DANGER, STITCH_BADGE_DANGER_BG, STITCH_BADGE_DANGER_BORDER),
-    MachineStatus.MAINTENANCE: ("Bảo trì", STITCH_WARNING, STITCH_BADGE_WARNING_BG, STITCH_BADGE_WARNING_BORDER),
+    MachineStatus.AVAILABLE: ("Trống", UI_SUCCESS, UI_BADGE_SUCCESS_BG, UI_BADGE_SUCCESS_BORDER),
+    MachineStatus.IN_USE: ("Đang dùng", UI_DANGER, UI_BADGE_DANGER_BG, UI_BADGE_DANGER_BORDER),
+    MachineStatus.MAINTENANCE: ("Bảo trì", UI_WARNING, UI_BADGE_WARNING_BG, UI_BADGE_WARNING_BORDER),
 }
 
 # (key, tiêu đề, tỉ lệ độ rộng, căn lề) — mọi cột chia theo tỉ lệ để header và dòng thẳng hàng
@@ -209,7 +209,7 @@ ROW_HEIGHT = 50
 
 
 def _gap(index: int, count: int) -> tuple[int, int]:
-    half = STITCH_GAP // 2
+    half = UI_GAP // 2
     return (0 if index == 0 else half, 0 if index == count - 1 else half)
 
 
@@ -321,14 +321,14 @@ class MachineManagementView(ctk.CTkFrame):
         tabs.pack(side="right", padx=(8, 12), pady=12)
         for status, *_style in _TAB_SPECS:
             button = ctk.CTkButton(tabs, text="", width=84, height=32, corner_radius=6,
-                                   border_width=1, font=FONT_ST_BODY,
+                                   border_width=1, font=FONT_UI_BODY,
                                    command=lambda s=status: self.set_status_filter(s))
             button.pack(side="left", padx=(6, 0))
             self._tab_buttons[status] = button
         self._search_entry = ctk.CTkEntry(
             bar, width=260, height=34, placeholder_text=self._t('Tìm theo mã hoặc tên máy…'),
-            fg_color=STITCH_INPUT_BG, border_color=STITCH_INPUT_BORDER, border_width=1,
-            corner_radius=6, text_color=STITCH_TEXT, font=FONT_ST_BODY)
+            fg_color=UI_INPUT_BG, border_color=UI_INPUT_BORDER, border_width=1,
+            corner_radius=6, text_color=UI_TEXT, font=FONT_UI_BODY)
         self._search_entry.pack(side="left", fill="x", expand=True, padx=(12, 0), pady=12)
         self._search_entry.bind("<KeyRelease>", lambda _e: self._apply_search(self._search_entry.get()))
         self._update_tabs()
@@ -339,22 +339,22 @@ class MachineManagementView(ctk.CTkFrame):
         title = ctk.CTkFrame(table, fg_color="transparent")
         title.pack(fill="x", padx=16, pady=(12, 8))
         ctk.CTkLabel(title, text=self._t('Danh sách thiết bị'), font=workspace_theme.FONT_WORKSPACE_SECTION,
-                     text_color=STITCH_TEXT_STRONG).pack(side="left")
-        ctk.CTkLabel(title, text=self._t('Cập nhật theo trạng thái vận hành'), font=FONT_ST_MONO_11,
-                     text_color=STITCH_TEXT_DIM).pack(side="right")
+                     text_color=UI_TEXT_STRONG).pack(side="left")
+        ctk.CTkLabel(title, text=self._t('Cập nhật theo trạng thái vận hành'), font=FONT_UI_MONO_11,
+                     text_color=UI_TEXT_DIM).pack(side="right")
         header = ctk.CTkFrame(table, fg_color=workspace_theme.WORKSPACE_HEAD, corner_radius=6)
         header.pack(fill="x", padx=(14, 28))
         _configure_columns(header)
         for index, (_key, title, _weight, anchor) in enumerate(_COLUMNS):
-            ctk.CTkLabel(header, text=self._t(title), font=FONT_ST_LABEL_CAPS, text_color=STITCH_TEXT_MUTED,
+            ctk.CTkLabel(header, text=self._t(title), font=FONT_UI_LABEL_CAPS, text_color=UI_TEXT_MUTED,
                          anchor=anchor, height=36).grid(row=0, column=index, sticky="ew", padx=6)
         self._rows_frame = ctk.CTkScrollableFrame(table, fg_color="transparent", corner_radius=0,
-                                                  scrollbar_button_color=STITCH_CHIP_BORDER)
+                                                  scrollbar_button_color=UI_CHIP_BORDER)
         self._rows_frame.pack(fill="both", expand=True, padx=14, pady=(0, 10))
         self._state_frame = ctk.CTkFrame(table, fg_color="transparent")
-        self._state_label = ctk.CTkLabel(self._state_frame, text="", font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED)
+        self._state_label = ctk.CTkLabel(self._state_frame, text="", font=FONT_UI_BODY, text_color=UI_TEXT_MUTED)
         self._state_label.pack(pady=(40, 10))
-        self._retry_button = stitch_button(self._state_frame, MSG_RETRY, command=self.reload, width=100)
+        self._retry_button = themed_button(self._state_frame, MSG_RETRY, command=self.reload, width=100)
 
     def _build_footer(self) -> None:
         footer = ctk.CTkFrame(self, fg_color="transparent")
@@ -363,12 +363,12 @@ class MachineManagementView(ctk.CTkFrame):
         ctk.CTkLabel(
             footer,
             text=self._t('Quyền {v0} · Bảo trì / lưu trữ cần xác nhận', v0=f'{role}'),
-            font=FONT_ST_MONO_11,
-            text_color=STITCH_TEXT_MUTED,
+            font=FONT_UI_MONO_11,
+            text_color=UI_TEXT_MUTED,
         ).pack(side="left")
         self._pager = ctk.CTkFrame(footer, fg_color="transparent")
         self._pager.pack(side="right")
-        self._caption_label = ctk.CTkLabel(footer, text="", font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED)
+        self._caption_label = ctk.CTkLabel(footer, text="", font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED)
         self._caption_label.pack(side="right", padx=(0, 12))
 
     # ------------------------------------------------------------------
@@ -454,11 +454,11 @@ class MachineManagementView(ctk.CTkFrame):
             active = status == self._status_filter
             self._tab_buttons[status].configure(
                 text=label if counts is None else f"{label} ({counts.for_status(status)})",
-                fg_color=STITCH_CYAN if active else STITCH_CHIP_BG,
-                hover_color=STITCH_CYAN if active else STITCH_TAB_HOVER,
-                border_color=STITCH_CYAN if active else border,
-                text_color=STITCH_TEXT_ON_CYAN if active else color,
-                font=FONT_ST_BODY_STRONG if active else FONT_ST_BODY,
+                fg_color=UI_CYAN if active else UI_CHIP_BG,
+                hover_color=UI_CYAN if active else UI_TAB_HOVER,
+                border_color=UI_CYAN if active else border,
+                text_color=UI_TEXT_ON_CYAN if active else color,
+                font=FONT_UI_BODY_STRONG if active else FONT_UI_BODY,
             )
 
     def _show_state(self, state: ViewState, message: str) -> None:
@@ -467,7 +467,7 @@ class MachineManagementView(ctk.CTkFrame):
         for child in self._rows_frame.winfo_children():
             child.destroy()
         self._row_buttons.clear()
-        self._state_label.configure(text=message, text_color=STITCH_DANGER if state == ViewState.ERROR else STITCH_TEXT_MUTED)
+        self._state_label.configure(text=message, text_color=UI_DANGER if state == ViewState.ERROR else UI_TEXT_MUTED)
         if state == ViewState.ERROR:
             self._retry_button.pack()
         else:
@@ -490,11 +490,11 @@ class MachineManagementView(ctk.CTkFrame):
         now = self._clock()
         for index, machine in enumerate(page.items):
             if index:
-                ctk.CTkFrame(self._rows_frame, fg_color=STITCH_CARD_BORDER, height=1, corner_radius=0).pack(fill="x")
+                ctk.CTkFrame(self._rows_frame, fg_color=UI_CARD_BORDER, height=1, corner_radius=0).pack(fill="x")
             self._build_row(machine, now, index)
 
     def _build_row(self, machine: MachineSummary, now: datetime, index: int = 0) -> None:
-        base = workspace_theme.WORKSPACE_ROW_ALT if index % 2 else STITCH_CARD_BG
+        base = workspace_theme.WORKSPACE_ROW_ALT if index % 2 else UI_CARD_BG
         row = ctk.CTkFrame(self._rows_frame, fg_color=base, height=ROW_HEIGHT, corner_radius=0)
         row.pack(fill="x")
         row.grid_propagate(False)
@@ -504,33 +504,33 @@ class MachineManagementView(ctk.CTkFrame):
         def cell(column: int, widget: Any) -> None:
             widget.grid(row=0, column=column, sticky=_COLUMNS[column][3], padx=6)
 
-        cell(0, ctk.CTkLabel(row, text=machine.machine_code, font=FONT_ST_MONO_SM, text_color=STITCH_CYAN))
-        cell(1, ctk.CTkLabel(row, text=machine.name, font=FONT_ST_BODY_STRONG, text_color=STITCH_TEXT_STRONG))
+        cell(0, ctk.CTkLabel(row, text=machine.machine_code, font=FONT_UI_MONO_SM, text_color=UI_CYAN))
+        cell(1, ctk.CTkLabel(row, text=machine.name, font=FONT_UI_BODY_STRONG, text_color=UI_TEXT_STRONG))
 
         label, color, bg, border = STATUS_BADGES.get(
-            machine.status, (str(machine.status), STITCH_TEXT_MUTED, STITCH_CHIP_BG, STITCH_CHIP_BORDER)
+            machine.status, (str(machine.status), UI_TEXT_MUTED, UI_CHIP_BG, UI_CHIP_BORDER)
         )
-        badge = ctk.CTkFrame(row, fg_color=bg, border_width=1, border_color=border, corner_radius=STITCH_RADIUS)
-        ctk.CTkLabel(badge, text=f"● {self._t(label)}", font=FONT_ST_MONO_XS_STRONG, text_color=color, height=18).pack(padx=8, pady=1)
+        badge = ctk.CTkFrame(row, fg_color=bg, border_width=1, border_color=border, corner_radius=UI_RADIUS)
+        ctk.CTkLabel(badge, text=f"● {self._t(label)}", font=FONT_UI_MONO_XS_STRONG, text_color=color, height=18).pack(padx=8, pady=1)
         cell(2, badge)
 
         rate = ctk.CTkFrame(row, fg_color="transparent")
-        ctk.CTkLabel(rate, text=format_number(machine.hourly_rate, language=self._t.language), font=FONT_ST_MONO_SM, text_color=STITCH_TEXT).pack(side="left")
-        ctk.CTkLabel(rate, text=" VND/h", font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED).pack(side="left")
+        ctk.CTkLabel(rate, text=format_number(machine.hourly_rate, language=self._t.language), font=FONT_UI_MONO_SM, text_color=UI_TEXT).pack(side="left")
+        ctk.CTkLabel(rate, text=" VND/h", font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED).pack(side="left")
         cell(3, rate)
 
         customer, duration = current_session_cells(machine)
         session_box = ctk.CTkFrame(row, fg_color="transparent")
         ctk.CTkLabel(
-            session_box, text=customer, font=FONT_ST_BODY, text_color=STITCH_TEXT if duration else STITCH_TEXT_DIM, height=16, anchor="w"
+            session_box, text=customer, font=FONT_UI_BODY, text_color=UI_TEXT if duration else UI_TEXT_DIM, height=16, anchor="w"
         ).pack(anchor="w")
         if duration:
-            ctk.CTkLabel(session_box, text=duration, font=FONT_ST_MONO_11, text_color=STITCH_CYAN, height=14, anchor="w").pack(anchor="w")
+            ctk.CTkLabel(session_box, text=duration, font=FONT_UI_MONO_11, text_color=UI_CYAN, height=14, anchor="w").pack(anchor="w")
         cell(4, session_box)
 
-        cell(5, ctk.CTkLabel(row, text=format_updated_ago(machine.updated_at, now, language=self._t.language), font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED))
+        cell(5, ctk.CTkLabel(row, text=format_updated_ago(machine.updated_at, now, language=self._t.language), font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED))
         cell(6, self._build_row_actions(row, machine))
-        bind_hover(row, base_color=base, hover_color=STITCH_TAB_HOVER)
+        bind_hover(row, base_color=base, hover_color=UI_TAB_HOVER)
 
     def _build_row_actions(self, row: Any, machine: MachineSummary) -> ctk.CTkFrame:
         actions = machine_actions(machine)
@@ -543,16 +543,16 @@ class MachineManagementView(ctk.CTkFrame):
         archive = row_action(box, "archive", self._t('Ngừng sử dụng / lưu trữ máy'),
                              danger=True, command=lambda: self._archive(machine))
         if in_maintenance:
-            maintenance.configure(fg_color=STITCH_AMBER, hover_color=STITCH_AMBER_HOVER,
-                                  image=sidebar_icon("restore", STITCH_TEXT_ON_CYAN, 16), border_color=STITCH_AMBER)
+            maintenance.configure(fg_color=UI_AMBER, hover_color=UI_AMBER_HOVER,
+                                  image=sidebar_icon("restore", UI_TEXT_ON_CYAN, 16), border_color=UI_AMBER)
         for button in (edit, maintenance, archive):
             button.pack(side="left", padx=(4, 0))
         edit.set_enabled(not self._busy and actions.can_edit)
         maintenance.set_enabled(not self._busy and actions.can_toggle_maintenance)
         archive.set_enabled(not self._busy and actions.can_archive)
         if not actions.can_toggle_maintenance:
-            maintenance.configure(image=sidebar_icon(maintenance_icon, STITCH_TEXT_DIM, 16))
-            archive.configure(image=sidebar_icon("archive", STITCH_TEXT_DIM, 16))
+            maintenance.configure(image=sidebar_icon(maintenance_icon, UI_TEXT_DIM, 16))
+            archive.configure(image=sidebar_icon("archive", UI_TEXT_DIM, 16))
             maintenance.tooltip.text = self._t(IN_USE_HINT)
             archive.tooltip.text = self._t(IN_USE_HINT)
         self._row_buttons[machine.machine_id] = {"edit": edit, "maintenance": maintenance, "archive": archive}

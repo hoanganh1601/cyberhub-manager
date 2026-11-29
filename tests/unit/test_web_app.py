@@ -219,10 +219,10 @@ def test_manager_reads_revenue(app):
 
 
 @pytest.mark.parametrize("path", ["/api/shifts", "/api/maintenance", "/api/procurement"])
-def test_mysql_only_operations_fail_closed_in_demo(app, path):
+def test_operational_backoffice_endpoints_work_in_demo(app, path):
     c = app.test_client()
     login(c, "quanly01")
-    assert c.get(path).status_code == 503
+    assert c.get(path).status_code == 200
 
 
 @pytest.mark.parametrize("value", [True, 1.5, "50000", [], {}, -1, 0, 100_000_001])
@@ -371,6 +371,18 @@ def test_checkout_settlement_is_exact_and_not_cash_received(app):
         == 422
     )
     assert c.get("/api/customers/2").json == before
+    # Settle or cancel any seeded open POS F&B orders on PC02 (unified checkout POS guard)
+    orders_resp = c.get("/api/menu/orders?status=ALL").json
+    orders_list = orders_resp if isinstance(orders_resp, list) else orders_resp.get("orders", [])
+    for order in orders_list:
+        if order.get("machine_code") == "PC02" and order.get("status") in {"NEW", "PREPARING", "SERVED"}:
+            res = post(
+                c,
+                f"/api/menu/orders/{order['id']}/status",
+                token,
+                {"status": "CANCELLED", "reason": "Hủy đơn mẫu để kiểm thử checkout"},
+            )
+            assert res.status_code == 200, res.json
     paid = post(
         c,
         "/api/machines/2/checkout",

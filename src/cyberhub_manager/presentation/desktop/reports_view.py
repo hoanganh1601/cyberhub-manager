@@ -24,7 +24,7 @@ from cyberhub_manager.domain.exceptions import ValidationError
 from cyberhub_manager.presentation.desktop.app_shell import ViewContext
 from cyberhub_manager.presentation.desktop.i18n import UIStrings
 from cyberhub_manager.presentation.desktop.background import TaskRunner, default_runner
-from cyberhub_manager.presentation.desktop.components.stitch_button import stitch_button
+from cyberhub_manager.presentation.desktop.components.themed_button import themed_button
 from cyberhub_manager.presentation.desktop.components.workspace import PageHeader, MetricTile, icon_action, surface
 from cyberhub_manager.presentation.desktop.components.revenue_chart import RevenueChart
 from cyberhub_manager.presentation.desktop.revenue_analysis import RevenueBucket, revenue_buckets, calendar_average
@@ -35,36 +35,36 @@ from cyberhub_manager.presentation.desktop.report_filters import default_range, 
 from cyberhub_manager.presentation.desktop.state import ViewState
 from cyberhub_manager.presentation.desktop.table_kit import Page, bind_hover, build_pager, paginate
 from cyberhub_manager.presentation.desktop.theme import (
-    FONT_ST_BODY,
-    FONT_ST_BODY_STRONG,
-    FONT_ST_KPI_VALUE,
-    FONT_ST_LABEL_CAPS,
-    FONT_ST_MONO_11,
-    FONT_ST_MONO_BODY,
-    FONT_ST_MONO_SM,
-    FONT_ST_MONO_XS_STRONG,
-    FONT_ST_PAGE_TITLE,
-    STITCH_BADGE_SUCCESS_BG,
-    STITCH_BADGE_SUCCESS_BORDER,
-    STITCH_BG_CHROME,
-    STITCH_CARD_BG,
-    STITCH_CARD_BORDER,
-    STITCH_CHIP_BG,
-    STITCH_CHIP_BORDER,
-    STITCH_CYAN,
-    STITCH_DANGER,
-    STITCH_INPUT_BG,
-    STITCH_INPUT_BORDER,
-    STITCH_NAV_ACTIVE_BG,
-    STITCH_NAV_ACTIVE_BORDER,
-    STITCH_RADIUS,
-    STITCH_RADIUS_LG,
-    STITCH_SUCCESS,
-    STITCH_TAB_HOVER,
-    STITCH_TEXT,
-    STITCH_TEXT_DIM,
-    STITCH_TEXT_MUTED,
-    STITCH_TEXT_STRONG,
+    FONT_UI_BODY,
+    FONT_UI_BODY_STRONG,
+    FONT_UI_KPI_VALUE,
+    FONT_UI_LABEL_CAPS,
+    FONT_UI_MONO_11,
+    FONT_UI_MONO_BODY,
+    FONT_UI_MONO_SM,
+    FONT_UI_MONO_XS_STRONG,
+    FONT_UI_PAGE_TITLE,
+    UI_BADGE_SUCCESS_BG,
+    UI_BADGE_SUCCESS_BORDER,
+    UI_BG_CHROME,
+    UI_CARD_BG,
+    UI_CARD_BORDER,
+    UI_CHIP_BG,
+    UI_CHIP_BORDER,
+    UI_CYAN,
+    UI_DANGER,
+    UI_INPUT_BG,
+    UI_INPUT_BORDER,
+    UI_NAV_ACTIVE_BG,
+    UI_NAV_ACTIVE_BORDER,
+    UI_RADIUS,
+    UI_RADIUS_LG,
+    UI_SUCCESS,
+    UI_TAB_HOVER,
+    UI_TEXT,
+    UI_TEXT_DIM,
+    UI_TEXT_MUTED,
+    UI_TEXT_STRONG,
 )
 
 PAGE_SIZE = 10
@@ -131,7 +131,7 @@ def _configure_columns(frame: Any) -> None:
 
 
 def _card(master: Any, **kwargs: Any) -> ctk.CTkFrame:
-    return ctk.CTkFrame(master, fg_color=STITCH_CARD_BG, border_width=1, border_color=STITCH_CARD_BORDER, corner_radius=STITCH_RADIUS_LG, **kwargs)
+    return ctk.CTkFrame(master, fg_color=UI_CARD_BG, border_width=1, border_color=UI_CARD_BORDER, corner_radius=UI_RADIUS_LG, **kwargs)
 
 
 def _date_entry(master: Any) -> ctk.CTkEntry:
@@ -140,12 +140,12 @@ def _date_entry(master: Any) -> ctk.CTkEntry:
         width=110,
         height=30,
         placeholder_text="dd/mm/yyyy",
-        fg_color=STITCH_INPUT_BG,
-        border_color=STITCH_INPUT_BORDER,
+        fg_color=UI_INPUT_BG,
+        border_color=UI_INPUT_BORDER,
         border_width=1,
-        corner_radius=STITCH_RADIUS,
-        text_color=STITCH_TEXT_STRONG,
-        font=FONT_ST_MONO_BODY,
+        corner_radius=UI_RADIUS,
+        text_color=UI_TEXT_STRONG,
+        font=FONT_UI_MONO_BODY,
     )
 
 
@@ -220,8 +220,8 @@ class ReportsView(ctk.CTkFrame):
         header.grid(row=0, column=0, sticky="ew")
         self._refresh_button = icon_action(header.actions, self._t('Làm mới'), "refresh", command=self.reload)
         self._refresh_button.pack(side="right")
-        self._synced_label = ctk.CTkLabel(header.actions, text="", font=FONT_ST_MONO_11,
-                                         text_color=STITCH_TEXT_DIM)
+        self._synced_label = ctk.CTkLabel(header.actions, text="", font=FONT_UI_MONO_11,
+                                         text_color=UI_TEXT_DIM)
         self._synced_label.pack(side="right", padx=(0, 12))
 
     def _build_filter_row(self) -> None:
@@ -230,7 +230,7 @@ class ReportsView(ctk.CTkFrame):
         line = ctk.CTkFrame(bar, fg_color="transparent")
         line.pack(fill="x", padx=14, pady=(10, 0))
         for label, attr in ((self._t('Từ ngày'), "_from_entry"), (self._t('Đến ngày'), "_to_entry")):
-            ctk.CTkLabel(line, text=label, font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED).pack(side="left", padx=(0, 8))
+            ctk.CTkLabel(line, text=label, font=FONT_UI_BODY, text_color=UI_TEXT_MUTED).pack(side="left", padx=(0, 8))
             entry = _date_entry(line)
             entry.configure(height=34, corner_radius=6)
             entry.pack(side="left", padx=(0, 16))
@@ -241,12 +241,12 @@ class ReportsView(ctk.CTkFrame):
         icon_action(line, self._t('Đặt lại'), "restore", command=self.clear_filters, width=88).pack(side="left", padx=(8, 0))
         second = ctk.CTkFrame(bar, fg_color="transparent")
         second.pack(fill="x", padx=14, pady=(8, 10))
-        ctk.CTkLabel(second, text=self._t('Giờ Việt Nam · Chỉ tính hóa đơn đã thanh toán'), font=FONT_ST_MONO_11,
-                     text_color=STITCH_TEXT_DIM).pack(side="left")
+        ctk.CTkLabel(second, text=self._t('Giờ Việt Nam · Chỉ tính hóa đơn đã thanh toán'), font=FONT_UI_MONO_11,
+                     text_color=UI_TEXT_DIM).pack(side="left")
         for label, period in ((self._t('Tháng này'), "month"), (self._t('30 ngày'), 30), (self._t('7 ngày'), 7)):
-            stitch_button(second, label, kind="ghost", width=76, height=26,
+            themed_button(second, label, kind="ghost", width=76, height=26,
                           command=lambda p=period: self.preset_range(p)).pack(side="right", padx=(6, 0))
-        self._filter_error = ctk.CTkLabel(bar, text="", font=FONT_ST_MONO_11, text_color=STITCH_DANGER, anchor="w", height=18)
+        self._filter_error = ctk.CTkLabel(bar, text="", font=FONT_UI_MONO_11, text_color=UI_DANGER, anchor="w", height=18)
 
     def preset_range(self, period: int | str) -> None:
         today = local_today(self._context.services)
@@ -257,10 +257,10 @@ class ReportsView(ctk.CTkFrame):
     def _build_kpis(self) -> None:
         row = ctk.CTkFrame(self, fg_color="transparent")
         row.grid(row=2, column=0, sticky="ew", pady=(12, 0))
-        specs = (("total", self._t('DOANH THU TRONG KỲ'), "money", STITCH_CYAN),
-                 ("count", self._t('HÓA ĐƠN ĐÃ THU'), "invoices", STITCH_TEXT_STRONG),
-                 ("average", self._t('GIÁ TRỊ TB / HĐ'), "reports", STITCH_TEXT_STRONG),
-                 ("best", self._t('NGÀY CAO NHẤT'), "calendar", STITCH_SUCCESS))
+        specs = (("total", self._t('DOANH THU TRONG KỲ'), "money", UI_CYAN),
+                 ("count", self._t('HÓA ĐƠN ĐÃ THU'), "invoices", UI_TEXT_STRONG),
+                 ("average", self._t('GIÁ TRỊ TB / HĐ'), "reports", UI_TEXT_STRONG),
+                 ("best", self._t('NGÀY CAO NHẤT'), "calendar", UI_SUCCESS))
         for index, (key, title, icon, color) in enumerate(specs):
             row.grid_columnconfigure(index, weight=1, uniform="kpi")
             tile = MetricTile(row, title, icon=icon, color=color, accent=key == "total")
@@ -269,8 +269,8 @@ class ReportsView(ctk.CTkFrame):
 
     def _build_body(self) -> None:
         body = ctk.CTkScrollableFrame(self, fg_color="transparent", corner_radius=0,
-                                     scrollbar_button_color=STITCH_CHIP_BORDER,
-                                     scrollbar_button_hover_color=STITCH_TEXT_DIM)
+                                     scrollbar_button_color=UI_CHIP_BORDER,
+                                     scrollbar_button_hover_color=UI_TEXT_DIM)
         self._body_scroll = body
         body.grid(row=3, column=0, sticky="nsew", pady=(12, 0))
         body.grid_columnconfigure(0, weight=1)
@@ -281,18 +281,18 @@ class ReportsView(ctk.CTkFrame):
         controls = ctk.CTkFrame(charts, fg_color="transparent")
         controls.grid(row=0, column=0, columnspan=2, sticky="ew", pady=(0, 8))
         self._grain_control = ctk.CTkSegmentedButton(
-            controls, values=[self._t('Ngày'), self._t('Tuần'), self._t('Tháng')], height=28, font=FONT_ST_BODY,
-            selected_color=STITCH_NAV_ACTIVE_BG, selected_hover_color=STITCH_NAV_ACTIVE_BG,
-            text_color=STITCH_TEXT, fg_color=STITCH_CHIP_BG,
-            unselected_color=STITCH_CHIP_BG, unselected_hover_color=STITCH_TAB_HOVER, corner_radius=6,
+            controls, values=[self._t('Ngày'), self._t('Tuần'), self._t('Tháng')], height=28, font=FONT_UI_BODY,
+            selected_color=UI_NAV_ACTIVE_BG, selected_hover_color=UI_NAV_ACTIVE_BG,
+            text_color=UI_TEXT, fg_color=UI_CHIP_BG,
+            unselected_color=UI_CHIP_BG, unselected_hover_color=UI_TAB_HOVER, corner_radius=6,
             command=lambda value: self.set_grain({self._t('Ngày'): "day", self._t('Tuần'): "week", self._t('Tháng'): "month"}[value]))
         self._grain_control.set(self._t('Ngày'))
         self._grain_control.pack(side="left")
         self._mode_control = ctk.CTkSegmentedButton(
-            controls, values=[self._t('Đường'), self._t('Cột')], height=28, font=FONT_ST_BODY,
-            selected_color=STITCH_NAV_ACTIVE_BG, selected_hover_color=STITCH_NAV_ACTIVE_BG,
-            text_color=STITCH_TEXT, fg_color=STITCH_CHIP_BG,
-            unselected_color=STITCH_CHIP_BG, unselected_hover_color=STITCH_TAB_HOVER, corner_radius=6,
+            controls, values=[self._t('Đường'), self._t('Cột')], height=28, font=FONT_UI_BODY,
+            selected_color=UI_NAV_ACTIVE_BG, selected_hover_color=UI_NAV_ACTIVE_BG,
+            text_color=UI_TEXT, fg_color=UI_CHIP_BG,
+            unselected_color=UI_CHIP_BG, unselected_hover_color=UI_TAB_HOVER, corner_radius=6,
             command=lambda value: self.set_chart_mode("line" if value == self._t('Đường') else "bar"))
         self._mode_control.set(self._t('Đường'))
         self._mode_control.pack(side="right")
@@ -310,22 +310,22 @@ class ReportsView(ctk.CTkFrame):
         table.grid(row=0, column=0, sticky="nsew", padx=(0, 6))
         title = ctk.CTkFrame(table, fg_color="transparent")
         title.pack(fill="x", padx=14, pady=(12, 8))
-        ctk.CTkLabel(title, text=self._t('Chi tiết doanh thu'), font=FONT_ST_BODY_STRONG,
-                     text_color=STITCH_TEXT_STRONG).pack(side="left")
-        self._clear_selection = stitch_button(title, self._t('Xem toàn kỳ'), kind="ghost", width=90,
+        ctk.CTkLabel(title, text=self._t('Chi tiết doanh thu'), font=FONT_UI_BODY_STRONG,
+                     text_color=UI_TEXT_STRONG).pack(side="left")
+        self._clear_selection = themed_button(title, self._t('Xem toàn kỳ'), kind="ghost", width=90,
                                                height=26, command=lambda: self.select_bucket(None))
-        self._period_label = ctk.CTkLabel(table, text=self._t('Kỳ: —'), font=FONT_ST_MONO_11,
-                                         text_color=STITCH_TEXT_DIM, anchor="w")
+        self._period_label = ctk.CTkLabel(table, text=self._t('Kỳ: —'), font=FONT_UI_MONO_11,
+                                         text_color=UI_TEXT_DIM, anchor="w")
         self._period_label.pack(fill="x", padx=14, pady=(0, 6))
         head = ctk.CTkFrame(table, fg_color=workspace_theme.WORKSPACE_HEAD, corner_radius=6)
         head.pack(fill="x", padx=12)
         _configure_columns(head)
         for index, (text, _weight, anchor) in enumerate(_COLUMNS):
-            ctk.CTkLabel(head, text=self._t(text), font=FONT_ST_LABEL_CAPS, text_color=STITCH_TEXT_MUTED,
+            ctk.CTkLabel(head, text=self._t(text), font=FONT_UI_LABEL_CAPS, text_color=UI_TEXT_MUTED,
                          anchor=anchor, height=34).grid(row=0, column=index, sticky="ew", padx=8)
         footer = ctk.CTkFrame(table, fg_color="transparent")
         footer.pack(fill="x", side="bottom", padx=12, pady=8)
-        self._caption_label = ctk.CTkLabel(footer, text="", font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED)
+        self._caption_label = ctk.CTkLabel(footer, text="", font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED)
         self._caption_label.pack(side="left")
         self._pager = ctk.CTkFrame(footer, fg_color="transparent")
         self._pager.pack(side="right")
@@ -334,10 +334,10 @@ class ReportsView(ctk.CTkFrame):
         self._rows_frame = ctk.CTkFrame(table, fg_color="transparent", corner_radius=0)
         self._rows_frame.pack(fill="both", expand=True, padx=12)
         self._state_frame = ctk.CTkFrame(table, fg_color="transparent")
-        self._state_label = ctk.CTkLabel(self._state_frame, text="", font=FONT_ST_BODY,
-                                         text_color=STITCH_TEXT_MUTED, wraplength=350)
+        self._state_label = ctk.CTkLabel(self._state_frame, text="", font=FONT_UI_BODY,
+                                         text_color=UI_TEXT_MUTED, wraplength=350)
         self._state_label.pack(pady=(40, 10))
-        self._retry_button = stitch_button(self._state_frame, MSG_RETRY, command=self.reload, width=100)
+        self._retry_button = themed_button(self._state_frame, MSG_RETRY, command=self.reload, width=100)
         self._side = surface(details)
         self._side.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
         def reflow(event: Any) -> None:
@@ -412,8 +412,8 @@ class ReportsView(ctk.CTkFrame):
         ctk.CTkLabel(
             footer,
             text=self._t('●  Dữ liệu báo cáo doanh thu • {v0}', v0=f'{self._context.session.store_name}'),
-            font=FONT_ST_MONO_11,
-            text_color=STITCH_TEXT_MUTED,
+            font=FONT_UI_MONO_11,
+            text_color=UI_TEXT_MUTED,
             height=16,
         ).pack(side="left")
 
@@ -490,7 +490,7 @@ class ReportsView(ctk.CTkFrame):
 
     def _paint_date_errors(self, errors: dict[str, str]) -> None:
         for key, entry in (("date_from", self._from_entry), ("date_to", self._to_entry)):
-            entry.configure(border_color=STITCH_DANGER if key in errors else STITCH_INPUT_BORDER)
+            entry.configure(border_color=UI_DANGER if key in errors else UI_INPUT_BORDER)
         message = errors.get("date_from") or errors.get("date_to") or ""
         self._filter_error.configure(text=f"⚠ {message}" if message else "")
         if message:
@@ -529,7 +529,7 @@ class ReportsView(ctk.CTkFrame):
         for key, (value, note) in values.items():
             self._kpi_labels[key].configure(text=value if loaded else "—")
             self._kpi_notes[key].configure(
-                text=note if loaded else "", text_color=STITCH_SUCCESS if key in ("count", "best") and loaded and best else STITCH_TEXT_DIM
+                text=note if loaded else "", text_color=UI_SUCCESS if key in ("count", "best") and loaded and best else UI_TEXT_DIM
             )
 
     def _render_rows(self) -> None:
@@ -551,7 +551,7 @@ class ReportsView(ctk.CTkFrame):
         best = self.summary.best_day
         for index, day in enumerate(page.items):
             if index:
-                ctk.CTkFrame(self._rows_frame, fg_color=STITCH_CARD_BORDER, height=1, corner_radius=0).pack(fill="x")
+                ctk.CTkFrame(self._rows_frame, fg_color=UI_CARD_BORDER, height=1, corner_radius=0).pack(fill="x")
             row = ctk.CTkFrame(self._rows_frame, fg_color="transparent", height=ROW_HEIGHT, corner_radius=0)
             row.pack(fill="x")
             row.grid_propagate(False)
@@ -559,22 +559,22 @@ class ReportsView(ctk.CTkFrame):
             _configure_columns(row)
             date_cell = ctk.CTkFrame(row, fg_color="transparent")
             date_cell.grid(row=0, column=0, sticky="w", padx=8)
-            ctk.CTkLabel(date_cell, text=format_vn_date(day.date), font=FONT_ST_MONO_BODY, text_color=STITCH_TEXT_STRONG).pack(side="left")
+            ctk.CTkLabel(date_cell, text=format_vn_date(day.date), font=FONT_UI_MONO_BODY, text_color=UI_TEXT_STRONG).pack(side="left")
             if day.date == today:
-                tag = ctk.CTkFrame(date_cell, fg_color=STITCH_NAV_ACTIVE_BG, border_width=1, border_color=STITCH_NAV_ACTIVE_BORDER, corner_radius=STITCH_RADIUS)
+                tag = ctk.CTkFrame(date_cell, fg_color=UI_NAV_ACTIVE_BG, border_width=1, border_color=UI_NAV_ACTIVE_BORDER, corner_radius=UI_RADIUS)
                 tag.pack(side="left", padx=(8, 0))
-                ctk.CTkLabel(tag, text=self._t('HÔM NAY'), font=FONT_ST_MONO_XS_STRONG, text_color=STITCH_CYAN, height=16).pack(padx=6)
-            ctk.CTkLabel(row, text=self._t('{v0} HĐ', v0=f'{day.invoice_count}'), font=FONT_ST_MONO_BODY, text_color=STITCH_TEXT).grid(row=0, column=1, sticky="e", padx=8)
+                ctk.CTkLabel(tag, text=self._t('HÔM NAY'), font=FONT_UI_MONO_XS_STRONG, text_color=UI_CYAN, height=16).pack(padx=6)
+            ctk.CTkLabel(row, text=self._t('{v0} HĐ', v0=f'{day.invoice_count}'), font=FONT_UI_MONO_BODY, text_color=UI_TEXT).grid(row=0, column=1, sticky="e", padx=8)
             ctk.CTkLabel(
                 row,
                 text=format_number(day.revenue, language=self._t.language),
-                font=FONT_ST_MONO_SM,
-                text_color=STITCH_SUCCESS if best is not None and day.date == best.date else STITCH_TEXT_STRONG,
+                font=FONT_UI_MONO_SM,
+                text_color=UI_SUCCESS if best is not None and day.date == best.date else UI_TEXT_STRONG,
             ).grid(row=0, column=2, sticky="e", padx=8)
-            ctk.CTkLabel(row, text=format_percent(share_percent(day.revenue, total)), font=FONT_ST_MONO_BODY, text_color=STITCH_TEXT_MUTED).grid(
+            ctk.CTkLabel(row, text=format_percent(share_percent(day.revenue, total)), font=FONT_UI_MONO_BODY, text_color=UI_TEXT_MUTED).grid(
                 row=0, column=3, sticky="e", padx=8
             )
-            bind_hover(row, base_color="transparent", hover_color=STITCH_TAB_HOVER)
+            bind_hover(row, base_color="transparent", hover_color=UI_TAB_HOVER)
         self._caption_label.configure(text=page_caption(page, language=self._t.language))
         build_pager(self._pager, page, self.go_to_page)
 
@@ -586,7 +586,7 @@ class ReportsView(ctk.CTkFrame):
         loaded = self._state in (ViewState.READY, ViewState.EMPTY)
         if not loaded:
             ctk.CTkLabel(panel, text=MSG_LOADING if self._state == ViewState.LOADING else self._t('Không thể tải báo cáo. Nhấn Làm mới để thử lại.'),
-                         font=FONT_ST_BODY, text_color=STITCH_DANGER if self._state == ViewState.ERROR else STITCH_TEXT_MUTED,
+                         font=FONT_UI_BODY, text_color=UI_DANGER if self._state == ViewState.ERROR else UI_TEXT_MUTED,
                          wraplength=240, justify="left").pack(fill="x", pady=20)
             return
         focus = self._selected_bucket
@@ -594,40 +594,40 @@ class ReportsView(ctk.CTkFrame):
         days = [d for d in self._days if start and end and start <= d.date <= end]
         summary = summarize_revenue(days)
         ctk.CTkLabel(panel, text=self._t('Phân tích khoảng chọn') if focus else self._t('Phân tích nhanh'),
-                     font=workspace_theme.FONT_WORKSPACE_SECTION, text_color=STITCH_TEXT_STRONG, anchor="w").pack(fill="x")
-        ctk.CTkLabel(panel, text=self._context.session.store_name, font=FONT_ST_BODY,
-                     text_color=STITCH_TEXT_MUTED, anchor="w").pack(fill="x", pady=(0, 12))
+                     font=workspace_theme.FONT_WORKSPACE_SECTION, text_color=UI_TEXT_STRONG, anchor="w").pack(fill="x")
+        ctk.CTkLabel(panel, text=self._context.session.store_name, font=FONT_UI_BODY,
+                     text_color=UI_TEXT_MUTED, anchor="w").pack(fill="x", pady=(0, 12))
         count = (end - start).days + 1 if start and end else 0
         average = calendar_average(days, start, end) if start and end else 0
-        box = ctk.CTkFrame(panel, fg_color=STITCH_NAV_ACTIVE_BG, corner_radius=8)
+        box = ctk.CTkFrame(panel, fg_color=UI_NAV_ACTIVE_BG, corner_radius=8)
         box.pack(fill="x")
-        ctk.CTkLabel(box, text=self._t('TRUNG BÌNH / NGÀY LỊCH'), font=FONT_ST_LABEL_CAPS,
-                     text_color=STITCH_CYAN, anchor="w").pack(fill="x", padx=12, pady=(10, 2))
+        ctk.CTkLabel(box, text=self._t('TRUNG BÌNH / NGÀY LỊCH'), font=FONT_UI_LABEL_CAPS,
+                     text_color=UI_CYAN, anchor="w").pack(fill="x", padx=12, pady=(10, 2))
         ctk.CTkLabel(box, text=format_money(average, language=self._t.language) if loaded else "—",
-                     font=FONT_ST_KPI_VALUE, text_color=STITCH_TEXT_STRONG, anchor="w").pack(fill="x", padx=12)
-        ctk.CTkLabel(box, text=self._t('Tính đủ {v0} ngày, kể cả ngày không phát sinh', v0=f'{count}'), font=FONT_ST_MONO_11,
-                     text_color=STITCH_TEXT_MUTED, anchor="w", wraplength=250).pack(fill="x", padx=12, pady=(2, 10))
+                     font=FONT_UI_KPI_VALUE, text_color=UI_TEXT_STRONG, anchor="w").pack(fill="x", padx=12)
+        ctk.CTkLabel(box, text=self._t('Tính đủ {v0} ngày, kể cả ngày không phát sinh', v0=f'{count}'), font=FONT_UI_MONO_11,
+                     text_color=UI_TEXT_MUTED, anchor="w", wraplength=250).pack(fill="x", padx=12, pady=(2, 10))
         rows = ((self._t('Số ngày có doanh thu'), self._t('{v0} / {v1} ngày', v0=f'{summary.days_with_revenue}', v1=f'{count}')),
                 (self._t('Trung bình / ngày có thu'), format_money(summary.average_per_day, language=self._t.language)),
                 (self._t('Giá trị trung bình / HĐ'), format_money(summary.average_per_invoice, language=self._t.language)))
         for label, value in rows:
             line = ctk.CTkFrame(panel, fg_color="transparent")
             line.pack(fill="x", pady=(10, 0))
-            ctk.CTkLabel(line, text=label, font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED).pack(side="left")
-            ctk.CTkLabel(line, text=value if loaded else "—", font=FONT_ST_BODY_STRONG,
-                         text_color=STITCH_TEXT).pack(side="right")
-        progress = ctk.CTkProgressBar(panel, height=5, progress_color=STITCH_CYAN, fg_color=STITCH_CHIP_BG)
+            ctk.CTkLabel(line, text=label, font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED).pack(side="left")
+            ctk.CTkLabel(line, text=value if loaded else "—", font=FONT_UI_BODY_STRONG,
+                         text_color=UI_TEXT).pack(side="right")
+        progress = ctk.CTkProgressBar(panel, height=5, progress_color=UI_CYAN, fg_color=UI_CHIP_BG)
         progress.pack(fill="x", pady=(10, 12))
         progress.set(summary.days_with_revenue / count if loaded and count else 0)
         best = summary.best_day
-        ctk.CTkLabel(panel, text=self._t('ĐÓNG GÓP NGÀY CAO NHẤT'), font=FONT_ST_LABEL_CAPS,
-                     text_color=STITCH_TEXT_DIM, anchor="w").pack(fill="x")
+        ctk.CTkLabel(panel, text=self._t('ĐÓNG GÓP NGÀY CAO NHẤT'), font=FONT_UI_LABEL_CAPS,
+                     text_color=UI_TEXT_DIM, anchor="w").pack(fill="x")
         ctk.CTkLabel(panel, text=f"{format_vn_date(best.date)} · {format_money(best.revenue, language=self._t.language)}" if best and loaded else "—",
-                     font=FONT_ST_BODY_STRONG, text_color=STITCH_SUCCESS, anchor="w").pack(fill="x", pady=(4, 0))
+                     font=FONT_UI_BODY_STRONG, text_color=UI_SUCCESS, anchor="w").pack(fill="x", pady=(4, 0))
         ctk.CTkLabel(panel, text=self._t('{v0}% doanh thu trong khoảng chọn', v0=f'{summary.best_share:.1f}') if best else self._t('Chưa có doanh thu'),
-                     font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED, anchor="w").pack(fill="x")
+                     font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED, anchor="w").pack(fill="x")
         ctk.CTkLabel(panel, text=self._t('Chỉ tính hóa đơn đã thanh toán. Biểu đồ tổng hợp theo ngày, tuần hoặc tháng; ngày không phát sinh có giá trị 0.'),
-                     font=FONT_ST_MONO_11, text_color=STITCH_TEXT_DIM, justify="left", wraplength=270,
+                     font=FONT_UI_MONO_11, text_color=UI_TEXT_DIM, justify="left", wraplength=270,
                      anchor="w").pack(fill="x", pady=(14, 0))
 
     def _show_state(self, state: ViewState, message: str) -> None:
@@ -637,7 +637,7 @@ class ReportsView(ctk.CTkFrame):
         self._rows_frame.pack_forget()
         for child in self._rows_frame.winfo_children():
             child.destroy()
-        self._state_label.configure(text=message, text_color=STITCH_DANGER if state == ViewState.ERROR else STITCH_TEXT_MUTED)
+        self._state_label.configure(text=message, text_color=UI_DANGER if state == ViewState.ERROR else UI_TEXT_MUTED)
         if state == ViewState.ERROR:
             self._retry_button.pack()
         else:

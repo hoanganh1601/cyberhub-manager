@@ -16,12 +16,12 @@ from cyberhub_manager.domain.exceptions import AuthenticationError, ServiceUnava
 from cyberhub_manager.application.services.mocks.factory import build_mock_services
 from cyberhub_manager.presentation.desktop.background import ImmediateTaskRunner
 from cyberhub_manager.presentation.desktop.login_view import LoginView
-from cyberhub_manager.presentation.desktop.theme import load_stitch_fonts
+from cyberhub_manager.presentation.desktop.theme import load_ui_fonts
 
 
 @pytest.fixture
 def login(tk_root):
-    load_stitch_fonts()
+    load_ui_fonts()
     services = build_mock_services()
     callback = Mock()
     view = LoginView(tk_root, services.auth, on_login_success=callback,

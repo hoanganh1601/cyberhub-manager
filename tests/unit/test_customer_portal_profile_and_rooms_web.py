@@ -7,7 +7,7 @@ from cyberhub_manager.presentation.web import create_app
 @pytest.fixture
 def app():
     return create_app(
-        {"TESTING": True, "WEB_MODE": "demo", "SECRET_KEY": "phase2-tests-only"}
+        {"TESTING": True, "WEB_MODE": "demo", "SECRET_KEY": "customer-profile-tests-only"}
     )
 
 

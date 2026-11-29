@@ -28,7 +28,7 @@ from cyberhub_manager.presentation.desktop.app_shell import ViewContext
 from cyberhub_manager.presentation.desktop.i18n import UIStrings
 from cyberhub_manager.presentation.desktop.background import TaskRunner, default_runner
 from cyberhub_manager.presentation.desktop.components import ConfirmDialog, ToastManager
-from cyberhub_manager.presentation.desktop.components.stitch_button import stitch_button
+from cyberhub_manager.presentation.desktop.components.themed_button import themed_button
 from cyberhub_manager.presentation.desktop.components.workspace import PageHeader, MetricTile, icon_action, surface
 import cyberhub_manager.presentation.desktop.theme as workspace_theme
 from cyberhub_manager.presentation.desktop.feedback import notify_error, notify_success
@@ -38,38 +38,38 @@ from cyberhub_manager.presentation.desktop.report_filters import default_range, 
 from cyberhub_manager.presentation.desktop.state import ViewState
 from cyberhub_manager.presentation.desktop.table_kit import Page, bind_hover, build_pager, paginate
 from cyberhub_manager.presentation.desktop.theme import (
-    FONT_ST_BODY,
-    FONT_ST_BODY_STRONG,
-    FONT_ST_KPI_VALUE,
-    FONT_ST_LABEL_CAPS,
-    FONT_ST_MONO_11,
-    FONT_ST_MONO_BODY,
-    FONT_ST_MONO_SM,
-    FONT_ST_MONO_XS_STRONG,
-    FONT_ST_PAGE_TITLE,
-    STITCH_BADGE_DANGER_BG,
-    STITCH_BADGE_DANGER_BORDER,
-    STITCH_BADGE_SUCCESS_BG,
-    STITCH_BADGE_SUCCESS_BORDER,
-    STITCH_BG_CHROME,
-    STITCH_CARD_BG,
-    STITCH_CARD_BORDER,
-    STITCH_CHIP_BG,
-    STITCH_CHIP_BORDER,
-    STITCH_CYAN,
-    STITCH_DANGER,
-    STITCH_INPUT_BG,
-    STITCH_INPUT_BORDER,
-    STITCH_NAV_ACTIVE_BG,
-    STITCH_NAV_ACTIVE_BORDER,
-    STITCH_RADIUS,
-    STITCH_RADIUS_LG,
-    STITCH_SUCCESS,
-    STITCH_TAB_HOVER,
-    STITCH_TEXT,
-    STITCH_TEXT_DIM,
-    STITCH_TEXT_MUTED,
-    STITCH_TEXT_STRONG,
+    FONT_UI_BODY,
+    FONT_UI_BODY_STRONG,
+    FONT_UI_KPI_VALUE,
+    FONT_UI_LABEL_CAPS,
+    FONT_UI_MONO_11,
+    FONT_UI_MONO_BODY,
+    FONT_UI_MONO_SM,
+    FONT_UI_MONO_XS_STRONG,
+    FONT_UI_PAGE_TITLE,
+    UI_BADGE_DANGER_BG,
+    UI_BADGE_DANGER_BORDER,
+    UI_BADGE_SUCCESS_BG,
+    UI_BADGE_SUCCESS_BORDER,
+    UI_BG_CHROME,
+    UI_CARD_BG,
+    UI_CARD_BORDER,
+    UI_CHIP_BG,
+    UI_CHIP_BORDER,
+    UI_CYAN,
+    UI_DANGER,
+    UI_INPUT_BG,
+    UI_INPUT_BORDER,
+    UI_NAV_ACTIVE_BG,
+    UI_NAV_ACTIVE_BORDER,
+    UI_RADIUS,
+    UI_RADIUS_LG,
+    UI_SUCCESS,
+    UI_TAB_HOVER,
+    UI_TEXT,
+    UI_TEXT_DIM,
+    UI_TEXT_MUTED,
+    UI_TEXT_STRONG,
 )
 
 PAGE_SIZE = 10
@@ -91,8 +91,8 @@ class Badge:
 
 def invoice_badge(status: InvoiceStatus) -> Badge:
     if status == InvoiceStatus.PAID:
-        return Badge("Đã thanh toán", STITCH_SUCCESS, STITCH_BADGE_SUCCESS_BG, STITCH_BADGE_SUCCESS_BORDER)
-    return Badge("Đã hủy", STITCH_DANGER, STITCH_BADGE_DANGER_BG, STITCH_BADGE_DANGER_BORDER)
+        return Badge("Đã thanh toán", UI_SUCCESS, UI_BADGE_SUCCESS_BG, UI_BADGE_SUCCESS_BORDER)
+    return Badge("Đã hủy", UI_DANGER, UI_BADGE_DANGER_BG, UI_BADGE_DANGER_BORDER)
 
 
 def filter_by_status(invoices: Iterable[InvoiceSummary], status: InvoiceStatus | None) -> list[InvoiceSummary]:
@@ -149,7 +149,7 @@ def _configure_columns(frame: Any, compact: bool = False) -> None:
 
 def _badge(master: Any, badge: Badge, language: str = "vi") -> ctk.CTkFrame:
     box = ctk.CTkFrame(master, fg_color=badge.bg, border_width=1, border_color=badge.border, corner_radius=10)
-    ctk.CTkLabel(box, text=f"● {UIStrings(language)(badge.label)}", font=FONT_ST_MONO_XS_STRONG, text_color=badge.text_color, height=18).pack(padx=8)
+    ctk.CTkLabel(box, text=f"● {UIStrings(language)(badge.label)}", font=FONT_UI_MONO_XS_STRONG, text_color=badge.text_color, height=18).pack(padx=8)
     return box
 
 
@@ -159,12 +159,12 @@ def _date_entry(master: Any, width: int = 108) -> ctk.CTkEntry:
         width=width,
         height=30,
         placeholder_text="dd/mm/yyyy",
-        fg_color=STITCH_INPUT_BG,
-        border_color=STITCH_INPUT_BORDER,
+        fg_color=UI_INPUT_BG,
+        border_color=UI_INPUT_BORDER,
         border_width=1,
-        corner_radius=STITCH_RADIUS,
-        text_color=STITCH_TEXT_STRONG,
-        font=FONT_ST_MONO_BODY,
+        corner_radius=UI_RADIUS,
+        text_color=UI_TEXT_STRONG,
+        font=FONT_UI_MONO_BODY,
     )
 
 
@@ -253,9 +253,9 @@ class InvoicesView(ctk.CTkFrame):
     def _build_kpis(self) -> None:
         row = ctk.CTkFrame(self, fg_color="transparent")
         row.grid(row=1, column=0, sticky="ew", pady=(12, 0))
-        specs = (("count", self._t('TỔNG HÓA ĐƠN'), "invoices", STITCH_TEXT_STRONG, self._t('Trong khoảng thời gian đã chọn')),
-                 ("paid", self._t('DOANH THU ĐÃ THANH TOÁN'), "money", STITCH_CYAN, self._t('Chỉ cộng các hóa đơn đã thanh toán')),
-                 ("void", self._t('HÓA ĐƠN ĐÃ HỦY'), "archive", STITCH_DANGER, self._t('Được loại khỏi doanh thu')))
+        specs = (("count", self._t('TỔNG HÓA ĐƠN'), "invoices", UI_TEXT_STRONG, self._t('Trong khoảng thời gian đã chọn')),
+                 ("paid", self._t('DOANH THU ĐÃ THANH TOÁN'), "money", UI_CYAN, self._t('Chỉ cộng các hóa đơn đã thanh toán')),
+                 ("void", self._t('HÓA ĐƠN ĐÃ HỦY'), "archive", UI_DANGER, self._t('Được loại khỏi doanh thu')))
         for index, (key, title, icon, color, note) in enumerate(specs):
             row.grid_columnconfigure(index, weight=1, uniform="kpi")
             tile = MetricTile(row, title, icon=icon, color=color, note=note, accent=key == "paid")
@@ -268,7 +268,7 @@ class InvoicesView(ctk.CTkFrame):
         line = ctk.CTkFrame(bar, fg_color="transparent")
         line.pack(fill="x", padx=14, pady=(10, 0))
         for label, attr in ((self._t('Từ ngày'), "_from_entry"), (self._t('Đến ngày'), "_to_entry")):
-            ctk.CTkLabel(line, text=label, font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED).pack(side="left", padx=(0, 8))
+            ctk.CTkLabel(line, text=label, font=FONT_UI_BODY, text_color=UI_TEXT_MUTED).pack(side="left", padx=(0, 8))
             entry = _date_entry(line)
             entry.configure(height=34, corner_radius=6)
             entry.pack(side="left", padx=(0, 16))
@@ -276,27 +276,27 @@ class InvoicesView(ctk.CTkFrame):
         self._apply_button = icon_action(line, self._t('Áp dụng'), "check", kind="primary", command=self.apply_filters, width=96)
         self._apply_button.pack(side="left")
         icon_action(line, self._t('Đặt lại'), "restore", command=self.clear_filters, width=88).pack(side="left", padx=(8, 0))
-        ctk.CTkLabel(line, text=self._t('Giờ Việt Nam'), font=FONT_ST_MONO_11,
-                     text_color=STITCH_TEXT_DIM).pack(side="right")
+        ctk.CTkLabel(line, text=self._t('Giờ Việt Nam'), font=FONT_UI_MONO_11,
+                     text_color=UI_TEXT_DIM).pack(side="right")
         second = ctk.CTkFrame(bar, fg_color="transparent")
         second.pack(fill="x", padx=14, pady=(10, 10))
         tabs = ctk.CTkFrame(second, fg_color="transparent")
         tabs.pack(side="right")
         for status, _label in _TAB_SPECS:
             button = ctk.CTkButton(tabs, text="", height=32, width=106, corner_radius=6,
-                                   border_width=1, font=FONT_ST_BODY,
+                                   border_width=1, font=FONT_UI_BODY,
                                    command=lambda s=status: self.set_status_filter(s))
             button.pack(side="left", padx=(6, 0))
             self._tab_buttons[status] = button
         self._search_entry = ctk.CTkEntry(second, width=240, height=34,
                                           placeholder_text=self._t('Tìm mã hóa đơn hoặc tên khách hàng…'),
-                                          fg_color=STITCH_INPUT_BG, border_color=STITCH_INPUT_BORDER,
-                                          border_width=1, corner_radius=6, text_color=STITCH_TEXT, font=FONT_ST_BODY)
+                                          fg_color=UI_INPUT_BG, border_color=UI_INPUT_BORDER,
+                                          border_width=1, corner_radius=6, text_color=UI_TEXT, font=FONT_UI_BODY)
         self._search_entry.pack(side="left", fill="x", expand=True, padx=(0, 12))
         for entry in (self._from_entry, self._to_entry, self._search_entry):
             entry.bind("<Return>", lambda _e: self.apply_filters(), add="+")
-        self._filter_error = ctk.CTkLabel(bar, text="", font=FONT_ST_MONO_11,
-                                         text_color=STITCH_DANGER, height=18, anchor="w")
+        self._filter_error = ctk.CTkLabel(bar, text="", font=FONT_UI_MONO_11,
+                                         text_color=UI_DANGER, height=18, anchor="w")
         self._update_tabs()
 
     def _build_body(self) -> None:
@@ -310,37 +310,37 @@ class InvoicesView(ctk.CTkFrame):
         title = ctk.CTkFrame(table, fg_color="transparent")
         title.pack(fill="x", padx=14, pady=(12, 8))
         ctk.CTkLabel(title, text=self._t('Lịch sử hóa đơn'), font=workspace_theme.FONT_WORKSPACE_SECTION,
-                     text_color=STITCH_TEXT_STRONG).pack(side="left")
-        ctk.CTkLabel(title, text=self._t('Mới nhất trước'), font=FONT_ST_MONO_11,
-                     text_color=STITCH_TEXT_DIM).pack(side="right")
+                     text_color=UI_TEXT_STRONG).pack(side="left")
+        ctk.CTkLabel(title, text=self._t('Mới nhất trước'), font=FONT_UI_MONO_11,
+                     text_color=UI_TEXT_DIM).pack(side="right")
         head = ctk.CTkFrame(table, fg_color=workspace_theme.WORKSPACE_HEAD, corner_radius=6)
         self._table_head = head
         self._head_labels: list[ctk.CTkLabel] = []
         head.pack(fill="x", padx=(12, 26))
         _configure_columns(head)
         for index, (title, _weight, anchor) in enumerate(_COLUMNS):
-            label = ctk.CTkLabel(head, text=self._t(title), font=FONT_ST_LABEL_CAPS, text_color=STITCH_TEXT_MUTED,
+            label = ctk.CTkLabel(head, text=self._t(title), font=FONT_UI_LABEL_CAPS, text_color=UI_TEXT_MUTED,
                                   anchor=anchor, height=36)
             label.grid(row=0, column=index, sticky="ew", padx=6)
             self._head_labels.append(label)
         footer = ctk.CTkFrame(table, fg_color="transparent")
         footer.pack(fill="x", side="bottom", padx=12, pady=8)
-        self._caption_label = ctk.CTkLabel(footer, text="", font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED)
+        self._caption_label = ctk.CTkLabel(footer, text="", font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED)
         self._caption_label.pack(side="left")
         self._pager = ctk.CTkFrame(footer, fg_color="transparent")
         self._pager.pack(side="right")
         self._rows_frame = ctk.CTkScrollableFrame(table, fg_color="transparent", corner_radius=0,
-                                                  scrollbar_button_color=STITCH_CHIP_BORDER)
+                                                  scrollbar_button_color=UI_CHIP_BORDER)
         self._rows_frame.pack(fill="both", expand=True, padx=12)
         self._state_frame = ctk.CTkFrame(table, fg_color="transparent")
-        self._state_label = ctk.CTkLabel(self._state_frame, text="", font=FONT_ST_BODY,
-                                         text_color=STITCH_TEXT_MUTED, wraplength=360)
+        self._state_label = ctk.CTkLabel(self._state_frame, text="", font=FONT_UI_BODY,
+                                         text_color=UI_TEXT_MUTED, wraplength=360)
         self._state_label.pack(pady=(40, 10))
-        self._retry_button = stitch_button(self._state_frame, MSG_RETRY, command=self.reload, width=100)
-        self._detail_frame = ctk.CTkScrollableFrame(body, fg_color=STITCH_CARD_BG, border_width=1,
-                                                    border_color=STITCH_CARD_BORDER,
+        self._retry_button = themed_button(self._state_frame, MSG_RETRY, command=self.reload, width=100)
+        self._detail_frame = ctk.CTkScrollableFrame(body, fg_color=UI_CARD_BG, border_width=1,
+                                                    border_color=UI_CARD_BORDER,
                                                     corner_radius=workspace_theme.WORKSPACE_RADIUS,
-                                                    scrollbar_button_color=STITCH_CHIP_BORDER)
+                                                    scrollbar_button_color=UI_CHIP_BORDER)
         self._detail_frame.grid(row=0, column=1, sticky="nsew", padx=(6, 0))
         self._render_detail()
 
@@ -437,7 +437,7 @@ class InvoicesView(ctk.CTkFrame):
 
     def _paint_date_errors(self, errors: dict[str, str]) -> None:
         for key, entry in (("date_from", self._from_entry), ("date_to", self._to_entry)):
-            entry.configure(border_color=STITCH_DANGER if key in errors else STITCH_INPUT_BORDER)
+            entry.configure(border_color=UI_DANGER if key in errors else UI_INPUT_BORDER)
         message = errors.get("date_from") or errors.get("date_to") or ""
         self._filter_error.configure(text=f"⚠ {message}" if message else "")
         if message:
@@ -513,11 +513,11 @@ class InvoicesView(ctk.CTkFrame):
             active = status == self._status_filter
             self._tab_buttons[status].configure(
                 text=f"{label} ({counts[status]})" if loaded else label,
-                fg_color=STITCH_NAV_ACTIVE_BG if active else STITCH_INPUT_BG,
-                hover_color=STITCH_NAV_ACTIVE_BG if active else STITCH_CHIP_BG,
-                border_color=STITCH_NAV_ACTIVE_BORDER if active else STITCH_CHIP_BORDER,
-                text_color=STITCH_CYAN if active else STITCH_TEXT_MUTED,
-                font=FONT_ST_BODY_STRONG if active else FONT_ST_BODY,
+                fg_color=UI_NAV_ACTIVE_BG if active else UI_INPUT_BG,
+                hover_color=UI_NAV_ACTIVE_BG if active else UI_CHIP_BG,
+                border_color=UI_NAV_ACTIVE_BORDER if active else UI_CHIP_BORDER,
+                text_color=UI_CYAN if active else UI_TEXT_MUTED,
+                font=FONT_UI_BODY_STRONG if active else FONT_UI_BODY,
             )
 
     def _render(self) -> None:
@@ -535,7 +535,7 @@ class InvoicesView(ctk.CTkFrame):
         self._rows_frame.pack(fill="both", expand=True, padx=12)
         for index, invoice in enumerate(page.items):
             if index:
-                ctk.CTkFrame(self._rows_frame, fg_color=STITCH_CARD_BORDER, height=1, corner_radius=0).pack(fill="x")
+                ctk.CTkFrame(self._rows_frame, fg_color=UI_CARD_BORDER, height=1, corner_radius=0).pack(fill="x")
             self._build_row(invoice, index)
         self._caption_label.configure(text=page_caption(page, language=self._t.language))
         build_pager(self._pager, page, self.go_to_page)
@@ -543,32 +543,32 @@ class InvoicesView(ctk.CTkFrame):
     def _build_row(self, invoice: InvoiceSummary, index: int = 0) -> None:
         selected = invoice.invoice_id == self._selected_id
         void = invoice.status == InvoiceStatus.VOID
-        base = ROW_SELECTED_BG if selected else workspace_theme.WORKSPACE_ROW_ALT if index % 2 else STITCH_CARD_BG
+        base = ROW_SELECTED_BG if selected else workspace_theme.WORKSPACE_ROW_ALT if index % 2 else UI_CARD_BG
         row = ctk.CTkFrame(self._rows_frame, fg_color=base, height=ROW_HEIGHT, corner_radius=0)
         row.pack(fill="x")
         row.grid_propagate(False)
         row.grid_rowconfigure(0, weight=1)
         _configure_columns(row, self._compact)
         if selected:
-            tk.Frame(row, bg=STITCH_CYAN, width=2).place(x=0, y=0, relheight=1)
-        text_color = STITCH_TEXT_MUTED if void else STITCH_TEXT
+            tk.Frame(row, bg=UI_CYAN, width=2).place(x=0, y=0, relheight=1)
+        text_color = UI_TEXT_MUTED if void else UI_TEXT
         timestamp = ctk.CTkFrame(row, fg_color="transparent")
         time_text, date_text = format_datetime(invoice.created_at).split(" ", 1)
-        ctk.CTkLabel(timestamp, text=date_text, font=FONT_ST_MONO_11, text_color=text_color, height=18).pack(anchor="w")
-        ctk.CTkLabel(timestamp, text=time_text, font=FONT_ST_MONO_11, text_color=STITCH_TEXT_DIM, height=16).pack(anchor="w")
+        ctk.CTkLabel(timestamp, text=date_text, font=FONT_UI_MONO_11, text_color=text_color, height=18).pack(anchor="w")
+        ctk.CTkLabel(timestamp, text=time_text, font=FONT_UI_MONO_11, text_color=UI_TEXT_DIM, height=16).pack(anchor="w")
         cells = [
-            ctk.CTkLabel(row, text=invoice.invoice_code, font=FONT_ST_MONO_SM, text_color=STITCH_CYAN if selected else text_color),
+            ctk.CTkLabel(row, text=invoice.invoice_code, font=FONT_UI_MONO_SM, text_color=UI_CYAN if selected else text_color),
             timestamp,
-            ctk.CTkLabel(row, text=invoice.customer_name, wraplength=96, justify="left", font=FONT_ST_BODY_STRONG, text_color=STITCH_TEXT_STRONG if selected else text_color),
-            ctk.CTkLabel(row, text=invoice.employee_name, wraplength=80, justify="left", font=FONT_ST_BODY, text_color=text_color),
-            ctk.CTkLabel(row, text=format_money(invoice.total_amount, language=self._t.language), wraplength=78, justify="right", font=FONT_ST_MONO_SM, text_color=STITCH_TEXT_MUTED if void else STITCH_TEXT_STRONG),
+            ctk.CTkLabel(row, text=invoice.customer_name, wraplength=96, justify="left", font=FONT_UI_BODY_STRONG, text_color=UI_TEXT_STRONG if selected else text_color),
+            ctk.CTkLabel(row, text=invoice.employee_name, wraplength=80, justify="left", font=FONT_UI_BODY, text_color=text_color),
+            ctk.CTkLabel(row, text=format_money(invoice.total_amount, language=self._t.language), wraplength=78, justify="right", font=FONT_UI_MONO_SM, text_color=UI_TEXT_MUTED if void else UI_TEXT_STRONG),
             _badge(row, invoice_badge(invoice.status), language=self._t.language),
         ]
         for index, widget in enumerate(cells):
             if self._compact and index == 3:
                 continue  # Cashier remains available in the invoice detail panel.
             widget.grid(row=0, column=index, sticky=_COLUMNS[index][2] if index != 5 else "", padx=6)
-        bind_hover(row, base_color=base, hover_color=ROW_SELECTED_BG if selected else STITCH_TAB_HOVER)
+        bind_hover(row, base_color=base, hover_color=ROW_SELECTED_BG if selected else UI_TAB_HOVER)
         self._bind_click(row, invoice.invoice_id)
 
     def _bind_click(self, widget: Any, invoice_id: int) -> None:
@@ -581,7 +581,7 @@ class InvoicesView(ctk.CTkFrame):
         self._rows_frame.pack_forget()
         for child in self._rows_frame.winfo_children():
             child.destroy()
-        self._state_label.configure(text=message, text_color=STITCH_DANGER if state == ViewState.ERROR else STITCH_TEXT_MUTED)
+        self._state_label.configure(text=message, text_color=UI_DANGER if state == ViewState.ERROR else UI_TEXT_MUTED)
         if state == ViewState.ERROR:
             self._retry_button.pack()
         else:
@@ -599,25 +599,25 @@ class InvoicesView(ctk.CTkFrame):
         panel.pack(fill="both", expand=True, padx=14, pady=12)
         invoice = self.selected_invoice
         if invoice is None:
-            ctk.CTkLabel(panel, text=self._t('Chọn một hóa đơn để xem chi tiết.'), font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED).pack(pady=40)
+            ctk.CTkLabel(panel, text=self._t('Chọn một hóa đơn để xem chi tiết.'), font=FONT_UI_BODY, text_color=UI_TEXT_MUTED).pack(pady=40)
             return
 
         head = ctk.CTkFrame(panel, fg_color="transparent")
         head.pack(fill="x")
-        ctk.CTkLabel(head, text=self._t('Chi tiết hóa đơn'), font=workspace_theme.FONT_WORKSPACE_SECTION, text_color=STITCH_TEXT_STRONG, height=20).pack(side="left")
+        ctk.CTkLabel(head, text=self._t('Chi tiết hóa đơn'), font=workspace_theme.FONT_WORKSPACE_SECTION, text_color=UI_TEXT_STRONG, height=20).pack(side="left")
         _badge(head, invoice_badge(invoice.status), language=self._t.language).pack(side="right")
         code_line = ctk.CTkFrame(panel, fg_color="transparent")
         code_line.pack(fill="x", pady=(6, 0))
-        ctk.CTkLabel(code_line, text=invoice.invoice_code, font=FONT_ST_KPI_VALUE, text_color=STITCH_CYAN, height=28).pack(side="left")
+        ctk.CTkLabel(code_line, text=invoice.invoice_code, font=FONT_UI_KPI_VALUE, text_color=UI_CYAN, height=28).pack(side="left")
         self._copy_button = icon_action(code_line, self._t('Sao chép'), "copy", command=self.copy_invoice_code, width=90, height=30)
         self._copy_button.pack(side="right")
-        ctk.CTkFrame(panel, fg_color=STITCH_CARD_BORDER, height=1, corner_radius=0).pack(fill="x", pady=(8, 8))
+        ctk.CTkFrame(panel, fg_color=UI_CARD_BORDER, height=1, corner_radius=0).pack(fill="x", pady=(8, 8))
 
         if loading:
-            ctk.CTkLabel(panel, text=MSG_LOADING, font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED).pack(pady=20)
+            ctk.CTkLabel(panel, text=MSG_LOADING, font=FONT_UI_BODY, text_color=UI_TEXT_MUTED).pack(pady=20)
             return
         if error:
-            ctk.CTkLabel(panel, text=error, font=FONT_ST_BODY, text_color=STITCH_DANGER, wraplength=280).pack(pady=20)
+            ctk.CTkLabel(panel, text=error, font=FONT_UI_BODY, text_color=UI_DANGER, wraplength=280).pack(pady=20)
             return
         detail = self._detail
         if detail is None:
@@ -629,37 +629,37 @@ class InvoicesView(ctk.CTkFrame):
         exports.pack(fill="x",pady=(0,10))
         icon_action(exports,self._t("Xuất hóa đơn"),"invoices",command=lambda:export_detail(self,detail,self._t.language),width=130).pack(side="left")
         icon_action(exports,self._t("In / Lưu PDF"),"copy",command=lambda:export_detail(self,detail,self._t.language,True),width=130).pack(side="right")
-        summary = ctk.CTkFrame(panel, fg_color=STITCH_BADGE_DANGER_BG if inv.status == InvoiceStatus.VOID else STITCH_NAV_ACTIVE_BG,
-                               border_width=1, border_color=STITCH_CARD_BORDER, corner_radius=10)
+        summary = ctk.CTkFrame(panel, fg_color=UI_BADGE_DANGER_BG if inv.status == InvoiceStatus.VOID else UI_NAV_ACTIVE_BG,
+                               border_width=1, border_color=UI_CARD_BORDER, corner_radius=10)
         summary.pack(fill="x", pady=(0, 12))
-        ctk.CTkLabel(summary, text=self._t('GIÁ TRỊ HÓA ĐƠN'), font=FONT_ST_LABEL_CAPS,
-                     text_color=STITCH_TEXT_MUTED, anchor="w").pack(fill="x", padx=12, pady=(8, 0))
+        ctk.CTkLabel(summary, text=self._t('GIÁ TRỊ HÓA ĐƠN'), font=FONT_UI_LABEL_CAPS,
+                     text_color=UI_TEXT_MUTED, anchor="w").pack(fill="x", padx=12, pady=(8, 0))
         self._total_label = ctk.CTkLabel(summary, text=format_money(inv.total_amount, language=self._t.language),
                                          font=workspace_theme.FONT_WORKSPACE_METRIC,
-                                         text_color=STITCH_DANGER if inv.status == InvoiceStatus.VOID else STITCH_SUCCESS,
+                                         text_color=UI_DANGER if inv.status == InvoiceStatus.VOID else UI_SUCCESS,
                                          anchor="w")
         self._total_label.pack(fill="x", padx=12, pady=(0, 2))
         ctk.CTkLabel(summary, text=self._t('Đã hủy · Không tính doanh thu') if inv.status == InvoiceStatus.VOID else self._t('Đã thanh toán hoàn tất'),
-                     font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED, anchor="w").pack(fill="x", padx=12, pady=(0, 10))
-        info = ctk.CTkFrame(panel, fg_color=STITCH_BG_CHROME, border_width=1, border_color=STITCH_CARD_BORDER, corner_radius=STITCH_RADIUS_LG)
+                     font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED, anchor="w").pack(fill="x", padx=12, pady=(0, 10))
+        info = ctk.CTkFrame(panel, fg_color=UI_BG_CHROME, border_width=1, border_color=UI_CARD_BORDER, corner_radius=UI_RADIUS_LG)
         info.pack(fill="x")
         rows = (
-            (self._t('Thời gian:'), format_datetime(detail.invoice.created_at), STITCH_TEXT),
-            (self._t('Thu ngân:'), detail.invoice.employee_name, STITCH_TEXT),
-            (self._t('Khách hàng:'), f"{session.customer_name} — {session.customer_code}", STITCH_TEXT_STRONG),
-            (self._t('Mã phiên:'), session.session_code, STITCH_TEXT),
-            (self._t('Máy:'), f"{session.machine_code} — {session.machine_name}", STITCH_TEXT),
-            (self._t('Bắt đầu:'), format_datetime(session.started_at), STITCH_TEXT),
-            (self._t('Kết thúc:'), format_datetime(detail.ended_at), STITCH_TEXT),
-            (self._t('Thời lượng tính phí:'), format_duration(detail.billed_minutes * 60, language=self._t.language), STITCH_TEXT),
-            (self._t('Đơn giá:'), self._t('{v0}/giờ', v0=f'{format_money(session.hourly_rate, language=self._t.language)}'), STITCH_TEXT),
+            (self._t('Thời gian:'), format_datetime(detail.invoice.created_at), UI_TEXT),
+            (self._t('Thu ngân:'), detail.invoice.employee_name, UI_TEXT),
+            (self._t('Khách hàng:'), f"{session.customer_name} — {session.customer_code}", UI_TEXT_STRONG),
+            (self._t('Mã phiên:'), session.session_code, UI_TEXT),
+            (self._t('Máy:'), f"{session.machine_code} — {session.machine_name}", UI_TEXT),
+            (self._t('Bắt đầu:'), format_datetime(session.started_at), UI_TEXT),
+            (self._t('Kết thúc:'), format_datetime(detail.ended_at), UI_TEXT),
+            (self._t('Thời lượng tính phí:'), format_duration(detail.billed_minutes * 60, language=self._t.language), UI_TEXT),
+            (self._t('Đơn giá:'), self._t('{v0}/giờ', v0=f'{format_money(session.hourly_rate, language=self._t.language)}'), UI_TEXT),
         )
         for index, (label, value, color) in enumerate(rows):
             line = ctk.CTkFrame(info, fg_color="transparent")
             line.pack(fill="x", padx=10, pady=(8 if index == 0 else 2, 8 if index == len(rows) - 1 else 2))
             line.grid_columnconfigure(1, weight=1)
-            ctk.CTkLabel(line, text=label, font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED, height=18).grid(row=0, column=0, sticky="nw", padx=(0, 8))
-            value_label = ctk.CTkLabel(line, text=value, font=FONT_ST_MONO_BODY, text_color=color,
+            ctk.CTkLabel(line, text=label, font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED, height=18).grid(row=0, column=0, sticky="nw", padx=(0, 8))
+            value_label = ctk.CTkLabel(line, text=value, font=FONT_UI_MONO_BODY, text_color=color,
                                        height=18, wraplength=170, justify="right")
             value_label.grid(row=0, column=1, sticky="e")
             line.bind("<Configure>", lambda event, widget=value_label: widget.configure(
@@ -669,20 +669,20 @@ class InvoicesView(ctk.CTkFrame):
         money.pack(fill="x", pady=(10, 0))
         inv = detail.invoice
         for label, value, color in (
-            (self._t('Chi phí sử dụng:'), format_money(inv.usage_cost, language=self._t.language), STITCH_TEXT),
-            (self._t('Khuyến mãi đã sử dụng:'), format_money(inv.bonus_used,language=self._t.language), STITCH_CYAN),
-            (self._t('Trong đó khách bù (tiền mặt/CK):'), format_money(inv.settlement_amount, language=self._t.language), STITCH_TEXT),
+            (self._t('Chi phí sử dụng:'), format_money(inv.usage_cost, language=self._t.language), UI_TEXT),
+            (self._t('Khuyến mãi đã sử dụng:'), format_money(inv.bonus_used,language=self._t.language), UI_CYAN),
+            (self._t('Trong đó khách bù (tiền mặt/CK):'), format_money(inv.settlement_amount, language=self._t.language), UI_TEXT),
         ):
             line = ctk.CTkFrame(money, fg_color="transparent")
             line.pack(fill="x", pady=2)
-            ctk.CTkLabel(line, text=label, font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED, height=18).pack(side="left")
-            ctk.CTkLabel(line, text=value, font=FONT_ST_MONO_SM, text_color=color, height=18).pack(side="right")
-        ctk.CTkFrame(money, fg_color=STITCH_CARD_BORDER, height=1, corner_radius=0).pack(fill="x", pady=(6, 6))
+            ctk.CTkLabel(line, text=label, font=FONT_UI_BODY, text_color=UI_TEXT_MUTED, height=18).pack(side="left")
+            ctk.CTkLabel(line, text=value, font=FONT_UI_MONO_SM, text_color=color, height=18).pack(side="right")
+        ctk.CTkFrame(money, fg_color=UI_CARD_BORDER, height=1, corner_radius=0).pack(fill="x", pady=(6, 6))
         if inv.status == InvoiceStatus.VOID:
-            note = ctk.CTkFrame(panel, fg_color=STITCH_BADGE_DANGER_BG, border_width=1, border_color=STITCH_BADGE_DANGER_BORDER, corner_radius=STITCH_RADIUS)
+            note = ctk.CTkFrame(panel, fg_color=UI_BADGE_DANGER_BG, border_width=1, border_color=UI_BADGE_DANGER_BORDER, corner_radius=UI_RADIUS)
             note.pack(fill="x", pady=(10, 0))
             ctk.CTkLabel(
-                note, text=self._t('⚠  Hóa đơn đã hủy — không tính vào doanh thu.'), font=FONT_ST_BODY_STRONG, text_color=STITCH_DANGER, anchor="w"
+                note, text=self._t('⚠  Hóa đơn đã hủy — không tính vào doanh thu.'), font=FONT_UI_BODY_STRONG, text_color=UI_DANGER, anchor="w"
             ).pack(fill="x", padx=10, pady=6)
         elif inv.status == InvoiceStatus.PAID and business_manager(self._context.session.role):
             self._void_button = icon_action(

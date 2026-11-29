@@ -15,14 +15,14 @@ from typing import Any
 import customtkinter as ctk
 
 from cyberhub_manager.presentation.desktop.theme import (
-    FONT_ST_MONO_11,
-    STITCH_CHIP_BG,
-    STITCH_CYAN,
-    STITCH_NAV_HOVER,
-    STITCH_RADIUS,
-    STITCH_TAB_HOVER,
-    STITCH_TEXT_MUTED,
-    STITCH_TEXT_ON_CYAN,
+    FONT_UI_MONO_11,
+    UI_CHIP_BG,
+    UI_CYAN,
+    UI_NAV_HOVER,
+    UI_RADIUS,
+    UI_TAB_HOVER,
+    UI_TEXT_MUTED,
+    UI_TEXT_ON_CYAN,
 )
 
 
@@ -60,11 +60,11 @@ def build_pager(frame: Any, page: Page, go_to: Callable[[int], None]) -> None:
             text=text,
             width=26,
             height=24,
-            corner_radius=STITCH_RADIUS,
-            font=FONT_ST_MONO_11,
-            fg_color=STITCH_CYAN if active else STITCH_CHIP_BG,
-            hover_color=STITCH_CYAN if active else STITCH_TAB_HOVER,
-            text_color=STITCH_TEXT_ON_CYAN if active else STITCH_TEXT_MUTED,
+            corner_radius=UI_RADIUS,
+            font=FONT_UI_MONO_11,
+            fg_color=UI_CYAN if active else UI_CHIP_BG,
+            hover_color=UI_CYAN if active else UI_TAB_HOVER,
+            text_color=UI_TEXT_ON_CYAN if active else UI_TEXT_MUTED,
             state="normal" if enabled else "disabled",
             command=lambda: go_to(target),
         ).pack(side="left", padx=(4, 0))
@@ -76,7 +76,7 @@ def build_pager(frame: Any, page: Page, go_to: Callable[[int], None]) -> None:
     button("›", page.number + 1, enabled=page.number < page.total_pages)
 
 
-def bind_hover(row: Any, *, base_color: str = "transparent", hover_color: str = STITCH_NAV_HOVER) -> None:
+def bind_hover(row: Any, *, base_color: str = "transparent", hover_color: str = UI_NAV_HOVER) -> None:
     """Tô nền dòng khi rê chuột (Stitch: hover:bg-[#161d2d]); chuột đi vào ô con không làm tắt."""
 
     def inside() -> bool:

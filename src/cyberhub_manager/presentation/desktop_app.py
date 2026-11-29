@@ -17,7 +17,7 @@ from cyberhub_manager.presentation.desktop.theme import (
     LOGIN_BG,
     LOGIN_HEIGHT,
     LOGIN_WIDTH,
-    load_stitch_fonts,
+    load_ui_fonts,
     setup_theme,
 )
 
@@ -55,7 +55,7 @@ class CyberHubApp(ctk.CTk):
     ) -> None:
         setup_theme()
         super().__init__()
-        load_stitch_fonts()
+        load_ui_fonts()
         self.title("CyberHub Manager — Đăng nhập")
         self.configure(fg_color=LOGIN_BG)
         self.geometry(f"{LOGIN_WIDTH}x{LOGIN_HEIGHT}")

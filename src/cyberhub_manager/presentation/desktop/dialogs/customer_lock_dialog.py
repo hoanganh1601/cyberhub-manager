@@ -24,25 +24,25 @@ from cyberhub_manager.presentation.desktop.background import TaskRunner, default
 from cyberhub_manager.presentation.desktop.feedback import notify_error
 from cyberhub_manager.presentation.desktop.formatters import format_money
 from cyberhub_manager.presentation.desktop.theme import (
-    FONT_ST_BODY,
-    FONT_ST_BODY_STRONG,
-    FONT_ST_LABEL_CAPS,
-    FONT_ST_MONO_BODY,
-    FONT_ST_MONO_SM,
-    STITCH_BADGE_DANGER_BORDER,
-    STITCH_BADGE_SUCCESS_BORDER,
-    STITCH_BG_CANVAS,
-    STITCH_BORDER,
-    STITCH_CYAN,
-    STITCH_DANGER,
-    STITCH_KPI_SUCCESS_CARD_BG,
-    STITCH_RADIUS_LG,
-    STITCH_SUCCESS,
-    STITCH_TEXT,
-    STITCH_TEXT_MUTED,
-    STITCH_TEXT_STRONG,
+    FONT_UI_BODY,
+    FONT_UI_BODY_STRONG,
+    FONT_UI_LABEL_CAPS,
+    FONT_UI_MONO_BODY,
+    FONT_UI_MONO_SM,
+    UI_BADGE_DANGER_BORDER,
+    UI_BADGE_SUCCESS_BORDER,
+    UI_BG_CANVAS,
+    UI_BORDER,
+    UI_CYAN,
+    UI_DANGER,
+    UI_KPI_SUCCESS_CARD_BG,
+    UI_RADIUS_LG,
+    UI_SUCCESS,
+    UI_TEXT,
+    UI_TEXT_MUTED,
+    UI_TEXT_STRONG,
 )
-from cyberhub_manager.presentation.desktop.dialogs.stitch_dialog import StitchDialog
+from cyberhub_manager.presentation.desktop.dialogs.modal_dialog import ModalDialog
 
 LOCK_EFFECTS = (
     ("The customer status will become ", "INACTIVE", "."),
@@ -59,7 +59,7 @@ UNLOCK_EFFECTS = (
 NEGATIVE_BOX_BG = "#1C1520"  # rose-950/20
 
 
-class CustomerLockDialog(StitchDialog):
+class CustomerLockDialog(ModalDialog):
     """Khách ACTIVE -> dialog Khóa; khách INACTIVE -> dialog Mở khóa."""
 
     def __init__(
@@ -92,26 +92,26 @@ class CustomerLockDialog(StitchDialog):
         self._runner = runner or default_runner()
         self._on_done = on_done
         if self._locking:  # nút nguy hiểm đặc như Stitch
-            self.confirm_button.configure(fg_color="#E11D48", hover_color="#BE123C", text_color=STITCH_TEXT_STRONG, border_color="#E11D48")
+            self.confirm_button.configure(fg_color="#E11D48", hover_color="#BE123C", text_color=UI_TEXT_STRONG, border_color="#E11D48")
 
         question = ctk.CTkFrame(self.body, fg_color="transparent")
         question.pack(fill="x")
         prefix = "Are you sure you want to lock customer " if self._locking else "Reactivate "
         suffix = "?" if self._locking else " and restore full access to sessions and billing?"
-        ctk.CTkLabel(question, text=prefix, font=FONT_ST_BODY, text_color=STITCH_TEXT, height=20).pack(side="left")
-        ctk.CTkLabel(question, text=customer.full_name, font=FONT_ST_BODY_STRONG, text_color=STITCH_TEXT_STRONG, height=20).pack(side="left")
-        ctk.CTkLabel(question, text=suffix, font=FONT_ST_BODY, text_color=STITCH_TEXT, height=20).pack(side="left")
+        ctk.CTkLabel(question, text=prefix, font=FONT_UI_BODY, text_color=UI_TEXT, height=20).pack(side="left")
+        ctk.CTkLabel(question, text=customer.full_name, font=FONT_UI_BODY_STRONG, text_color=UI_TEXT_STRONG, height=20).pack(side="left")
+        ctk.CTkLabel(question, text=suffix, font=FONT_UI_BODY, text_color=UI_TEXT, height=20).pack(side="left")
 
         self._build_details(account_code)
         self._build_effects()
         if self._locking:
-            note = ctk.CTkFrame(self.body, fg_color=STITCH_BG_CANVAS, border_width=1, border_color=STITCH_BORDER, corner_radius=STITCH_RADIUS_LG)
+            note = ctk.CTkFrame(self.body, fg_color=UI_BG_CANVAS, border_width=1, border_color=UI_BORDER, corner_radius=UI_RADIUS_LG)
             note.pack(fill="x", pady=(12, 0))
             ctk.CTkLabel(
                 note,
                 text="ⓘ  This is a soft lock. You can unlock and restore full access anytime from the detail panel.",
-                font=FONT_ST_BODY,
-                text_color=STITCH_TEXT_MUTED,
+                font=FONT_UI_BODY,
+                text_color=UI_TEXT_MUTED,
                 wraplength=470,
                 justify="left",
                 anchor="w",
@@ -124,42 +124,42 @@ class CustomerLockDialog(StitchDialog):
 
     def _build_details(self, account_code: str) -> None:
         customer = self._customer
-        box = ctk.CTkFrame(self.body, fg_color=STITCH_BG_CANVAS, border_width=1, border_color=STITCH_BORDER, corner_radius=STITCH_RADIUS_LG)
+        box = ctk.CTkFrame(self.body, fg_color=UI_BG_CANVAS, border_width=1, border_color=UI_BORDER, corner_radius=UI_RADIUS_LG)
         box.pack(fill="x", pady=(12, 0))
         grid = ctk.CTkFrame(box, fg_color="transparent")
         grid.pack(fill="x", padx=14, pady=10)
         grid.grid_columnconfigure((0, 1), weight=1, uniform="details")
         cells = (
-            ("Customer code", customer.customer_code, STITCH_CYAN),
-            ("Account code", account_code or "—", STITCH_CYAN),
-            ("Username", customer.username, STITCH_TEXT),
-            ("Current balance", format_money(customer.balance, language=self._t.language), STITCH_DANGER if customer.balance < 0 else STITCH_SUCCESS),
+            ("Customer code", customer.customer_code, UI_CYAN),
+            ("Account code", account_code or "—", UI_CYAN),
+            ("Username", customer.username, UI_TEXT),
+            ("Current balance", format_money(customer.balance, language=self._t.language), UI_DANGER if customer.balance < 0 else UI_SUCCESS),
         )
         for index, (label, value, color) in enumerate(cells):
             cell = ctk.CTkFrame(grid, fg_color="transparent")
             cell.grid(row=index // 2, column=index % 2, sticky="w", pady=4)
-            ctk.CTkLabel(cell, text=label, font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED, height=18, anchor="w").pack(anchor="w")
+            ctk.CTkLabel(cell, text=label, font=FONT_UI_BODY, text_color=UI_TEXT_MUTED, height=18, anchor="w").pack(anchor="w")
             ctk.CTkLabel(
-                cell, text=value, font=FONT_ST_MONO_SM if color != STITCH_TEXT else FONT_ST_MONO_BODY, text_color=color, height=18, anchor="w"
+                cell, text=value, font=FONT_UI_MONO_SM if color != UI_TEXT else FONT_UI_MONO_BODY, text_color=color, height=18, anchor="w"
             ).pack(anchor="w")
 
     def _build_effects(self) -> None:
         locking = self._locking
         box = ctk.CTkFrame(
             self.body,
-            fg_color=NEGATIVE_BOX_BG if locking else STITCH_KPI_SUCCESS_CARD_BG,
+            fg_color=NEGATIVE_BOX_BG if locking else UI_KPI_SUCCESS_CARD_BG,
             border_width=1,
-            border_color=STITCH_BADGE_DANGER_BORDER if locking else STITCH_BADGE_SUCCESS_BORDER,
-            corner_radius=STITCH_RADIUS_LG,
+            border_color=UI_BADGE_DANGER_BORDER if locking else UI_BADGE_SUCCESS_BORDER,
+            corner_radius=UI_RADIUS_LG,
         )
         box.pack(fill="x", pady=(12, 0))
         inner = ctk.CTkFrame(box, fg_color="transparent")
         inner.pack(fill="x", padx=14, pady=10)
-        color = STITCH_DANGER if locking else STITCH_SUCCESS
+        color = UI_DANGER if locking else UI_SUCCESS
         ctk.CTkLabel(
             inner,
             text="⚠  Consequences of this action:" if locking else "✓  Restoration effects",
-            font=FONT_ST_BODY_STRONG,
+            font=FONT_UI_BODY_STRONG,
             text_color=color,
             anchor="w",
             height=20,
@@ -167,11 +167,11 @@ class CustomerLockDialog(StitchDialog):
         for before, highlight, after in LOCK_EFFECTS if locking else UNLOCK_EFFECTS:
             line = ctk.CTkFrame(inner, fg_color="transparent")
             line.pack(fill="x", pady=(4, 0))
-            ctk.CTkLabel(line, text="•  ", font=FONT_ST_LABEL_CAPS, text_color=color, height=18).pack(side="left")
-            ctk.CTkLabel(line, text=before, font=FONT_ST_BODY, text_color=STITCH_TEXT, height=18).pack(side="left")
+            ctk.CTkLabel(line, text="•  ", font=FONT_UI_LABEL_CAPS, text_color=color, height=18).pack(side="left")
+            ctk.CTkLabel(line, text=before, font=FONT_UI_BODY, text_color=UI_TEXT, height=18).pack(side="left")
             if highlight:
-                ctk.CTkLabel(line, text=highlight, font=FONT_ST_BODY_STRONG, text_color=color, height=18).pack(side="left")
-                ctk.CTkLabel(line, text=after, font=FONT_ST_BODY, text_color=STITCH_TEXT, height=18).pack(side="left")
+                ctk.CTkLabel(line, text=highlight, font=FONT_UI_BODY_STRONG, text_color=color, height=18).pack(side="left")
+                ctk.CTkLabel(line, text=after, font=FONT_UI_BODY, text_color=UI_TEXT, height=18).pack(side="left")
 
     # ------------------------------------------------------------------
     def submit(self) -> None:

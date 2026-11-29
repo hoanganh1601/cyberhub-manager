@@ -7,7 +7,7 @@ from flask import Response, g, request
 from cyberhub_manager.domain.exceptions import ServiceUnavailableError, ValidationError
 
 
-def register_feature_routes(
+def register_pos_and_rewards_routes(
     app,
     *,
     reply,
@@ -31,7 +31,7 @@ def register_feature_routes(
     def feature_service(name):
         """Return an optional feature service with a stable application error.
 
-        The in-memory demo bundle intentionally does not implement every P1
+        The in-memory demo bundle intentionally does not implement every extended administration
         integration.  A missing commercial adapter must therefore produce the
         same 503 contract as the other MySQL-only business modules instead of
         leaking an ``AttributeError`` from the route.

@@ -28,40 +28,40 @@ from cyberhub_manager.domain.models import Customer, minimum_balance
 from cyberhub_manager.presentation.desktop.app_shell import ViewContext
 from cyberhub_manager.presentation.desktop.i18n import UIStrings
 from cyberhub_manager.presentation.desktop.background import TaskRunner, default_runner
-from cyberhub_manager.presentation.desktop.components.stitch_button import stitch_button
+from cyberhub_manager.presentation.desktop.components.themed_button import themed_button
 from cyberhub_manager.presentation.desktop.feedback import notify_error, notify_success
 from cyberhub_manager.presentation.desktop.formatters import format_duration, format_money
 from cyberhub_manager.presentation.desktop.messages import get_user_friendly_error
 from cyberhub_manager.presentation.desktop.theme import (
-    FONT_ST_BODY,
-    FONT_ST_BODY_STRONG,
-    FONT_ST_LABEL_CAPS,
-    FONT_ST_MONO_11,
-    FONT_ST_MONO_BODY,
-    FONT_ST_MONO_SM,
-    STITCH_BADGE_DANGER_BG,
-    STITCH_BADGE_DANGER_BORDER,
-    STITCH_BADGE_SUCCESS_BG,
-    STITCH_BADGE_SUCCESS_BORDER,
-    STITCH_BORDER,
-    STITCH_CHIP_BG,
-    STITCH_CYAN,
-    STITCH_DANGER,
-    STITCH_FONT,
-    STITCH_FONT_MONO,
-    STITCH_ICON_CYAN_BG,
-    STITCH_ICON_CYAN_BORDER,
-    STITCH_INPUT_BORDER,
-    STITCH_RADIUS,
-    STITCH_RADIUS_LG,
-    STITCH_SUCCESS,
-    STITCH_TAB_HOVER,
-    STITCH_TEXT,
-    STITCH_TEXT_DIM,
-    STITCH_TEXT_MUTED,
-    STITCH_TEXT_STRONG,
+    FONT_UI_BODY,
+    FONT_UI_BODY_STRONG,
+    FONT_UI_LABEL_CAPS,
+    FONT_UI_MONO_11,
+    FONT_UI_MONO_BODY,
+    FONT_UI_MONO_SM,
+    UI_BADGE_DANGER_BG,
+    UI_BADGE_DANGER_BORDER,
+    UI_BADGE_SUCCESS_BG,
+    UI_BADGE_SUCCESS_BORDER,
+    UI_BORDER,
+    UI_CHIP_BG,
+    UI_CYAN,
+    UI_DANGER,
+    UI_FONT,
+    UI_FONT_MONO,
+    UI_ICON_CYAN_BG,
+    UI_ICON_CYAN_BORDER,
+    UI_INPUT_BORDER,
+    UI_RADIUS,
+    UI_RADIUS_LG,
+    UI_SUCCESS,
+    UI_TAB_HOVER,
+    UI_TEXT,
+    UI_TEXT_DIM,
+    UI_TEXT_MUTED,
+    UI_TEXT_STRONG,
 )
-from cyberhub_manager.presentation.desktop.dialogs.stitch_dialog import StitchDialog, chip, divider
+from cyberhub_manager.presentation.desktop.dialogs.modal_dialog import ModalDialog, chip, divider
 from cyberhub_manager.presentation.desktop.dialogs.topup_dialog import TopUpDialog
 
 # Giai đoạn của dialog (OpenSessionDialog.phase)
@@ -81,9 +81,9 @@ TOP_UP_DONE = "Top-up successful. New balance: {balance}."
 PANEL_BG = "#0D121F"
 INPUT_BG = "#090E19"
 DISABLED_BG = "#1E293B"  # slate-800
-FONT_TITLE_SM = (STITCH_FONT, 14, "bold")
-FONT_MACHINE_CODE = (STITCH_FONT_MONO, 15, "bold")
-FONT_VALUE = (STITCH_FONT_MONO, 13, "bold")
+FONT_TITLE_SM = (UI_FONT, 14, "bold")
+FONT_MACHINE_CODE = (UI_FONT_MONO, 15, "bold")
+FONT_VALUE = (UI_FONT_MONO, 13, "bold")
 
 
 # ----------------------------------------------------------------------
@@ -141,8 +141,8 @@ def status_text(customer: CustomerSummary, language: str = "vi") -> tuple[tuple[
 # ----------------------------------------------------------------------
 # Widget nhỏ
 # ----------------------------------------------------------------------
-def _panel(master: Any, *, border: str = STITCH_BORDER, bg: str = PANEL_BG) -> ctk.CTkFrame:
-    box = ctk.CTkFrame(master, fg_color=bg, border_width=1, border_color=border, corner_radius=STITCH_RADIUS_LG + 2)
+def _panel(master: Any, *, border: str = UI_BORDER, bg: str = PANEL_BG) -> ctk.CTkFrame:
+    box = ctk.CTkFrame(master, fg_color=bg, border_width=1, border_color=border, corner_radius=UI_RADIUS_LG + 2)
     box.pack(fill="x", pady=(12, 0))
     inner = ctk.CTkFrame(box, fg_color="transparent")
     inner.pack(fill="x", padx=14, pady=11)
@@ -152,7 +152,7 @@ def _panel(master: Any, *, border: str = STITCH_BORDER, bg: str = PANEL_BG) -> c
 def _stat(master: Any, column: int, label: str, value: str, color: str, font: Any = FONT_VALUE) -> ctk.CTkLabel:
     cell = ctk.CTkFrame(master, fg_color="transparent")
     cell.grid(row=0, column=column, sticky="w")
-    ctk.CTkLabel(cell, text=label, font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED, height=18, anchor="w").pack(anchor="w")
+    ctk.CTkLabel(cell, text=label, font=FONT_UI_BODY, text_color=UI_TEXT_MUTED, height=18, anchor="w").pack(anchor="w")
     value_label = ctk.CTkLabel(cell, text=value, font=font, text_color=color, height=22, anchor="w")
     value_label.pack(anchor="w")
     return value_label
@@ -160,11 +160,11 @@ def _stat(master: Any, column: int, label: str, value: str, color: str, font: An
 
 def _status_chip(master: Any, text: str, ok: bool) -> ctk.CTkFrame:
     if ok:
-        return chip(master, text, STITCH_SUCCESS, STITCH_BADGE_SUCCESS_BG, STITCH_BADGE_SUCCESS_BORDER, pill=True)
-    return chip(master, text, STITCH_DANGER, STITCH_BADGE_DANGER_BG, STITCH_BADGE_DANGER_BORDER, pill=True)
+        return chip(master, text, UI_SUCCESS, UI_BADGE_SUCCESS_BG, UI_BADGE_SUCCESS_BORDER, pill=True)
+    return chip(master, text, UI_DANGER, UI_BADGE_DANGER_BG, UI_BADGE_DANGER_BORDER, pill=True)
 
 
-class OpenSessionDialog(StitchDialog):
+class OpenSessionDialog(ModalDialog):
     """Mở phiên cho một máy AVAILABLE. on_opened(session) được gọi sau khi mở thành công."""
 
     def __init__(
@@ -206,7 +206,7 @@ class OpenSessionDialog(StitchDialog):
         self._result_buttons: list[ctk.CTkButton] = []
 
         self.confirm_button.configure(width=190)
-        self._top_up_button = stitch_button(self.footer_actions, self._t('⊕  Nạp tiền'), kind="primary", command=self.open_top_up, width=120, height=34)
+        self._top_up_button = themed_button(self.footer_actions, self._t('⊕  Nạp tiền'), kind="primary", command=self.open_top_up, width=120, height=34)
 
         self._build_machine_panel()
         self._build_customer_picker()
@@ -264,63 +264,63 @@ class OpenSessionDialog(StitchDialog):
         machine = self._machine
         inner = _panel(self.body)
         inner.master.pack_configure(pady=(0, 0))
-        ctk.CTkLabel(inner, text=self._t('THÔNG TIN MÁY'), font=FONT_ST_LABEL_CAPS, text_color=STITCH_TEXT_MUTED, anchor="w", height=16).pack(fill="x")
+        ctk.CTkLabel(inner, text=self._t('THÔNG TIN MÁY'), font=FONT_UI_LABEL_CAPS, text_color=UI_TEXT_MUTED, anchor="w", height=16).pack(fill="x")
         grid = ctk.CTkFrame(inner, fg_color="transparent")
         grid.pack(fill="x", pady=(8, 0))
         grid.grid_columnconfigure((0, 1, 2, 3), weight=1, uniform="machine")
-        _stat(grid, 0, self._t('Mã máy'), machine.machine_code, STITCH_TEXT_STRONG, FONT_MACHINE_CODE)
-        _stat(grid, 1, self._t('Tên máy'), machine.name, STITCH_TEXT, FONT_ST_BODY_STRONG)
+        _stat(grid, 0, self._t('Mã máy'), machine.machine_code, UI_TEXT_STRONG, FONT_MACHINE_CODE)
+        _stat(grid, 1, self._t('Tên máy'), machine.name, UI_TEXT, FONT_UI_BODY_STRONG)
         cell = ctk.CTkFrame(grid, fg_color="transparent")
         cell.grid(row=0, column=2, sticky="w")
-        ctk.CTkLabel(cell, text=self._t('Trạng thái'), font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED, height=18, anchor="w").pack(anchor="w")
+        ctk.CTkLabel(cell, text=self._t('Trạng thái'), font=FONT_UI_BODY, text_color=UI_TEXT_MUTED, height=18, anchor="w").pack(anchor="w")
         available = machine.status == MachineStatus.AVAILABLE
         _status_chip(cell, self._t('Trống') if available else machine.status.value, available).pack(anchor="w", pady=(2, 0))
-        self._rate_label = _stat(grid, 3, self._t('Giá hiện tại'), self._t('{v0}/giờ', v0=f'{format_money(machine.hourly_rate, language=self._t.language)}'), STITCH_CYAN, FONT_VALUE)
+        self._rate_label = _stat(grid, 3, self._t('Giá hiện tại'), self._t('{v0}/giờ', v0=f'{format_money(machine.hourly_rate, language=self._t.language)}'), UI_CYAN, FONT_VALUE)
 
     def _build_customer_picker(self) -> None:
         head = ctk.CTkFrame(self.body, fg_color="transparent")
         head.pack(fill="x", pady=(14, 6))
-        ctk.CTkLabel(head, text=self._t('Khách hàng'), font=FONT_TITLE_SM, text_color=STITCH_TEXT_STRONG, height=20).pack(side="left")
-        self._identified_label = ctk.CTkLabel(head, text=self._t('● Đã định danh'), font=FONT_ST_BODY, text_color=STITCH_SUCCESS, height=20)
+        ctk.CTkLabel(head, text=self._t('Khách hàng'), font=FONT_TITLE_SM, text_color=UI_TEXT_STRONG, height=20).pack(side="left")
+        self._identified_label = ctk.CTkLabel(head, text=self._t('● Đã định danh'), font=FONT_UI_BODY, text_color=UI_SUCCESS, height=20)
 
         self._search_box = ctk.CTkFrame(
-            self.body, fg_color=INPUT_BG, border_width=1, border_color=STITCH_INPUT_BORDER, corner_radius=STITCH_RADIUS_LG
+            self.body, fg_color=INPUT_BG, border_width=1, border_color=UI_INPUT_BORDER, corner_radius=UI_RADIUS_LG
         )
         self._search_box.pack(fill="x")
-        ctk.CTkLabel(self._search_box, text="🔍", font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED, width=20).pack(side="left", padx=(12, 0))
+        ctk.CTkLabel(self._search_box, text="🔍", font=FONT_UI_BODY, text_color=UI_TEXT_MUTED, width=20).pack(side="left", padx=(12, 0))
         self._search_entry = ctk.CTkEntry(
             self._search_box,
             height=32,
             border_width=0,
             corner_radius=0,
             fg_color=INPUT_BG,
-            text_color=STITCH_TEXT_STRONG,
+            text_color=UI_TEXT_STRONG,
             placeholder_text=self._t('Tìm theo mã, tên, SĐT hoặc tên đăng nhập'),
-            placeholder_text_color=STITCH_TEXT_DIM,
-            font=FONT_ST_BODY,
+            placeholder_text_color=UI_TEXT_DIM,
+            font=FONT_UI_BODY,
         )
         self._search_entry.pack(side="left", fill="x", expand=True, padx=(6, 8), pady=3)
-        self._check_label = ctk.CTkLabel(self._search_box, text="✔", font=FONT_ST_BODY_STRONG, text_color=STITCH_SUCCESS, width=20)
+        self._check_label = ctk.CTkLabel(self._search_box, text="✔", font=FONT_UI_BODY_STRONG, text_color=UI_SUCCESS, width=20)
         self._search_entry.bind("<KeyRelease>", self._on_key_release, add="+")
         self._search_entry.bind("<Return>", self._on_search_return)
-        self._search_entry.bind("<FocusIn>", lambda _e: self._search_box.configure(border_color=STITCH_CYAN), add="+")
-        self._search_entry.bind("<FocusOut>", lambda _e: self._search_box.configure(border_color=STITCH_INPUT_BORDER), add="+")
+        self._search_entry.bind("<FocusIn>", lambda _e: self._search_box.configure(border_color=UI_CYAN), add="+")
+        self._search_entry.bind("<FocusOut>", lambda _e: self._search_box.configure(border_color=UI_INPUT_BORDER), add="+")
 
         # Danh sách gợi ý khi đang gõ (ẩn khi đã chọn khách)
         self._results_box = ctk.CTkFrame(
-            self.body, fg_color=PANEL_BG, border_width=1, border_color=STITCH_INPUT_BORDER, corner_radius=STITCH_RADIUS_LG
+            self.body, fg_color=PANEL_BG, border_width=1, border_color=UI_INPUT_BORDER, corner_radius=UI_RADIUS_LG
         )
 
     def _build_rate_note(self) -> None:
         note = ctk.CTkFrame(self.body, fg_color="transparent")
         note.pack(fill="x", pady=(12, 0))
-        ctk.CTkLabel(note, text="ⓘ", font=FONT_ST_BODY_STRONG, text_color=STITCH_TEXT_DIM, width=18, height=18).pack(side="left", anchor="n")
+        ctk.CTkLabel(note, text="ⓘ", font=FONT_UI_BODY_STRONG, text_color=UI_TEXT_DIM, width=18, height=18).pack(side="left", anchor="n")
         rate = format_money(self._machine.hourly_rate, language=self._t.language)
         ctk.CTkLabel(
             note,
             text=self._t('Đơn giá {v0}/giờ sẽ được ghi nhận vào phiên. Phiên chưa trừ tiền cho đến khi kết thúc hoặc tính cước theo thời gian thực.', v0=f'{rate}'),
-            font=FONT_ST_BODY,
-            text_color=STITCH_TEXT_MUTED,
+            font=FONT_UI_BODY,
+            text_color=UI_TEXT_MUTED,
             wraplength=500,
             justify="left",
             anchor="w",
@@ -390,7 +390,7 @@ class OpenSessionDialog(StitchDialog):
             self._results_box.pack(fill="x", pady=(6, 0), after=self._search_box)
         if not customers:
             ctk.CTkLabel(
-                self._results_box, text=self._t('Không tìm thấy khách hàng phù hợp'), font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED, height=30
+                self._results_box, text=self._t('Không tìm thấy khách hàng phù hợp'), font=FONT_UI_BODY, text_color=UI_TEXT_MUTED, height=30
             ).pack(fill="x", padx=12, pady=4)
             return
         for index, customer in enumerate(customers):
@@ -403,11 +403,11 @@ class OpenSessionDialog(StitchDialog):
                 text=text,
                 anchor="w",
                 height=30,
-                corner_radius=STITCH_RADIUS,
+                corner_radius=UI_RADIUS,
                 fg_color="transparent",
-                hover_color=STITCH_TAB_HOVER,
-                text_color=STITCH_TEXT_MUTED if reason else STITCH_TEXT,
-                font=FONT_ST_BODY,
+                hover_color=UI_TAB_HOVER,
+                text_color=UI_TEXT_MUTED if reason else UI_TEXT,
+                font=FONT_UI_BODY,
                 command=lambda c=customer: self.select_customer(c),
             )
             button.pack(fill="x", padx=4, pady=(4 if index == 0 else 0, 4 if index == len(customers) - 1 else 0))
@@ -496,18 +496,18 @@ class OpenSessionDialog(StitchDialog):
         if not self._check_label.winfo_manager():
             self._check_label.pack(side="right", padx=(0, 12))
 
-        inner = _panel(self._customer_card, border=STITCH_INPUT_BORDER)
+        inner = _panel(self._customer_card, border=UI_INPUT_BORDER)
         inner.master.pack_configure(pady=(10, 0))
         top = ctk.CTkFrame(inner, fg_color="transparent")
         top.pack(fill="x")
-        code = ctk.CTkFrame(top, fg_color=STITCH_ICON_CYAN_BG, border_width=1, border_color=STITCH_ICON_CYAN_BORDER, corner_radius=STITCH_RADIUS)
+        code = ctk.CTkFrame(top, fg_color=UI_ICON_CYAN_BG, border_width=1, border_color=UI_ICON_CYAN_BORDER, corner_radius=UI_RADIUS)
         code.pack(side="left")
-        ctk.CTkLabel(code, text=customer.customer_code, font=FONT_ST_MONO_SM, text_color=STITCH_CYAN, height=22).pack(padx=8)
-        ctk.CTkLabel(top, text=customer.full_name, font=FONT_TITLE_SM, text_color=STITCH_TEXT_STRONG, height=22).pack(side="left", padx=(10, 0))
-        ctk.CTkLabel(top, text=f"•  {customer.phone}", font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED, height=22).pack(side="left", padx=(8, 0))
-        username = ctk.CTkFrame(top, fg_color=STITCH_CHIP_BG, corner_radius=STITCH_RADIUS)
+        ctk.CTkLabel(code, text=customer.customer_code, font=FONT_UI_MONO_SM, text_color=UI_CYAN, height=22).pack(padx=8)
+        ctk.CTkLabel(top, text=customer.full_name, font=FONT_TITLE_SM, text_color=UI_TEXT_STRONG, height=22).pack(side="left", padx=(10, 0))
+        ctk.CTkLabel(top, text=f"•  {customer.phone}", font=FONT_UI_BODY, text_color=UI_TEXT_MUTED, height=22).pack(side="left", padx=(8, 0))
+        username = ctk.CTkFrame(top, fg_color=UI_CHIP_BG, corner_radius=UI_RADIUS)
         username.pack(side="right")
-        ctk.CTkLabel(username, text=self._t("TK: {v0}", v0=customer.username), font=FONT_ST_MONO_BODY, text_color=STITCH_TEXT, height=22).pack(padx=8)
+        ctk.CTkLabel(username, text=self._t("TK: {v0}", v0=customer.username), font=FONT_UI_MONO_BODY, text_color=UI_TEXT, height=22).pack(padx=8)
         divider(inner, pady=(10, 8))
         chips = ctk.CTkFrame(inner, fg_color="transparent")
         chips.pack(fill="x")
@@ -538,28 +538,28 @@ class OpenSessionDialog(StitchDialog):
         balance = preview.balance if preview else (customer.balance if customer else 0)
         minimum = preview.minimum_balance if preview else minimum_balance(self._machine.hourly_rate)
         if state == CHECKING:
-            balance_color = STITCH_TEXT
+            balance_color = UI_TEXT
         else:
-            balance_color = STITCH_SUCCESS if ready else STITCH_DANGER
+            balance_color = UI_SUCCESS if ready else UI_DANGER
         self._balance_label = _stat(grid, 0, self._t('Số dư hiện tại'), format_money(balance, language=self._t.language), balance_color)
-        _stat(grid, 1, self._t('Số dư tối thiểu'), format_money(minimum, language=self._t.language), STITCH_TEXT)
+        _stat(grid, 1, self._t('Số dư tối thiểu'), format_money(minimum, language=self._t.language), UI_TEXT)
         self._estimate_label = _stat(
-            grid, 2, self._t('Thời gian ước tính'), "…" if state == CHECKING else estimate_text(preview, language=self._t.language), STITCH_CYAN if ready else STITCH_TEXT_MUTED
+            grid, 2, self._t('Thời gian ước tính'), "…" if state == CHECKING else estimate_text(preview, language=self._t.language), UI_CYAN if ready else UI_TEXT_MUTED
         )
 
         if state == CHECKING:
-            self._banner(inner, "⟳", self._t('Đang kiểm tra điều kiện mở phiên…'), "", STITCH_TEXT_MUTED, PANEL_BG, STITCH_BORDER)
+            self._banner(inner, "⟳", self._t('Đang kiểm tra điều kiện mở phiên…'), "", UI_TEXT_MUTED, PANEL_BG, UI_BORDER)
         elif ready:
-            self._banner(inner, "✔", self._t('Khách hàng đủ điều kiện mở phiên'), "", STITCH_SUCCESS, STITCH_BADGE_SUCCESS_BG, STITCH_BADGE_SUCCESS_BORDER)
+            self._banner(inner, "✔", self._t('Khách hàng đủ điều kiện mở phiên'), "", UI_SUCCESS, UI_BADGE_SUCCESS_BG, UI_BADGE_SUCCESS_BORDER)
         elif state == INSUFFICIENT and preview is not None:
             self._banner(
                 inner,
                 "⚠",
                 self._t('Số dư chưa đạt mức tối thiểu để mở phiên'),
                 self._t('Vui lòng nạp thêm ít nhất {v0}', v0=f'{format_money(required_top_up(preview), language=self._t.language)}'),
-                STITCH_DANGER,
-                STITCH_BADGE_DANGER_BG,
-                STITCH_BADGE_DANGER_BORDER,
+                UI_DANGER,
+                UI_BADGE_DANGER_BG,
+                UI_BADGE_DANGER_BORDER,
             )
         else:
             self._banner(
@@ -567,33 +567,33 @@ class OpenSessionDialog(StitchDialog):
                 "⚠",
                 self._block_reason or self._t('Không thể mở phiên'),
                 self._t('Không thể mở phiên cho khách hàng này'),
-                STITCH_DANGER,
-                STITCH_BADGE_DANGER_BG,
-                STITCH_BADGE_DANGER_BORDER,
+                UI_DANGER,
+                UI_BADGE_DANGER_BG,
+                UI_BADGE_DANGER_BORDER,
             )
 
     def _banner(self, master: Any, icon: str, title: str, detail: str, color: str, bg: str, border: str) -> None:
-        box = ctk.CTkFrame(master, fg_color=bg, border_width=1, border_color=border, corner_radius=STITCH_RADIUS_LG)
+        box = ctk.CTkFrame(master, fg_color=bg, border_width=1, border_color=border, corner_radius=UI_RADIUS_LG)
         box.pack(fill="x", pady=(10, 0))
         row = ctk.CTkFrame(box, fg_color="transparent")
         row.pack(fill="x", padx=12, pady=7)
         ctk.CTkLabel(row, text=icon, font=FONT_TITLE_SM, text_color=color, width=20).pack(side="left", anchor="n")
         texts = ctk.CTkFrame(row, fg_color="transparent")
         texts.pack(side="left", fill="x", expand=True, padx=(8, 0))
-        title_color = color if not detail else STITCH_TEXT_STRONG
-        self._banner_label = ctk.CTkLabel(texts, text=title, font=FONT_ST_BODY_STRONG, text_color=title_color, anchor="w", height=20)
+        title_color = color if not detail else UI_TEXT_STRONG
+        self._banner_label = ctk.CTkLabel(texts, text=title, font=FONT_UI_BODY_STRONG, text_color=title_color, anchor="w", height=20)
         self._banner_label.pack(fill="x")
         if detail:
-            ctk.CTkLabel(texts, text=detail, font=FONT_ST_MONO_11, text_color=color, anchor="w", height=16).pack(fill="x")
+            ctk.CTkLabel(texts, text=detail, font=FONT_UI_MONO_11, text_color=color, anchor="w", height=16).pack(fill="x")
 
     def _style_confirm(self, enabled: bool) -> None:
         """Stitch: nút xác nhận bị khóa thì xám mờ, không phải cyan."""
         button = self.confirm_button
         button.set_enabled(enabled)
         if enabled:
-            button.configure(fg_color=STITCH_CYAN, border_color=STITCH_CYAN)
+            button.configure(fg_color=UI_CYAN, border_color=UI_CYAN)
         else:
-            button.configure(fg_color=DISABLED_BG, border_color=STITCH_INPUT_BORDER, text_color_disabled=STITCH_TEXT_DIM)
+            button.configure(fg_color=DISABLED_BG, border_color=UI_INPUT_BORDER, text_color_disabled=UI_TEXT_DIM)
 
     @property
     def banner_text(self) -> str:

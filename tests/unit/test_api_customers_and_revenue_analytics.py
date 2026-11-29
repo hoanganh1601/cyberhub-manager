@@ -8,7 +8,7 @@ import httpx
 
 from cyberhub_manager.presentation.api.app import create_api_app
 
-TEST_SECRET = "cyberhub-v2-stage3-secret-key-at-least-32-characters!"
+TEST_SECRET = "cyberhub-revenue-analytics-test-secret-32-chars!!"
 
 
 def _make_app():

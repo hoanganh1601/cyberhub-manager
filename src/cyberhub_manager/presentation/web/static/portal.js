@@ -103,7 +103,7 @@ function newPortalUI(account) {
   return {account, tab:"home", days:30, store:null, amount:100000, quote:null,
     chart:"spent", chartDay:null, kind:"transactions", status:"all", from:"", to:"", page:1,
     data:null, notices:null, history:null, unreadOnly:false,
-    phase2:null, availabilityStore:null, availabilityCache:{}, p2Busy:false, usageDay:null,memberPage:1,
+    profileData:null, availabilityStore:null, availabilityCache:{}, profileLoading:false, usageDay:null,memberPage:1,
     transitionDirection:null,transitionFrom:null};
 }
 const pcDate = value => new Intl.DateTimeFormat(state.lang === "en" ? "en-GB" : "vi-VN",
@@ -164,15 +164,15 @@ async function renderCustomerPortal(silent=false) {
       if(error.field_errors?.store_id){ui.store=null;return api("/portal/dashboard?days="+ui.days);}
       throw error;
     });
-    const [data,notices,history,phase2]=await Promise.all([
+    const [data,notices,history,profileData]=await Promise.all([
       dashboardRequest,api("/portal/notifications"),
       ui.tab==="history"?api("/portal/history?"+historyQuery):Promise.resolve(null),
-      dashboardRequest.then(data=>loadCustomerPhase2(ui,data.stores)),
+      dashboardRequest.then(data=>loadCustomerProfileAnalytics(ui,data.stores)),
     ]);
     if(seq!==portalSequence || state.customer!==customer)return;
-    if(silent&&$('.p3-account-menu:not([hidden])'))return;
-    if(silent && (ui.p2Busy || ui.tab==="profile"&&ui.profileDirty || ui.tab!=="availability" && $(".customer-workspace input:focus,.customer-workspace select:focus")))return;
-    ui.data=data;ui.notices=notices;ui.history=history;ui.store=data.store_id;ui.phase2=phase2;
+    if(silent&&$('.member-account-menu:not([hidden])'))return;
+    if(silent && (ui.profileLoading || ui.tab==="profile"&&ui.profileDirty || ui.tab!=="availability" && $(".customer-workspace input:focus,.customer-workspace select:focus")))return;
+    ui.data=data;ui.notices=notices;ui.history=history;ui.store=data.store_id;ui.profileData=profileData;
     if(ui.quote?.promotion && !data.promotions.some(p=>JSON.stringify(p)===JSON.stringify(ui.quote.promotion)))ui.quote=null;
     drawCustomerPortal();
   } catch(error) {
@@ -181,7 +181,7 @@ async function renderCustomerPortal(silent=false) {
     if(error.code==="PERMISSION_DENIED"||error.code==="AUTH_REQUIRED") {
       state.customer=null;portalUI=null;renderLogin();
     } else if(!ui.data) {
-      $("#app").innerHTML=`<div class="boot">${icon("alert")}<h2>${t("unavailable")}</h2><p>${esc(error.message)}</p><button class="btn primary" data-portal="refresh">${t("retry")}</button><button class="btn" data-p1="portal-logout">${t("logout")}</button></div>`;
+      $("#app").innerHTML=`<div class="boot">${icon("alert")}<h2>${t("unavailable")}</h2><p>${esc(error.message)}</p><button class="btn primary" data-portal="refresh">${t("retry")}</button><button class="btn" data-mgmt-action="portal-logout">${t("logout")}</button></div>`;
     } else if(!silent) {
       const details=Object.values(error.field_errors||{});
       toast(details.length?details.join(" · "):error.message,true);
@@ -189,8 +189,8 @@ async function renderCustomerPortal(silent=false) {
     if(ui.tab==="availability"&&ui.data&&state.customer){ui.availabilityError=true;drawCustomerPortal();}
   } finally {
     if(seq===portalSequence && state.customer)refreshTimer=setInterval(()=>{
-      if($('.p3-account-menu:not([hidden])'))return;
-      if(!document.hidden && !ui.p2Busy && !(ui.tab==="profile"&&ui.profileDirty) && (ui.tab==="availability" || !$(".customer-workspace input:focus,.customer-workspace select:focus")))renderCustomerPortal(true);
+      if($('.member-account-menu:not([hidden])'))return;
+      if(!document.hidden && !ui.profileLoading && !(ui.tab==="profile"&&ui.profileDirty) && (ui.tab==="availability" || !$(".customer-workspace input:focus,.customer-workspace select:focus")))renderCustomerPortal(true);
     },customerPortalRefreshDelay(ui));
   }
 }
@@ -207,10 +207,10 @@ function drawCustomerPortal() {
     <nav class="pc-nav" aria-label="${t("customerPortal")}">${pcButton("home","pcHome","grid")}${pcButton("availability","p2Availability","monitor")}${pcButton("menu","dot1Menu","utensils")}${pcButton("vouchers","dot2Vouchers","ticket")}${pcButton("game","dot3Game","wheel")}${pcButton("offers","pcOffers","gift")}${pcButton("member","p3Member","shield")}${pcButton("usage","p2Usage","chart")}${pcButton("history","pcHistory","clock")}${pcButton("notifications","pcNotifications","bell")}</nav>
     <main id="pc-main" data-portal-tab="${portalUI.tab}" class="${portalUI.transitionDirection?`pc-page-enter pc-${portalUI.transitionDirection}`:""}">${state.mode==="demo"?`<p class="pc-demo">${icon("shield")}${t("pcDemo")}</p>`:""}
       <header class="pc-page-head"><div>${portalUI.tab==="home"?`<p class="pc-eyebrow">CYBERHUB · ${esc(d.wallet.account_code)}</p><h1>${t("pcHello")} <span>${esc(d.profile.full_name)}</span></h1><p>${t("pcWelcome")}</p>`:`<p class="pc-eyebrow">${esc(d.profile.full_name)} · CYBERHUB</p><h1>${t(tabs[portalUI.tab])}</h1><p>${t({offers:"pcOfferSub",history:"pcHistorySub",notifications:"pcNotifySub",availability:"p2AvailabilitySub",usage:"p2UsageSub",profile:"p2ProfileSub",member:"p3MemberSub",menu:"dot1MenuSub",vouchers:"dot2VouchersSub",game:"dot3GameSub"}[portalUI.tab])}</p>`}</div>
-        ${["home","usage"].includes(portalUI.tab)?`<div class="segment pc-period" role="group" aria-label="${t("period")}">${[7,30,90].map(days=>`<button data-portal="days" data-days="${days}" class="${portalUI.days===days?"active":""}" aria-pressed="${portalUI.days===days}">${days} ${t("pcDays")}</button>`).join("")}</div>`:`<button class="p3-tier-chip" data-portal="tab" data-tab="member">${icon("shield")}${t(d.member.tier)}</button>`}
+        ${["home","usage"].includes(portalUI.tab)?`<div class="segment pc-period" role="group" aria-label="${t("period")}">${[7,30,90].map(days=>`<button data-portal="days" data-days="${days}" class="${portalUI.days===days?"active":""}" aria-pressed="${portalUI.days===days}">${days} ${t("pcDays")}</button>`).join("")}</div>`:`<button class="member-tier-chip" data-portal="tab" data-tab="member">${icon("shield")}${t(d.member.tier)}</button>`}
       </header>
-      ${portalUI.tab==="home"?pcHome():portalUI.tab==="offers"?pcOffers():portalUI.tab==="history"?pcHistory():portalUI.tab==="notifications"?pcNotifications():portalUI.tab==="menu"?customerMenuPage():portalUI.tab==="vouchers"?customerVoucherPage():portalUI.tab==="game"?customerGamePage():customerPhase2Page()}
-    </main><footer class="pc-footer"><span><i class="dot"></i>${t("pcUpdated")} ${dt(portalUI.tab==="availability"?portalUI.phase2?.as_of:d.as_of)}</span><span>${t(portalUI.tab==="availability"?"p2EveryFive":"pcAutomatic")} · Asia/Ho_Chi_Minh</span></footer></div>`;
+      ${portalUI.tab==="home"?pcHome():portalUI.tab==="offers"?pcOffers():portalUI.tab==="history"?pcHistory():portalUI.tab==="notifications"?pcNotifications():portalUI.tab==="menu"?customerMenuPage():portalUI.tab==="vouchers"?customerVoucherPage():portalUI.tab==="game"?customerGamePage():renderCustomerProfilePage()}
+    </main><footer class="pc-footer"><span><i class="dot"></i>${t("pcUpdated")} ${dt(portalUI.tab==="availability"?portalUI.profileData?.as_of:d.as_of)}</span><span>${t(portalUI.tab==="availability"?"p2EveryFive":"pcAutomatic")} · Asia/Ho_Chi_Minh</span></footer></div>`;
   const nav=$(".pc-nav"),selected=$(".pc-nav-button.selected");if(nav&&selected)nav.scrollLeft=selected.offsetLeft-nav.offsetLeft-nav.clientWidth/2+selected.clientWidth/2;
   decorateCustomerMembership();
   if(portalUI.tab==="menu")wireMenu();
@@ -259,7 +259,7 @@ function pcHistory() {
   const statuses={transactions:["TOP_UP","PROMOTION","USAGE_PAYMENT","DEBT_SETTLEMENT"],invoices:["PAID","VOID"],sessions:["ACTIVE","COMPLETED","CANCELLED"]};
   const headings=ui.kind==="transactions"?["code","created","type","transactionAmount","paymentMethod","store"]:ui.kind==="invoices"?["invoiceCode","created","store","total","status","actions"]:["code","machine","store","startAt","endAt","status"];
   const rows=result.items.map(x=>{
-    const values=ui.kind==="transactions"?[esc(x.code),dt(x.created_at),t(x.type),`<strong class="${x.amount<0?"red":"green"}">${x.amount>0?"+":""}${money(x.amount)}</strong>`,t(x.method),esc(x.store_name||"—")]:ui.kind==="invoices"?[esc(x.code),dt(x.created_at),esc(x.store_name),`<strong>${money(x.usage_cost)}</strong>`,badge(x.status),`<div class="actions"><button class="btn small" data-p1="portal-print" data-id="${x.id}">${t("print")}</button><button class="btn small" data-p1="portal-export" data-id="${x.id}">CSV</button></div>`]:[esc(x.code),esc(x.machine_code),esc(x.store_name),dt(x.started_at),dt(x.ended_at),badge(x.status)];
+    const values=ui.kind==="transactions"?[esc(x.code),dt(x.created_at),t(x.type),`<strong class="${x.amount<0?"red":"green"}">${x.amount>0?"+":""}${money(x.amount)}</strong>`,t(x.method),esc(x.store_name||"—")]:ui.kind==="invoices"?[esc(x.code),dt(x.created_at),esc(x.store_name),`<strong>${money(x.usage_cost)}</strong>`,badge(x.status),`<div class="actions"><button class="btn small" data-mgmt-action="portal-print" data-id="${x.id}">${t("print")}</button><button class="btn small" data-mgmt-action="portal-export" data-id="${x.id}">CSV</button></div>`]:[esc(x.code),esc(x.machine_code),esc(x.store_name),dt(x.started_at),dt(x.ended_at),badge(x.status)];
     return `<tr>${values.map(v=>`<td>${v}</td>`).join("")}</tr>`;
   }).join("");
   const pages=Math.max(1,Math.ceil(result.total/result.page_size));

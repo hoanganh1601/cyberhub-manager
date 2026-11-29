@@ -35,8 +35,8 @@ def axis_ceiling(value: int) -> int:
 class RevenueChart(ctk.CTkFrame):
     def __init__(self, master: Any, title: str, *, metric: str = "revenue",
                  on_select: Callable[[RevenueBucket], None] | None = None, language: str = "vi") -> None:
-        super().__init__(master, fg_color=t.STITCH_CARD_BG, border_width=1,
-                         border_color=t.STITCH_CARD_BORDER, corner_radius=t.WORKSPACE_RADIUS)
+        super().__init__(master, fg_color=t.UI_CARD_BG, border_width=1,
+                         border_color=t.UI_CARD_BORDER, corner_radius=t.WORKSPACE_RADIUS)
         self.metric = metric
         self._t = UIStrings(language)
         self.mode = "line" if metric == "revenue" else "bar"
@@ -47,18 +47,18 @@ class RevenueChart(ctk.CTkFrame):
         self._message = "Loading data…"
         self._draw_id: str | None = None
         self._plot: tuple[float, float, float, float] = (0, 0, 1, 1)
-        self.color = t.STITCH_CYAN if metric == "revenue" else t.WORKSPACE_VIOLET
+        self.color = t.UI_CYAN if metric == "revenue" else t.WORKSPACE_VIOLET
         head = ctk.CTkFrame(self, fg_color="transparent")
         head.pack(fill="x", padx=16, pady=(14, 0))
-        ctk.CTkLabel(head, text=title, text_color=t.STITCH_TEXT_STRONG,
+        ctk.CTkLabel(head, text=title, text_color=t.UI_TEXT_STRONG,
                      font=t.FONT_WORKSPACE_SECTION, height=22).pack(side="left")
         ctk.CTkLabel(head, text="● VND" if metric == "revenue" else self._t('● Hóa đơn'),
-                     text_color=self.color, font=t.FONT_ST_MONO_11, height=22).pack(side="right")
-        self.canvas = tk.Canvas(self, height=200, bg=t.STITCH_CARD_BG, highlightthickness=0,
+                     text_color=self.color, font=t.FONT_UI_MONO_11, height=22).pack(side="right")
+        self.canvas = tk.Canvas(self, height=200, bg=t.UI_CARD_BG, highlightthickness=0,
                                  cursor="crosshair", takefocus=True)
         self.canvas.pack(fill="both", expand=True, padx=10, pady=(2, 0))
         self.detail = ctk.CTkLabel(self, text=self._t('Di chuột để xem chi tiết · nhấn để lọc bảng'),
-                                   text_color=t.STITCH_TEXT_MUTED, font=t.FONT_ST_MONO_11,
+                                   text_color=t.UI_TEXT_MUTED, font=t.FONT_UI_MONO_11,
                                    height=28, anchor="w")
         self.detail.pack(fill="x", padx=16, pady=(0, 8))
         self.detail.bind("<Configure>", lambda event: self.detail.configure(
@@ -113,10 +113,10 @@ class RevenueChart(ctk.CTkFrame):
         cv.delete("all")
         width, height = cv.winfo_width(), cv.winfo_height()
         scale = self._get_widget_scaling()
-        font = (t.STITCH_FONT, -max(9, round(10 * scale)))
+        font = (t.UI_FONT, -max(9, round(10 * scale)))
         if self._message or not self._data:
             cv.create_text(width / 2, height / 2, text=self._message or self._t('Chưa có dữ liệu'),
-                            fill=t.STITCH_TEXT_MUTED, font=font, width=max(100, width - 40))
+                            fill=t.UI_TEXT_MUTED, font=font, width=max(100, width - 40))
             return
         left, top, right, bottom = 52 * scale, 20 * scale, width - 16 * scale, height - 30 * scale
         if right <= left or bottom <= top:
@@ -134,7 +134,7 @@ class RevenueChart(ctk.CTkFrame):
             value = ceiling * index / ticks
             y = bottom - (bottom - top) * index / ticks
             cv.create_line(left, y, right, y, fill=t.WORKSPACE_GRID, dash=(2, 5))
-            cv.create_text(left - 8 * scale, y, text=compact_number(value, language=self._t.language), fill=t.STITCH_TEXT_DIM,
+            cv.create_text(left - 8 * scale, y, text=compact_number(value, language=self._t.language), fill=t.UI_TEXT_DIM,
                             font=font, anchor="e")
         count = len(values)
         step = (right - left) / max(count, 1)
@@ -149,7 +149,7 @@ class RevenueChart(ctk.CTkFrame):
                 if values[index] or count == 1:
                     radius = 2.5 * scale
                     cv.create_oval(x - radius, y - radius, x + radius, y + radius,
-                                   fill=t.STITCH_CARD_BG, outline=self.color, width=1.5 * scale)
+                                   fill=t.UI_CARD_BG, outline=self.color, width=1.5 * scale)
         else:
             half = min(18 * scale, step * .28)
             for index, (x, y) in enumerate(points):
@@ -161,7 +161,7 @@ class RevenueChart(ctk.CTkFrame):
         for index, (x, _y) in enumerate(points):
             if index % label_step == 0 or index == count - 1 and count > 1 and (count - 1) % label_step > label_step / 2:
                 cv.create_text(x, bottom + 16 * scale, text=self._data[index].start.strftime(date_format),
-                                fill=t.STITCH_TEXT_DIM, font=font)
+                                fill=t.UI_TEXT_DIM, font=font)
         active_index = self._hover
         if active_index is None and self._selected in self._data:
             active_index = self._data.index(self._selected)
@@ -170,12 +170,12 @@ class RevenueChart(ctk.CTkFrame):
             cv.create_line(x, top, x, bottom, fill=self.color, dash=(3, 3))
             radius = 4 * scale
             cv.create_oval(x - radius, y - radius, x + radius, y + radius,
-                           fill=self.color, outline=t.STITCH_CARD_BG, width=2 * scale)
+                           fill=self.color, outline=t.UI_CARD_BG, width=2 * scale)
 
     def _update_detail(self) -> None:
         bucket = self._data[self._hover] if self._hover is not None and self._hover < len(self._data) else self._selected
         text = self._t('{v0} · {v1} · {v2} hóa đơn', v0=f'{bucket.label}', v1=f'{format_money(bucket.revenue, language=self._t.language)}', v2=f'{bucket.invoice_count}') if bucket else self._t('Di chuột để xem chi tiết · nhấn để lọc bảng')
-        self.detail.configure(text=text, text_color=self.color if bucket else t.STITCH_TEXT_MUTED)
+        self.detail.configure(text=text, text_color=self.color if bucket else t.UI_TEXT_MUTED)
 
     def _motion(self, event: Any) -> None:
         if not self._data or self._message:

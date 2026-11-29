@@ -13,24 +13,24 @@ from typing import Any
 import customtkinter as ctk
 
 from cyberhub_manager.presentation.desktop.theme import (
-    FONT_ST_BODY,
-    FONT_ST_LABEL_CAPS,
-    FONT_ST_MONO_11,
-    FONT_ST_MONO_BODY,
-    STITCH_BG_CANVAS,
-    STITCH_CYAN,
-    STITCH_DANGER,
-    STITCH_INPUT_BORDER,
-    STITCH_RADIUS_LG,
-    STITCH_TAB_HOVER,
-    STITCH_TEXT,
-    STITCH_TEXT_DIM,
-    STITCH_TEXT_MUTED,
-    STITCH_TEXT_STRONG,
+    FONT_UI_BODY,
+    FONT_UI_LABEL_CAPS,
+    FONT_UI_MONO_11,
+    FONT_UI_MONO_BODY,
+    UI_BG_CANVAS,
+    UI_CYAN,
+    UI_DANGER,
+    UI_INPUT_BORDER,
+    UI_RADIUS_LG,
+    UI_TAB_HOVER,
+    UI_TEXT,
+    UI_TEXT_DIM,
+    UI_TEXT_MUTED,
+    UI_TEXT_STRONG,
 )
 
 
-class StitchField(ctk.CTkFrame):
+class ThemedField(ctk.CTkFrame):
     def __init__(
         self,
         master: Any,
@@ -55,15 +55,15 @@ class StitchField(ctk.CTkFrame):
         ctk.CTkLabel(
             title,
             text=label.upper() if uppercase_label else label,
-            font=FONT_ST_LABEL_CAPS,
-            text_color=STITCH_TEXT,
+            font=FONT_UI_LABEL_CAPS,
+            text_color=UI_TEXT,
             height=16,
         ).pack(side="left")
         if required:
-            ctk.CTkLabel(title, text=" *", font=FONT_ST_LABEL_CAPS, text_color=STITCH_CYAN, height=16).pack(side="left")
+            ctk.CTkLabel(title, text=" *", font=FONT_UI_LABEL_CAPS, text_color=UI_CYAN, height=16).pack(side="left")
 
         self._box = ctk.CTkFrame(
-            self, fg_color=STITCH_BG_CANVAS, border_width=1, border_color=STITCH_INPUT_BORDER, corner_radius=STITCH_RADIUS_LG
+            self, fg_color=UI_BG_CANVAS, border_width=1, border_color=UI_INPUT_BORDER, corner_radius=UI_RADIUS_LG
         )
         self._box.pack(fill="x", pady=(6, 0))
         self._entry = ctk.CTkEntry(
@@ -71,11 +71,11 @@ class StitchField(ctk.CTkFrame):
             height=34,
             border_width=0,
             corner_radius=0,  # khung bo góc là self._box; entry vuông để không lộ mép
-            fg_color=STITCH_BG_CANVAS,
-            text_color=STITCH_TEXT_STRONG,
+            fg_color=UI_BG_CANVAS,
+            text_color=UI_TEXT_STRONG,
             placeholder_text=placeholder,
-            placeholder_text_color=STITCH_TEXT_DIM,
-            font=FONT_ST_MONO_BODY if mono else FONT_ST_BODY,
+            placeholder_text_color=UI_TEXT_DIM,
+            font=FONT_UI_MONO_BODY if mono else FONT_UI_BODY,
             show="•" if password else "",
             justify=justify,
         )
@@ -88,23 +88,23 @@ class StitchField(ctk.CTkFrame):
                 width=30,
                 height=28,
                 fg_color="transparent",
-                hover_color=STITCH_TAB_HOVER,
-                text_color=STITCH_TEXT_MUTED,
-                font=FONT_ST_BODY,
+                hover_color=UI_TAB_HOVER,
+                text_color=UI_TEXT_MUTED,
+                font=FONT_UI_BODY,
                 command=self.toggle_password,
             )
             self._toggle.pack(side="right", padx=(0, 6))
         elif suffix:
-            ctk.CTkLabel(self._box, text=suffix, font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED).pack(side="right", padx=(0, 12))
+            ctk.CTkLabel(self._box, text=suffix, font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED).pack(side="right", padx=(0, 12))
         self._entry.bind("<FocusIn>", lambda _e: self._paint_border(focused=True), add="+")
         self._entry.bind("<FocusOut>", lambda _e: self._paint_border(focused=False), add="+")
 
         if hint:
-            ctk.CTkLabel(self, text=hint, font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED, anchor="w", height=16).pack(
+            ctk.CTkLabel(self, text=hint, font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED, anchor="w", height=16).pack(
                 fill="x", pady=(4, 0)
             )
         self._error_label = ctk.CTkLabel(
-            self, text="", font=FONT_ST_MONO_11, text_color=STITCH_DANGER, anchor="w", justify="left", height=16, wraplength=320
+            self, text="", font=FONT_UI_MONO_11, text_color=UI_DANGER, anchor="w", justify="left", height=16, wraplength=320
         )
         # Dòng lỗi xuống dòng theo đúng bề rộng ô (ô nửa cột hay cả dòng đều vừa).
         self.bind("<Configure>", lambda event: self._error_label.configure(wraplength=max(event.width - 8, 120)), add="+")
@@ -120,9 +120,9 @@ class StitchField(ctk.CTkFrame):
 
     def _paint_border(self, *, focused: bool) -> None:
         if self._has_error:
-            color = STITCH_DANGER
+            color = UI_DANGER
         else:
-            color = STITCH_CYAN if focused else STITCH_INPUT_BORDER
+            color = UI_CYAN if focused else UI_INPUT_BORDER
         self._box.configure(border_color=color)
 
     def toggle_password(self) -> None:

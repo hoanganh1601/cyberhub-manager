@@ -35,7 +35,7 @@ from cyberhub_manager.presentation.desktop.report_filters import (
 )
 from cyberhub_manager.presentation.desktop.reports_view import NO_REVENUE, ReportsView, newest_first, share_percent, summarize_revenue
 from cyberhub_manager.presentation.desktop.state import ViewState
-from cyberhub_manager.presentation.desktop.theme import STITCH_DANGER, STITCH_SUCCESS
+from cyberhub_manager.presentation.desktop.theme import UI_DANGER, UI_SUCCESS
 from cyberhub_manager.presentation.desktop.views import default_view_factories
 
 RUNNER = ImmediateTaskRunner()
@@ -99,7 +99,7 @@ def test_invoice_helpers() -> None:
     totals = invoice_totals(invoices)
     assert (totals.count, totals.paid_total, totals.void_count) == (4, 60_000, 1)  # hóa đơn hủy không cộng
     assert count_by_status(invoices) == {None: 4, InvoiceStatus.PAID: 3, InvoiceStatus.VOID: 1}
-    assert invoice_badge(InvoiceStatus.PAID).text_color == STITCH_SUCCESS
+    assert invoice_badge(InvoiceStatus.PAID).text_color == UI_SUCCESS
     assert invoice_badge(InvoiceStatus.VOID).label == "Đã hủy"
 
 
@@ -148,7 +148,7 @@ def test_invoices_status_tab_moves_selection(tk_root) -> None:
     view.set_status_filter(InvoiceStatus.VOID)
     assert [i.invoice_code for i in view.current_page.items] == ["HD0003"]
     assert view.selected_invoice.invoice_code == "HD0003"
-    assert view._total_label.cget("text_color") == STITCH_DANGER
+    assert view._total_label.cget("text_color") == UI_DANGER
     view.set_status_filter(None)
     assert view.selected_invoice.invoice_code == "HD0003"  # vẫn còn trong danh sách -> giữ
     view.select(1)
@@ -172,7 +172,7 @@ def test_invoices_date_filter_validation_does_not_call_service(tk_root) -> None:
         view._from_entry.insert(0, "32/10/2026")
         view.apply_filters()
         assert view.filter_error == f"⚠ {DATE_INVALID}"
-        assert view._from_entry.cget("border_color") == STITCH_DANGER
+        assert view._from_entry.cget("border_color") == UI_DANGER
         view.set_dates(TODAY, date(2026, 10, 1))
         view.apply_filters()
         assert view.filter_error == f"⚠ {DATE_ORDER}"

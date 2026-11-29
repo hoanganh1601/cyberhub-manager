@@ -26,39 +26,39 @@ from cyberhub_manager.presentation.desktop.app_shell import ViewContext
 from cyberhub_manager.presentation.desktop.i18n import UIStrings
 from cyberhub_manager.presentation.desktop.background import TaskRunner, default_runner
 from cyberhub_manager.presentation.desktop.components import ToastManager
-from cyberhub_manager.presentation.desktop.components.stitch_button import stitch_button
-from cyberhub_manager.presentation.desktop.components.stitch_field import StitchField
+from cyberhub_manager.presentation.desktop.components.themed_button import themed_button
+from cyberhub_manager.presentation.desktop.components.themed_field import ThemedField
 from cyberhub_manager.presentation.desktop.feedback import notify_error
 from cyberhub_manager.presentation.desktop.window_position import center_dialog
 from cyberhub_manager.presentation.desktop.messages import FIELD_ERROR_MESSAGES, get_field_errors_safe, get_user_friendly_error
 from cyberhub_manager.presentation.desktop.theme import (
-    FONT_ST_BODY,
-    FONT_ST_BODY_STRONG,
-    FONT_ST_LABEL_CAPS,
-    FONT_ST_MONO_11,
-    FONT_ST_MONO_BODY,
-    FONT_ST_MONO_XS_STRONG,
-    FONT_ST_PAGE_TITLE,
-    STITCH_BADGE_DANGER_BG,
-    STITCH_BADGE_DANGER_BORDER,
-    STITCH_BADGE_SUCCESS_BG,
-    STITCH_BADGE_SUCCESS_BORDER,
-    STITCH_BADGE_WARNING_BG,
-    STITCH_BADGE_WARNING_BORDER,
-    STITCH_BG_CANVAS,
-    STITCH_BORDER,
-    STITCH_CARD_BG,
-    STITCH_CYAN,
-    STITCH_DANGER,
-    STITCH_INPUT_BORDER,
-    STITCH_RADIUS_LG,
-    STITCH_SUCCESS,
-    STITCH_TAB_HOVER,
-    STITCH_TEXT,
-    STITCH_TEXT_DIM,
-    STITCH_TEXT_MUTED,
-    STITCH_TEXT_STRONG,
-    STITCH_WARNING,
+    FONT_UI_BODY,
+    FONT_UI_BODY_STRONG,
+    FONT_UI_LABEL_CAPS,
+    FONT_UI_MONO_11,
+    FONT_UI_MONO_BODY,
+    FONT_UI_MONO_XS_STRONG,
+    FONT_UI_PAGE_TITLE,
+    UI_BADGE_DANGER_BG,
+    UI_BADGE_DANGER_BORDER,
+    UI_BADGE_SUCCESS_BG,
+    UI_BADGE_SUCCESS_BORDER,
+    UI_BADGE_WARNING_BG,
+    UI_BADGE_WARNING_BORDER,
+    UI_BG_CANVAS,
+    UI_BORDER,
+    UI_CARD_BG,
+    UI_CYAN,
+    UI_DANGER,
+    UI_INPUT_BORDER,
+    UI_RADIUS_LG,
+    UI_SUCCESS,
+    UI_TAB_HOVER,
+    UI_TEXT,
+    UI_TEXT_DIM,
+    UI_TEXT_MUTED,
+    UI_TEXT_STRONG,
+    UI_WARNING,
 )
 
 REQUIRED = FIELD_ERROR_MESSAGES["REQUIRED"]
@@ -68,9 +68,9 @@ DIALOG_WIDTH = 500
 
 # status -> (nhãn, chữ, nền, viền) cho ô "Trạng thái"
 _STATUS_CHIPS: dict[MachineStatus, tuple[str, str, str, str]] = {
-    MachineStatus.AVAILABLE: ("Trống", STITCH_SUCCESS, STITCH_BADGE_SUCCESS_BG, STITCH_BADGE_SUCCESS_BORDER),
-    MachineStatus.IN_USE: ("Đang dùng", STITCH_DANGER, STITCH_BADGE_DANGER_BG, STITCH_BADGE_DANGER_BORDER),
-    MachineStatus.MAINTENANCE: ("Bảo trì", STITCH_WARNING, STITCH_BADGE_WARNING_BG, STITCH_BADGE_WARNING_BORDER),
+    MachineStatus.AVAILABLE: ("Trống", UI_SUCCESS, UI_BADGE_SUCCESS_BG, UI_BADGE_SUCCESS_BORDER),
+    MachineStatus.IN_USE: ("Đang dùng", UI_DANGER, UI_BADGE_DANGER_BG, UI_BADGE_DANGER_BORDER),
+    MachineStatus.MAINTENANCE: ("Bảo trì", UI_WARNING, UI_BADGE_WARNING_BG, UI_BADGE_WARNING_BORDER),
 }
 
 
@@ -106,16 +106,16 @@ class MachineDialog(ctk.CTkToplevel):
         store_name = context.session.store_name
 
         self.title(self._t('Sửa máy') if self._is_edit else self._t('Thêm máy'))
-        self.configure(fg_color=STITCH_BG_CANVAS)
+        self.configure(fg_color=UI_BG_CANVAS)
         self.resizable(False, False)
         self.transient(parent)
 
         box = ctk.CTkFrame(
             self,
             width=DIALOG_WIDTH,
-            fg_color=STITCH_CARD_BG,
+            fg_color=UI_CARD_BG,
             border_width=1,
-            border_color=STITCH_INPUT_BORDER,
+            border_color=UI_INPUT_BORDER,
             corner_radius=12,
         )
         box.pack(fill="both", expand=True, padx=8, pady=8)
@@ -130,8 +130,8 @@ class MachineDialog(ctk.CTkToplevel):
         ctk.CTkLabel(
             titles,
             text=self._t('Sửa máy') if self._is_edit else self._t('Thêm máy'),
-            font=FONT_ST_PAGE_TITLE,
-            text_color=STITCH_TEXT_STRONG,
+            font=FONT_UI_PAGE_TITLE,
+            text_color=UI_TEXT_STRONG,
             anchor="w",
             height=24,
         ).pack(fill="x")
@@ -140,24 +140,24 @@ class MachineDialog(ctk.CTkToplevel):
             if machine is not None
             else self._t('Thêm máy mới vào cửa hàng {v0}', v0=f'{store_name}')
         )
-        ctk.CTkLabel(titles, text=subtitle, font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED, anchor="w", height=18).pack(fill="x")
+        ctk.CTkLabel(titles, text=subtitle, font=FONT_UI_BODY, text_color=UI_TEXT_MUTED, anchor="w", height=18).pack(fill="x")
         self._close_button = ctk.CTkButton(
             header,
             text="✕",
             width=30,
             height=30,
-            corner_radius=STITCH_RADIUS_LG,
+            corner_radius=UI_RADIUS_LG,
             fg_color="transparent",
-            hover_color=STITCH_TAB_HOVER,
-            text_color=STITCH_TEXT_MUTED,
-            font=FONT_ST_BODY_STRONG,
+            hover_color=UI_TAB_HOVER,
+            text_color=UI_TEXT_MUTED,
+            font=FONT_UI_BODY_STRONG,
             command=self.cancel,
         )
         self._close_button.pack(side="right", anchor="n")
         self._divider(body, pady=(12, 16))
 
         # Các ô nhập
-        self._fields: dict[str, StitchField] = {}
+        self._fields: dict[str, ThemedField] = {}
         if machine is not None:
             self._read_only(body, self._t('Mã máy'), machine.machine_code)
         else:
@@ -182,7 +182,7 @@ class MachineDialog(ctk.CTkToplevel):
         # Nút
         buttons = ctk.CTkFrame(body, fg_color="transparent")
         buttons.pack(fill="x")
-        self._save_button = stitch_button(
+        self._save_button = themed_button(
             buttons,
             self._t('✓  Lưu thay đổi') if self._is_edit else self._t('＋  Thêm máy'),
             kind="primary",
@@ -191,7 +191,7 @@ class MachineDialog(ctk.CTkToplevel):
             height=34,
         )
         self._save_button.pack(side="right")
-        self._cancel_button = stitch_button(buttons, self._t('Hủy'), kind="secondary", command=self.cancel, width=72, height=34)
+        self._cancel_button = themed_button(buttons, self._t('Hủy'), kind="secondary", command=self.cancel, width=72, height=34)
         self._cancel_button.pack(side="right", padx=(0, 10))
 
         for field in self._fields.values():
@@ -204,7 +204,7 @@ class MachineDialog(ctk.CTkToplevel):
 
     # ------------------------------------------------------------------
     @property
-    def fields(self) -> dict[str, StitchField]:
+    def fields(self) -> dict[str, ThemedField]:
         return self._fields
 
     @property
@@ -216,10 +216,10 @@ class MachineDialog(ctk.CTkToplevel):
     # ------------------------------------------------------------------
     @staticmethod
     def _divider(master: Any, *, pady: tuple[int, int]) -> None:
-        ctk.CTkFrame(master, fg_color=STITCH_BORDER, height=1, corner_radius=0).pack(fill="x", pady=pady)
+        ctk.CTkFrame(master, fg_color=UI_BORDER, height=1, corner_radius=0).pack(fill="x", pady=pady)
 
     def _add_field(self, master: Any, key: str, label: str, **options: Any) -> None:
-        field = StitchField(master, label, **options)
+        field = ThemedField(master, label, **options)
         field.pack(fill="x", pady=(0, 14))
         self._fields[key] = field
 
@@ -227,27 +227,27 @@ class MachineDialog(ctk.CTkToplevel):
         """Mã máy khi sửa: chỉ hiển thị, không cho đổi."""
         wrapper = ctk.CTkFrame(master, fg_color="transparent")
         wrapper.pack(fill="x", pady=(0, 14))
-        ctk.CTkLabel(wrapper, text=label.upper(), font=FONT_ST_LABEL_CAPS, text_color=STITCH_TEXT, anchor="w", height=16).pack(fill="x")
-        box = ctk.CTkFrame(wrapper, fg_color=STITCH_CARD_BG, border_width=1, border_color=STITCH_BORDER, corner_radius=STITCH_RADIUS_LG)
+        ctk.CTkLabel(wrapper, text=label.upper(), font=FONT_UI_LABEL_CAPS, text_color=UI_TEXT, anchor="w", height=16).pack(fill="x")
+        box = ctk.CTkFrame(wrapper, fg_color=UI_CARD_BG, border_width=1, border_color=UI_BORDER, corner_radius=UI_RADIUS_LG)
         box.pack(fill="x", pady=(6, 0))
-        ctk.CTkLabel(box, text=value, font=FONT_ST_MONO_BODY, text_color=STITCH_CYAN, anchor="w", height=34).pack(
+        ctk.CTkLabel(box, text=value, font=FONT_UI_MONO_BODY, text_color=UI_CYAN, anchor="w", height=34).pack(
             side="left", padx=14
         )
-        ctk.CTkLabel(box, text=self._t("Không thể đổi"), font=FONT_ST_MONO_11, text_color=STITCH_TEXT_DIM).pack(side="right", padx=12)
+        ctk.CTkLabel(box, text=self._t("Không thể đổi"), font=FONT_UI_MONO_11, text_color=UI_TEXT_DIM).pack(side="right", padx=12)
 
     def _build_info_box(self, master: Any, store_name: str, status: MachineStatus) -> None:
-        info = ctk.CTkFrame(master, fg_color=STITCH_BG_CANVAS, border_width=1, border_color=STITCH_BORDER, corner_radius=STITCH_RADIUS_LG)
+        info = ctk.CTkFrame(master, fg_color=UI_BG_CANVAS, border_width=1, border_color=UI_BORDER, corner_radius=UI_RADIUS_LG)
         info.pack(fill="x", pady=(2, 0))
         info.grid_columnconfigure((0, 1), weight=1, uniform="info")
 
         store = ctk.CTkFrame(info, fg_color="transparent")
         store.grid(row=0, column=0, sticky="w", padx=14, pady=10)
-        ctk.CTkLabel(store, text=self._t('Cửa hàng'), font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED, anchor="w", height=16).pack(anchor="w")
+        ctk.CTkLabel(store, text=self._t('Cửa hàng'), font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED, anchor="w", height=16).pack(anchor="w")
         store_line = ctk.CTkFrame(store, fg_color="transparent")
         store_line.pack(anchor="w")
-        ctk.CTkLabel(store_line, text="●", font=FONT_ST_BODY_STRONG, text_color=STITCH_CYAN, height=18).pack(side="left")
+        ctk.CTkLabel(store_line, text="●", font=FONT_UI_BODY_STRONG, text_color=UI_CYAN, height=18).pack(side="left")
         ctk.CTkLabel(
-            store_line, text=f" {store_name}", font=FONT_ST_BODY_STRONG, text_color=STITCH_TEXT_STRONG, height=18
+            store_line, text=f" {store_name}", font=FONT_UI_BODY_STRONG, text_color=UI_TEXT_STRONG, height=18
         ).pack(side="left")
 
         state = ctk.CTkFrame(info, fg_color="transparent")
@@ -255,15 +255,15 @@ class MachineDialog(ctk.CTkToplevel):
         ctk.CTkLabel(
             state,
             text=self._t('Trạng thái hiện tại') if self._is_edit else self._t('Trạng thái ban đầu'),
-            font=FONT_ST_MONO_11,
-            text_color=STITCH_TEXT_MUTED,
+            font=FONT_UI_MONO_11,
+            text_color=UI_TEXT_MUTED,
             anchor="w",
             height=16,
         ).pack(anchor="w")
         label, color, bg, border = _STATUS_CHIPS[status]
         chip = ctk.CTkFrame(state, fg_color=bg, border_width=1, border_color=border, corner_radius=10)
         chip.pack(anchor="w", pady=(2, 0))
-        ctk.CTkLabel(chip, text=f"● {self._t(label)}", font=FONT_ST_MONO_XS_STRONG, text_color=color, height=18).pack(padx=8)
+        ctk.CTkLabel(chip, text=f"● {self._t(label)}", font=FONT_UI_MONO_XS_STRONG, text_color=color, height=18).pack(padx=8)
 
     def _grab_and_focus(self) -> None:
         center_dialog(self, self.master, width=DIALOG_WIDTH)

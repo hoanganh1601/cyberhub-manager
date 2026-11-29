@@ -1,4 +1,4 @@
-"""P1 regression: tier boundaries, bonus spending, scopes, revocation and receipt safety."""
+"""Management & wallet regression: tier boundaries, bonus spending, scopes, revocation and receipt safety."""
 
 from dataclasses import replace
 from datetime import datetime, timedelta, timezone

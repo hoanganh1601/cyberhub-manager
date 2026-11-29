@@ -26,53 +26,53 @@ from cyberhub_manager.presentation.desktop.app_shell import ViewContext
 from cyberhub_manager.presentation.desktop.i18n import UIStrings
 from cyberhub_manager.presentation.desktop.background import TaskRunner, default_runner
 from cyberhub_manager.presentation.desktop.components import ConfirmDialog
-from cyberhub_manager.presentation.desktop.components.stitch_button import stitch_button
-from cyberhub_manager.presentation.desktop.components.stitch_machine_card import StitchMachineCard
+from cyberhub_manager.presentation.desktop.components.themed_button import themed_button
+from cyberhub_manager.presentation.desktop.components.workstation_tile import WorkstationTile
 from cyberhub_manager.presentation.desktop.dialogs.checkout_dialog import CheckoutDialog
 from cyberhub_manager.presentation.desktop.dialogs.open_session_dialog import OpenSessionDialog
 from cyberhub_manager.presentation.desktop.feedback import notify_error, notify_success
 from cyberhub_manager.presentation.desktop.messages import MSG_LOADING, MSG_NO_DATA, MSG_RETRY, MSG_UNABLE_TO_LOAD, get_user_friendly_error
 from cyberhub_manager.presentation.desktop.state import ViewState
 from cyberhub_manager.presentation.desktop.theme import (
-    FONT_ST_BODY,
-    FONT_ST_BODY_STRONG,
-    FONT_ST_KPI_VALUE,
-    FONT_ST_LABEL_CAPS,
-    FONT_ST_MONO_11,
-    FONT_ST_MONO_BODY,
-    FONT_ST_PAGE_TITLE,
-    STITCH_BADGE_SUCCESS_BORDER,
-    STITCH_BORDER,
-    STITCH_CARD_BG,
-    STITCH_CARD_BORDER,
-    STITCH_CHIP_BG,
-    STITCH_CHIP_BORDER,
-    STITCH_CYAN,
-    STITCH_DANGER,
-    STITCH_GAP,
-    STITCH_GRID_COLUMNS,
-    STITCH_ICON_CYAN_BG,
-    STITCH_ICON_CYAN_BORDER,
-    STITCH_ICON_DANGER_BG,
-    STITCH_ICON_DANGER_BORDER,
-    STITCH_ICON_SUCCESS_BG,
-    STITCH_ICON_SUCCESS_BORDER,
-    STITCH_ICON_WARNING_BG,
-    STITCH_ICON_WARNING_BORDER,
-    STITCH_KPI_SUCCESS_CARD_BG,
-    STITCH_RADIUS,
-    STITCH_RADIUS_LG,
-    STITCH_SUCCESS,
-    STITCH_TAB_DANGER_BORDER,
-    STITCH_TAB_HOVER,
-    STITCH_TAB_SUCCESS_BORDER,
-    STITCH_TAB_WARNING_BORDER,
-    STITCH_TEXT,
-    STITCH_TEXT_DIM,
-    STITCH_TEXT_MUTED,
-    STITCH_TEXT_ON_CYAN,
-    STITCH_TEXT_STRONG,
-    STITCH_WARNING,
+    FONT_UI_BODY,
+    FONT_UI_BODY_STRONG,
+    FONT_UI_KPI_VALUE,
+    FONT_UI_LABEL_CAPS,
+    FONT_UI_MONO_11,
+    FONT_UI_MONO_BODY,
+    FONT_UI_PAGE_TITLE,
+    UI_BADGE_SUCCESS_BORDER,
+    UI_BORDER,
+    UI_CARD_BG,
+    UI_CARD_BORDER,
+    UI_CHIP_BG,
+    UI_CHIP_BORDER,
+    UI_CYAN,
+    UI_DANGER,
+    UI_GAP,
+    UI_GRID_COLUMNS,
+    UI_ICON_CYAN_BG,
+    UI_ICON_CYAN_BORDER,
+    UI_ICON_DANGER_BG,
+    UI_ICON_DANGER_BORDER,
+    UI_ICON_SUCCESS_BG,
+    UI_ICON_SUCCESS_BORDER,
+    UI_ICON_WARNING_BG,
+    UI_ICON_WARNING_BORDER,
+    UI_KPI_SUCCESS_CARD_BG,
+    UI_RADIUS,
+    UI_RADIUS_LG,
+    UI_SUCCESS,
+    UI_TAB_DANGER_BORDER,
+    UI_TAB_HOVER,
+    UI_TAB_SUCCESS_BORDER,
+    UI_TAB_WARNING_BORDER,
+    UI_TEXT,
+    UI_TEXT_DIM,
+    UI_TEXT_MUTED,
+    UI_TEXT_ON_CYAN,
+    UI_TEXT_STRONG,
+    UI_WARNING,
 )
 
 logger = logging.getLogger(__name__)
@@ -144,26 +144,26 @@ def filter_machines(
 
 
 def _gap(index: int, count: int) -> tuple[int, int]:
-    """padx để các ô trong một hàng cách nhau STITCH_GAP, sát mép hai đầu."""
-    half = STITCH_GAP // 2
+    """padx để các ô trong một hàng cách nhau UI_GAP, sát mép hai đầu."""
+    half = UI_GAP // 2
     return (0 if index == 0 else half, 0 if index == count - 1 else half)
 
 
 # (tiêu đề, thuộc tính MachineCounts, màu chữ, nền icon, viền icon, icon)
 _KPI_SPECS = (
-    ("TỔNG SỐ MÁY", "total", STITCH_TEXT_STRONG, STITCH_CHIP_BG, STITCH_CHIP_BORDER, "▭"),
-    ("MÁY TRỐNG", "available", STITCH_SUCCESS, STITCH_ICON_SUCCESS_BG, STITCH_ICON_SUCCESS_BORDER, "✓"),
-    ("ĐANG SỬ DỤNG", "in_use", STITCH_DANGER, STITCH_ICON_DANGER_BG, STITCH_ICON_DANGER_BORDER, "◷"),
-    ("BẢO TRÌ", "maintenance", STITCH_WARNING, STITCH_ICON_WARNING_BG, STITCH_ICON_WARNING_BORDER, "✎"),
-    ("KHÁCH ĐANG ONLINE", "online_customers", STITCH_CYAN, STITCH_ICON_CYAN_BG, STITCH_ICON_CYAN_BORDER, "☻"),
+    ("TỔNG SỐ MÁY", "total", UI_TEXT_STRONG, UI_CHIP_BG, UI_CHIP_BORDER, "▭"),
+    ("MÁY TRỐNG", "available", UI_SUCCESS, UI_ICON_SUCCESS_BG, UI_ICON_SUCCESS_BORDER, "✓"),
+    ("ĐANG SỬ DỤNG", "in_use", UI_DANGER, UI_ICON_DANGER_BG, UI_ICON_DANGER_BORDER, "◷"),
+    ("BẢO TRÌ", "maintenance", UI_WARNING, UI_ICON_WARNING_BG, UI_ICON_WARNING_BORDER, "✎"),
+    ("KHÁCH ĐANG ONLINE", "online_customers", UI_CYAN, UI_ICON_CYAN_BG, UI_ICON_CYAN_BORDER, "☻"),
 )
 
 # (status, nhãn, màu chữ, viền)
 _TAB_SPECS = (
-    (None, "Tất cả", STITCH_TEXT, STITCH_CHIP_BORDER),
-    (MachineStatus.AVAILABLE, "Trống", STITCH_SUCCESS, STITCH_TAB_SUCCESS_BORDER),
-    (MachineStatus.IN_USE, "Đang dùng", STITCH_DANGER, STITCH_TAB_DANGER_BORDER),
-    (MachineStatus.MAINTENANCE, "Bảo trì", STITCH_WARNING, STITCH_TAB_WARNING_BORDER),
+    (None, "Tất cả", UI_TEXT, UI_CHIP_BORDER),
+    (MachineStatus.AVAILABLE, "Trống", UI_SUCCESS, UI_TAB_SUCCESS_BORDER),
+    (MachineStatus.IN_USE, "Đang dùng", UI_DANGER, UI_TAB_DANGER_BORDER),
+    (MachineStatus.MAINTENANCE, "Bảo trì", UI_WARNING, UI_TAB_WARNING_BORDER),
 )
 class DashboardView(ctk.CTkFrame):
     """Màn Tổng quan: nhận (parent, context) như mọi ViewFactory của App Shell."""
@@ -191,7 +191,7 @@ class DashboardView(ctk.CTkFrame):
         self._machines: list[MachineSummary] = []
         self._status_filter: MachineStatus | None = None
         self._keyword = ""
-        self._cards: dict[int, StitchMachineCard] = {}
+        self._cards: dict[int, WorkstationTile] = {}
         self._kpi_labels: dict[str, ctk.CTkLabel] = {}
         self._tab_buttons: dict[MachineStatus | None, ctk.CTkButton] = {}
         self._state = ViewState.LOADING
@@ -234,7 +234,7 @@ class DashboardView(ctk.CTkFrame):
     def has_scheduled_refresh(self) -> bool:
         return self._after_id is not None
 
-    def card_for(self, machine_id: int) -> StitchMachineCard | None:
+    def card_for(self, machine_id: int) -> WorkstationTile | None:
         return self._cards.get(machine_id)
 
     # ------------------------------------------------------------------
@@ -244,15 +244,15 @@ class DashboardView(ctk.CTkFrame):
         header = ctk.CTkFrame(self, fg_color="transparent")
         header.grid(row=0, column=0, sticky="ew")
         ctk.CTkLabel(
-            header, text=self._t('Tổng quan phòng máy'), font=FONT_ST_PAGE_TITLE, text_color=STITCH_TEXT_STRONG
+            header, text=self._t('Tổng quan phòng máy'), font=FONT_UI_PAGE_TITLE, text_color=UI_TEXT_STRONG
         ).pack(side="left")
         ctk.CTkLabel(
             header,
             text=self._t('Giám sát máy trạm và phiên sử dụng theo thời gian thực'),
-            font=FONT_ST_MONO_BODY,
-            text_color=STITCH_TEXT_MUTED,
+            font=FONT_UI_MONO_BODY,
+            text_color=UI_TEXT_MUTED,
         ).pack(side="left", padx=(10, 0), pady=(4, 0))
-        self._refresh_button = stitch_button(
+        self._refresh_button = themed_button(
             header, self._t('⟳  Làm mới'), command=lambda: self.refresh(manual=True), width=96, height=28
         )
         self._refresh_button.pack(side="right")
@@ -266,10 +266,10 @@ class DashboardView(ctk.CTkFrame):
             card = ctk.CTkFrame(
                 row,
                 height=62,
-                fg_color=STITCH_KPI_SUCCESS_CARD_BG if highlighted else STITCH_CARD_BG,
+                fg_color=UI_KPI_SUCCESS_CARD_BG if highlighted else UI_CARD_BG,
                 border_width=1,
-                border_color=STITCH_BADGE_SUCCESS_BORDER if highlighted else STITCH_CARD_BORDER,
-                corner_radius=STITCH_RADIUS_LG,
+                border_color=UI_BADGE_SUCCESS_BORDER if highlighted else UI_CARD_BORDER,
+                corner_radius=UI_RADIUS_LG,
             )
             card.grid(row=0, column=index, sticky="ew", padx=_gap(index, len(_KPI_SPECS)))
             card.pack_propagate(False)
@@ -279,12 +279,12 @@ class DashboardView(ctk.CTkFrame):
             ctk.CTkLabel(
                 text_box,
                 text=self._t(title),
-                font=FONT_ST_LABEL_CAPS,
-                text_color=STITCH_TEXT_MUTED if attr == "total" else color,
+                font=FONT_UI_LABEL_CAPS,
+                text_color=UI_TEXT_MUTED if attr == "total" else color,
                 height=14,
                 anchor="w",
             ).pack(anchor="w")
-            value = ctk.CTkLabel(text_box, text="–", font=FONT_ST_KPI_VALUE, text_color=color, height=26, anchor="w")
+            value = ctk.CTkLabel(text_box, text="–", font=FONT_UI_KPI_VALUE, text_color=color, height=26, anchor="w")
             value.pack(anchor="w")
             self._kpi_labels[attr] = value
 
@@ -295,24 +295,24 @@ class DashboardView(ctk.CTkFrame):
                 fg_color=icon_bg,
                 border_width=1,
                 border_color=icon_border,
-                corner_radius=STITCH_RADIUS_LG,
+                corner_radius=UI_RADIUS_LG,
             )
             icon_box.pack(side="right", padx=14)
             icon_box.pack_propagate(False)
             ctk.CTkLabel(
                 icon_box,
                 text=icon,
-                font=FONT_ST_BODY_STRONG,
-                text_color=STITCH_TEXT if attr == "total" else color,
+                font=FONT_UI_BODY_STRONG,
+                text_color=UI_TEXT if attr == "total" else color,
             ).pack(expand=True)
 
     def _build_filter_bar(self) -> None:
         bar = ctk.CTkFrame(
             self,
-            fg_color=STITCH_CARD_BG,
+            fg_color=UI_CARD_BG,
             border_width=1,
-            border_color=STITCH_CARD_BORDER,
-            corner_radius=STITCH_RADIUS_LG,
+            border_color=UI_CARD_BORDER,
+            corner_radius=UI_RADIUS_LG,
         )
         bar.grid(row=2, column=0, sticky="ew", pady=(10, 0))
         tabs = ctk.CTkFrame(bar, fg_color="transparent")
@@ -323,14 +323,14 @@ class DashboardView(ctk.CTkFrame):
                 text="",
                 width=96,
                 height=26,
-                corner_radius=STITCH_RADIUS,
+                corner_radius=UI_RADIUS,
                 border_width=1,
-                font=FONT_ST_BODY,
+                font=FONT_UI_BODY,
                 command=lambda s=status: self.set_status_filter(s),
             )
             button.pack(side="left", padx=(0, 8))
             self._tab_buttons[status] = button
-        self._auto_label = ctk.CTkLabel(bar, text="", font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED)
+        self._auto_label = ctk.CTkLabel(bar, text="", font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED)
         self._auto_label.pack(side="right", padx=12)
         self._update_tabs()
         self._update_auto_label()
@@ -341,24 +341,24 @@ class DashboardView(ctk.CTkFrame):
 
         # Lưới card (cuộn được khi nhiều hơn 2 hàng).
         self._grid = ctk.CTkScrollableFrame(body, fg_color="transparent", corner_radius=0)
-        for column in range(STITCH_GRID_COLUMNS):
+        for column in range(UI_GRID_COLUMNS):
             self._grid.grid_columnconfigure(column, weight=1, uniform="card")
 
         # Khung LOADING / EMPTY / ERROR, thay chỗ lưới khi không có card để hiện.
         self._state_frame = ctk.CTkFrame(body, fg_color="transparent")
-        self._state_label = ctk.CTkLabel(self._state_frame, text="", font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED)
+        self._state_label = ctk.CTkLabel(self._state_frame, text="", font=FONT_UI_BODY, text_color=UI_TEXT_MUTED)
         self._state_label.pack(pady=(60, 12))
-        self._retry_button = stitch_button(
+        self._retry_button = themed_button(
             self._state_frame, MSG_RETRY, command=lambda: self.refresh(manual=True), width=100
         )
 
     def _build_footer(self) -> None:
         footer = ctk.CTkFrame(self, fg_color="transparent")
         footer.grid(row=4, column=0, sticky="ew", pady=(6, 0))
-        tk.Frame(footer, height=1, bg=STITCH_BORDER, bd=0, highlightthickness=0).pack(fill="x", pady=(0, 6))
-        self._count_label = ctk.CTkLabel(footer, text="", font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED)
+        tk.Frame(footer, height=1, bg=UI_BORDER, bd=0, highlightthickness=0).pack(fill="x", pady=(0, 6))
+        self._count_label = ctk.CTkLabel(footer, text="", font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED)
         self._count_label.pack(side="left")
-        self._updated_label = ctk.CTkLabel(footer, text="", font=FONT_ST_MONO_11, text_color=STITCH_TEXT_DIM)
+        self._updated_label = ctk.CTkLabel(footer, text="", font=FONT_UI_MONO_11, text_color=UI_TEXT_DIM)
         self._updated_label.pack(side="right")
     # ------------------------------------------------------------------
     # Tải dữ liệu + làm mới định kỳ
@@ -487,7 +487,7 @@ class DashboardView(ctk.CTkFrame):
         for index, machine in enumerate(visible):
             card = self._cards.get(machine.machine_id)
             if card is None:
-                card = StitchMachineCard(
+                card = WorkstationTile(
                     self._grid,
                     on_open=self._open_session,
                     on_checkout=self._checkout,
@@ -497,13 +497,13 @@ class DashboardView(ctk.CTkFrame):
                 )
                 self._cards[machine.machine_id] = card
             card.render(machine, actor)
-            row, column = divmod(index, STITCH_GRID_COLUMNS)
+            row, column = divmod(index, UI_GRID_COLUMNS)
             card.grid(
                 row=row,
                 column=column,
                 sticky="ew",
-                padx=_gap(column, STITCH_GRID_COLUMNS),
-                pady=(0, STITCH_GAP),
+                padx=_gap(column, UI_GRID_COLUMNS),
+                pady=(0, UI_GAP),
             )
 
     def _show_state(self, state: ViewState, message: str | None = None) -> None:
@@ -520,7 +520,7 @@ class DashboardView(ctk.CTkFrame):
             ViewState.ERROR: MSG_UNABLE_TO_LOAD,
         }[state] if message is None else message
         self._state_label.configure(
-            text=text, text_color=STITCH_DANGER if state == ViewState.ERROR else STITCH_TEXT_MUTED
+            text=text, text_color=UI_DANGER if state == ViewState.ERROR else UI_TEXT_MUTED
         )
         if state == ViewState.ERROR:
             self._retry_button.pack()
@@ -531,19 +531,19 @@ class DashboardView(ctk.CTkFrame):
             active = status == self._status_filter
             self._tab_buttons[status].configure(
                 text=self._t(label) if counts is None else f"{self._t(label)} ({counts.for_status(status)})",
-                fg_color=STITCH_CYAN if active else STITCH_CHIP_BG,
-                hover_color=STITCH_CYAN if active else STITCH_TAB_HOVER,
-                border_color=STITCH_CYAN if active else border,
-                text_color=STITCH_TEXT_ON_CYAN if active else color,
-                font=FONT_ST_BODY_STRONG if active else FONT_ST_BODY,
+                fg_color=UI_CYAN if active else UI_CHIP_BG,
+                hover_color=UI_CYAN if active else UI_TAB_HOVER,
+                border_color=UI_CYAN if active else border,
+                text_color=UI_TEXT_ON_CYAN if active else color,
+                font=FONT_UI_BODY_STRONG if active else FONT_UI_BODY,
             )
 
     def _update_auto_label(self) -> None:
         if self._stale:
-            self._auto_label.configure(text=self._t('▲  Dữ liệu chưa cập nhật'), text_color=STITCH_WARNING)
+            self._auto_label.configure(text=self._t('▲  Dữ liệu chưa cập nhật'), text_color=UI_WARNING)
         else:
             seconds = self._refresh_ms // 1000
-            self._auto_label.configure(text=self._t('●  Cập nhật tự động: {v0}s', v0=f'{seconds}'), text_color=STITCH_TEXT_MUTED)
+            self._auto_label.configure(text=self._t('●  Cập nhật tự động: {v0}s', v0=f'{seconds}'), text_color=UI_TEXT_MUTED)
 
     # ------------------------------------------------------------------
     # Hành động trên card

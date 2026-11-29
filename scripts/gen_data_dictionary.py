@@ -669,7 +669,7 @@ DESCRIPTIONS["commercial_contracts"] = ("Hợp đồng thương mại có maker-
     "status": "`DRAFT` / `ACTIVE` / `SUSPENDED` / `EXPIRED` / `TERMINATED`.",
     "revenue_model": "`CPM` / `CPC` / `CPA` / `FIXED`.",
     "rate_amount": "Đơn giá nguyên theo VND; CPM tính trên 1.000 impression.",
-    "currency": "Tiền tệ; P1 chỉ hỗ trợ `VND`.", "starts_on": "Ngày bắt đầu hiệu lực.",
+    "currency": "Tiền tệ; hiện chỉ hỗ trợ `VND`.", "starts_on": "Ngày bắt đầu hiệu lực.",
     "ends_on": "Ngày kết thúc hiệu lực.", "created_by": "Nhân viên lập hợp đồng.",
     "approved_by": "Người duyệt; phải khác người lập theo service.", "approved_at": "Thời điểm duyệt (UTC).",
     "created_at": "Thời điểm tạo (UTC).",

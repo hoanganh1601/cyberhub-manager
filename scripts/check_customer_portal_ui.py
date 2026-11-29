@@ -90,7 +90,7 @@ def main():
             page.locator('[data-portal="history-clear"]').click()
             expect(page.locator(".pc-pagination")).to_contain_text("2 results")
             with page.expect_popup() as popup:
-                page.locator('[data-p1="portal-print"]').first.click()
+                page.locator('[data-mgmt-action="portal-print"]').first.click()
             expect(popup.value.locator("body")).to_contain_text("SERVICE RECEIPT")
             popup.value.close()
             page.locator(
@@ -125,8 +125,8 @@ def main():
                         .startswith("0 0 360 ")
                     )
                 capture(tab + "-mobile")
-            page.locator('#p3-account-toggle').click()
-            page.locator('[data-p1="portal-logout"]').click()
+            page.locator('#member-account-toggle').click()
+            page.locator('[data-mgmt-action="portal-logout"]').click()
             expect(page.locator("#login-form")).to_be_visible()
             page.locator('[name="username"]').fill("lethibinh")
             page.locator('[name="password"]').fill("demo123")

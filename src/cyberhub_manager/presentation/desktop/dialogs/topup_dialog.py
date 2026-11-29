@@ -23,38 +23,38 @@ from cyberhub_manager.presentation.desktop.app_shell import ViewContext
 from cyberhub_manager.presentation.desktop.i18n import UIStrings
 from cyberhub_manager.presentation.desktop.background import TaskRunner, default_runner
 from cyberhub_manager.presentation.desktop.components import ToastManager
-from cyberhub_manager.presentation.desktop.components.stitch_field import StitchField
+from cyberhub_manager.presentation.desktop.components.themed_field import ThemedField
 from cyberhub_manager.presentation.desktop.feedback import notify_error
 from cyberhub_manager.presentation.desktop.formatters import format_money
 from cyberhub_manager.presentation.desktop.messages import FIELD_ERROR_MESSAGES, get_field_errors_safe, get_user_friendly_error
 from cyberhub_manager.presentation.desktop.theme import (
-    FONT_ST_BODY,
-    FONT_ST_BODY_STRONG,
-    FONT_ST_MONO_11,
-    FONT_ST_MONO_BODY,
-    FONT_ST_MONO_SM,
-    FONT_ST_MONO_VALUE,
-    STITCH_BADGE_DANGER_BG,
-    STITCH_BADGE_DANGER_BORDER,
-    STITCH_BADGE_SUCCESS_BG,
-    STITCH_BADGE_SUCCESS_BORDER,
-    STITCH_BG_CANVAS,
-    STITCH_BORDER,
-    STITCH_CHIP_BG,
-    STITCH_CHIP_BORDER,
-    STITCH_CYAN,
-    STITCH_DANGER,
-    STITCH_NAV_ACTIVE_BG,
-    STITCH_NAV_ACTIVE_BORDER,
-    STITCH_RADIUS,
-    STITCH_RADIUS_LG,
-    STITCH_SUCCESS,
-    STITCH_TAB_HOVER,
-    STITCH_TEXT,
-    STITCH_TEXT_MUTED,
-    STITCH_TEXT_STRONG,
+    FONT_UI_BODY,
+    FONT_UI_BODY_STRONG,
+    FONT_UI_MONO_11,
+    FONT_UI_MONO_BODY,
+    FONT_UI_MONO_SM,
+    FONT_UI_MONO_VALUE,
+    UI_BADGE_DANGER_BG,
+    UI_BADGE_DANGER_BORDER,
+    UI_BADGE_SUCCESS_BG,
+    UI_BADGE_SUCCESS_BORDER,
+    UI_BG_CANVAS,
+    UI_BORDER,
+    UI_CHIP_BG,
+    UI_CHIP_BORDER,
+    UI_CYAN,
+    UI_DANGER,
+    UI_NAV_ACTIVE_BG,
+    UI_NAV_ACTIVE_BORDER,
+    UI_RADIUS,
+    UI_RADIUS_LG,
+    UI_SUCCESS,
+    UI_TAB_HOVER,
+    UI_TEXT,
+    UI_TEXT_MUTED,
+    UI_TEXT_STRONG,
 )
-from cyberhub_manager.presentation.desktop.dialogs.stitch_dialog import StitchDialog, chip, divider
+from cyberhub_manager.presentation.desktop.dialogs.modal_dialog import ModalDialog, chip, divider
 
 MAX_TOP_UP = 100_000_000  # WAL-01
 QUICK_AMOUNTS = (10_000, 20_000, 50_000, 100_000)
@@ -84,7 +84,7 @@ def format_amount_input(amount: int, language: str = "vi") -> str:
     return f"{amount:,}" if language == "en" else f"{amount:,}".replace(",", ".")
 
 
-class TopUpDialog(StitchDialog):
+class TopUpDialog(ModalDialog):
     def __init__(
         self,
         parent: Any,
@@ -116,7 +116,7 @@ class TopUpDialog(StitchDialog):
         self._quote_seq = 0
 
         self._build_customer_card(account_code)
-        self.amount_field = StitchField(
+        self.amount_field = ThemedField(
             self.body,
             self._t('Số tiền nạp'),
             placeholder="0",
@@ -141,40 +141,40 @@ class TopUpDialog(StitchDialog):
 
     def _build_customer_card(self, account_code: str) -> None:
         customer = self._customer
-        card = ctk.CTkFrame(self.body, fg_color=STITCH_BG_CANVAS, border_width=1, border_color=STITCH_BORDER, corner_radius=STITCH_RADIUS_LG)
+        card = ctk.CTkFrame(self.body, fg_color=UI_BG_CANVAS, border_width=1, border_color=UI_BORDER, corner_radius=UI_RADIUS_LG)
         card.pack(fill="x")
         inner = ctk.CTkFrame(card, fg_color="transparent")
         inner.pack(fill="x", padx=14, pady=10)
 
         top = ctk.CTkFrame(inner, fg_color="transparent")
         top.pack(fill="x")
-        ctk.CTkLabel(top, text=self._t('Khách hàng: '), font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED, height=20).pack(side="left")
-        ctk.CTkLabel(top, text=customer.full_name, font=FONT_ST_BODY_STRONG, text_color=STITCH_TEXT_STRONG, height=20).pack(side="left")
-        code = ctk.CTkFrame(top, fg_color=STITCH_CHIP_BG, border_width=1, border_color=STITCH_CHIP_BORDER, corner_radius=STITCH_RADIUS)
+        ctk.CTkLabel(top, text=self._t('Khách hàng: '), font=FONT_UI_BODY, text_color=UI_TEXT_MUTED, height=20).pack(side="left")
+        ctk.CTkLabel(top, text=customer.full_name, font=FONT_UI_BODY_STRONG, text_color=UI_TEXT_STRONG, height=20).pack(side="left")
+        code = ctk.CTkFrame(top, fg_color=UI_CHIP_BG, border_width=1, border_color=UI_CHIP_BORDER, corner_radius=UI_RADIUS)
         code.pack(side="right")
-        ctk.CTkLabel(code, text=customer.customer_code, font=FONT_ST_MONO_11, text_color=STITCH_CYAN, height=18).pack(padx=8)
+        ctk.CTkLabel(code, text=customer.customer_code, font=FONT_UI_MONO_11, text_color=UI_CYAN, height=18).pack(padx=8)
 
         second = ctk.CTkFrame(inner, fg_color="transparent")
         second.pack(fill="x", pady=(4, 0))
-        ctk.CTkLabel(second, text=self._t('Tài khoản: '), font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED, height=20).pack(side="left")
-        ctk.CTkLabel(second, text=customer.username, font=FONT_ST_MONO_BODY, text_color=STITCH_TEXT, height=20).pack(side="left")
-        ctk.CTkLabel(second, text=self._t('Mã TK: {v0}', v0=f"{account_code or '—'}"), font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED, height=20).pack(side="right")
+        ctk.CTkLabel(second, text=self._t('Tài khoản: '), font=FONT_UI_BODY, text_color=UI_TEXT_MUTED, height=20).pack(side="left")
+        ctk.CTkLabel(second, text=customer.username, font=FONT_UI_MONO_BODY, text_color=UI_TEXT, height=20).pack(side="left")
+        ctk.CTkLabel(second, text=self._t('Mã TK: {v0}', v0=f"{account_code or '—'}"), font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED, height=20).pack(side="right")
 
         divider(inner, pady=(8, 8))
         third = ctk.CTkFrame(inner, fg_color="transparent")
         third.pack(fill="x")
-        ctk.CTkLabel(third, text=self._t('Số dư hiện tại: '), font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED, height=20).pack(side="left")
+        ctk.CTkLabel(third, text=self._t('Số dư hiện tại: '), font=FONT_UI_BODY, text_color=UI_TEXT_MUTED, height=20).pack(side="left")
         ctk.CTkLabel(
             third,
             text=format_money(customer.balance, language=self._t.language),
-            font=FONT_ST_MONO_SM,
-            text_color=STITCH_DANGER if customer.balance < 0 else STITCH_CYAN,
+            font=FONT_UI_MONO_SM,
+            text_color=UI_DANGER if customer.balance < 0 else UI_CYAN,
             height=20,
         ).pack(side="left")
         account_ok = customer.account_status == AccountStatus.ACTIVE
         customer_ok = customer.customer_status == CustomerStatus.ACTIVE
         for text, ok in ((self._t('TK: ') + (self._t('Hoạt động') if account_ok else self._t('Đã khóa')), account_ok), (self._t('KH: ') + (self._t('Hoạt động') if customer_ok else self._t('Ngừng')), customer_ok)):
-            colors = (STITCH_SUCCESS, STITCH_BADGE_SUCCESS_BG, STITCH_BADGE_SUCCESS_BORDER) if ok else (STITCH_DANGER, STITCH_BADGE_DANGER_BG, STITCH_BADGE_DANGER_BORDER)
+            colors = (UI_SUCCESS, UI_BADGE_SUCCESS_BG, UI_BADGE_SUCCESS_BORDER) if ok else (UI_DANGER, UI_BADGE_DANGER_BG, UI_BADGE_DANGER_BORDER)
             chip(third, text, *colors).pack(side="right", padx=(6, 0))
 
     def _build_quick_amounts(self) -> None:
@@ -186,16 +186,16 @@ class TopUpDialog(StitchDialog):
                 row,
                 text=format_amount_input(amount, self._t.language),
                 height=30,
-                corner_radius=STITCH_RADIUS,
+                corner_radius=UI_RADIUS,
                 border_width=1,
-                font=FONT_ST_MONO_11,
+                font=FONT_UI_MONO_11,
                 command=lambda a=amount: self.set_amount(a),
             )
             button.grid(row=0, column=index, sticky="ew", padx=(0 if index == 0 else 4, 0))
             self._quick_buttons[amount] = button
 
     def _build_methods(self) -> None:
-        ctk.CTkLabel(self.body, text=self._t('Phương thức nạp tiền'), font=FONT_ST_BODY_STRONG, text_color=STITCH_TEXT, anchor="w", height=18).pack(
+        ctk.CTkLabel(self.body, text=self._t('Phương thức nạp tiền'), font=FONT_UI_BODY_STRONG, text_color=UI_TEXT, anchor="w", height=18).pack(
             fill="x", pady=(14, 6)
         )
         row = ctk.CTkFrame(self.body, fg_color="transparent")
@@ -206,19 +206,19 @@ class TopUpDialog(StitchDialog):
                 row,
                 text=self._t(METHOD_LABELS[method]),
                 height=34,
-                corner_radius=STITCH_RADIUS_LG,
+                corner_radius=UI_RADIUS_LG,
                 border_width=1,
-                font=FONT_ST_BODY,
+                font=FONT_UI_BODY,
                 command=lambda m=method: self.set_method(m),
             )
             button.grid(row=0, column=index, sticky="ew", padx=(0 if index == 0 else 8, 0))
             self._method_buttons[method] = button
-        self._method_note = ctk.CTkLabel(self.body, text="", font=FONT_ST_MONO_11, text_color=STITCH_TEXT_MUTED, anchor="w", height=16)
+        self._method_note = ctk.CTkLabel(self.body, text="", font=FONT_UI_MONO_11, text_color=UI_TEXT_MUTED, anchor="w", height=16)
         self._method_note.pack(fill="x", pady=(6, 0))
         self.set_method(PaymentMethod.CASH)
 
     def _build_preview(self) -> None:
-        box = ctk.CTkFrame(self.body, fg_color=STITCH_BG_CANVAS, border_width=1, border_color=STITCH_BORDER, corner_radius=STITCH_RADIUS_LG)
+        box = ctk.CTkFrame(self.body, fg_color=UI_BG_CANVAS, border_width=1, border_color=UI_BORDER, corner_radius=UI_RADIUS_LG)
         box.pack(fill="x", pady=(12, 0))
         inner = ctk.CTkFrame(box, fg_color="transparent")
         inner.pack(fill="x", padx=14, pady=10)
@@ -226,16 +226,16 @@ class TopUpDialog(StitchDialog):
         for key, label in (("current", self._t('Số dư hiện tại')), ("amount", self._t('Số tiền nạp')), ("bonus",self._t("Tiền khuyến mãi"))):
             line = ctk.CTkFrame(inner, fg_color="transparent")
             line.pack(fill="x", pady=1)
-            ctk.CTkLabel(line, text=label, font=FONT_ST_BODY, text_color=STITCH_TEXT_MUTED, height=20).pack(side="left")
-            self._preview[key] = ctk.CTkLabel(line, text="", font=FONT_ST_MONO_BODY, text_color=STITCH_TEXT, height=20)
+            ctk.CTkLabel(line, text=label, font=FONT_UI_BODY, text_color=UI_TEXT_MUTED, height=20).pack(side="left")
+            self._preview[key] = ctk.CTkLabel(line, text="", font=FONT_UI_MONO_BODY, text_color=UI_TEXT, height=20)
             self._preview[key].pack(side="right")
         divider(inner, pady=(6, 6))
         line = ctk.CTkFrame(inner, fg_color="transparent")
         line.pack(fill="x")
-        ctk.CTkLabel(line, text=self._t('Số dư mới'), font=FONT_ST_BODY_STRONG, text_color=STITCH_TEXT_STRONG, height=24).pack(side="left")
-        self._preview["new"] = ctk.CTkLabel(line, text="", font=FONT_ST_MONO_VALUE, text_color=STITCH_SUCCESS, height=24)
+        ctk.CTkLabel(line, text=self._t('Số dư mới'), font=FONT_UI_BODY_STRONG, text_color=UI_TEXT_STRONG, height=24).pack(side="left")
+        self._preview["new"] = ctk.CTkLabel(line, text="", font=FONT_UI_MONO_VALUE, text_color=UI_SUCCESS, height=24)
         self._preview["new"].pack(side="right")
-        ctk.CTkLabel(inner,text=self._t("Khuyến mãi không quy đổi tiền mặt"),font=FONT_ST_MONO_11,text_color=STITCH_TEXT_MUTED).pack(anchor="w",pady=(6,0))
+        ctk.CTkLabel(inner,text=self._t("Khuyến mãi không quy đổi tiền mặt"),font=FONT_UI_MONO_11,text_color=UI_TEXT_MUTED).pack(anchor="w",pady=(6,0))
 
     # ------------------------------------------------------------------
     def set_amount(self, amount: int) -> None:
@@ -248,11 +248,11 @@ class TopUpDialog(StitchDialog):
         for key, button in self._method_buttons.items():
             active = key == method
             button.configure(
-                fg_color=STITCH_NAV_ACTIVE_BG if active else STITCH_CHIP_BG,
-                hover_color=STITCH_NAV_ACTIVE_BG if active else STITCH_TAB_HOVER,
-                border_color=STITCH_NAV_ACTIVE_BORDER if active else STITCH_CHIP_BORDER,
-                text_color=STITCH_CYAN if active else STITCH_TEXT,
-                font=FONT_ST_BODY_STRONG if active else FONT_ST_BODY,
+                fg_color=UI_NAV_ACTIVE_BG if active else UI_CHIP_BG,
+                hover_color=UI_NAV_ACTIVE_BG if active else UI_TAB_HOVER,
+                border_color=UI_NAV_ACTIVE_BORDER if active else UI_CHIP_BORDER,
+                text_color=UI_CYAN if active else UI_TEXT,
+                font=FONT_UI_BODY_STRONG if active else FONT_UI_BODY,
             )
         self._method_note.configure(
             text=self._t('ⓘ  Chuyển khoản được ghi nhận thủ công trong P0.') if method == PaymentMethod.TRANSFER else self._t('ⓘ  Nhận tiền mặt tại quầy.')
@@ -265,10 +265,10 @@ class TopUpDialog(StitchDialog):
         valid = amount is not None and 0 < amount <= MAX_TOP_UP
         balance = self._customer.balance
         self._preview["current"].configure(text=format_money(balance, language=self._t.language))
-        self._preview["amount"].configure(text=f"+{format_money(amount, language=self._t.language)}" if valid else "—", text_color=STITCH_SUCCESS if valid else STITCH_TEXT_MUTED)
+        self._preview["amount"].configure(text=f"+{format_money(amount, language=self._t.language)}" if valid else "—", text_color=UI_SUCCESS if valid else UI_TEXT_MUTED)
         # Chỉ xem trước; số dư thật lấy từ TopUpResult.balance_after
         new_balance = balance + amount if valid and amount is not None else balance
-        self._preview["new"].configure(text=format_money(new_balance, language=self._t.language), text_color=STITCH_DANGER if new_balance < 0 else STITCH_SUCCESS)
+        self._preview["new"].configure(text=format_money(new_balance, language=self._t.language), text_color=UI_DANGER if new_balance < 0 else UI_SUCCESS)
         self._preview["bonus"].configure(text="—")
         if valid and hasattr(self._context.services.wallet,"preview_top_up"):
             def quoted(quote):
@@ -280,10 +280,10 @@ class TopUpDialog(StitchDialog):
         for value, button in self._quick_buttons.items():
             active = valid and value == amount
             button.configure(
-                fg_color=STITCH_NAV_ACTIVE_BG if active else STITCH_CHIP_BG,
-                hover_color=STITCH_NAV_ACTIVE_BG if active else STITCH_TAB_HOVER,
-                border_color=STITCH_NAV_ACTIVE_BORDER if active else STITCH_CHIP_BORDER,
-                text_color=STITCH_CYAN if active else STITCH_TEXT_MUTED,
+                fg_color=UI_NAV_ACTIVE_BG if active else UI_CHIP_BG,
+                hover_color=UI_NAV_ACTIVE_BG if active else UI_TAB_HOVER,
+                border_color=UI_NAV_ACTIVE_BORDER if active else UI_CHIP_BORDER,
+                text_color=UI_CYAN if active else UI_TEXT_MUTED,
             )
 
     @property

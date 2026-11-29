@@ -19,7 +19,7 @@ from cyberhub_manager.presentation.desktop import feedback as feedback_module
 from cyberhub_manager.presentation.desktop import machine_management_view as management_module
 from cyberhub_manager.presentation.desktop.app_shell import AppShell, ViewContext
 from cyberhub_manager.presentation.desktop.background import ImmediateTaskRunner, ThreadTaskRunner
-from cyberhub_manager.presentation.desktop.components.stitch_machine_card import card_action
+from cyberhub_manager.presentation.desktop.components.workstation_tile import card_action
 from cyberhub_manager.presentation.desktop.dashboard_view import DashboardView, filter_machines, summarize
 from cyberhub_manager.presentation.desktop.dialogs.machine_dialog import MachineDialog, parse_positive_int
 from cyberhub_manager.presentation.desktop.machine_management_view import (
@@ -29,7 +29,7 @@ from cyberhub_manager.presentation.desktop.machine_management_view import (
 )
 from cyberhub_manager.presentation.desktop.navigation import NavKey
 from cyberhub_manager.presentation.desktop.state import ViewState
-from cyberhub_manager.presentation.desktop.theme import STITCH_DANGER, STITCH_INPUT_BORDER
+from cyberhub_manager.presentation.desktop.theme import UI_DANGER, UI_INPUT_BORDER
 from cyberhub_manager.presentation.desktop.views import default_view_factories
 
 RUNNER = ImmediateTaskRunner()
@@ -423,10 +423,10 @@ def test_dialog_error_border_and_close_button(tk_root) -> None:
     dialog = _dialog(tk_root, services, session)
     code = dialog.fields["code"]
     code.set_error("Machine code already exists.")
-    assert code._box.cget("border_color") == STITCH_DANGER
+    assert code._box.cget("border_color") == UI_DANGER
     assert code._error_label.winfo_manager() == "pack"
     code.set_error(None)
-    assert code._box.cget("border_color") == STITCH_INPUT_BORDER
+    assert code._box.cget("border_color") == UI_INPUT_BORDER
     assert code._error_label.winfo_manager() == ""
     dialog._close_button.invoke()  # nút ✕ ở góc phải = Hủy
     assert not dialog.winfo_exists()

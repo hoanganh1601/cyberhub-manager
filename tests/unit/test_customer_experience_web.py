@@ -7,7 +7,7 @@ from cyberhub_manager.presentation.web import create_app
 @pytest.fixture
 def client():
     return create_app(
-        {"TESTING": True, "WEB_MODE": "demo", "SECRET_KEY": "customer-phase1-test"}
+        {"TESTING": True, "WEB_MODE": "demo", "SECRET_KEY": "customer-experience-test"}
     ).test_client()
 
 

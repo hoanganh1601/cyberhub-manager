@@ -1,4 +1,4 @@
-"""HTTP authorization and wallet/portal integration for P1."""
+"""HTTP authorization and wallet/portal integration for management & customer portal."""
 
 from datetime import datetime, timedelta, timezone
 import pytest

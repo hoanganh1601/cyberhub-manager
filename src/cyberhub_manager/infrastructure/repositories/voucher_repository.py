@@ -246,7 +246,7 @@ class VoucherRepository:
         )
 
     def credit_playtime(self, conn: Any, *, account_id, amount, employee_id, store_id) -> None:
-        """Cộng số dư khuyến mãi + ghi giao dịch PROMOTION (cùng cơ chế thưởng nạp tiền P1)."""
+        """Cộng số dư khuyến mãi + ghi giao dịch PROMOTION (cùng cơ chế thưởng nạp tiền khuyến mãi)."""
         from cyberhub_manager.domain.identifiers import new_transaction_code
         from cyberhub_manager.infrastructure.repositories.account_repository import AccountRepository
 

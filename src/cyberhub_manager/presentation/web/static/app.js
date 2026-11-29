@@ -592,7 +592,7 @@ function renderLogin() {
   document.title = `CyberHub Manager — ${t("login")}`;
   $("#app").innerHTML =
     `<main class="login"><section class="brand-panel"><img class="logo" src="/assets/cyberhub_logo_dark.png" alt="CyberHub Manager"><div class="eyebrow">${esc(t("intro"))}</div><h1>CyberHub <span class="cyan">Manager</span></h1><p>${esc(t("intro"))}</p><div class="features">${["f1", "f2", "f3", "f4"].map((key, i) => `<div class="row">${icon(["monitor", "wallet", "grid", "chart"][i])}${t(key)}</div>`).join("")}</div><div class="brand-foot">© ${new Date().getFullYear()} CyberHub Manager</div></section><section class="login-panel"><div class="login-top"><span class="eyebrow">${t("portal")}</span>${langControl()}</div><form id="login-form" class="login-form"><div><h1>${t("login")}</h1><p class="subtitle">${t("loginSub")}</p></div><label><span>${t("username").toUpperCase()}</span><input class="input" name="username" placeholder="${t("username")}" autocomplete="username" required maxlength="100"></label><label><span>${t("password").toUpperCase()}</span><div class="password-wrap"><input class="input" id="login-password" name="password" type="password" placeholder="${t("password")}" autocomplete="current-password" required maxlength="200"><button type="button" data-action="show-password" aria-label="${t("showPassword")}">${icon("eye")}</button></div></label><div id="login-error" class="error-box" role="alert"></div><button class="btn primary full" type="submit">${t("login")}${icon("arrow")}</button><p class="login-hint">${t("enterHint")}</p>${state.mode === "demo" ? `<div class="demo-note"><strong>${t("demo")}</strong><br>${t("demoAccounts")}<br>${t("demoPassword")}<br><small>${t("demoHint")}</small></div>` : ""}</form><footer class="login-footer"><span class="green">● ${t("ready")}</span><span>${state.mode === "demo" ? t("demo") : "MySQL · HTTPS"}</span></footer></section></main>`;
-  installP1Login();
+  installCustomerLoginActions();
   $("#login-form").addEventListener("submit", async (event) => {
     event.preventDefault();
     const form = event.currentTarget;
@@ -652,7 +652,7 @@ function renderShell() {
   $("#app").innerHTML =
     `<div class="shell"><aside class="sidebar"><div class="brand-link"><img src="/assets/cyberhub_logo_dark.png" alt="CyberHub"><div class="brand-word">CyberHub <span class="cyan">•</span><small>MANAGER · WEB</small></div></div><nav class="nav" aria-label="CyberHub">${links.map(([key, symbol]) => `<button data-action="navigate" data-page="${key}" class="${state.page === key ? "active" : ""}" title="${t(key)}" ${state.page === key ? 'aria-current="page"' : ""}>${icon(symbol)}<span>${t(key)}</span></button>`).join("")}</nav><div class="sidebar-foot"><span class="mode"><i class="dot"></i>${t("ready")}</span><div class="row between"><span>${state.mode === "demo" ? t("demo") : "MySQL"}</span><span>WEB · 1.0</span></div></div></aside><header class="topbar"><div class="store-chip">${icon("store")}${esc(state.actor.store_name)}</div><span class="top-time">${dt(new Date().toISOString())}</span><span class="spacer"></span>${langControl()}<div class="profile"><div class="name">${esc(state.actor.full_name)}<small>${t(state.actor.role.toLowerCase())}</small></div><div class="avatar">${esc(initials(state.actor.full_name))}</div></div><button class="btn ghost small" data-action="logout" title="${t("logout")}" aria-label="${t("logout")}">${icon("logout")}</button></header><main id="workspace" class="main"></main></div>`;
   clearInterval(refreshTimer);
-  installP1Shell();
+  installManagementNavigation();
   refreshTimer = setInterval(() => {
     if (
       state.page === "dashboard" &&
@@ -787,7 +787,7 @@ function renderPage() {
   else if (state.page === "forecasting" && canViewRevenue()) html = forecastAdminPage();
   else { state.page = "dashboard"; html = dashboard(); }
   $("#workspace").innerHTML = html + pageFooter();
-  decorateP1Details();
+  decorateReceiptDetails();
   installRoomManagement();
   installLoyaltyManagement();
   if (state.page === "menu" || state.page === "warehouse") wireMenuAdmin();
@@ -971,7 +971,7 @@ function modal(
   if (dialog.open) dialog.close();
   dialog.innerHTML = `<form id="modal-form" novalidate><header class="modal-header"><div><h2 id="modal-title">${t(title)}</h2>${subtitle ? `<small>${t(subtitle)}</small>` : ""}</div><button class="close" type="button" data-action="close-modal" aria-label="${t("close")}">×</button></header><div class="modal-body">${content}<div id="form-error" class="error-box" role="alert"></div></div><footer class="modal-footer"><small>CyberHub Manager</small><button class="btn small" type="button" data-action="close-modal">${t("cancel")}</button><button class="btn primary" id="modal-submit" type="submit">${t(button)}</button></footer></form>`;
   dialog.showModal();
-  if(action==="receipt") $(".modal-body",dialog).insertAdjacentHTML("beforeend",`<div class="actions"><button class="btn primary" type="button" data-p1="print" data-id="${context.invoiceId}">${t("print")}</button><button class="btn" type="button" data-p1="export" data-id="${context.invoiceId}">${t("export")}</button></div>`);
+  if(action==="receipt") $(".modal-body",dialog).insertAdjacentHTML("beforeend",`<div class="actions"><button class="btn primary" type="button" data-mgmt-action="print" data-id="${context.invoiceId}">${t("print")}</button><button class="btn" type="button" data-mgmt-action="export" data-id="${context.invoiceId}">${t("export")}</button></div>`);
   const input = $("input:not([type=checkbox]),select", dialog);
   if (input) setTimeout(() => input.focus(), 60);
 }

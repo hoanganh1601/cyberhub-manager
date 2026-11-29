@@ -40,7 +40,7 @@ Object.assign(copy,{
   p2Stale:["Chưa lấy được cập nhật mới. Vui lòng kiểm tra thời điểm số liệu và thử làm mới.","The latest update could not be loaded. Check the snapshot time and try refreshing."],
 });
 
-async function loadCustomerPhase2(ui,stores){
+async function loadCustomerProfileAnalytics(ui,stores){
   if(ui.tab==='member')return api('/portal/member?page='+ui.memberPage);
   if(ui.tab==="usage")return api("/portal/usage?days="+ui.days);
   if(ui.tab==="profile")return api("/portal/profile");
@@ -59,19 +59,19 @@ function customerPortalRefreshDelay(ui){
   // Status notifications must refresh promptly even while availability is open.
   return 30000;
 }
-function customerPhase2Page(){
+function renderCustomerProfilePage(){
   if(portalUI.tab==='member')return customerMemberPage();
   return portalUI.tab==="availability"?(portalUI.availabilityError?`<p class="pc-card amber" role="status">${t("p2Stale")}</p>`:"")+p2Availability():portalUI.tab==="usage"?p2Usage():p2Profile();
 }
 function p2Availability(){
-  const d=portalUI.phase2?.store_id===portalUI.availabilityStore?portalUI.phase2:null,stores=portalUI.data.stores;
+  const d=portalUI.profileData?.store_id===portalUI.availabilityStore?portalUI.profileData:null,stores=portalUI.data.stores;
   if(!stores.length)return `<section class="pc-card">${pcEmpty("p2NoStores",null,"store")}</section>`;
   return `<section class="p2-availability-toolbar pc-card"><label class="pc-field"><span>${t("store")}</span><select id="p2-availability-store">${stores.map(s=>`<option value="${s.id}" ${s.id===portalUI.availabilityStore?"selected":""}>${esc(s.code+" · "+s.name)}</option>`).join("")}</select></label><div class="p2-update-note">${icon("clock")}<div><strong>${t("p2EveryFive")}</strong><p>${t("pcUpdated")}: ${dt(d?.as_of)}</p><p>${t("p2NextUpdate")}: ${dt(d?.next_update_at)}</p></div></div></section>
     <div class="p2-rooms">${(d?.rooms||[]).map(room=>`<article class="pc-card p2-room ${room.room_type.toLowerCase()}"><header><span class="p2-room-icon">${icon(room.room_type==="VIP"||room.room_type==="SUPER_VIP"?"shield":room.room_type==="COUPLE"?"users":"monitor")}</span><span class="badge ${room.room_type==="VIP"||room.room_type==="SUPER_VIP"?"amber":""}">${t(room.room_type)}</span></header><h2>${t(room.room_type)}</h2><p class="p2-room-description">${t("p2RoomDesc"+room.room_type)}</p><div class="p2-room-number ${room.available?"cyan":"muted"}">${room.available}</div><p>${t("p2Available")}</p><div class="p2-room-capacity"><span>${t("p2Capacity")}</span><strong>${room.total}</strong></div>${room.min_hourly_rate!=null?`<div class="p2-room-price"><span>${t("p2HourlyPrice")}</span><strong>${money(room.min_hourly_rate)}${room.max_hourly_rate!==room.min_hourly_rate?` – ${money(room.max_hourly_rate)}`:""}</strong></div>`:""}<meter min="0" max="${Math.max(1,room.total)}" value="${room.available}" aria-label="${t(room.room_type)}: ${room.available} / ${room.total}"></meter>${!room.total?`<p class="pc-fine">${t("p2NoCapacity")}</p>`:""}</article>`).join("")}</div><section class="pc-card p2-availability-note">${icon("store")}<div><h3>${esc(d?.store_name||"")}</h3><p>${t("p2SnapshotNote")}</p><p>${t("p2RoomNote")}</p><strong>${t("p2NoBooking")}</strong></div></section>`;
 }
 
 function p2Usage(){
-  const d=portalUI.phase2;
+  const d=portalUI.profileData;
   if(!d)return pcEmpty("loading",null);
   const stats=[["pcTime",duration(d.usage_seconds),"clock"],["p2Sessions",d.sessions,"monitor"],["p2Average",duration(d.average_seconds),"chart"],["p2Longest",duration(d.longest_seconds),"clock"]];
   const weekdays=["p2Mon","p2Tue","p2Wed","p2Thu","p2Fri","p2Sat","p2Sun"];
@@ -90,7 +90,7 @@ function p2UsageChart(items){
   return `<div class="pc-chart-detail" aria-live="polite"><span>${pcDate(selected.day)}</span><strong>${duration(selected.usage_seconds)}</strong></div><svg class="pc-chart p2-usage-chart" viewBox="0 0 ${width} 240" role="group" aria-label="${t("p2Daily")}">${[0,.5,1].map(r=>`<line x1="${left}" y1="${190-r*156}" x2="${width-15}" y2="${190-r*156}"/><text x="${left-10}" y="${194-r*156}" text-anchor="end">${(max*r/3600).toLocaleString(state.lang==="en"?"en-GB":"vi-VN",{maximumFractionDigits:1})}h</text>`).join("")}${items.map((x,i)=>`<g><rect data-p2="usage-day" data-day="${x.day}" role="button" tabindex="0" aria-label="${pcDate(x.day)}: ${duration(x.usage_seconds)}" x="${left+(i+.17)*step}" y="${190-Math.max(2,x.usage_seconds/max*156)}" width="${step*.66}" height="${Math.max(2,x.usage_seconds/max*156)}" rx="${Math.min(4,step*.1)}" class="${x.day===selected.day?"selected":""}"><title>${pcDate(x.day)} · ${duration(x.usage_seconds)}</title></rect>${i%Math.ceil(items.length/7)===0||i===items.length-1?`<text x="${left+(i+.5)*step}" y="216" text-anchor="middle">${pcDate(x.day)}</text>`:""}</g>`).join("")}</svg>`;
 }
 function p2Profile(){
-  const p=portalUI.phase2;if(!p)return pcEmpty("loading",null);
+  const p=portalUI.profileData;if(!p)return pcEmpty("loading",null);
   const input=(name,label,type="text",value="",attrs="")=>`<label class="pc-field"><span>${t(label)}</span><input class="input" type="${type}" name="${name}" value="${esc(value)}" ${attrs} required></label>`;
   return `<section class="pc-card p2-profile-identity"><div class="pc-avatar">${esc(initials(p.full_name))}</div><div><h2>${esc(p.full_name)}</h2><p class="muted">${esc(p.username)} · ${esc(p.account_code)}</p></div>${badge(p.account_status)}<div class="p2-account-meta"><span>${t("code")}: <strong>${esc(p.customer_code)}</strong></span>${p.member_since?`<span>${t("p2MemberSince")}: <strong>${dt(p.member_since)}</strong></span>`:""}</div></section><div class="pc-duo p2-profile-forms"><section class="pc-card"><header><h2>${t("p2Details")}</h2>${icon("users")}</header><form id="p2-profile-form">${input("full_name","fullName","text",p.full_name,'autocomplete="name" minlength="2" maxlength="100"')}${input("phone","phone","tel",p.phone,'autocomplete="tel" pattern="0[0-9]{9}" maxlength="10" inputmode="numeric"')}${input("current_password","p2CurrentPassword","password","",'autocomplete="current-password"')}<p class="pc-fine">${t("p2ConfirmEdit")}</p><p class="p2-form-error" role="alert"></p><button class="btn primary full" type="submit">${icon("check")}${t("p2SaveProfile")}</button></form></section><section class="pc-card"><header><h2>${t("p2Security")}</h2>${icon("lock")}</header><form id="p2-password-form">${input("current_password","p2CurrentPassword","password","",'autocomplete="current-password"')}${input("new_password","p2NewPassword","password","",'autocomplete="new-password" minlength="6" maxlength="72"')}${input("confirmation","p2Confirm","password","",'autocomplete="new-password" minlength="6" maxlength="72"')}<p class="pc-fine">${t("p2PasswordHint")}</p><p class="p2-form-error" role="alert"></p><button class="btn primary full" type="submit">${icon("lock")}${t("p2Security")}</button></form><p class="pc-fine p2-security-note">${icon("shield")}${t("p2SecurityNote")}</p></section></div>`;
 }
@@ -113,19 +113,19 @@ document.addEventListener("keydown",event=>{
 document.addEventListener("submit",async event=>{
   const form=event.target;
   if(!["p2-profile-form","p2-password-form"].includes(form.id))return;
-  event.preventDefault();if(portalUI.p2Busy||!form.reportValidity())return;
+  event.preventDefault();if(portalUI.profileLoading||!form.reportValidity())return;
   const values=Object.fromEntries(new FormData(form)),password=form.id==="p2-password-form";
   const errorBox=$(".p2-form-error",form);errorBox.textContent="";
   if(password&&values.new_password!==values.confirmation){errorBox.textContent=t("p2ConfirmMismatch");return;}
-  const ui=portalUI,customer=state.customer;ui.p2Busy=true;
+  const ui=portalUI,customer=state.customer;ui.profileLoading=true;
   const button=$("button[type=submit]",form);button.disabled=true;
   try{
     const result=await api(password?"/portal/password":"/portal/profile",{method:password?"POST":"PATCH",body:values});
     if(state.customer!==customer)return;
     state.customer=password?result.customer:{...state.customer,full_name:result.full_name};
-    ++portalSequence;ui.p2Busy=false;ui.profileDirty=false;form.reset();await renderCustomerPortal();toast(t(password?"p2PasswordSaved":"p2Saved"));
+    ++portalSequence;ui.profileLoading=false;ui.profileDirty=false;form.reset();await renderCustomerPortal();toast(t(password?"p2PasswordSaved":"p2Saved"));
   }catch(error){errorBox.textContent=Object.values(error.field_errors||{}).join(" · ")||error.message;}
-  finally{ui.p2Busy=false;if(button.isConnected)button.disabled=false;}
+  finally{ui.profileLoading=false;if(button.isConnected)button.disabled=false;}
 });
 document.addEventListener("input",event=>{
   if(event.target.closest("#p2-profile-form,#p2-password-form")&&portalUI)portalUI.profileDirty=true;

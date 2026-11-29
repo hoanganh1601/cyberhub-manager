@@ -4,7 +4,7 @@ from types import SimpleNamespace
 
 from flask import Flask, jsonify
 
-from cyberhub_manager.presentation.web.feature_routes import register_feature_routes
+from cyberhub_manager.presentation.web.pos_and_rewards_routes import register_pos_and_rewards_routes
 
 
 class CallbackService:
@@ -39,7 +39,7 @@ def build_client(commercial=None):
     def error(code, vi, _en, status):
         return reply({"error": {"code": code, "message": vi}}, status)
 
-    register_feature_routes(
+    register_pos_and_rewards_routes(
         app,
         reply=reply,
         body=lambda: {},

@@ -25,21 +25,21 @@ from cyberhub_manager.presentation.desktop.app_shell import ViewContext
 from cyberhub_manager.presentation.desktop.i18n import UIStrings
 from cyberhub_manager.presentation.desktop.background import TaskRunner, default_runner
 from cyberhub_manager.presentation.desktop.components import ToastManager
-from cyberhub_manager.presentation.desktop.components.stitch_field import StitchField
+from cyberhub_manager.presentation.desktop.components.themed_field import ThemedField
 from cyberhub_manager.presentation.desktop.feedback import notify_error
 from cyberhub_manager.presentation.desktop.messages import FIELD_ERROR_MESSAGES, get_field_errors_safe, get_user_friendly_error
 from cyberhub_manager.presentation.desktop.theme import (
-    STITCH_BADGE_DANGER_BG,
-    STITCH_BADGE_DANGER_BORDER,
-    STITCH_BADGE_SUCCESS_BG,
-    STITCH_BADGE_SUCCESS_BORDER,
-    STITCH_CYAN,
-    STITCH_DANGER,
-    STITCH_SUCCESS,
-    STITCH_TEXT_MUTED,
-    STITCH_TEXT_STRONG,
+    UI_BADGE_DANGER_BG,
+    UI_BADGE_DANGER_BORDER,
+    UI_BADGE_SUCCESS_BG,
+    UI_BADGE_SUCCESS_BORDER,
+    UI_CYAN,
+    UI_DANGER,
+    UI_SUCCESS,
+    UI_TEXT_MUTED,
+    UI_TEXT_STRONG,
 )
-from cyberhub_manager.presentation.desktop.dialogs.stitch_dialog import StitchDialog, chip, info_panel, info_row
+from cyberhub_manager.presentation.desktop.dialogs.modal_dialog import ModalDialog, chip, info_panel, info_row
 
 REQUIRED = FIELD_ERROR_MESSAGES["REQUIRED"]
 INVALID_FULL_NAME = FIELD_ERROR_MESSAGES["INVALID_FULL_NAME"]
@@ -82,11 +82,11 @@ def validate_customer_form(values: dict[str, str], *, creating: bool) -> dict[st
 
 def _status_chip(active: bool, active_text: str, inactive_text: str) -> Callable[[Any], ctk.CTkFrame]:
     if active:
-        return lambda master: chip(master, active_text, STITCH_SUCCESS, STITCH_BADGE_SUCCESS_BG, STITCH_BADGE_SUCCESS_BORDER)
-    return lambda master: chip(master, inactive_text, STITCH_DANGER, STITCH_BADGE_DANGER_BG, STITCH_BADGE_DANGER_BORDER)
+        return lambda master: chip(master, active_text, UI_SUCCESS, UI_BADGE_SUCCESS_BG, UI_BADGE_SUCCESS_BORDER)
+    return lambda master: chip(master, inactive_text, UI_DANGER, UI_BADGE_DANGER_BG, UI_BADGE_DANGER_BORDER)
 
 
-class CustomerDialog(StitchDialog):
+class CustomerDialog(ModalDialog):
     """Truyền `customer` (+ `account_code`) để sửa, bỏ trống để tạo mới."""
 
     def __init__(
@@ -116,7 +116,7 @@ class CustomerDialog(StitchDialog):
         self._customer = customer
         self._runner = runner or default_runner()
         self._on_saved = on_saved
-        self._fields: dict[str, StitchField] = {}
+        self._fields: dict[str, ThemedField] = {}
 
         if self._creating:
             self._build_create_form()
@@ -127,11 +127,11 @@ class CustomerDialog(StitchDialog):
 
     # ------------------------------------------------------------------
     @property
-    def fields(self) -> dict[str, StitchField]:
+    def fields(self) -> dict[str, ThemedField]:
         return self._fields
 
-    def _field(self, master: Any, key: str, label: str, **options: Any) -> StitchField:
-        field = StitchField(master, label, **options)
+    def _field(self, master: Any, key: str, label: str, **options: Any) -> ThemedField:
+        field = ThemedField(master, label, **options)
         self._fields[key] = field
         return field
 
@@ -166,11 +166,11 @@ class CustomerDialog(StitchDialog):
         left.grid(row=0, column=0, sticky="ew", padx=(0, 10))
         right = ctk.CTkFrame(cols, fg_color="transparent")
         right.grid(row=0, column=1, sticky="ew", padx=(10, 0))
-        info_row(left, self._t('Mã khách hàng:'), self._t('Tạo sau khi lưu'), value_color=STITCH_TEXT_MUTED, italic=True)
+        info_row(left, self._t('Mã khách hàng:'), self._t('Tạo sau khi lưu'), value_color=UI_TEXT_MUTED, italic=True)
         info_row(left, self._t('Trạng thái KH:'), _status_chip(True, self._t('Hoạt động'), ""))
-        info_row(right, self._t('Mã tài khoản:'), self._t('Tạo sau khi lưu'), value_color=STITCH_TEXT_MUTED, italic=True)
+        info_row(right, self._t('Mã tài khoản:'), self._t('Tạo sau khi lưu'), value_color=UI_TEXT_MUTED, italic=True)
         info_row(right, self._t('Trạng thái TK:'), _status_chip(True, self._t('Hoạt động'), ""))
-        info_row(info, self._t('Số dư ví ban đầu:'), "0 VND", value_color=STITCH_TEXT_STRONG)
+        info_row(info, self._t('Số dư ví ban đầu:'), "0 VND", value_color=UI_TEXT_STRONG)
 
     def _build_edit_form(self, customer: CustomerSummary, account_code: str) -> None:
         self._field(self.body, "full_name", self._t('Họ và tên'), uppercase_label=False).pack(fill="x")
@@ -187,11 +187,11 @@ class CustomerDialog(StitchDialog):
         left.grid(row=0, column=0, sticky="ew", padx=(0, 10))
         right = ctk.CTkFrame(cols, fg_color="transparent")
         right.grid(row=0, column=1, sticky="ew", padx=(10, 0))
-        info_row(left, self._t('Mã KH:'), customer.customer_code, value_color=STITCH_CYAN)
+        info_row(left, self._t('Mã KH:'), customer.customer_code, value_color=UI_CYAN)
         info_row(left, self._t('Trạng thái KH:'), _status_chip(customer.customer_status == CustomerStatus.ACTIVE, self._t('Hoạt động'), self._t('Ngừng hoạt động')))
-        info_row(right, self._t('Mã tài khoản:'), account_code or "—", value_color=STITCH_CYAN)
+        info_row(right, self._t('Mã tài khoản:'), account_code or "—", value_color=UI_CYAN)
         info_row(right, self._t('Trạng thái TK:'), _status_chip(customer.account_status == AccountStatus.ACTIVE, self._t('Hoạt động'), self._t('Đã khóa')))
-        info_row(info, self._t('Tên đăng nhập:'), customer.username, value_color=STITCH_TEXT_STRONG)
+        info_row(info, self._t('Tên đăng nhập:'), customer.username, value_color=UI_TEXT_STRONG)
 
     # ------------------------------------------------------------------
     def values(self) -> dict[str, str]:

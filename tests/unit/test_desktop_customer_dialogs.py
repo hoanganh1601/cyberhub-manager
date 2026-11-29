@@ -29,7 +29,7 @@ from cyberhub_manager.presentation.desktop.dialogs.topup_dialog import (
     parse_amount,
     validate_amount,
 )
-from cyberhub_manager.presentation.desktop.theme import STITCH_DANGER
+from cyberhub_manager.presentation.desktop.theme import UI_DANGER
 
 RUNNER = ImmediateTaskRunner()
 
@@ -132,7 +132,7 @@ def test_create_dialog_client_validation_keeps_input(tk_root) -> None:
         create.assert_not_called()
     assert dialog.fields["full_name"]._error_label.cget("text") == REQUIRED
     assert dialog.fields["phone"]._error_label.cget("text") == INVALID_PHONE
-    assert dialog.fields["phone"]._box.cget("border_color") == STITCH_DANGER
+    assert dialog.fields["phone"]._box.cget("border_color") == UI_DANGER
     assert dialog.fields["phone"].get_value() == "091234567"
     assert not dialog.is_submitting
     dialog.destroy()

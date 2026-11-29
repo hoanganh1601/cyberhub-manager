@@ -19,7 +19,7 @@ from cyberhub_manager.presentation.web.serialization import customer_public, mac
 UTC = timezone.utc
 
 
-def register_operations_routes(
+def register_core_operations_routes(
     app,
     *,
     reply,
