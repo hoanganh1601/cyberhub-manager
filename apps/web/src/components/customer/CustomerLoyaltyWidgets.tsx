@@ -188,6 +188,33 @@ function prizeIcon(coins: number, maxCoins: number): string {
   return "✨";
 }
 
+function splitWheelLabel(label: string): string[] {
+  const clean = label.trim();
+  if (clean.length <= 8 || !clean.includes(" ")) {
+    return [clean.length > 11 ? `${clean.slice(0, 10)}…` : clean];
+  }
+  const words = clean.split(/\s+/);
+  // Balance words across 2 short lines so wide phrases (e.g. "Chúc may mắn") fit comfortably inside the wedge
+  if (words.length === 2) return words;
+  let bestSplit = 1;
+  let bestDiff = Infinity;
+  for (let i = 1; i < words.length; i++) {
+    const l1 = words.slice(0, i).join(" ");
+    const l2 = words.slice(i).join(" ");
+    const diff = Math.abs(l1.length - l2.length);
+    if (diff < bestDiff) {
+      bestDiff = diff;
+      bestSplit = i;
+    }
+  }
+  const line1 = words.slice(0, bestSplit).join(" ");
+  const line2 = words.slice(bestSplit).join(" ");
+  return [
+    line1.length > 10 ? `${line1.slice(0, 9)}…` : line1,
+    line2.length > 10 ? `${line2.slice(0, 9)}…` : line2,
+  ];
+}
+
 function polarToCartesian(cx: number, cy: number, r: number, angleDeg: number) {
   const rad = ((angleDeg - 90) * Math.PI) / 180;
   return { x: cx + r * Math.cos(rad), y: cy + r * Math.sin(rad) };
@@ -416,11 +443,19 @@ export function LuckyWheelCard({
                 const start = idx * sliceAngle;
                 const end = start + sliceAngle;
                 const mid = start + sliceAngle / 2;
-                const iconPos = polarToCartesian(160, 160, 118, mid);
-                const labelPos = polarToCartesian(160, 160, 78, mid);
+                const iconPos = polarToCartesian(160, 160, 123, mid);
+                const labelPos = polarToCartesian(160, 160, 82, mid);
                 const isJackpot = maxCoins >= 50 && p.coins >= maxCoins;
                 const icon = prizeIcon(p.coins, maxCoins);
-                const shortLabel = p.label.length > 14 ? `${p.label.slice(0, 13)}…` : p.label;
+                const lines = splitWheelLabel(p.label);
+                const labelFontSize =
+                  lines.length > 1
+                    ? prizes.length <= 6
+                      ? "11.5"
+                      : "10"
+                    : prizes.length <= 6
+                      ? "14"
+                      : "12";
 
                 return (
                   <g key={p.index}>
@@ -447,7 +482,7 @@ export function LuckyWheelCard({
                     <text
                       x={iconPos.x}
                       y={iconPos.y}
-                      fontSize={prizes.length <= 6 ? "28" : "22"}
+                      fontSize={prizes.length <= 6 ? "25" : "20"}
                       textAnchor="middle"
                       dominantBaseline="middle"
                       transform={`rotate(${mid}, ${iconPos.x}, ${iconPos.y})`}
@@ -455,19 +490,30 @@ export function LuckyWheelCard({
                     >
                       {icon}
                     </text>
-                    {/* Crisp Prize Label */}
+                    {/* Crisp Prize Label (auto-wraps long labels cleanly onto 2 centered lines) */}
                     <text
                       x={labelPos.x}
                       y={labelPos.y}
                       fill={isJackpot ? "#fef9c3" : "#ffffff"}
-                      fontSize={prizes.length <= 6 ? "14" : "12"}
+                      fontSize={labelFontSize}
                       fontWeight="800"
                       textAnchor="middle"
                       dominantBaseline="middle"
                       transform={`rotate(${mid}, ${labelPos.x}, ${labelPos.y})`}
                       filter="url(#ch-text-shadow)"
                     >
-                      {shortLabel}
+                      {lines.length === 1 ? (
+                        lines[0]
+                      ) : (
+                        <>
+                          <tspan x={labelPos.x} dy="-0.48em">
+                            {lines[0]}
+                          </tspan>
+                          <tspan x={labelPos.x} dy="1.15em">
+                            {lines[1]}
+                          </tspan>
+                        </>
+                      )}
                     </text>
                   </g>
                 );
@@ -539,8 +585,15 @@ export function LuckyWheelCard({
           </p>
         )}
 
-        {/* Compact Visual Prize Legend Strip */}
-        <div className="flex flex-wrap items-center justify-center gap-1.5 pt-1">
+        {/* Symmetrical Visual Prize Legend Grid (3x2 for 6 prizes, 4x2 for 8 prizes — no orphaned item) */}
+        <div
+          className={cn(
+            "grid w-full max-w-md gap-2 pt-1",
+            prizes.length > 0 && prizes.length % 4 === 0
+              ? "grid-cols-2 sm:grid-cols-4"
+              : "grid-cols-2 sm:grid-cols-3",
+          )}
+        >
           {prizes.map((p) => {
             const isWon = lastWin?.prize_index === p.index;
             const isJackpot = maxCoins >= 50 && p.coins >= maxCoins;
@@ -548,16 +601,16 @@ export function LuckyWheelCard({
               <span
                 key={p.index}
                 className={cn(
-                  "inline-flex items-center gap-1 rounded-full border px-2.5 py-1 text-xs font-semibold transition",
+                  "inline-flex items-center justify-center gap-1.5 whitespace-nowrap rounded-xl border px-3 py-1.5 text-xs font-semibold transition",
                   isWon
                     ? "border-amber-300 bg-amber-400/20 text-amber-100 shadow-sm shadow-amber-400/30"
                     : isJackpot
-                      ? "border-fuchsia-400/40 bg-fuchsia-500/15 text-fuchsia-200"
-                      : "border-white/10 bg-white/[0.04] text-slate-300",
+                      ? "border-fuchsia-400/45 bg-fuchsia-500/18 text-fuchsia-100"
+                      : "border-white/10 bg-white/[0.05] text-slate-200",
                 )}
               >
                 <span aria-hidden="true">{prizeIcon(p.coins, maxCoins)}</span>
-                <span>{p.label}</span>
+                <span className="truncate">{p.label}</span>
               </span>
             );
           })}
