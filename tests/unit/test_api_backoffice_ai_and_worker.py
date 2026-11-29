@@ -708,3 +708,83 @@ def test_group2_portal_export_email_sandbox_games_webhooks_and_deploy_configs(mo
     assert (root / "Dockerfile.api").is_file()
     assert (root / "Dockerfile.frontend").is_file()
     assert (root / "infra" / "nginx" / "cyberhub.conf").is_file()
+
+
+def test_separated_admin_default_rbac_isolation_and_legacy_override() -> None:
+    """FastAPI v2 defaults to separated RBAC: ADMIN owns ONLY credentials/roles & is blocked from all business ops."""
+    app = _make_app()
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            # 1) Login as ADMIN -> default policy is 'separated' with ONLY manage_employee_credentials
+            login = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "admin01", "password": "demo123", "kind": "staff", "client_type": "MOBILE"},
+            )
+            assert login.status_code == 200, login.text
+            body = login.json()
+            assert body["rbac_policy"] == "separated"
+            assert body["permissions"] == ["manage_employee_credentials"]
+            admin_h = {"Authorization": f"Bearer {body['access_token']}"}
+
+            # 2) ADMIN CAN access credential & store-assignment endpoints
+            assert (await client.get("/api/v1/stores", headers=admin_h)).status_code == 200
+            assert (await client.get("/api/v1/backoffice/employee-profiles", headers=admin_h)).status_code == 200
+            emps_res = await client.get("/api/v1/backoffice/employees", headers=admin_h)
+            assert emps_res.status_code == 200
+            mgr = next(e for e in emps_res.json() if e["username"] == "quanly01")
+            assign_res = await client.post(
+                f"/api/v1/backoffice/employees/{mgr['id']}/store-assignments",
+                json={"store_id": 2, "enabled": True},
+                headers=admin_h,
+            )
+            assert assign_res.status_code == 200, assign_res.text
+
+            # 3) ADMIN is strictly BLOCKED (403) on every business/operational/HR-creation/AI endpoint
+            for method, url, payload in (
+                ("GET", "/api/v1/machines", None),
+                ("GET", "/api/v1/customers", None),
+                ("GET", "/api/v1/invoices", None),
+                ("GET", "/api/v1/pos/orders", None),
+                ("GET", "/api/v1/revenue", None),
+                ("GET", "/api/v1/backoffice/inventory", None),
+                ("GET", "/api/v1/backoffice/promotions", None),
+                ("GET", "/api/v1/backoffice/loyalty", None),
+                ("GET", "/api/v1/backoffice/vouchers", None),
+                ("GET", "/api/v1/backoffice/assistant/context", None),
+                ("POST", "/api/v1/backoffice/assistant/chat", {"question": "Doanh thu?", "mode": "knowledge", "days": 30}),
+                ("POST", "/api/v1/backoffice/stores", {"code": "CH99", "name": "Blocked", "address": "HN", "status": "ACTIVE"}),
+                ("POST", "/api/v1/backoffice/employee-profiles", {"store_id": 1, "full_name": "Blocked HR", "employment_status": "ACTIVE"}),
+            ):
+                resp = await client.request(method, url, json=payload, headers=admin_h)
+                assert resp.status_code == 403, f"Expected 403 for ADMIN on {method} {url}, got {resp.status_code}: {resp.text}"
+
+    _run(scenario())
+
+    # 4) Explicit legacy override still works for pre-cutover MySQL migration compatibility
+    legacy_app = create_api_app(
+        {
+            "mode": "demo",
+            "jwt_secret": TEST_SECRET,
+            "rate_limit_enabled": False,
+            "rbac_policy": "legacy",
+        }
+    )
+
+    async def legacy_scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=legacy_app), base_url="http://testserver"
+        ) as client:
+            login = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "admin01", "password": "demo123", "kind": "staff", "client_type": "MOBILE"},
+            )
+            assert login.status_code == 200
+            body = login.json()
+            assert body["rbac_policy"] == "legacy"
+            assert "manage_stores" in body["permissions"]
+            assert "manage_employee_credentials" in body["permissions"]
+
+    _run(legacy_scenario())

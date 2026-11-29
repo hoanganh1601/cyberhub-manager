@@ -40,10 +40,12 @@ export function OrganizationAdminPage() {
   const qc = useQueryClient();
 
   const isSeparated = session?.rbac_policy === "separated";
+  const isSeparatedAdmin = isSeparated && actor?.role === "ADMIN";
+  const isChainDirector = actor?.role === "DIRECTOR" || (!isSeparated && actor?.role === "ADMIN");
   const canStores = can("manage_stores");
   const canEmployees = can("manage_employees") || can("manage_employee_credentials");
   const canCreds = can("manage_employee_credentials");
-  const canManageHrProfiles = can("manage_employees") && !(isSeparated && actor?.role === "ADMIN");
+  const canManageHrProfiles = can("manage_employees") && !isSeparatedAdmin;
   const canDirectProvision = canCreds && !isSeparated;
   const canPromos = can("manage_promotions");
   const canRewards = can("manage_rewards") || can("operate");
@@ -142,7 +144,7 @@ export function OrganizationAdminPage() {
   const loyaltyQuery = useQuery({
     queryKey: ["backoffice", "loyalty"],
     queryFn: () => api.backoffice.loyalty(),
-    enabled: canPromos && tab === "promotions",
+    enabled: canPromos && isChainDirector && tab === "promotions",
   });
 
   useEffect(() => {
@@ -428,11 +430,17 @@ export function OrganizationAdminPage() {
         <div>
           <div className="flex items-center gap-2 text-sm font-semibold text-cyan-600 dark:text-cyan-400">
             <Shield className="h-4 w-4" />
-            <span>Quản trị hệ thống &amp; Chuỗi CyberHub</span>
+            <span>
+              {isSeparatedAdmin
+                ? "Quản trị Bảo mật & Phân quyền (RBAC Separated)"
+                : "Quản trị hệ thống & Chuỗi CyberHub"}
+            </span>
           </div>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-fg">Quản trị Chuỗi &amp; Nhân sự</h1>
           <p className="mt-1.5 text-[15px] text-fg-muted">
-            Cấu hình chi nhánh, phân quyền tài khoản nhân sự, chính sách khuyến mãi nạp ví, hạng thành viên và phần thưởng.
+            {isSeparatedAdmin
+              ? "Vai trò ADMIN tách quyền chỉ cấp tài khoản đăng nhập từ Hồ sơ HR, phân vai trò, gán cơ sở phụ cho Quản lý, khóa tài khoản và đặt lại mật khẩu tạm."
+              : "Cấu hình chi nhánh, phân quyền tài khoản nhân sự, chính sách khuyến mãi nạp ví, hạng thành viên và phần thưởng."}
           </p>
         </div>
         <Button variant="secondary" size="sm" onClick={() => void qc.invalidateQueries({ queryKey: ["backoffice"] })}>
@@ -442,27 +450,29 @@ export function OrganizationAdminPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-2 rounded-2xl border border-border bg-surface p-2">
-        {tabs.map((t) => {
-          const Icon = t.icon;
-          return (
-            <button
-              key={t.id}
-              type="button"
-              onClick={() => setTab(t.id)}
-              className={cn(
-                "flex items-center gap-2 rounded-xl px-4 py-2.5 text-[15px] font-semibold transition cursor-pointer",
-                tab === t.id
-                  ? "bg-cyan-500/14 text-cyan-700 dark:text-cyan-300 shadow-[inset_0_0_0_1px_rgba(34,211,238,0.28)]"
-                  : "text-fg-muted hover:bg-surface-elevated hover:text-fg",
-              )}
-            >
-              <Icon className="h-4 w-4" />
-              {t.label}
-            </button>
-          );
-        })}
-      </div>
+      {tabs.length > 1 && (
+        <div className="flex flex-wrap gap-2 rounded-2xl border border-border bg-surface p-2">
+          {tabs.map((t) => {
+            const Icon = t.icon;
+            return (
+              <button
+                key={t.id}
+                type="button"
+                onClick={() => setTab(t.id)}
+                className={cn(
+                  "flex items-center gap-2 rounded-xl px-4 py-2.5 text-[15px] font-semibold transition cursor-pointer",
+                  tab === t.id
+                    ? "bg-cyan-500/14 text-cyan-700 dark:text-cyan-300 shadow-[inset_0_0_0_1px_rgba(34,211,238,0.28)]"
+                    : "text-fg-muted hover:bg-surface-elevated hover:text-fg",
+                )}
+              >
+                <Icon className="h-4 w-4" />
+                {t.label}
+              </button>
+            );
+          })}
+        </div>
+      )}
 
       {/* TAB 1: STORES */}
       {tab === "stores" && canStores && (
@@ -861,74 +871,82 @@ export function OrganizationAdminPage() {
           <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm lg:col-span-5">
             <h3 className="flex items-center gap-2 text-lg font-bold text-fg">
               <Crown className="h-5 w-5 text-amber-500" />
-              Cấu hình Hạng thành viên (Loyalty v{loyaltyQuery.data?.version ?? 1})
+              Cấu hình Hạng thành viên {isChainDirector ? `(Loyalty v${loyaltyQuery.data?.version ?? 1})` : ""}
             </h3>
-            <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
-              Áp dụng toàn chuỗi — chỉ Giám đốc chuỗi được lưu thay đổi (khóa lạc quan theo version).
-            </p>
-            <form
-              onSubmit={(e: FormEvent) => {
-                e.preventDefault();
-                saveLoyaltyMut.mutate();
-              }}
-              className="mt-5 space-y-4"
-            >
-              <label className="flex items-center gap-2.5 text-sm font-medium text-fg cursor-pointer">
-                <input
-                  type="checkbox"
-                  checked={loyEnabled}
-                  onChange={(e) => setLoyEnabled(e.target.checked)}
-                  className="h-4 w-4 accent-cyan-500"
-                />
-                Kích hoạt tích điểm &amp; xét hạng thành viên
-              </label>
-              <div>
-                <label className="mb-1.5 block text-sm font-medium text-fg-muted">Chi tiêu quy đổi 1 điểm (VND)</label>
-                <input
-                  type="number"
-                  value={loyUnit}
-                  onChange={(e) => setLoyUnit(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
-                />
+            {isChainDirector ? (
+              <>
+                <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
+                  Áp dụng toàn chuỗi — chỉ Giám đốc chuỗi được lưu thay đổi (khóa lạc quan theo version).
+                </p>
+                <form
+                  onSubmit={(e: FormEvent) => {
+                    e.preventDefault();
+                    saveLoyaltyMut.mutate();
+                  }}
+                  className="mt-5 space-y-4"
+                >
+                  <label className="flex items-center gap-2.5 text-sm font-medium text-fg cursor-pointer">
+                    <input
+                      type="checkbox"
+                      checked={loyEnabled}
+                      onChange={(e) => setLoyEnabled(e.target.checked)}
+                      className="h-4 w-4 accent-cyan-500"
+                    />
+                    Kích hoạt tích điểm &amp; xét hạng thành viên
+                  </label>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-fg-muted">Chi tiêu quy đổi 1 điểm (VND)</label>
+                    <input
+                      type="number"
+                      value={loyUnit}
+                      onChange={(e) => setLoyUnit(e.target.value)}
+                      className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
+                    />
+                  </div>
+                  <div className="grid grid-cols-3 gap-3">
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-fg-muted">Mốc Bạc</label>
+                      <input
+                        type="number"
+                        value={loySilver}
+                        onChange={(e) => setLoySilver(e.target.value)}
+                        className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-fg-muted">Mốc Vàng</label>
+                      <input
+                        type="number"
+                        value={loyGold}
+                        onChange={(e) => setLoyGold(e.target.value)}
+                        className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
+                      />
+                    </div>
+                    <div>
+                      <label className="mb-1.5 block text-sm font-medium text-fg-muted">Bạch Kim</label>
+                      <input
+                        type="number"
+                        value={loyPlat}
+                        onChange={(e) => setLoyPlat(e.target.value)}
+                        className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
+                      />
+                    </div>
+                  </div>
+                  <Button
+                    type="submit"
+                    variant="primary"
+                    className="w-full"
+                    disabled={saveLoyaltyMut.isPending}
+                  >
+                    {saveLoyaltyMut.isPending ? "Đang lưu..." : "Lưu mốc hạng thành viên"}
+                  </Button>
+                </form>
+              </>
+            ) : (
+              <div className="mt-3 rounded-xl border border-border bg-surface-elevated/55 p-4 text-sm leading-relaxed text-fg-muted">
+                Cấu hình mốc tích điểm và xét hạng thành viên (<strong>Bạc / Vàng / Bạch Kim</strong>) áp dụng thống nhất toàn chuỗi CyberHub. Chỉ tài khoản <strong>Giám đốc chuỗi (DIRECTOR)</strong> mới có quyền xem và cập nhật chính sách này.
               </div>
-              <div className="grid grid-cols-3 gap-3">
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-fg-muted">Mốc Bạc</label>
-                  <input
-                    type="number"
-                    value={loySilver}
-                    onChange={(e) => setLoySilver(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-fg-muted">Mốc Vàng</label>
-                  <input
-                    type="number"
-                    value={loyGold}
-                    onChange={(e) => setLoyGold(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
-                  />
-                </div>
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-fg-muted">Bạch Kim</label>
-                  <input
-                    type="number"
-                    value={loyPlat}
-                    onChange={(e) => setLoyPlat(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
-                  />
-                </div>
-              </div>
-              <Button
-                type="submit"
-                variant="primary"
-                className="w-full"
-                disabled={saveLoyaltyMut.isPending || (actor?.role !== "DIRECTOR" && actor?.role !== "ADMIN")}
-              >
-                {saveLoyaltyMut.isPending ? "Đang lưu..." : "Lưu mốc hạng thành viên"}
-              </Button>
-            </form>
+            )}
           </div>
         </div>
       )}

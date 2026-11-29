@@ -49,10 +49,18 @@ function RequireStaff({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
+function RequireOperationalStaff({ children }: { children: ReactNode }) {
+  const { actor, session } = useAuth();
+  if (session?.rbac_policy === "separated" && actor?.role === "ADMIN") {
+    return <Navigate to="/admin" replace />;
+  }
+  return <>{children}</>;
+}
+
 function RequireCustomer({ children }: { children: ReactNode }) {
   const { customer, actor, isLoading } = useAuth();
   if (isLoading) return <FullPageLoader />;
-  if (actor && !customer) return <Navigate to="/" replace />;
+  if (actor && !customer) return <Navigate to={actor.role === "ADMIN" ? "/admin" : "/"} replace />;
   if (!customer) return <Navigate to="/login" replace />;
   return <>{children}</>;
 }
@@ -88,17 +96,70 @@ export function App() {
                     </RequireStaff>
                   }
                 >
-                  <Route index element={<FloorOperationsPage />} />
-                  <Route path="/customers" element={<CustomersWalletPage />} />
-                  <Route path="/invoices" element={<BillingRefundsPage />} />
-                  <Route path="/revenue" element={<RevenueForecastPage />} />
-                  <Route path="/pos" element={<PosKitchenPage />} />
-                  <Route path="/backoffice" element={<StoreLogisticsPage />} />
+                  <Route
+                    index
+                    element={
+                      <RequireOperationalStaff>
+                        <FloorOperationsPage />
+                      </RequireOperationalStaff>
+                    }
+                  />
+                  <Route
+                    path="/customers"
+                    element={
+                      <RequireOperationalStaff>
+                        <CustomersWalletPage />
+                      </RequireOperationalStaff>
+                    }
+                  />
+                  <Route
+                    path="/invoices"
+                    element={
+                      <RequireOperationalStaff>
+                        <BillingRefundsPage />
+                      </RequireOperationalStaff>
+                    }
+                  />
+                  <Route
+                    path="/revenue"
+                    element={
+                      <RequireOperationalStaff>
+                        <RevenueForecastPage />
+                      </RequireOperationalStaff>
+                    }
+                  />
+                  <Route
+                    path="/pos"
+                    element={
+                      <RequireOperationalStaff>
+                        <PosKitchenPage />
+                      </RequireOperationalStaff>
+                    }
+                  />
+                  <Route
+                    path="/backoffice"
+                    element={
+                      <RequireOperationalStaff>
+                        <StoreLogisticsPage />
+                      </RequireOperationalStaff>
+                    }
+                  />
                   <Route path="/admin" element={<OrganizationAdminPage />} />
-                  <Route path="/assistant" element={<AiAssistantPage />} />
+                  <Route
+                    path="/assistant"
+                    element={
+                      <RequireOperationalStaff>
+                        <AiAssistantPage />
+                      </RequireOperationalStaff>
+                    }
+                  />
                   <Route
                     path="/customer-preview"
-                    element={<CustomerPortalPage previewMode />}
+                    element={
+                      <RequireOperationalStaff>
+                        <CustomerPortalPage previewMode />
+                      </RequireOperationalStaff>
+                    }
                   />
                 </Route>
                 <Route path="*" element={<Navigate to="/" replace />} />

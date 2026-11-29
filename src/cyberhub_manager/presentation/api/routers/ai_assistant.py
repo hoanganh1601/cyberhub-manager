@@ -6,6 +6,9 @@ from fastapi import APIRouter, Depends, Query
 
 from cyberhub_manager.application.services.ai_assistant_service import AiAssistantService
 from cyberhub_manager.domain.dtos import EmployeeSession
+from cyberhub_manager.domain.enums import Role
+from cyberhub_manager.domain.exceptions import PermissionDeniedError
+from cyberhub_manager.domain.policies import separated_rbac
 from cyberhub_manager.presentation.api.dependencies import get_runtime, require_employee
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 from cyberhub_manager.presentation.api.schemas import AssistantChatRequest, AssistantChatResponse
@@ -14,12 +17,20 @@ router = APIRouter(prefix="/api/v1/backoffice", tags=["ai-assistant"])
 _assistant = AiAssistantService()
 
 
+def _require_operational_assistant_actor(actor: EmployeeSession) -> None:
+    if separated_rbac() and actor.role == Role.ADMIN:
+        raise PermissionDeniedError(
+            "Tài khoản ADMIN (chế độ tách quyền bảo mật) chỉ quản lý tài khoản & phân quyền, không truy cập Trợ lý vận hành."
+        )
+
+
 @router.get("/assistant/context", response_model=dict, summary="Live role-scoped operational telemetry context for AI Assistant")
 def assistant_context(
     days: int = Query(default=30),
     actor: EmployeeSession = Depends(require_employee),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> dict:
+    _require_operational_assistant_actor(actor)
     return _assistant.collect_context(actor, services=runtime.services, days=days)
 
 
@@ -29,6 +40,7 @@ def assistant_chat(
     actor: EmployeeSession = Depends(require_employee),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> AssistantChatResponse:
+    _require_operational_assistant_actor(actor)
     res = _assistant.ask(
         actor,
         question=payload.question,

@@ -65,11 +65,48 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     await page.getByRole("button", { name: /Voucher · Game · Quảng cáo/i }).click();
     await expect(page.getByText(/Vòng quay may mắn/i)).toBeVisible();
 
-    // Trigger AI Assistant live analysis
+    // Trigger AI Assistant live analysis & verify rich Markdown renders cleanly (zero raw ** markers)
     await page.goto("/assistant");
+    await expect(page.getByText(/\*\*/)).toHaveCount(0);
     await page.getByPlaceholder(/Hỏi trợ lý về doanh thu/i).fill("Tổng hợp doanh thu và cảnh báo kho?");
     await page.getByRole("button", { name: /^Gửi$/i }).click();
     await expect(page.getByText(/Engine:/i)).toBeVisible();
+    await expect(page.getByText(/\*\*/)).toHaveCount(0);
+
+    expect(errors).toEqual([]);
+  });
+
+  test("Separated ADMIN sees only account provisioning & redirects away from business routes", async ({
+    page,
+  }) => {
+    const errors: string[] = [];
+    page.on("console", (msg) => {
+      if (msg.type() === "error") errors.push(`console.error: ${msg.text()}`);
+    });
+    page.on("pageerror", (err) => {
+      errors.push(`pageerror: ${err.message}`);
+    });
+
+    await page.goto("/login");
+    await page.getByRole("button", { name: /Quản trị hệ thống/i }).click();
+    await page.getByRole("button", { name: /Đăng nhập ngay/i }).click();
+
+    // Lands directly on /admin under separated policy
+    await expect(page).toHaveURL(/\/admin$/);
+    await expect(page.getByText(/Policy: separated/i)).toBeVisible();
+    await expect(page.getByText(/Bước 1 · Hồ sơ nhân sự HR/i)).toBeVisible();
+    await expect(page.getByText(/Bước 2 · Tài khoản đăng nhập & Bảo mật/i)).toBeVisible();
+
+    // ADMIN cannot create HR profiles or see business management tabs
+    await expect(page.getByRole("button", { name: /Lập hồ sơ nhân sự/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Cơ sở & Chi nhánh/i })).toHaveCount(0);
+    await expect(page.getByRole("button", { name: /Khuyến mãi & Hạng TV/i })).toHaveCount(0);
+
+    // Direct URL access to operational routes must redirect back to /admin with 0 errors
+    for (const blockedPath of ["/", "/pos", "/revenue", "/assistant"]) {
+      await page.goto(blockedPath);
+      await expect(page).toHaveURL(/\/admin$/);
+    }
 
     expect(errors).toEqual([]);
   });

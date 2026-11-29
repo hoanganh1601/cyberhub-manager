@@ -159,6 +159,9 @@ export function AppShell() {
         ? "Đang kết nối lại..."
         : "Đang kết nối";
 
+  const isSeparatedAdmin =
+    session?.rbac_policy === "separated" && actor?.role === "ADMIN";
+
   const sidebarContent = (
     <div className="flex h-full flex-col">
       {/* Brand header */}
@@ -176,29 +179,43 @@ export function AppShell() {
         </button>
       </div>
 
-      {/* Store switcher */}
+      {/* Store switcher (operational staff) or Security Scope badge (separated ADMIN) */}
       {!collapsed && actor && (
         <div className="border-b border-border p-3.5">
-          <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-fg-subtle">
-            <Building2 className="h-3.5 w-3.5" />
-            Cơ sở vận hành
-          </label>
-          {storesQuery.data && storesQuery.data.length > 1 ? (
-            <select
-              value={actor.store_id}
-              onChange={(e) => void handleStoreChange(Number(e.target.value))}
-              className="w-full rounded-xl border border-border bg-surface-elevated px-3 py-2 text-sm font-medium text-fg focus:border-cyan-500 focus:outline-none cursor-pointer"
-            >
-              {storesQuery.data.map((st) => (
-                <option key={st.id} value={st.id}>
-                  {st.name}
-                </option>
-              ))}
-            </select>
+          {isSeparatedAdmin ? (
+            <>
+              <div className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-cyan-600 dark:text-cyan-400">
+                <Shield className="h-3.5 w-3.5" />
+                Phạm vi bảo mật RBAC
+              </div>
+              <div className="rounded-xl border border-cyan-500/25 bg-cyan-500/[0.08] px-3 py-2 text-sm font-semibold text-fg">
+                Phân quyền toàn chuỗi
+              </div>
+            </>
           ) : (
-            <div className="truncate rounded-xl border border-border bg-surface-elevated/70 px-3 py-2 text-sm font-medium text-fg">
-              {actor.store_name}
-            </div>
+            <>
+              <label className="mb-1.5 flex items-center gap-1.5 text-xs font-medium text-fg-subtle">
+                <Building2 className="h-3.5 w-3.5" />
+                Cơ sở vận hành
+              </label>
+              {storesQuery.data && storesQuery.data.length > 1 ? (
+                <select
+                  value={actor.store_id}
+                  onChange={(e) => void handleStoreChange(Number(e.target.value))}
+                  className="w-full rounded-xl border border-border bg-surface-elevated px-3 py-2 text-sm font-medium text-fg focus:border-cyan-500 focus:outline-none cursor-pointer"
+                >
+                  {storesQuery.data.map((st) => (
+                    <option key={st.id} value={st.id}>
+                      {st.name}
+                    </option>
+                  ))}
+                </select>
+              ) : (
+                <div className="truncate rounded-xl border border-border bg-surface-elevated/70 px-3 py-2 text-sm font-medium text-fg">
+                  {actor.store_name}
+                </div>
+              )}
+            </>
           )}
         </div>
       )}
@@ -206,29 +223,29 @@ export function AppShell() {
       {/* Navigation */}
       <nav className="flex-1 space-y-6 overflow-y-auto p-3.5">
         {NAV_GROUPS.map((group) => {
-          const isSeparatedAdmin =
-            session?.rbac_policy === "separated" && actor?.role === "ADMIN";
           const visibleItems = group.items.filter((item) => {
             if (isSeparatedAdmin) return item.to === "/admin";
             return !item.permission || can(item.permission);
           });
           if (!visibleItems.length) return null;
+          const groupLabel = isSeparatedAdmin ? "Bảo mật & Phân quyền" : group.label;
           return (
             <div key={group.label}>
               {!collapsed && (
                 <div className="mb-2 px-3 text-xs font-semibold uppercase tracking-wider text-fg-subtle">
-                  {group.label}
+                  {groupLabel}
                 </div>
               )}
               <div className="space-y-1">
                 {visibleItems.map((item) => {
                   const Icon = item.icon;
+                  const label = isSeparatedAdmin && item.to === "/admin" ? "Tài khoản & Phân quyền" : item.label;
                   return (
                     <NavLink
                       key={item.to}
                       to={item.to}
                       end={item.end}
-                      title={collapsed ? item.label : undefined}
+                      title={collapsed ? label : undefined}
                       className={({ isActive }) =>
                         cn(
                           "group flex items-center justify-between rounded-xl px-3 py-2.5 text-[15px] font-medium transition-all",
@@ -240,7 +257,7 @@ export function AppShell() {
                     >
                       <span className="flex items-center gap-3 truncate">
                         <Icon className="h-4.5 w-4.5 shrink-0" />
-                        {!collapsed && <span className="truncate">{item.label}</span>}
+                        {!collapsed && <span className="truncate">{label}</span>}
                       </span>
                       {!collapsed && item.tag && (
                         <span className="rounded bg-surface-elevated px-1.5 py-0.5 font-mono text-[11px] text-fg-subtle">
@@ -343,7 +360,9 @@ export function AppShell() {
               className="flex min-w-0 flex-1 items-center gap-2 rounded-xl border border-border bg-surface-elevated/75 px-3 py-2 text-sm text-fg-muted transition hover:border-border-strong hover:text-fg sm:max-w-80 sm:px-3.5 cursor-pointer"
             >
               <Command className="h-4 w-4 shrink-0 text-fg-subtle" />
-              <span className="min-w-0 flex-1 truncate text-left">Tìm máy, khách hoặc lệnh nhanh...</span>
+              <span className="min-w-0 flex-1 truncate text-left">
+                {isSeparatedAdmin ? "Tìm nhanh chức năng quản trị..." : "Tìm máy, khách hoặc lệnh nhanh..."}
+              </span>
               <kbd className="hidden rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-[11px] text-fg-subtle sm:inline">
                 Ctrl K
               </kbd>

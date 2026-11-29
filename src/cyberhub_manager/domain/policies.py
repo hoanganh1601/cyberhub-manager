@@ -1,5 +1,6 @@
 """Domain policies, RBAC permissions, and deterministic money rules shared by desktop/web/DB/demo."""
 
+from contextvars import ContextVar
 from dataclasses import dataclass
 from datetime import datetime
 from enum import StrEnum
@@ -145,9 +146,29 @@ SEPARATED_ADMIN_PERMISSIONS = frozenset({
     Permission.MANAGE_EMPLOYEE_CREDENTIALS,
 })
 
+_rbac_policy_override: ContextVar[str | None] = ContextVar(
+    "cyberhub_rbac_policy_override", default=None
+)
+
+
+def set_rbac_policy_override(policy: str | None):
+    """Bind an explicit RBAC policy ('separated' | 'legacy') for the active request context."""
+    return _rbac_policy_override.set(policy.lower() if policy else None)
+
+
+def reset_rbac_policy_override(token) -> None:
+    _rbac_policy_override.reset(token)
+
+
+def active_rbac_policy() -> str:
+    override = _rbac_policy_override.get()
+    if override in ("legacy", "separated"):
+        return override
+    return os.getenv("CYBERHUB_RBAC_POLICY", "legacy").lower()
+
 
 def separated_rbac() -> bool:
-    return os.getenv("CYBERHUB_RBAC_POLICY", "legacy").lower() == "separated"
+    return active_rbac_policy() == "separated"
 
 
 def permissions_for(role: Role) -> frozenset[Permission]:

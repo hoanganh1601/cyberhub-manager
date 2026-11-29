@@ -15,6 +15,7 @@ from fastapi.responses import FileResponse, JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from cyberhub_manager.domain.exceptions import ApplicationError
+from cyberhub_manager.domain.policies import reset_rbac_policy_override, set_rbac_policy_override
 from cyberhub_manager.presentation.api.config import load_api_settings
 from cyberhub_manager.presentation.api.routers import (
     ai_assistant,
@@ -54,10 +55,11 @@ def _request_id(request: Request) -> str:
 
 
 class _SecurityAndTracingMiddleware:
-    """Pure ASGI middleware (zero buffering for SSE streams) adding request IDs and security headers."""
+    """Pure ASGI middleware (zero buffering for SSE streams) adding request IDs, RBAC context and security headers."""
 
-    def __init__(self, app: Any) -> None:
+    def __init__(self, app: Any, *, rbac_policy: str = "separated") -> None:
         self.app = app
+        self.rbac_policy = rbac_policy
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope["type"] != "http":
@@ -83,7 +85,11 @@ class _SecurityAndTracingMiddleware:
                 message = {**message, "headers": headers}
             await send(message)
 
-        await self.app(scope, receive, send_with_headers)
+        policy_tok = set_rbac_policy_override(self.rbac_policy)
+        try:
+            await self.app(scope, receive, send_with_headers)
+        finally:
+            reset_rbac_policy_override(policy_tok)
 
 
 def create_api_app(settings_overrides: dict[str, Any] | None = None) -> FastAPI:
@@ -103,7 +109,7 @@ def create_api_app(settings_overrides: dict[str, Any] | None = None) -> FastAPI:
     )
     app.state.runtime = runtime
 
-    app.add_middleware(_SecurityAndTracingMiddleware)
+    app.add_middleware(_SecurityAndTracingMiddleware, rbac_policy=settings.rbac_policy)
     if settings.cors_origins:
         app.add_middleware(
             CORSMiddleware,

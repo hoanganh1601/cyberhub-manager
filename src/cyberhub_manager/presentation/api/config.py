@@ -72,7 +72,7 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
         )
     jwt_secret = str(configured_secret or secrets.token_hex(32))
 
-    rbac_policy = str(ov.get("rbac_policy") or os.getenv("CYBERHUB_RBAC_POLICY", "legacy")).lower()
+    rbac_policy = str(ov.get("rbac_policy") or os.getenv("CYBERHUB_RBAC_POLICY", "separated")).lower()
     if rbac_policy not in ("legacy", "separated"):
         raise RuntimeError("CYBERHUB_RBAC_POLICY must be legacy or separated")
 
