@@ -9,6 +9,7 @@ import { SseProvider } from "@/lib/sse";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { AiAssistantPage } from "@/pages/AiAssistantPage";
 import { BillingRefundsPage } from "@/pages/BillingRefundsPage";
+import { CustomerEmailPage } from "@/pages/CustomerEmailPage";
 import { CustomerPortalPage } from "@/pages/CustomerPortalPage";
 import { CustomersWalletPage } from "@/pages/CustomersWalletPage";
 import { FloorOperationsPage } from "@/pages/FloorOperationsPage";
@@ -70,6 +71,8 @@ export function App() {
             <BrowserRouter>
               <Routes>
                 <Route path="/login" element={<LoginPage />} />
+                <Route path="/activate" element={<CustomerEmailPage />} />
+                <Route path="/reset-password" element={<CustomerEmailPage />} />
                 <Route
                   path="/customer"
                   element={

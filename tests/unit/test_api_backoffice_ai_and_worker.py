@@ -4,11 +4,17 @@ from __future__ import annotations
 
 import asyncio
 from datetime import datetime, timedelta, timezone
+import hashlib
+import hmac
+import json
+from pathlib import Path
 from uuid import uuid4
 
 import httpx
+import yaml
 
 from cyberhub_manager.application.services.operations_worker_service import OperationsWorkerService
+from cyberhub_manager.domain.commercial import SAFE_IFRAME_SANDBOX, callback_message, partner_event_message
 from cyberhub_manager.presentation.api.app import create_api_app
 
 TEST_SECRET = "cyberhub-backoffice-ai-test-secret-32-characters!"
@@ -334,6 +340,19 @@ def test_shifts_inventory_maintenance_procurement_commercial_workflows() -> None
             )
             assert dec_cnt.status_code == 200, dec_cnt.text
 
+            # 2b. Recipe BOM: bind ingredient to a POS menu item with automatic stock deduction
+            inv_ov = (await client.get("/api/v1/backoffice/inventory", headers=mgr_h)).json()
+            assert len(inv_ov["items"]) >= 1
+            sample_item_id = inv_ov["items"][0]["id"]
+            bom = await client.put(
+                f"/api/v1/backoffice/inventory/items/{sample_item_id}/recipe",
+                json={"track_stock": True, "parts": [{"ingredient_id": ing_id, "quantity_per_unit": 2}]},
+                headers=mgr_h,
+            )
+            assert bom.status_code == 200, bom.text
+            assert bom.json()["track_stock"] is True
+            assert bom.json()["parts"][0]["ingredient_id"] == ing_id
+
             # 3. Maintenance: report -> assign -> start -> complete -> manager verify
             m_ov = (await client.get("/api/v1/backoffice/maintenance", headers=mgr_h)).json()
             pc01 = next(m for m in m_ov["machines"] if m["code"] == "PC01")
@@ -533,3 +552,159 @@ def test_ai_assistant_rbac_and_background_worker() -> None:
     assert tick.mode == "demo"
     assert tick.pos_warned >= 0
     assert tick.pos_expired >= 0
+
+
+def test_group2_portal_export_email_sandbox_games_webhooks_and_deploy_configs(monkeypatch) -> None:
+    monkeypatch.setenv("CYBERHUB_PARTNER_GARENA_SECRET", "garena-test-hmac-secret-32-characters!!")
+    app = _make_app()
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            dir_h = await _bearer(client, "giamdoc01")
+
+            # Customer login (nguyenvanan has seeded invoices & access to store 1)
+            c_login = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "nguyenvanan", "password": "demo123", "kind": "customer", "client_type": "MOBILE"},
+            )
+            assert c_login.status_code == 200, c_login.text
+            cust_h = {"Authorization": f"Bearer {c_login.json()['access_token']}"}
+
+            # 1) Customer Portal Invoice Export (HTML & CSV)
+            inv_hist = await client.get("/api/v1/portal/history?kind=invoices", headers=cust_h)
+            assert inv_hist.status_code == 200, inv_hist.text
+            inv_items = inv_hist.json()["items"]
+            assert len(inv_items) >= 1
+            inv_id = int(inv_items[0].get("id") or inv_items[0].get("invoice_id"))
+            exp_html = await client.get(f"/api/v1/portal/invoices/{inv_id}/export?format=html", headers=cust_h)
+            assert exp_html.status_code == 200, exp_html.text
+            assert "text/html" in exp_html.headers["content-type"]
+            exp_csv = await client.get(f"/api/v1/portal/invoices/{inv_id}/export?format=csv", headers=cust_h)
+            assert exp_csv.status_code == 200, exp_csv.text
+            assert "text/csv" in exp_csv.headers["content-type"]
+
+            # 2) Public Customer Email routes return clean 503 in demo mode & validate confirmation mismatch
+            mismatch = await client.post(
+                "/api/v1/customer-email/activate",
+                json={"token": "a" * 43, "password": "password123", "confirmation": "otherpass123"},
+            )
+            assert mismatch.status_code == 422
+            req_reset = await client.post(
+                "/api/v1/customer-email/request-reset",
+                json={"email": "gamer@example.com"},
+            )
+            assert req_reset.status_code == 503
+
+            # 3) Commercial Placement creation (admin) + Sandboxed Partner Game launch + client event + signed HMAC SSV webhooks
+            c_ov = (await client.get("/api/v1/backoffice/commercial", headers=dir_h)).json()
+            game_campaign = next(c for c in c_ov["campaigns"] if c["kind"] == "GAME" and c["status"] == "ACTIVE")
+            new_pl = await client.post(
+                "/api/v1/backoffice/commercial/placements",
+                json={
+                    "campaign_id": game_campaign["id"],
+                    "store_id": None,
+                    "code": "GAME-ARENA-EXTRA",
+                    "placement_type": "GAME",
+                    "surface": "GAME_CENTER",
+                    "embed_url": "https://arena.example.com/mini",
+                },
+                headers=dir_h,
+            )
+            assert new_pl.status_code == 201, new_pl.text
+            assert new_pl.json()["sandbox_policy"] == SAFE_IFRAME_SANDBOX
+
+            portal_games = await client.get("/api/v1/portal/commercial/games?store_id=1", headers=cust_h)
+            assert portal_games.status_code == 200, portal_games.text
+            codes = {g["code"] for g in portal_games.json()}
+            assert "GAME-ARENA-LOBBY" in codes
+            assert "GAME-ARENA-EXTRA" in codes
+
+            launch = await client.post(
+                "/api/v1/portal/commercial/games/GAME-ARENA-LOBBY/launch",
+                json={"store_id": 1},
+                headers=cust_h,
+            )
+            assert launch.status_code == 201, launch.text
+            launch_body = launch.json()
+            assert launch_body["sandbox"] == SAFE_IFRAME_SANDBOX
+            token = launch_body["launch_token"]
+
+            ev = await client.post(
+                "/api/v1/portal/commercial/events",
+                json={
+                    "placement_code": "GAME-ARENA-LOBBY",
+                    "store_id": 1,
+                    "event_type": "START",
+                    "event_key": f"start-{uuid4().hex[:16]}",
+                },
+                headers=cust_h,
+            )
+            assert ev.status_code == 200, ev.text
+            assert ev.json()["accepted"] is True
+
+            # Invalid HMAC signature rejected (403)
+            bad_cb = await client.post(
+                "/api/v1/webhooks/commercial/game-callback",
+                json={"token": token, "provider_event_id": "garena-evt-0001", "outcome": "complete"},
+                headers={"X-CyberHub-Signature": "0" * 64},
+            )
+            assert bad_cb.status_code == 403
+
+            # Valid HMAC-SHA256 game callback succeeds & queues reward grant, replay is idempotent
+            secret_bytes = b"garena-test-hmac-secret-32-characters!!"
+            sig = hmac.new(
+                secret_bytes,
+                callback_message(token, "garena-evt-0001", "complete"),
+                hashlib.sha256,
+            ).hexdigest()
+            ok_cb = await client.post(
+                "/api/v1/webhooks/commercial/game-callback",
+                json={"token": token, "provider_event_id": "garena-evt-0001", "outcome": "complete"},
+                headers={"X-CyberHub-Signature": sig},
+            )
+            assert ok_cb.status_code == 200, ok_cb.text
+            assert ok_cb.json()["ok"] is True
+            assert ok_cb.json()["reward_grant_id"] is not None
+            assert ok_cb.json()["idempotent"] is False
+
+            replay_cb = await client.post(
+                "/api/v1/webhooks/commercial/game-callback",
+                json={"token": token, "provider_event_id": "garena-evt-0001", "outcome": "complete"},
+                headers={"X-CyberHub-Signature": sig},
+            )
+            assert replay_cb.status_code == 200, replay_cb.text
+            assert replay_cb.json()["idempotent"] is True
+
+            # Valid HMAC-SHA256 partner event callback
+            ev_sig = hmac.new(
+                secret_bytes,
+                partner_event_message("GAME-ARENA-LOBBY", "garena-imp-0001", "IMPRESSION"),
+                hashlib.sha256,
+            ).hexdigest()
+            ok_ev = await client.post(
+                "/api/v1/webhooks/commercial/event-callback",
+                json={
+                    "placement_code": "GAME-ARENA-LOBBY",
+                    "provider_event_id": "garena-imp-0001",
+                    "event_type": "IMPRESSION",
+                },
+                headers={"X-CyberHub-Signature": ev_sig},
+            )
+            assert ok_ev.status_code == 200, ok_ev.text
+            assert ok_ev.json()["ok"] is True
+
+    _run(scenario())
+
+    # 4) Validate Docker / Production Stack v2 manifests parse cleanly
+    root = Path(__file__).resolve().parents[2]
+    compose = yaml.safe_load((root / "docker-compose.yml").read_text(encoding="utf-8"))
+    assert {"mysql", "redis", "migrate", "api", "worker", "email-worker", "web"} <= set(compose["services"].keys())
+    render_cfg = yaml.safe_load((root / "render.yaml").read_text(encoding="utf-8"))
+    assert render_cfg["services"][0]["dockerfilePath"] == "./Dockerfile.web"
+    railway_cfg = json.loads((root / "railway.json").read_text(encoding="utf-8"))
+    assert railway_cfg["deploy"]["healthcheckPath"] == "/healthz/live"
+    assert (root / "Dockerfile.api").is_file()
+    assert (root / "Dockerfile.frontend").is_file()
+    assert (root / "infra" / "nginx" / "cyberhub.conf").is_file()

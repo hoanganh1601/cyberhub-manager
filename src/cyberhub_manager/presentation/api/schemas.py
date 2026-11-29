@@ -123,6 +123,23 @@ class LogoutResponse(ApiModel):
     csrf_token: str
 
 
+class CustomerEmailAddressRequest(ApiModel):
+    email: str = Field(min_length=3, max_length=254)
+
+
+class CustomerEmailTokenPasswordRequest(ApiModel):
+    token: str = Field(min_length=16, max_length=128)
+    password: str = Field(min_length=6, max_length=72)
+    confirmation: str = Field(min_length=6, max_length=72)
+
+
+class RegisterCustomerCounterEmailRequest(ApiModel):
+    full_name: str = Field(min_length=2, max_length=100)
+    phone: str = Field(min_length=10, max_length=15)
+    email: str = Field(min_length=3, max_length=254)
+    username: str = Field(min_length=4, max_length=30)
+
+
 # ---------------------------------------------------------------------------
 # Stores, Machines, Sessions
 # ---------------------------------------------------------------------------
@@ -1276,6 +1293,16 @@ class DecideInventoryCountRequest(ApiModel):
     approve: bool
 
 
+class RecipePartInput(ApiModel):
+    ingredient_id: int = Field(ge=1)
+    quantity_per_unit: int = Field(ge=1, le=1_000_000_000)
+
+
+class SaveItemRecipeRequest(ApiModel):
+    track_stock: bool = True
+    parts: list[RecipePartInput] = Field(default_factory=list, max_length=30)
+
+
 class OpenShiftRequest(ApiModel):
     opening_cash: int = Field(ge=0, le=1_000_000_000)
 
@@ -1403,6 +1430,38 @@ class CreateCommercialCampaignPayload(ApiModel):
 
 class SetCampaignStatusPayload(ApiModel):
     status: Literal["ACTIVE", "PAUSED", "ENDED"]
+
+
+class CreateCommercialPlacementPayload(ApiModel):
+    campaign_id: int = Field(ge=1)
+    store_id: int | None = Field(default=None, ge=1)
+    code: str = Field(min_length=3, max_length=32)
+    placement_type: Literal["AD", "GAME"] = "GAME"
+    surface: Literal["PORTAL_BANNER", "REWARDED_AD", "GAME_CENTER"] = "GAME_CENTER"
+    embed_url: str | None = Field(default=None, max_length=500)
+
+
+class LaunchCommercialGameRequest(ApiModel):
+    store_id: int = Field(ge=1)
+
+
+class RecordCommercialClientEventRequest(ApiModel):
+    placement_code: str = Field(min_length=3, max_length=32)
+    store_id: int = Field(ge=1)
+    event_type: Literal["IMPRESSION", "START", "CLICK"] = "START"
+    event_key: str = Field(min_length=8, max_length=80)
+
+
+class CommercialGameCallbackPayload(ApiModel):
+    token: str = Field(min_length=32, max_length=100)
+    provider_event_id: str = Field(min_length=8, max_length=100)
+    outcome: Literal["complete"] = "complete"
+
+
+class CommercialPartnerEventCallbackPayload(ApiModel):
+    placement_code: str = Field(min_length=3, max_length=32)
+    provider_event_id: str = Field(min_length=8, max_length=100)
+    event_type: Literal["IMPRESSION", "START", "CLICK"]
 
 
 class GenerateSettlementPayload(ApiModel):

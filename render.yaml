@@ -1,21 +1,19 @@
-# Render Blueprint: deploy the browser demo; see docs/guides/WEB_DEPLOYMENT.md for MySQL.
+# Render Blueprint: deploy CyberHub Manager v2 (FastAPI + React 19 SPA all-in-one container)
+# See docs/guides/PRODUCTION_DEPLOYMENT_V2.md for full MySQL + Redis + Worker setup.
 services:
   - type: web
-    name: cyberhub-manager-web
-    runtime: python
+    name: cyberhub-manager-v2
+    runtime: docker
+    dockerfilePath: ./Dockerfile.web
     plan: free
-    branch: develop
-    buildCommand: pip install ".[web]"
-    startCommand: gunicorn --bind 0.0.0.0:$PORT --workers 1 --threads 4 --timeout 60 --access-logfile - cyberhub_manager.presentation.web.wsgi:app
-    healthCheckPath: /healthz
+    branch: feat/v2-platform
+    healthCheckPath: /healthz/live
     envVars:
-      - key: PYTHON_VERSION
-        value: 3.13.14
-      - key: CYBERHUB_WEB_MODE
+      - key: CYBERHUB_API_MODE
         value: demo
-      - key: CYBERHUB_SECRET_KEY
+      - key: CYBERHUB_RBAC_POLICY
+        value: separated
+      - key: CYBERHUB_JWT_SECRET
         generateValue: true
       - key: CYBERHUB_COOKIE_SECURE
-        value: "true"
-      - key: CYBERHUB_TRUST_PROXY
         value: "true"

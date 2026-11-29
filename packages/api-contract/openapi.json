@@ -281,6 +281,178 @@
         }
       }
     },
+    "/api/v1/customer-email/activate": {
+      "post": {
+        "tags": [
+          "customer-email"
+        ],
+        "summary": "Activate counter-registered customer account via email token",
+        "operationId": "activate_customer_email_api_v1_customer_email_activate_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmailTokenPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Activate Customer Email Api V1 Customer Email Activate Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customer-email/request-reset": {
+      "post": {
+        "tags": [
+          "customer-email"
+        ],
+        "summary": "Request customer password reset email (enumeration-safe)",
+        "operationId": "request_customer_reset_api_v1_customer_email_request_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmailAddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Request Customer Reset Api V1 Customer Email Request Reset Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customer-email/resend": {
+      "post": {
+        "tags": [
+          "customer-email"
+        ],
+        "summary": "Resend customer account activation email (enumeration-safe)",
+        "operationId": "resend_customer_activation_api_v1_customer_email_resend_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmailAddressRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Resend Customer Activation Api V1 Customer Email Resend Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customer-email/reset": {
+      "post": {
+        "tags": [
+          "customer-email"
+        ],
+        "summary": "Complete customer password reset with one-time email token",
+        "operationId": "reset_customer_password_api_v1_customer_email_reset_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CustomerEmailTokenPasswordRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Reset Customer Password Api V1 Customer Email Reset Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/stores": {
       "get": {
         "tags": [
@@ -971,6 +1143,49 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CustomerDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/register-email": {
+      "post": {
+        "tags": [
+          "customers-wallet"
+        ],
+        "summary": "Register customer at counter with outbox email activation link (MySQL + SMTP)",
+        "operationId": "register_customer_at_counter_email_api_v1_customers_register_email_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RegisterCustomerCounterEmailRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Register Customer At Counter Email Api V1 Customers Register Email Post"
                 }
               }
             }
@@ -2887,6 +3102,66 @@
         }
       }
     },
+    "/api/v1/portal/invoices/{invoice_id}/export": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Export customer's own invoice receipt as printable HTML or CSV",
+        "operationId": "portal_export_invoice_api_v1_portal_invoices__invoice_id__export_get",
+        "parameters": [
+          {
+            "name": "invoice_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Invoice Id"
+            }
+          },
+          {
+            "name": "format",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "html",
+              "title": "Format"
+            }
+          },
+          {
+            "name": "language",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "vi",
+              "title": "Language"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/usage-analysis": {
       "get": {
         "tags": [
@@ -3545,6 +3820,152 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AvatarUpdateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/commercial/games": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "List active sponsored partner iframe games for store",
+        "operationId": "portal_commercial_games_api_v1_portal_commercial_games_get",
+        "parameters": [
+          {
+            "name": "store_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "minimum": 1,
+              "default": 1,
+              "title": "Store Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response Portal Commercial Games Api V1 Portal Commercial Games Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/commercial/games/{placement_code}/launch": {
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Issue one-time launch token & sandbox policy for a partner iframe game",
+        "operationId": "portal_launch_commercial_game_api_v1_portal_commercial_games__placement_code__launch_post",
+        "parameters": [
+          {
+            "name": "placement_code",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Placement Code"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/LaunchCommercialGameRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Portal Launch Commercial Game Api V1 Portal Commercial Games  Placement Code  Launch Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/commercial/events": {
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Record analytics-only browser event (cannot credit rewards directly)",
+        "operationId": "portal_record_commercial_event_api_v1_portal_commercial_events_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/RecordCommercialClientEventRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Portal Record Commercial Event Api V1 Portal Commercial Events Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -4988,6 +5409,60 @@
         }
       }
     },
+    "/api/v1/backoffice/inventory/items/{item_id}/recipe": {
+      "put": {
+        "tags": [
+          "store-logistics"
+        ],
+        "summary": "Configure POS menu item Recipe BOM & automatic stock deduction",
+        "operationId": "save_item_recipe_api_v1_backoffice_inventory_items__item_id__recipe_put",
+        "parameters": [
+          {
+            "name": "item_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Item Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveItemRecipeRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Save Item Recipe Api V1 Backoffice Inventory Items  Item Id  Recipe Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/backoffice/shifts": {
       "get": {
         "tags": [
@@ -6068,6 +6543,49 @@
         }
       }
     },
+    "/api/v1/backoffice/commercial/placements": {
+      "post": {
+        "tags": [
+          "store-logistics"
+        ],
+        "summary": "Create sandboxed commercial iframe placement",
+        "operationId": "create_commercial_placement_api_v1_backoffice_commercial_placements_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateCommercialPlacementPayload"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "additionalProperties": true,
+                  "type": "object",
+                  "title": "Response Create Commercial Placement Api V1 Backoffice Commercial Placements Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/backoffice/commercial/settlements": {
       "post": {
         "tags": [
@@ -6274,6 +6792,184 @@
                 "schema": {}
               },
               "text/event-stream": {}
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/webhooks/commercial/game-callback": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Signed SSV callback confirming partner game completion & queuing reward grant",
+        "operationId": "commercial_game_callback_api_v1_webhooks_commercial_game_callback_post",
+        "parameters": [
+          {
+            "name": "X-CyberHub-Signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Cyberhub-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommercialGameCallbackPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Commercial Game Callback Api V1 Webhooks Commercial Game Callback Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/webhooks/commercial/event-callback": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Signed SSV callback for verified impression/start/click billing events",
+        "operationId": "commercial_partner_event_callback_api_v1_webhooks_commercial_event_callback_post",
+        "parameters": [
+          {
+            "name": "X-CyberHub-Signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Cyberhub-Signature"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CommercialPartnerEventCallbackPayload"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Commercial Partner Event Callback Api V1 Webhooks Commercial Event Callback Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/webhooks/ads/callback": {
+      "get": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Signed SSV callback from external Rewarded Ad network",
+        "operationId": "ads_network_callback_api_v1_webhooks_ads_callback_get",
+        "parameters": [
+          {
+            "name": "token",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 64,
+              "default": "",
+              "title": "Token"
+            }
+          },
+          {
+            "name": "txn",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Txn"
+            }
+          },
+          {
+            "name": "sig",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 128,
+              "default": "",
+              "title": "Sig"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Ads Network Callback Api V1 Webhooks Ads Callback Get"
+                }
+              }
             }
           },
           "422": {
@@ -7001,6 +7697,66 @@
         ],
         "title": "CoinShopItemDTO"
       },
+      "CommercialGameCallbackPayload": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 32,
+            "title": "Token"
+          },
+          "provider_event_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 8,
+            "title": "Provider Event Id"
+          },
+          "outcome": {
+            "type": "string",
+            "const": "complete",
+            "title": "Outcome",
+            "default": "complete"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "provider_event_id"
+        ],
+        "title": "CommercialGameCallbackPayload"
+      },
+      "CommercialPartnerEventCallbackPayload": {
+        "properties": {
+          "placement_code": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 3,
+            "title": "Placement Code"
+          },
+          "provider_event_id": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 8,
+            "title": "Provider Event Id"
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "IMPRESSION",
+              "START",
+              "CLICK"
+            ],
+            "title": "Event Type"
+          }
+        },
+        "type": "object",
+        "required": [
+          "placement_code",
+          "provider_event_id",
+          "event_type"
+        ],
+        "title": "CommercialPartnerEventCallbackPayload"
+      },
       "CreateCommercialCampaignPayload": {
         "properties": {
           "contract_id": {
@@ -7128,6 +7884,70 @@
           "ends_on"
         ],
         "title": "CreateCommercialContractPayload"
+      },
+      "CreateCommercialPlacementPayload": {
+        "properties": {
+          "campaign_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Campaign Id"
+          },
+          "store_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Id"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 3,
+            "title": "Code"
+          },
+          "placement_type": {
+            "type": "string",
+            "enum": [
+              "AD",
+              "GAME"
+            ],
+            "title": "Placement Type",
+            "default": "GAME"
+          },
+          "surface": {
+            "type": "string",
+            "enum": [
+              "PORTAL_BANNER",
+              "REWARDED_AD",
+              "GAME_CENTER"
+            ],
+            "title": "Surface",
+            "default": "GAME_CENTER"
+          },
+          "embed_url": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Embed Url"
+          }
+        },
+        "type": "object",
+        "required": [
+          "campaign_id",
+          "code"
+        ],
+        "title": "CreateCommercialPlacementPayload"
       },
       "CreateCustomerRequest": {
         "properties": {
@@ -7400,6 +8220,50 @@
           "account_status"
         ],
         "title": "CustomerDTO"
+      },
+      "CustomerEmailAddressRequest": {
+        "properties": {
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email"
+          }
+        },
+        "type": "object",
+        "required": [
+          "email"
+        ],
+        "title": "CustomerEmailAddressRequest"
+      },
+      "CustomerEmailTokenPasswordRequest": {
+        "properties": {
+          "token": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 16,
+            "title": "Token"
+          },
+          "password": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 6,
+            "title": "Password"
+          },
+          "confirmation": {
+            "type": "string",
+            "maxLength": 72,
+            "minLength": 6,
+            "title": "Confirmation"
+          }
+        },
+        "type": "object",
+        "required": [
+          "token",
+          "password",
+          "confirmation"
+        ],
+        "title": "CustomerEmailTokenPasswordRequest"
       },
       "CustomerSessionDTO": {
         "properties": {
@@ -8573,6 +9437,20 @@
           "customer_id"
         ],
         "title": "IssueManualVoucherRequest"
+      },
+      "LaunchCommercialGameRequest": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Store Id"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id"
+        ],
+        "title": "LaunchCommercialGameRequest"
       },
       "LoginRequest": {
         "properties": {
@@ -11239,6 +12117,65 @@
         ],
         "title": "ReceivePurchaseOrderPayload"
       },
+      "RecipePartInput": {
+        "properties": {
+          "ingredient_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Ingredient Id"
+          },
+          "quantity_per_unit": {
+            "type": "integer",
+            "maximum": 1000000000.0,
+            "minimum": 1.0,
+            "title": "Quantity Per Unit"
+          }
+        },
+        "type": "object",
+        "required": [
+          "ingredient_id",
+          "quantity_per_unit"
+        ],
+        "title": "RecipePartInput"
+      },
+      "RecordCommercialClientEventRequest": {
+        "properties": {
+          "placement_code": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 3,
+            "title": "Placement Code"
+          },
+          "store_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Store Id"
+          },
+          "event_type": {
+            "type": "string",
+            "enum": [
+              "IMPRESSION",
+              "START",
+              "CLICK"
+            ],
+            "title": "Event Type",
+            "default": "START"
+          },
+          "event_key": {
+            "type": "string",
+            "maxLength": 80,
+            "minLength": 8,
+            "title": "Event Key"
+          }
+        },
+        "type": "object",
+        "required": [
+          "placement_code",
+          "store_id",
+          "event_key"
+        ],
+        "title": "RecordCommercialClientEventRequest"
+      },
       "RedeemCoinRewardRequest": {
         "properties": {
           "catalog_id": {
@@ -11304,6 +12241,42 @@
         },
         "type": "object",
         "title": "RefreshRequest"
+      },
+      "RegisterCustomerCounterEmailRequest": {
+        "properties": {
+          "full_name": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Full Name"
+          },
+          "phone": {
+            "type": "string",
+            "maxLength": 15,
+            "minLength": 10,
+            "title": "Phone"
+          },
+          "email": {
+            "type": "string",
+            "maxLength": 254,
+            "minLength": 3,
+            "title": "Email"
+          },
+          "username": {
+            "type": "string",
+            "maxLength": 30,
+            "minLength": 4,
+            "title": "Username"
+          }
+        },
+        "type": "object",
+        "required": [
+          "full_name",
+          "phone",
+          "email",
+          "username"
+        ],
+        "title": "RegisterCustomerCounterEmailRequest"
       },
       "RegisterCustomerRequest": {
         "properties": {
@@ -11888,6 +12861,25 @@
           "weight"
         ],
         "title": "SaveGamePrizeItem"
+      },
+      "SaveItemRecipeRequest": {
+        "properties": {
+          "track_stock": {
+            "type": "boolean",
+            "title": "Track Stock",
+            "default": true
+          },
+          "parts": {
+            "items": {
+              "$ref": "#/components/schemas/RecipePartInput"
+            },
+            "type": "array",
+            "maxItems": 30,
+            "title": "Parts"
+          }
+        },
+        "type": "object",
+        "title": "SaveItemRecipeRequest"
       },
       "SaveMenuCategoryRequest": {
         "properties": {

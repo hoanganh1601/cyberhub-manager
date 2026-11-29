@@ -1,29 +1,33 @@
-# HA-01 — Hoàng Anh: khai báo MySQL 8.4 LTS và healthcheck tại đây.
+# CyberHub Manager v2 — Local Infrastructure & Full Production Docker Stack
+#
+# Local Dev (DB + Redis only):
+#   docker compose up -d
+#
+# Full Production Stack (MySQL 8.4 + Redis 7 + Schema Migrate + FastAPI v2 + Worker + Nginx/React 19):
+#   docker compose --profile prod up -d --build
+#
+# Optional Customer Email Outbox Worker (requires SMTP env vars):
+#   docker compose --profile prod --profile email up -d --build
 
 services:
   mysql:
     image: mysql:8.4
     restart: unless-stopped
-
     ports:
       - "${MYSQL_PORT:-3306}:3306"
-
     environment:
-      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD}"
-      MYSQL_DATABASE: "${MYSQL_DATABASE}"
-      MYSQL_USER: "${MYSQL_USER}"
-      MYSQL_PASSWORD: "${MYSQL_PASSWORD}"
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:-cyberhub_root_dev}"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-cyberhub_manager}"
+      MYSQL_USER: "${MYSQL_USER:-cyberhub_app}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-cyberhub_app_dev}"
       TZ: "UTC"
-
     command:
       - "--character-set-server=utf8mb4"
       - "--collation-server=utf8mb4_0900_ai_ci"
       - "--default-time-zone=+00:00"
       - "--log-bin-trust-function-creators=1"
-
     volumes:
       - mysql_data:/var/lib/mysql
-
     healthcheck:
       test:
         [
@@ -53,6 +57,137 @@ services:
       interval: 5s
       timeout: 3s
       retries: 10
+
+  migrate:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: "no"
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-cyberhub_manager}"
+      MYSQL_USER: "${MYSQL_USER:-cyberhub_app}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-cyberhub_app_dev}"
+    command: ["python", "-m", "scripts.init_db"]
+
+  api:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    ports:
+      - "${API_PORT:-8000}:8000"
+    environment:
+      PORT: "8000"
+      CYBERHUB_API_MODE: "${CYBERHUB_API_MODE:-mysql}"
+      CYBERHUB_RBAC_POLICY: "${CYBERHUB_RBAC_POLICY:-separated}"
+      CYBERHUB_JWT_SECRET: "${CYBERHUB_JWT_SECRET:-change-this-jwt-secret-to-at-least-32-chars}"
+      CYBERHUB_COOKIE_SECURE: "${CYBERHUB_COOKIE_SECURE:-false}"
+      CYBERHUB_CORS_ORIGINS: "${CYBERHUB_CORS_ORIGINS:-http://localhost:8080}"
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-cyberhub_manager}"
+      MYSQL_USER: "${MYSQL_USER:-cyberhub_app}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-cyberhub_app_dev}"
+      REDIS_URL: "redis://redis:6379/0"
+      GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
+      CYBERHUB_EMAIL_TOKEN_SECRET: "${CYBERHUB_EMAIL_TOKEN_SECRET:-}"
+      CYBERHUB_AD_SSV_SECRET: "${CYBERHUB_AD_SSV_SECRET:-}"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+    healthcheck:
+      test:
+        [
+          "CMD",
+          "python",
+          "-c",
+          "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/healthz/ready', timeout=3)",
+        ]
+      interval: 15s
+      timeout: 5s
+      retries: 5
+      start_period: 25s
+
+  worker:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      redis:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      CYBERHUB_API_MODE: "${CYBERHUB_API_MODE:-mysql}"
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-cyberhub_manager}"
+      MYSQL_USER: "${MYSQL_USER:-cyberhub_app}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-cyberhub_app_dev}"
+      REDIS_URL: "redis://redis:6379/0"
+      LOG_LEVEL: "${LOG_LEVEL:-INFO}"
+    command:
+      [
+        "python",
+        "-m",
+        "scripts.run_operations_worker",
+        "--interval",
+        "${CYBERHUB_WORKER_INTERVAL_SECONDS:-30}",
+      ]
+
+  email-worker:
+    profiles: ["email"]
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+      migrate:
+        condition: service_completed_successfully
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-cyberhub_manager}"
+      MYSQL_USER: "${MYSQL_USER:-cyberhub_app}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:-cyberhub_app_dev}"
+      CYBERHUB_EMAIL_TOKEN_SECRET: "${CYBERHUB_EMAIL_TOKEN_SECRET:-}"
+      CYBERHUB_PUBLIC_URL: "${CYBERHUB_PUBLIC_URL:-http://localhost:8080}"
+      CYBERHUB_SMTP_HOST: "${CYBERHUB_SMTP_HOST:-}"
+      CYBERHUB_SMTP_PORT: "${CYBERHUB_SMTP_PORT:-465}"
+      CYBERHUB_SMTP_USERNAME: "${CYBERHUB_SMTP_USERNAME:-}"
+      CYBERHUB_SMTP_PASSWORD: "${CYBERHUB_SMTP_PASSWORD:-}"
+      CYBERHUB_SMTP_FROM: "${CYBERHUB_SMTP_FROM:-}"
+    command: ["python", "-m", "scripts.run_customer_email_worker"]
+
+  web:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: Dockerfile.frontend
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+    ports:
+      - "${WEB_PORT:-8080}:80"
 
 volumes:
   mysql_data:

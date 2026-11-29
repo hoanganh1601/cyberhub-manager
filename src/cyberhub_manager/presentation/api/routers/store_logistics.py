@@ -15,6 +15,7 @@ from cyberhub_manager.presentation.api.schemas import (
     CloseShiftRequest,
     CreateCommercialCampaignPayload,
     CreateCommercialContractPayload,
+    CreateCommercialPlacementPayload,
     CreateIngredientRequest,
     CreatePurchaseOrderPayload,
     CreatePurchaseRequestPayload,
@@ -30,6 +31,7 @@ from cyberhub_manager.presentation.api.schemas import (
     ReportIncidentRequest,
     ReviewShiftRequest,
     SaveCommercialPartnerPayload,
+    SaveItemRecipeRequest,
     SaveSupplierRequest,
     SetCampaignStatusPayload,
     ShiftEntryRequest,
@@ -97,6 +99,23 @@ def decide_inventory_count(
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> dict:
     return json_safe(runtime.services.menu.decide_inventory_count(actor, count_id, approve=payload.approve))
+
+
+@router.put("/inventory/items/{item_id}/recipe", response_model=dict, summary="Configure POS menu item Recipe BOM & automatic stock deduction")
+def save_item_recipe(
+    item_id: int,
+    payload: SaveItemRecipeRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.INVENTORY_CONFIGURE)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> dict:
+    return json_safe(
+        runtime.services.menu.set_item_recipe(
+            actor,
+            item_id,
+            parts=[part.model_dump() for part in payload.parts],
+            track_stock=payload.track_stock,
+        )
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -393,6 +412,16 @@ def set_commercial_campaign_status(
 ) -> dict:
     svc = require_service(runtime.services.commercial, "Đối tác thương mại")
     return json_safe(svc.set_campaign_status(actor, campaign_id, payload.status))
+
+
+@router.post("/commercial/placements", response_model=dict, status_code=201, summary="Create sandboxed commercial iframe placement")
+def create_commercial_placement(
+    payload: CreateCommercialPlacementPayload,
+    actor: EmployeeSession = Depends(require_permission(Permission.COMMERCIAL_MANAGE)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> dict:
+    svc = require_service(runtime.services.commercial, "Đối tác thương mại")
+    return json_safe(svc.create_placement(actor, **payload.model_dump()))
 
 
 @router.post("/commercial/settlements", response_model=dict, status_code=201, summary="Generate commercial settlement statement")

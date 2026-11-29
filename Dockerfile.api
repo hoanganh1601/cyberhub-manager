@@ -1,0 +1,28 @@
+# CyberHub Manager v2 — FastAPI REST + SSE API & Background Operations Worker
+FROM python:3.13-slim AS runtime
+
+ENV PYTHONDONTWRITEBYTECODE=1 \
+    PYTHONUNBUFFERED=1 \
+    PIP_NO_CACHE_DIR=1 \
+    PORT=8000
+
+WORKDIR /app
+
+COPY pyproject.toml README.md ./
+COPY src ./src
+COPY scripts ./scripts
+COPY sql ./sql
+COPY docs ./docs
+
+RUN pip install --no-cache-dir ".[api,forecast]" \
+    && useradd --create-home --shell /bin/sh cyberhub \
+    && chown -R cyberhub:cyberhub /app
+
+USER cyberhub
+
+EXPOSE 8000
+
+HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
+    CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\", \"8000\")}/healthz/live', timeout=3)"
+
+CMD ["sh", "-c", "exec uvicorn cyberhub_manager.presentation.api.asgi:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]

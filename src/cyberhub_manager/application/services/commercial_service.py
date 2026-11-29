@@ -328,6 +328,13 @@ class CommercialService(OperationalServiceBase):
             return {"id": entity_id, "code": code, "sandbox_policy": SAFE_IFRAME_SANDBOX}
 
     # ----- Customer portal and iframe analytics -------------------------------
+    def portal_games(self, principal, store_id):
+        _positive_id(store_id, "store_id")
+        now = self._now()
+        with self._errors(), self._transaction() as conn:
+            self._customer(conn, principal)
+            return self._repo.list_active_game_placements(conn, store_id, now)
+
     def launch_external_game(self, principal, placement_code, store_id):
         placement_code = _code(placement_code, "placement_code")
         _positive_id(store_id, "store_id")

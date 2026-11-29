@@ -13,6 +13,8 @@ import {
   Clock,
   Coins,
   Copy,
+  Download,
+  ExternalLink,
   Gamepad2,
   Gift,
   History,
@@ -21,6 +23,7 @@ import {
   Lock,
   LogOut,
   Monitor,
+  Printer,
   Radio,
   ShieldCheck,
   Sparkles,
@@ -42,6 +45,7 @@ import { EChart } from "@/components/EChart";
 import { CustomerFoodOrderPanel } from "@/components/customer/CustomerFoodOrderPanel";
 import { LuckyWheelCard, MetallicTierCard, NumberTicker, RewardedAdModal } from "@/components/customer/CustomerLoyaltyWidgets";
 import { CustomerMiniGameModal, PLAYABLE_MINI_GAMES, type MiniGameCode } from "@/components/customer/CustomerMiniGameModal";
+import { PartnerGameIframeModal, type LaunchedPartnerGame } from "@/components/customer/PartnerGameIframeModal";
 import { Button, Skeleton } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { AUTH_SESSION_KEY, useAuth } from "@/lib/auth";
@@ -237,6 +241,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
   const [quoteAmount, setQuoteAmount] = useState("100000");
   const [adSession, setAdSession] = useState<AdStartResult | null>(null);
   const [activeMiniGame, setActiveMiniGame] = useState<MiniGameCode | null>(null);
+  const [activePartnerGame, setActivePartnerGame] = useState<LaunchedPartnerGame | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [tickSec, setTickSec] = useState(0);
 
@@ -305,6 +310,45 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
     queryKey: ["portal", "ads"],
     queryFn: () => api.portal.ads(),
     enabled: isLive && tab === "game",
+  });
+
+  const partnerGamesQuery = useQuery({
+    queryKey: ["portal", "commercial-games", activeStoreId ?? 1],
+    queryFn: () => api.portal.commercialGames(activeStoreId ?? 1),
+    enabled: isLive && tab === "game",
+  });
+
+  const launchPartnerGameMutation = useMutation({
+    mutationFn: async (placement: Record<string, unknown>) => {
+      const code = String(placement.code);
+      const storeId = activeStoreId ?? 1;
+      const launch = await api.portal.launchCommercialGame(code, storeId);
+      void api.portal
+        .recordCommercialEvent({
+          placement_code: code,
+          store_id: storeId,
+          event_type: "START",
+          event_key: `start:${code}:${Date.now()}`,
+        })
+        .catch(() => {});
+      return {
+        placement_code: code,
+        campaign_name: String(placement.campaign_name ?? code),
+        partner_name: String(placement.partner_name ?? "Đối tác CyberHub"),
+        reward_type: String(placement.reward_type ?? "NONE"),
+        reward_amount: Number(placement.reward_amount ?? 0),
+        session_id: Number(launch.session_id ?? 0),
+        launch_token: String(launch.launch_token ?? ""),
+        embed_url: String(launch.embed_url ?? ""),
+        allowed_origin: String(launch.allowed_origin ?? ""),
+        sandbox: String(launch.sandbox ?? "allow-scripts"),
+        expires_at: String(launch.expires_at ?? ""),
+      } satisfies LaunchedPartnerGame;
+    },
+    onSuccess: (launched) => setActivePartnerGame(launched),
+    onError: (err) => {
+      toast.error(err instanceof CyberHubApiError ? err.message : "Không thể khởi chạy game đối tác lúc này");
+    },
   });
 
   const vouchersQuery = useQuery({
@@ -960,31 +1004,64 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                               <th className="py-2 pr-3">Loại / Trạng thái</th>
                               <th className="py-2 pr-3 text-right">Số tiền / Thời lượng</th>
                               <th className="py-2 text-right">Thời gian</th>
+                              {historyKind === "invoices" && <th className="py-2 pl-3 text-right">Biên lai</th>}
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/8">
-                            {historyQuery.data!.items.map((row, i) => (
-                              <tr key={i} className="hover:bg-white/[0.03]">
-                                <td className="py-2.5 pr-3 font-mono font-semibold text-cyan-300">
-                                  {String(row.code ?? row.machine_code ?? `#${i + 1}`)}
-                                </td>
-                                <td className="py-2.5 pr-3 text-slate-200">
-                                  {String(row.type ?? row.status ?? row.machine_code ?? "—")}
-                                </td>
-                                <td className="py-2.5 pr-3 text-right font-mono font-bold text-white tabular-nums">
-                                  {typeof row.amount === "number"
-                                    ? formatVnd(row.amount)
-                                    : typeof row.total_amount === "number"
-                                      ? formatVnd(row.total_amount)
-                                      : typeof row.cost === "number"
-                                        ? formatVnd(row.cost)
-                                        : "—"}
-                                </td>
-                                <td className="py-2.5 text-right font-mono text-slate-400">
-                                  {formatDateTime(String(row.created_at ?? row.started_at ?? ""))}
-                                </td>
-                              </tr>
-                            ))}
+                            {historyQuery.data!.items.map((row, i) => {
+                              const invoiceId = Number(row.id ?? row.invoice_id ?? 0);
+                              return (
+                                <tr key={i} className="hover:bg-white/[0.03]">
+                                  <td className="py-2.5 pr-3 font-mono font-semibold text-cyan-300">
+                                    {String(row.code ?? row.invoice_code ?? row.machine_code ?? `#${i + 1}`)}
+                                  </td>
+                                  <td className="py-2.5 pr-3 text-slate-200">
+                                    {String(row.type ?? row.status ?? row.machine_code ?? "—")}
+                                  </td>
+                                  <td className="py-2.5 pr-3 text-right font-mono font-bold text-white tabular-nums">
+                                    {typeof row.amount === "number"
+                                      ? formatVnd(row.amount)
+                                      : typeof row.total_amount === "number"
+                                        ? formatVnd(row.total_amount)
+                                        : typeof row.cost === "number"
+                                          ? formatVnd(row.cost)
+                                          : "—"}
+                                  </td>
+                                  <td className="py-2.5 text-right font-mono text-slate-400">
+                                    {formatDateTime(String(row.created_at ?? row.started_at ?? ""))}
+                                  </td>
+                                  {historyKind === "invoices" && (
+                                    <td className="py-2.5 pl-3 text-right">
+                                      {invoiceId > 0 ? (
+                                        <div className="inline-flex items-center gap-1.5">
+                                          <a
+                                            href={api.portal.exportInvoiceUrl(invoiceId, "html")}
+                                            target="_blank"
+                                            rel="noopener noreferrer"
+                                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/15 px-2 py-1 font-semibold text-cyan-200 hover:bg-cyan-500/25"
+                                            title="Xem & in biên lai HTML"
+                                          >
+                                            <Printer className="h-3 w-3" />
+                                            In
+                                          </a>
+                                          <a
+                                            href={api.portal.exportInvoiceUrl(invoiceId, "csv")}
+                                            download
+                                            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2 py-1 text-slate-200 hover:bg-white/15"
+                                            title="Tải CSV"
+                                          >
+                                            <Download className="h-3 w-3" />
+                                            CSV
+                                          </a>
+                                        </div>
+                                      ) : (
+                                        <span className="text-slate-500">—</span>
+                                      )}
+                                    </td>
+                                  )}
+                                </tr>
+                              );
+                            })}
                           </tbody>
                         </table>
                       </div>
@@ -1172,6 +1249,55 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                         );
                       })}
                     </div>
+
+                    {/* Sponsored Partner Iframe Sandbox Games */}
+                    {(partnerGamesQuery.data?.length ?? 0) > 0 && (
+                      <div className="mt-5 border-t border-white/10 pt-4">
+                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="flex items-center gap-2 text-sm font-bold text-white">
+                            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                            Game Tài trợ Đối tác (Iframe Sandbox · Thưởng xác thực HMAC)
+                          </h4>
+                          <span className="font-mono text-[10px] text-slate-400">
+                            {partnerGamesQuery.data!.length} sự kiện đang mở
+                          </span>
+                        </div>
+                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                          {partnerGamesQuery.data!.map((pg) => (
+                            <button
+                              key={String(pg.code)}
+                              type="button"
+                              disabled={previewMode || launchPartnerGameMutation.isPending}
+                              onClick={() => launchPartnerGameMutation.mutate(pg)}
+                              className="group flex flex-col justify-between rounded-2xl border border-fuchsia-400/35 bg-gradient-to-br from-fuchsia-500/[0.09] via-slate-900/80 to-indigo-500/[0.08] p-4 text-left transition hover:-translate-y-0.5 hover:border-fuchsia-300/70 hover:shadow-lg cursor-pointer disabled:opacity-60"
+                            >
+                              <div>
+                                <div className="flex items-center justify-between gap-2">
+                                  <span className="rounded-full bg-fuchsia-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-fuchsia-200">
+                                    {String(pg.partner_name ?? "PARTNER")}
+                                  </span>
+                                  {pg.reward_type !== "NONE" && Number(pg.reward_amount ?? 0) > 0 && (
+                                    <span className="font-mono text-[11px] font-bold text-amber-300">
+                                      +{String(pg.reward_amount)} {String(pg.reward_type)}
+                                    </span>
+                                  )}
+                                </div>
+                                <div className="mt-2 text-sm font-bold text-white">
+                                  {String(pg.campaign_name ?? pg.code)}
+                                </div>
+                              </div>
+                              <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
+                                <span className="font-mono">{String(pg.code)}</span>
+                                <span className="inline-flex items-center gap-1 font-semibold text-cyan-300 group-hover:text-white">
+                                  Chơi Sandbox
+                                  <ExternalLink className="h-3 w-3" />
+                                </span>
+                              </div>
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )}
                   </div>
                 </div>
               ) : (
@@ -1565,6 +1691,12 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
         spinsLeft={gameData?.spins_left ?? 0}
         previewMode={previewMode}
         onClose={() => setActiveMiniGame(null)}
+      />
+
+      {/* Sandboxed Partner Game Iframe Modal */}
+      <PartnerGameIframeModal
+        game={activePartnerGame}
+        onClose={() => setActivePartnerGame(null)}
       />
     </div>
   );

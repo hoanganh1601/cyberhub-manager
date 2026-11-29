@@ -3,13 +3,16 @@
 from __future__ import annotations
 
 import logging
+import os
+from pathlib import Path
 from typing import Any
 from uuid import uuid4
 
 from fastapi import FastAPI, HTTPException, Request
 from fastapi.exceptions import RequestValidationError
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import JSONResponse
+from fastapi.responses import FileResponse, JSONResponse
+from fastapi.staticfiles import StaticFiles
 
 from cyberhub_manager.domain.exceptions import ApplicationError
 from cyberhub_manager.presentation.api.config import load_api_settings
@@ -17,6 +20,7 @@ from cyberhub_manager.presentation.api.routers import (
     ai_assistant,
     auth,
     billing_refunds,
+    customer_email,
     customer_portal,
     customers_wallet,
     floor_machines,
@@ -27,6 +31,7 @@ from cyberhub_manager.presentation.api.routers import (
     revenue_forecasting,
     rewards_marketing_admin,
     store_logistics,
+    webhooks,
 )
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 
@@ -190,6 +195,7 @@ def create_api_app(settings_overrides: dict[str, Any] | None = None) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(auth.router)
+    app.include_router(customer_email.router)
     app.include_router(floor_machines.router)
     app.include_router(customers_wallet.router)
     app.include_router(billing_refunds.router)
@@ -201,4 +207,23 @@ def create_api_app(settings_overrides: dict[str, Any] | None = None) -> FastAPI:
     app.include_router(store_logistics.router)
     app.include_router(ai_assistant.router)
     app.include_router(realtime_events.router)
+    app.include_router(webhooks.router)
+
+    # Single-container production mode (Railway / Render): serve built React SPA if CYBERHUB_SPA_DIST is configured.
+    spa_dir_env = os.getenv("CYBERHUB_SPA_DIST", "").strip()
+    if spa_dir_env:
+        spa_root = Path(spa_dir_env).resolve()
+        index_html = spa_root / "index.html"
+        if index_html.is_file():
+            assets_dir = spa_root / "assets"
+            if assets_dir.is_dir():
+                app.mount("/assets", StaticFiles(directory=str(assets_dir)), name="spa-assets")
+
+            @app.get("/{full_path:path}", include_in_schema=False)
+            def serve_spa(full_path: str):
+                candidate = (spa_root / full_path).resolve()
+                if full_path and candidate.is_file() and spa_root in candidate.parents:
+                    return FileResponse(str(candidate))
+                return FileResponse(str(index_html))
+
     return app

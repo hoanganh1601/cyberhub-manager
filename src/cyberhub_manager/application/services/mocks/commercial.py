@@ -17,7 +17,19 @@ class MemoryCommercialRepository:
         self._campaigns: dict[int, dict] = {}
         self._placements: dict[int, dict] = {}
         self._settlements: dict[int, dict] = {}
-        self._seq = {"partner": 0, "contract": 0, "campaign": 0, "placement": 0, "settlement": 0}
+        self._play_sessions: dict[int, dict] = {}
+        self._events: dict[int, dict] = {}
+        self._grants: dict[int, dict] = {}
+        self._seq = {
+            "partner": 0,
+            "contract": 0,
+            "campaign": 0,
+            "placement": 0,
+            "settlement": 0,
+            "play_session": 0,
+            "event": 0,
+            "grant": 0,
+        }
 
     def seed_demo(self) -> None:
         director = next((e for e in self._data.employees.values() if e.username == "giamdoc01"), None)
@@ -129,12 +141,160 @@ class MemoryCommercialRepository:
         campaign_id, store_id, code, placement_type, surface, embed_url, allowed_origin, sandbox, legacy_game_id, legacy_ad_id = values
         self._seq["placement"] += 1
         pid = self._seq["placement"]
+        cmp_row = self._campaigns.get(campaign_id, {})
+        ctr_row = self._contracts.get(cmp_row.get("contract_id"), {})
+        partner_row = self._partners.get(ctr_row.get("partner_id"), {})
         self._placements[pid] = dict(
             id=pid, campaign_id=campaign_id, store_id=store_id, code=code,
             placement_type=placement_type, surface=surface, embed_url=embed_url,
-            allowed_origin=allowed_origin, sandbox_policy=sandbox,
+            allowed_origin=allowed_origin, sandbox_policy=sandbox, status="ACTIVE",
+            campaign_name=cmp_row.get("name", ""), partner_name=partner_row.get("name", ""),
         )
         return pid
+
+    def _enriched_active_placement(self, pl: dict, now) -> dict | None:
+        if pl.get("status", "ACTIVE") != "ACTIVE":
+            return None
+        ca = self._campaigns.get(pl["campaign_id"])
+        if not ca or ca["status"] != "ACTIVE":
+            return None
+        co = self._contracts.get(ca["contract_id"])
+        if not co or co["status"] != "ACTIVE":
+            return None
+        p = self._partners.get(co["partner_id"])
+        if not p or p["status"] != "ACTIVE":
+            return None
+        if not (ca["starts_at"] <= now < ca["ends_at"]):
+            return None
+        if not (co["starts_on"] <= now.date() <= co["ends_on"]):
+            return None
+        return dict(
+            pl,
+            contract_id=ca["contract_id"],
+            campaign_name=ca["name"],
+            reward_type=ca["reward_type"],
+            reward_amount=ca["reward_amount"],
+            kind=ca["kind"],
+            partner_name=p["name"],
+            callback_secret_ref=p["callback_secret_ref"],
+            partner_status=p["status"],
+        )
+
+    def active_placement(self, conn, code: str, store_id: int, now, *, lock: bool = False) -> dict | None:
+        for pl in self._placements.values():
+            if pl["code"] == code and pl["store_id"] in (None, store_id):
+                enriched = self._enriched_active_placement(pl, now)
+                if enriched is not None:
+                    return enriched
+        return None
+
+    def list_active_game_placements(self, conn, store_id: int, now) -> list[dict]:
+        items: list[dict] = []
+        for pl in sorted(self._placements.values(), key=lambda x: x["id"], reverse=True):
+            if pl["placement_type"] != "GAME" or pl["surface"] != "GAME_CENTER":
+                continue
+            if pl["store_id"] not in (None, store_id):
+                continue
+            enriched = self._enriched_active_placement(pl, now)
+            if enriched is not None:
+                items.append(
+                    {
+                        "id": enriched["id"],
+                        "code": enriched["code"],
+                        "embed_url": enriched["embed_url"],
+                        "allowed_origin": enriched["allowed_origin"],
+                        "sandbox_policy": enriched["sandbox_policy"],
+                        "campaign_name": enriched["campaign_name"],
+                        "reward_type": enriched["reward_type"],
+                        "reward_amount": enriched["reward_amount"],
+                        "partner_name": enriched["partner_name"],
+                    }
+                )
+        return items
+
+    def callback_placement(self, conn, code: str, now, *, lock: bool = False) -> dict | None:
+        for pl in self._placements.values():
+            if pl["code"] == code:
+                enriched = self._enriched_active_placement(pl, now)
+                if enriched is not None:
+                    return enriched
+        return None
+
+    def create_play_session(self, conn, values) -> int:
+        placement_id, account_id, token_hash, reward_type, reward_amount, issued_at, expires_at = values
+        self._seq["play_session"] += 1
+        sid = self._seq["play_session"]
+        self._play_sessions[sid] = dict(
+            id=sid, placement_id=placement_id, account_id=account_id, token_hash=token_hash,
+            reward_type=reward_type, reward_amount=reward_amount,
+            issued_at=issued_at, expires_at=expires_at, status="ISSUED", completed_at=None,
+        )
+        return sid
+
+    def play_session(self, conn, token_hash: str, *, lock: bool = False) -> dict | None:
+        for ps in self._play_sessions.values():
+            if ps["token_hash"] == token_hash:
+                pl = self._placements.get(ps["placement_id"], {})
+                ca = self._campaigns.get(pl.get("campaign_id"), {})
+                co = self._contracts.get(ca.get("contract_id"), {})
+                p = self._partners.get(co.get("partner_id"), {})
+                return dict(
+                    ps,
+                    campaign_id=pl.get("campaign_id"),
+                    placement_code=pl.get("code"),
+                    callback_secret_ref=p.get("callback_secret_ref"),
+                    partner_status=p.get("status", "INACTIVE"),
+                    campaign_status=ca.get("status", "ENDED"),
+                    contract_status=co.get("status", "DRAFT"),
+                    placement_status=pl.get("status", "ACTIVE"),
+                )
+        return None
+
+    def complete_play_session(self, conn, session_id: int, now) -> int:
+        ps = self._play_sessions.get(session_id)
+        if not ps or ps["status"] != "ISSUED":
+            return 0
+        ps.update(status="COMPLETED", completed_at=now)
+        return 1
+
+    def event_by_key(self, conn, event_key: str) -> dict | None:
+        for ev in self._events.values():
+            if ev["event_key"] == event_key:
+                return dict(ev)
+        return None
+
+    def event_by_provider_id(self, conn, provider_event_id: str) -> dict | None:
+        for ev in self._events.values():
+            if ev["provider_event_id"] == provider_event_id:
+                grant = next((g for g in self._grants.values() if g["event_id"] == ev["id"]), None)
+                return dict(ev, grant_id=grant["id"] if grant else None, grant_status=grant["status"] if grant else None)
+        return None
+
+    def insert_event(self, conn, values) -> int:
+        (
+            placement_id, campaign_id, play_session_id, account_id,
+            event_type, event_key, provider_event_id, source, accepted,
+            created_at, verified_at, payload_hash,
+        ) = values
+        self._seq["event"] += 1
+        eid = self._seq["event"]
+        self._events[eid] = dict(
+            id=eid, placement_id=placement_id, campaign_id=campaign_id,
+            play_session_id=play_session_id, account_id=account_id,
+            event_type=event_type, event_key=event_key,
+            provider_event_id=provider_event_id, source=source, accepted=accepted,
+            created_at=created_at, verified_at=verified_at, payload_hash=payload_hash,
+        )
+        return eid
+
+    def create_reward_grant(self, conn, event_id: int, account_id: int, reward_type: str, reward_amount: int) -> int:
+        self._seq["grant"] += 1
+        gid = self._seq["grant"]
+        self._grants[gid] = dict(
+            id=gid, event_id=event_id, account_id=account_id,
+            reward_type=reward_type, reward_amount=reward_amount, status="PENDING",
+        )
+        return gid
 
     def contract_placements(self, conn, contract_id: int) -> list[dict]:
         cmp_ids = {c["id"] for c in self._campaigns.values() if c["contract_id"] == contract_id}

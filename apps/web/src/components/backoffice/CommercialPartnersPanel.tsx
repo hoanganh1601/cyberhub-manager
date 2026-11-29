@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CheckCircle2, FileCheck2, Megaphone, Plus, Receipt } from "lucide-react";
+import { CheckCircle2, FileCheck2, Globe, Megaphone, Plus, Receipt } from "lucide-react";
 import { toast } from "sonner";
 import { Button, Modal } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
@@ -49,6 +49,14 @@ export function CommercialPartnersPanel() {
   const [cmRewardType, setCmRewardType] = useState<"NONE" | "COINS" | "VOUCHER" | "EXTRA_SPIN">("NONE");
   const [cmRewardAmt, setCmRewardAmt] = useState("0");
 
+  // Placement modal (Sandboxed Iframe)
+  const [placementModalOpen, setPlacementModalOpen] = useState(false);
+  const [plCampaignId, setPlCampaignId] = useState("");
+  const [plCode, setPlCode] = useState("");
+  const [plType, setPlType] = useState<"GAME" | "AD">("GAME");
+  const [plSurface, setPlSurface] = useState<"GAME_CENTER" | "PORTAL_BANNER" | "REWARDED_AD">("GAME_CENTER");
+  const [plEmbedUrl, setPlEmbedUrl] = useState("https://");
+
   // Settlement modal
   const [settlementModalOpen, setSettlementModalOpen] = useState(false);
   const [stContractId, setStContractId] = useState("");
@@ -60,6 +68,7 @@ export function CommercialPartnersPanel() {
   const partners = (commQuery.data?.partners ?? []) as Record<string, unknown>[];
   const contracts = (commQuery.data?.contracts ?? []) as Record<string, unknown>[];
   const campaigns = (commQuery.data?.campaigns ?? []) as Record<string, unknown>[];
+  const placements = (commQuery.data?.placements ?? []) as Record<string, unknown>[];
   const settlements = (commQuery.data?.settlements ?? []) as Record<string, unknown>[];
 
   const activeContracts = contracts.filter((c) => c.status === "ACTIVE");
@@ -97,6 +106,27 @@ export function CommercialPartnersPanel() {
       else if (chosen.partner_type === "AD_NETWORK") setCmKind("AD");
       setCmStartDate(String(chosen.starts_on ?? cmStartDate).slice(0, 10));
       setCmEndDate(String(chosen.ends_on ?? cmEndDate).slice(0, 10));
+    }
+  }
+
+  function openPlacementModal() {
+    const first = campaigns[0];
+    setPlCampaignId(first ? String(first.id) : "");
+    setPlCode("");
+    const kind = first?.kind === "AD" ? "AD" : "GAME";
+    setPlType(kind);
+    setPlSurface(kind === "GAME" ? "GAME_CENTER" : "PORTAL_BANNER");
+    setPlEmbedUrl(kind === "GAME" ? "https://partner-game.example.com/play" : "");
+    setPlacementModalOpen(true);
+  }
+
+  function handlePlacementCampaignChange(campaignId: string) {
+    setPlCampaignId(campaignId);
+    const chosen = campaigns.find((c) => String(c.id) === campaignId);
+    if (chosen) {
+      const kind = chosen.kind === "AD" ? "AD" : "GAME";
+      setPlType(kind);
+      setPlSurface(kind === "GAME" ? "GAME_CENTER" : "PORTAL_BANNER");
     }
   }
 
@@ -196,6 +226,24 @@ export function CommercialPartnersPanel() {
     onError: (e) => toast.error(e instanceof CyberHubApiError ? e.message : "Không thể đổi trạng thái"),
   });
 
+  const createPlacementMut = useMutation({
+    mutationFn: () =>
+      api.backoffice.createPlacement({
+        campaign_id: Number(plCampaignId),
+        store_id: null,
+        code: plCode.trim().toUpperCase(),
+        placement_type: plType,
+        surface: plSurface,
+        embed_url: plType === "GAME" ? plEmbedUrl.trim() : null,
+      }),
+    onSuccess: () => {
+      toast.success("Đã tạo vị trí nhúng Iframe Sandbox");
+      void qc.invalidateQueries({ queryKey: ["backoffice", "commercial"] });
+      setPlacementModalOpen(false);
+    },
+    onError: (e) => toast.error(e instanceof CyberHubApiError ? e.message : "Không thể tạo vị trí nhúng"),
+  });
+
   const generateSettlementMut = useMutation({
     mutationFn: () => {
       const adj = Number(stAdj) || 0;
@@ -239,6 +287,9 @@ export function CommercialPartnersPanel() {
               </Button>
               <Button size="sm" variant="secondary" onClick={openCampaignModal} disabled={activeContracts.length === 0}>
                 <Megaphone className="h-4 w-4" /> Chiến dịch
+              </Button>
+              <Button size="sm" variant="secondary" onClick={openPlacementModal} disabled={campaigns.length === 0}>
+                <Globe className="h-4 w-4" /> Vị trí nhúng
               </Button>
             </>
           )}
@@ -341,6 +392,32 @@ export function CommercialPartnersPanel() {
           </div>
         </div>
       </div>
+
+      {/* Active Sandboxed Iframe Placements */}
+      {placements.length > 0 && (
+        <div className="rounded-2xl border border-border bg-surface p-5">
+          <div className="mb-3 flex items-center justify-between">
+            <h3 className="text-sm font-bold text-fg">Vị trí nhúng Iframe Sandbox ({placements.length})</h3>
+            <span className="font-mono text-[11px] text-cyan-600 dark:text-cyan-300">sandbox=&quot;allow-scripts&quot;</span>
+          </div>
+          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+            {placements.map((pl) => (
+              <div key={String(pl.id)} className="rounded-xl border border-border bg-surface-elevated/50 p-3 text-xs">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono font-bold text-cyan-600 dark:text-cyan-300">{String(pl.code)}</span>
+                  <span className="rounded bg-surface px-2 py-0.5 font-mono text-[10px]">{String(pl.surface)}</span>
+                </div>
+                <div className="mt-1 font-semibold text-fg">
+                  {String(pl.campaign_name || `Chiến dịch #${pl.campaign_id}`)}
+                </div>
+                {pl.embed_url ? (
+                  <div className="mt-1 truncate font-mono text-[10px] text-fg-subtle">{String(pl.embed_url)}</div>
+                ) : null}
+              </div>
+            ))}
+          </div>
+        </div>
+      )}
 
       {/* Settlements Reconciliation Ledger */}
       <div className="rounded-2xl border border-border bg-surface p-5">
@@ -514,6 +591,49 @@ export function CommercialPartnersPanel() {
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setCampaignModalOpen(false)}>Hủy</Button>
             <Button type="submit" variant="primary" disabled={createCampaignMut.isPending}>Tạo chiến dịch</Button>
+          </div>
+        </form>
+      </Modal>
+
+      <Modal open={placementModalOpen} onClose={() => setPlacementModalOpen(false)} title="Tạo vị trí nhúng Iframe Sandbox">
+        <form onSubmit={(e: FormEvent) => { e.preventDefault(); createPlacementMut.mutate(); }} className="space-y-3.5">
+          <select required value={plCampaignId} onChange={(e) => handlePlacementCampaignChange(e.target.value)} className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg">
+            <option value="">— Chọn chiến dịch —</option>
+            {campaigns.map((c) => (
+              <option key={String(c.id)} value={String(c.id)}>
+                {String(c.code)} — {String(c.name)} ({String(c.kind)})
+              </option>
+            ))}
+          </select>
+          <div className="grid grid-cols-2 gap-3">
+            <input required minLength={3} value={plCode} onChange={(e) => setPlCode(e.target.value.toUpperCase())} placeholder="Mã vị trí (VD: GAME-PARTNER-01)" className="h-10 rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg" />
+            <select value={plSurface} onChange={(e) => setPlSurface(e.target.value as typeof plSurface)} className="h-10 rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg">
+              {plType === "GAME" ? (
+                <option value="GAME_CENTER">GAME_CENTER</option>
+              ) : (
+                <>
+                  <option value="PORTAL_BANNER">PORTAL_BANNER</option>
+                  <option value="REWARDED_AD">REWARDED_AD</option>
+                </>
+              )}
+            </select>
+          </div>
+          {plType === "GAME" && (
+            <div>
+              <label className="mb-1 block text-xs text-fg-muted">HTTPS Embed URL (Iframe Sandbox)</label>
+              <input
+                type="url"
+                required
+                value={plEmbedUrl}
+                onChange={(e) => setPlEmbedUrl(e.target.value)}
+                placeholder="https://arena.partner.example/embed"
+                className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-xs text-fg"
+              />
+            </div>
+          )}
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={() => setPlacementModalOpen(false)}>Hủy</Button>
+            <Button type="submit" variant="primary" disabled={createPlacementMut.isPending}>Tạo vị trí nhúng</Button>
           </div>
         </form>
       </Modal>

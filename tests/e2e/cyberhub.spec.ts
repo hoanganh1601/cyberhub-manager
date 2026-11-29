@@ -15,6 +15,11 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     await page.goto("/login");
     await expect(page.getByText("Đăng nhập hệ thống")).toBeVisible();
 
+    // Smoke-check Customer Email Activation & Recovery public route
+    await page.goto("/reset-password");
+    await expect(page.getByText(/Email kích hoạt & Khôi phục mật khẩu/i)).toBeVisible();
+    await page.goto("/login");
+
     // Smoke-check Customer Self-Registration toggle
     await page.getByRole("button", { name: /^Hội viên Gaming$/i }).click();
     await page.getByRole("button", { name: /Đăng ký ngay/i }).click();
@@ -43,8 +48,10 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
       await expect(page.getByRole("heading", { name: headingRegex })).toBeVisible();
     }
 
-    // Verify Procurement & Commercial tabs in Back-Office
+    // Verify Inventory Recipe BOM, Procurement & Commercial tabs in Back-Office
     await page.goto("/backoffice");
+    await page.getByRole("button", { name: /Kho & Kiểm kê/i }).click();
+    await expect(page.getByText(/Định mức công thức món ăn/i)).toBeVisible();
     await page.getByRole("button", { name: /Mua hàng & NCC/i }).click();
     await expect(page.getByText(/Chuỗi mua hàng/i)).toBeVisible();
     await page.getByRole("button", { name: /Đối tác thương mại/i }).click();
@@ -90,12 +97,15 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     await page.locator("button:visible", { hasText: /Đặt đồ ăn/i }).first().click();
     await expect(page.getByText(/Đang ngồi máy/i)).toBeVisible();
 
-    // Switch to Game & Xu tab and open playable Snake Arena mini-game
+    // Switch to Game & Xu tab, open playable Snake Arena mini-game, and launch Sandboxed Partner Game
     await page.locator("button:visible", { hasText: /Game & Xu/i }).first().click();
     await expect(page.getByText(/Vòng quay CyberHub/i)).toBeVisible();
     await page.getByRole("button", { name: /Snake Arena/i }).click();
     await expect(page.getByRole("dialog", { name: /Snake Arena/i })).toBeVisible();
     await page.getByRole("button", { name: /Đóng mini-game/i }).click();
+    await page.getByRole("button", { name: /Giải đấu CyberHub Arena Q4/i }).click();
+    await expect(page.getByRole("dialog", { name: /Game đối tác/i })).toBeVisible();
+    await page.getByRole("button", { name: /Đóng game đối tác/i }).click();
 
     // Switch to Vouchers tab
     await page.locator("button:visible", { hasText: /Voucher/i }).first().click();

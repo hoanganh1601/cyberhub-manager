@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { Navigate, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate } from "react-router-dom";
 import { motion } from "framer-motion";
 import {
   Activity,
@@ -460,6 +460,17 @@ export function LoginPage() {
                     : "Đăng nhập ngay"}
                 {!submitting && <ArrowRight className="h-4 w-4" />}
               </Button>
+
+              {kind === "customer" && !isRegistering && (
+                <div className="flex items-center justify-between pt-0.5 text-xs">
+                  <Link to="/reset-password" className="font-medium text-cyan-600 hover:underline dark:text-cyan-300">
+                    Quên mật khẩu hội viên?
+                  </Link>
+                  <Link to="/activate" className="font-medium text-fg-muted hover:text-fg hover:underline">
+                    Kích hoạt qua Email
+                  </Link>
+                </div>
+              )}
             </form>
 
             {/* Demo quick-fill helper */}

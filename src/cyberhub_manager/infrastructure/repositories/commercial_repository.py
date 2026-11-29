@@ -162,6 +162,24 @@ class CommercialRepository:
         )
         return result[0] if result else None
 
+    def list_active_game_placements(self, conn, store_id, now):
+        return rows(
+            conn,
+            "SELECT pl.id,pl.code,pl.embed_url,pl.allowed_origin,pl.sandbox_policy,"
+            "ca.name AS campaign_name,ca.reward_type,ca.reward_amount,p.name AS partner_name "
+            "FROM commercial_placements pl "
+            "JOIN commercial_campaigns ca ON ca.id=pl.campaign_id "
+            "JOIN commercial_contracts co ON co.id=ca.contract_id "
+            "JOIN commercial_partners p ON p.id=co.partner_id "
+            "WHERE pl.placement_type='GAME' AND pl.surface='GAME_CENTER' "
+            "AND (pl.store_id IS NULL OR pl.store_id=%s) "
+            "AND pl.status='ACTIVE' AND ca.status='ACTIVE' AND co.status='ACTIVE' "
+            "AND p.status='ACTIVE' AND ca.starts_at<=%s AND ca.ends_at>%s "
+            "AND co.starts_on<=DATE(%s) AND co.ends_on>=DATE(%s) "
+            "ORDER BY pl.id DESC LIMIT 30",
+            (store_id, now, now, now, now),
+        )
+
     def callback_placement(self, conn, code, now, *, lock=False):
         """Resolve an active placement for a signed partner-server callback."""
 

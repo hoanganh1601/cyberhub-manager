@@ -7,5 +7,9 @@ htmlcov
 .env
 .env.*
 *.egg-info
+node_modules
+apps/web/dist
+test-results
+playwright-report
 docs/screenshots
 tests

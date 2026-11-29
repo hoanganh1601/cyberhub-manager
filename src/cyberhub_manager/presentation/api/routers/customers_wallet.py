@@ -12,11 +12,14 @@ from cyberhub_manager.presentation.api.dependencies import get_runtime, require_
 from cyberhub_manager.presentation.api.routers._serializers import (
     customer_entity_to_dto,
     customer_summary_to_dto,
+    json_safe,
+    require_service,
 )
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 from cyberhub_manager.presentation.api.schemas import (
     CreateCustomerRequest,
     CustomerDTO,
+    RegisterCustomerCounterEmailRequest,
     SetCustomerStatusRequest,
     TopUpPreviewRequest,
     TopUpQuoteDTO,
@@ -61,6 +64,28 @@ def create_customer(
         {"customer_id": dto.customer_id, "customer_code": dto.customer_code, "action": "CREATED"},
     )
     return dto
+
+
+@router.post(
+    "/customers/register-email",
+    response_model=dict,
+    status_code=201,
+    summary="Register customer at counter with outbox email activation link (MySQL + SMTP)",
+)
+def register_customer_at_counter_email(
+    payload: RegisterCustomerCounterEmailRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.CREATE_CUSTOMERS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> dict:
+    svc = require_service(runtime.services.customer_email, "Đăng ký hội viên kèm Email kích hoạt")
+    created = svc.register_at_counter(payload.full_name, payload.phone, payload.email, payload.username)
+    publish_store_event(
+        runtime.broker,
+        actor.store_id,
+        "customer.updated",
+        {"customer_id": created["customer_id"], "action": "COUNTER_EMAIL_REGISTERED"},
+    )
+    return json_safe(created)
 
 
 @router.patch(

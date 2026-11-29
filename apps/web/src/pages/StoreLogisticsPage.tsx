@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { CommercialPartnersPanel } from "@/components/backoffice/CommercialPartnersPanel";
+import { InventoryRecipeBomPanel } from "@/components/backoffice/InventoryRecipeBomPanel";
 import { ProcurementLogisticsPanel } from "@/components/backoffice/ProcurementLogisticsPanel";
 import { Button, Modal, Skeleton } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
@@ -257,6 +258,9 @@ export function StoreLogisticsPage() {
   const ingredients = (invQuery.data?.ingredients ?? []) as Record<string, unknown>[];
   const counts = (invQuery.data?.counts ?? []) as Record<string, unknown>[];
   const movements = (invQuery.data?.movements ?? []) as Record<string, unknown>[];
+  const recipeItems = (invQuery.data?.items ?? []) as Record<string, unknown>[];
+  const recipes = (invQuery.data?.recipes ?? []) as Record<string, unknown>[];
+  const recipeTracking = (invQuery.data?.tracking ?? {}) as Record<string, boolean>;
 
   const incidents = (maintQuery.data?.incidents ?? []) as Record<string, unknown>[];
   const maintMachines = (maintQuery.data?.machines ?? []) as Record<string, unknown>[];
@@ -529,6 +533,15 @@ export function StoreLogisticsPage() {
               </tbody>
             </table>
           </div>
+
+          {can("inventory_configure") && (
+            <InventoryRecipeBomPanel
+              items={recipeItems}
+              ingredients={ingredients}
+              recipes={recipes}
+              tracking={recipeTracking}
+            />
+          )}
 
           {counts.length > 0 && (
             <div className="rounded-2xl border border-border bg-surface p-5">

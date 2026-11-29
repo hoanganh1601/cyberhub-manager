@@ -140,6 +140,74 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/customer-email/activate": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Activate counter-registered customer account via email token */
+        post: operations["activate_customer_email_api_v1_customer_email_activate_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-email/request-reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Request customer password reset email (enumeration-safe) */
+        post: operations["request_customer_reset_api_v1_customer_email_request_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-email/resend": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Resend customer account activation email (enumeration-safe) */
+        post: operations["resend_customer_activation_api_v1_customer_email_resend_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customer-email/reset": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Complete customer password reset with one-time email token */
+        post: operations["reset_customer_password_api_v1_customer_email_reset_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/stores": {
         parameters: {
             query?: never;
@@ -374,6 +442,23 @@ export interface paths {
         put?: never;
         /** Create a new customer and prepaid wallet account */
         post: operations["create_customer_api_v1_customers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/register-email": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Register customer at counter with outbox email activation link (MySQL + SMTP) */
+        post: operations["register_customer_at_counter_email_api_v1_customers_register_email_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -977,6 +1062,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/invoices/{invoice_id}/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Export customer's own invoice receipt as printable HTML or CSV */
+        get: operations["portal_export_invoice_api_v1_portal_invoices__invoice_id__export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/usage-analysis": {
         parameters: {
             query?: never;
@@ -1281,6 +1383,57 @@ export interface paths {
         post: operations["upload_portal_avatar_api_v1_portal_avatar_post"];
         /** Remove customer profile avatar */
         delete: operations["delete_portal_avatar_api_v1_portal_avatar_delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/commercial/games": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active sponsored partner iframe games for store */
+        get: operations["portal_commercial_games_api_v1_portal_commercial_games_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/commercial/games/{placement_code}/launch": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Issue one-time launch token & sandbox policy for a partner iframe game */
+        post: operations["portal_launch_commercial_game_api_v1_portal_commercial_games__placement_code__launch_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/commercial/events": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Record analytics-only browser event (cannot credit rewards directly) */
+        post: operations["portal_record_commercial_event_api_v1_portal_commercial_events_post"];
+        delete?: never;
         options?: never;
         head?: never;
         patch?: never;
@@ -1768,6 +1921,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backoffice/inventory/items/{item_id}/recipe": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        /** Configure POS menu item Recipe BOM & automatic stock deduction */
+        put: operations["save_item_recipe_api_v1_backoffice_inventory_items__item_id__recipe_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backoffice/shifts": {
         parameters: {
             query?: never;
@@ -2176,6 +2346,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backoffice/commercial/placements": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Create sandboxed commercial iframe placement */
+        post: operations["create_commercial_placement_api_v1_backoffice_commercial_placements_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backoffice/commercial/settlements": {
         parameters: {
             query?: never;
@@ -2253,6 +2440,57 @@ export interface paths {
         };
         /** Real-time SSE event stream (supports Last-Event-ID replay & Web/Mobile auth) */
         get: operations["event_stream_api_v1_events_stream_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/commercial/game-callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signed SSV callback confirming partner game completion & queuing reward grant */
+        post: operations["commercial_game_callback_api_v1_webhooks_commercial_game_callback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/commercial/event-callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signed SSV callback for verified impression/start/click billing events */
+        post: operations["commercial_partner_event_callback_api_v1_webhooks_commercial_event_callback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/webhooks/ads/callback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Signed SSV callback from external Rewarded Ad network */
+        get: operations["ads_network_callback_api_v1_webhooks_ads_callback_get"];
         put?: never;
         post?: never;
         delete?: never;
@@ -2558,6 +2796,31 @@ export interface components {
             /** Store Name */
             store_name?: string | null;
         };
+        /** CommercialGameCallbackPayload */
+        CommercialGameCallbackPayload: {
+            /** Token */
+            token: string;
+            /** Provider Event Id */
+            provider_event_id: string;
+            /**
+             * Outcome
+             * @default complete
+             * @constant
+             */
+            outcome: "complete";
+        };
+        /** CommercialPartnerEventCallbackPayload */
+        CommercialPartnerEventCallbackPayload: {
+            /** Placement Code */
+            placement_code: string;
+            /** Provider Event Id */
+            provider_event_id: string;
+            /**
+             * Event Type
+             * @enum {string}
+             */
+            event_type: "IMPRESSION" | "START" | "CLICK";
+        };
         /** CreateCommercialCampaignPayload */
         CreateCommercialCampaignPayload: {
             /** Contract Id */
@@ -2620,6 +2883,29 @@ export interface components {
              * Format: date
              */
             ends_on: string;
+        };
+        /** CreateCommercialPlacementPayload */
+        CreateCommercialPlacementPayload: {
+            /** Campaign Id */
+            campaign_id: number;
+            /** Store Id */
+            store_id?: number | null;
+            /** Code */
+            code: string;
+            /**
+             * Placement Type
+             * @default GAME
+             * @enum {string}
+             */
+            placement_type: "AD" | "GAME";
+            /**
+             * Surface
+             * @default GAME_CENTER
+             * @enum {string}
+             */
+            surface: "PORTAL_BANNER" | "REWARDED_AD" | "GAME_CENTER";
+            /** Embed Url */
+            embed_url?: string | null;
         };
         /** CreateCustomerRequest */
         CreateCustomerRequest: {
@@ -2725,6 +3011,20 @@ export interface components {
              * @default 0
              */
             cash_balance: number;
+        };
+        /** CustomerEmailAddressRequest */
+        CustomerEmailAddressRequest: {
+            /** Email */
+            email: string;
+        };
+        /** CustomerEmailTokenPasswordRequest */
+        CustomerEmailTokenPasswordRequest: {
+            /** Token */
+            token: string;
+            /** Password */
+            password: string;
+            /** Confirmation */
+            confirmation: string;
         };
         /** CustomerSessionDTO */
         CustomerSessionDTO: {
@@ -3247,6 +3547,11 @@ export interface components {
             catalog_id: number;
             /** Customer Id */
             customer_id: number;
+        };
+        /** LaunchCommercialGameRequest */
+        LaunchCommercialGameRequest: {
+            /** Store Id */
+            store_id: number;
         };
         /** LoginRequest */
         LoginRequest: {
@@ -4319,6 +4624,28 @@ export interface components {
             /** Lines */
             lines: components["schemas"]["ReceiveLineInput"][];
         };
+        /** RecipePartInput */
+        RecipePartInput: {
+            /** Ingredient Id */
+            ingredient_id: number;
+            /** Quantity Per Unit */
+            quantity_per_unit: number;
+        };
+        /** RecordCommercialClientEventRequest */
+        RecordCommercialClientEventRequest: {
+            /** Placement Code */
+            placement_code: string;
+            /** Store Id */
+            store_id: number;
+            /**
+             * Event Type
+             * @default START
+             * @enum {string}
+             */
+            event_type: "IMPRESSION" | "START" | "CLICK";
+            /** Event Key */
+            event_key: string;
+        };
         /** RedeemCoinRewardRequest */
         RedeemCoinRewardRequest: {
             /** Catalog Id */
@@ -4343,6 +4670,17 @@ export interface components {
              * @default
              */
             device_label: string;
+        };
+        /** RegisterCustomerCounterEmailRequest */
+        RegisterCustomerCounterEmailRequest: {
+            /** Full Name */
+            full_name: string;
+            /** Phone */
+            phone: string;
+            /** Email */
+            email: string;
+            /** Username */
+            username: string;
         };
         /** RegisterCustomerRequest */
         RegisterCustomerRequest: {
@@ -4605,6 +4943,16 @@ export interface components {
             coins: number;
             /** Weight */
             weight: number;
+        };
+        /** SaveItemRecipeRequest */
+        SaveItemRecipeRequest: {
+            /**
+             * Track Stock
+             * @default true
+             */
+            track_stock: boolean;
+            /** Parts */
+            parts?: components["schemas"]["RecipePartInput"][];
         };
         /** SaveMenuCategoryRequest */
         SaveMenuCategoryRequest: {
@@ -5491,6 +5839,146 @@ export interface operations {
             };
         };
     };
+    activate_customer_email_api_v1_customer_email_activate_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerEmailTokenPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    request_customer_reset_api_v1_customer_email_request_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerEmailAddressRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    resend_customer_activation_api_v1_customer_email_resend_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerEmailAddressRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_customer_password_api_v1_customer_email_reset_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CustomerEmailTokenPasswordRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     list_stores_api_v1_stores_get: {
         parameters: {
             query?: never;
@@ -5990,6 +6478,41 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    register_customer_at_counter_email_api_v1_customers_register_email_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RegisterCustomerCounterEmailRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -7204,6 +7727,40 @@ export interface operations {
             };
         };
     };
+    portal_export_invoice_api_v1_portal_invoices__invoice_id__export_get: {
+        parameters: {
+            query?: {
+                format?: string;
+                language?: string;
+            };
+            header?: never;
+            path: {
+                invoice_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     portal_usage_analysis_api_v1_portal_usage_analysis_get: {
         parameters: {
             query?: {
@@ -7755,6 +8312,111 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AvatarUpdateResponse"];
+                };
+            };
+        };
+    };
+    portal_commercial_games_api_v1_portal_commercial_games_get: {
+        parameters: {
+            query?: {
+                store_id?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_launch_commercial_game_api_v1_portal_commercial_games__placement_code__launch_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                placement_code: string;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["LaunchCommercialGameRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_record_commercial_event_api_v1_portal_commercial_events_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["RecordCommercialClientEventRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
                 };
             };
         };
@@ -8847,6 +9509,43 @@ export interface operations {
             };
         };
     };
+    save_item_recipe_api_v1_backoffice_inventory_items__item_id__recipe_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                item_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveItemRecipeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     shifts_overview_api_v1_backoffice_shifts_get: {
         parameters: {
             query?: never;
@@ -9662,6 +10361,41 @@ export interface operations {
             };
         };
     };
+    create_commercial_placement_api_v1_backoffice_commercial_placements_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateCommercialPlacementPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     generate_commercial_settlement_api_v1_backoffice_commercial_settlements_post: {
         parameters: {
             query?: never;
@@ -9815,6 +10549,115 @@ export interface operations {
                 content: {
                     "application/json": unknown;
                     "text/event-stream": unknown;
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    commercial_game_callback_api_v1_webhooks_commercial_game_callback_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CyberHub-Signature"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommercialGameCallbackPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    commercial_partner_event_callback_api_v1_webhooks_commercial_event_callback_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                "X-CyberHub-Signature"?: string;
+            };
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CommercialPartnerEventCallbackPayload"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    ads_network_callback_api_v1_webhooks_ads_callback_get: {
+        parameters: {
+            query?: {
+                token?: string;
+                txn?: string;
+                sig?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

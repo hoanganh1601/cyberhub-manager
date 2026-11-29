@@ -399,6 +399,29 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
       },
     },
 
+    customerEmail: {
+      activate: (payload: { token: string; password: string; confirmation: string }) =>
+        request<Record<string, unknown>>("POST", "/api/v1/customer-email/activate", {
+          body: payload,
+          skipAuthRetry: true,
+        }),
+      requestReset: (email: string) =>
+        request<Record<string, unknown>>("POST", "/api/v1/customer-email/request-reset", {
+          body: { email },
+          skipAuthRetry: true,
+        }),
+      resendActivation: (email: string) =>
+        request<Record<string, unknown>>("POST", "/api/v1/customer-email/resend", {
+          body: { email },
+          skipAuthRetry: true,
+        }),
+      resetPassword: (payload: { token: string; password: string; confirmation: string }) =>
+        request<Record<string, unknown>>("POST", "/api/v1/customer-email/reset", {
+          body: payload,
+          skipAuthRetry: true,
+        }),
+    },
+
     stores: {
       list: () => request<Store[]>("GET", "/api/v1/stores"),
       switchStore: async (storeId: number) => {
@@ -456,6 +479,8 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
       list: (q = "") => request<Customer[]>("GET", "/api/v1/customers", { query: { q } }),
       create: (payload: CreateCustomerPayload) =>
         request<Customer>("POST", "/api/v1/customers", { body: payload }),
+      registerWithEmail: (payload: { full_name: string; phone: string; email: string; username: string }) =>
+        request<Record<string, unknown>>("POST", "/api/v1/customers/register-email", { body: payload }),
       update: (customerId: number, payload: UpdateCustomerPayload) =>
         request<Customer>("PATCH", `/api/v1/customers/${customerId}`, { body: payload }),
       setStatus: (customerId: number, status: "ACTIVE" | "INACTIVE") =>
@@ -565,6 +590,8 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
           page_size?: 10 | 20 | 50;
         } = {},
       ) => request<PortalHistory>("GET", "/api/v1/portal/history", { query: params }),
+      exportInvoiceUrl: (invoiceId: number, format: "html" | "csv" = "html", language: "vi" | "en" = "vi") =>
+        `${baseUrl}/api/v1/portal/invoices/${invoiceId}/export?format=${format}&language=${language}`,
       usageAnalysis: (days: 7 | 30 | 90 = 30) =>
         request<PortalUsageAnalysis>("GET", "/api/v1/portal/usage-analysis", { query: { days } }),
       member: (page = 1) =>
@@ -608,6 +635,22 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         `${baseUrl}/api/v1/portal/avatar${version ? `?v=${encodeURIComponent(version)}` : ""}`,
       uploadAvatar: (file: Blob) => requestBinary<AvatarUpdateResult>("POST", "/api/v1/portal/avatar", file),
       deleteAvatar: () => request<AvatarUpdateResult>("DELETE", "/api/v1/portal/avatar"),
+      commercialGames: (storeId = 1) =>
+        request<Record<string, unknown>[]>("GET", "/api/v1/portal/commercial/games", {
+          query: { store_id: storeId },
+        }),
+      launchCommercialGame: (placementCode: string, storeId: number) =>
+        request<Record<string, unknown>>(
+          "POST",
+          `/api/v1/portal/commercial/games/${encodeURIComponent(placementCode)}/launch`,
+          { body: { store_id: storeId } },
+        ),
+      recordCommercialEvent: (payload: {
+        placement_code: string;
+        store_id: number;
+        event_type: "IMPRESSION" | "START" | "CLICK";
+        event_key: string;
+      }) => request<Record<string, unknown>>("POST", "/api/v1/portal/commercial/events", { body: payload }),
     },
 
     backoffice: {
@@ -734,6 +777,13 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         request<Record<string, unknown>>("POST", `/api/v1/backoffice/inventory/counts/${countId}/decide`, {
           body: { approve },
         }),
+      saveItemRecipe: (
+        itemId: number,
+        payload: { track_stock: boolean; parts: { ingredient_id: number; quantity_per_unit: number }[] },
+      ) =>
+        request<Record<string, unknown>>("PUT", `/api/v1/backoffice/inventory/items/${itemId}/recipe`, {
+          body: payload,
+        }),
 
       // Cash Shifts
       shifts: () => request<Record<string, unknown>>("GET", "/api/v1/backoffice/shifts"),
@@ -809,6 +859,14 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         request<Record<string, unknown>>("POST", `/api/v1/backoffice/commercial/campaigns/${campaignId}/status`, {
           body: { status },
         }),
+      createPlacement: (payload: {
+        campaign_id: number;
+        store_id?: number | null;
+        code: string;
+        placement_type: "AD" | "GAME";
+        surface: "PORTAL_BANNER" | "REWARDED_AD" | "GAME_CENTER";
+        embed_url?: string | null;
+      }) => request<Record<string, unknown>>("POST", "/api/v1/backoffice/commercial/placements", { body: payload }),
       generateSettlement: (payload: Record<string, unknown>) =>
         request<Record<string, unknown>>("POST", "/api/v1/backoffice/commercial/settlements", { body: payload }),
       approveSettlement: (settlementId: number) =>

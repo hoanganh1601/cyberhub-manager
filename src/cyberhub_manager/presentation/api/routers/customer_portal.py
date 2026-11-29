@@ -8,6 +8,7 @@ import secrets
 from fastapi import APIRouter, Depends, Query, Request, Response
 
 from cyberhub_manager.application.events import publish_customer_event, publish_store_event
+from cyberhub_manager.application.services.invoice_export import invoice_csv, invoice_html
 from cyberhub_manager.domain.exceptions import ValidationError
 from cyberhub_manager.domain.policies import CustomerSession
 from cyberhub_manager.presentation.api.dependencies import (
@@ -17,6 +18,7 @@ from cyberhub_manager.presentation.api.dependencies import (
     require_customer,
     set_auth_cookies,
 )
+from cyberhub_manager.presentation.api.routers._serializers import json_safe, require_service
 from cyberhub_manager.presentation.api.routers.pos_kitchen import serialize_menu_order, serialize_voucher_view
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 from cyberhub_manager.presentation.api.schemas import (
@@ -36,6 +38,7 @@ from cyberhub_manager.presentation.api.schemas import (
     GameSessionDTO,
     GameSpinResultDTO,
     GameWalletDTO,
+    LaunchCommercialGameRequest,
     MarkNotificationsReadRequest,
     MarkNotificationsReadResponse,
     MenuCategoryDTO,
@@ -67,6 +70,7 @@ from cyberhub_manager.presentation.api.schemas import (
     PortalUsageAnalysisResponse,
     PortalVouchersResponse,
     PortalWalletDTO,
+    RecordCommercialClientEventRequest,
     RedeemCoinRewardRequest,
     RedeemCoinRewardResultDTO,
     UpdatePortalProfileRequest,
@@ -252,6 +256,31 @@ def portal_history(
         total=int(raw.get("total", len(raw.get("items", [])))),
         page=int(raw.get("page", page)),
         page_size=int(raw.get("page_size", page_size)),
+    )
+
+
+@router.get("/invoices/{invoice_id}/export", summary="Export customer's own invoice receipt as printable HTML or CSV")
+def portal_export_invoice(
+    invoice_id: int,
+    export_format: str = Query(default="html", alias="format"),
+    language: str = Query(default="vi"),
+    customer: CustomerSession = Depends(require_customer),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> Response:
+    if export_format not in ("html", "csv"):
+        raise ValidationError(field_errors={"format": "Chỉ hỗ trợ định dạng html hoặc csv"})
+    detail = runtime.services.portal.invoice(customer, invoice_id)
+    code = detail.invoice.invoice_code
+    if export_format == "csv":
+        return Response(
+            content=invoice_csv(detail),
+            media_type="text/csv; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="{code}.csv"'},
+        )
+    return Response(
+        content=invoice_html(detail, language="en" if language == "en" else "vi"),
+        media_type="text/html; charset=utf-8",
+        headers={"Content-Disposition": f'inline; filename="{code}.html"'},
     )
 
 
@@ -725,3 +754,54 @@ def delete_portal_avatar(
 ) -> AvatarUpdateResponse:
     res = runtime.services.portal.remove_avatar(customer)
     return AvatarUpdateResponse(avatar_version=res.get("avatar_version"))
+
+
+# ---------------------------------------------------------------------------
+# Sandboxed Partner Games (Commercial Iframe Placements & Analytics Events)
+# ---------------------------------------------------------------------------
+@router.get("/commercial/games", response_model=list[dict], summary="List active sponsored partner iframe games for store")
+def portal_commercial_games(
+    store_id: int = Query(default=1, ge=1),
+    customer: CustomerSession = Depends(require_customer),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> list[dict]:
+    svc = require_service(runtime.services.commercial, "Đối tác thương mại")
+    return json_safe(svc.portal_games(customer, store_id))
+
+
+@router.post(
+    "/commercial/games/{placement_code}/launch",
+    response_model=dict,
+    status_code=201,
+    summary="Issue one-time launch token & sandbox policy for a partner iframe game",
+)
+def portal_launch_commercial_game(
+    placement_code: str,
+    payload: LaunchCommercialGameRequest,
+    customer: CustomerSession = Depends(require_customer),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> dict:
+    svc = require_service(runtime.services.commercial, "Đối tác thương mại")
+    return json_safe(svc.launch_external_game(customer, placement_code, payload.store_id))
+
+
+@router.post(
+    "/commercial/events",
+    response_model=dict,
+    summary="Record analytics-only browser event (cannot credit rewards directly)",
+)
+def portal_record_commercial_event(
+    payload: RecordCommercialClientEventRequest,
+    customer: CustomerSession = Depends(require_customer),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> dict:
+    svc = require_service(runtime.services.commercial, "Đối tác thương mại")
+    return json_safe(
+        svc.record_client_event(
+            customer,
+            payload.placement_code,
+            payload.store_id,
+            payload.event_type,
+            payload.event_key,
+        )
+    )
