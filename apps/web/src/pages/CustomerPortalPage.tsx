@@ -544,43 +544,47 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
     { id: "profile", label: "Hồ sơ", icon: User },
   ];
 
+  const containerWidthClass = previewMode
+    ? "w-full px-5 lg:px-7"
+    : "mx-auto max-w-7xl px-4 lg:px-8";
+
   return (
     <div
       className={cn(
-        "ch-gaming-mesh min-h-screen text-slate-100",
-        previewMode ? "rounded-3xl p-5 lg:p-8" : "pb-20 lg:pb-10",
+        "ch-gaming-mesh text-slate-100",
+        previewMode
+          ? "overflow-hidden rounded-3xl border border-white/10 pb-8 shadow-2xl"
+          : "min-h-screen pb-20 lg:pb-10",
       )}
     >
-      {/* Top Glass Header */}
-      <header
-        className={cn(
-          "sticky top-0 z-30 border-b border-white/10 bg-slate-950/75 backdrop-blur-xl",
-          previewMode && "rounded-t-3xl",
-        )}
-      >
-        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 lg:px-8">
-          <div className="flex items-center gap-3">
-            <BrandLogo size="sm" />
-            <div className="hidden sm:block">
-              <div className="flex items-center gap-2">
-                <span className="rounded-full border border-fuchsia-400/35 bg-fuchsia-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-fuchsia-300">
+      {/* Top Glass Header (2-tier balanced layout: brand/actions + full-width desktop nav strip) */}
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-slate-950/80 backdrop-blur-xl">
+        {/* Tier 1: Brand, Status & Right Controls */}
+        <div className={cn(containerWidthClass, "flex items-center justify-between gap-4 py-3.5")}>
+          <div className="flex min-w-0 items-center gap-3.5">
+            <div className="shrink-0">
+              <BrandLogo size="sm" />
+            </div>
+            <div className="hidden min-w-0 sm:block">
+              <div className="flex flex-wrap items-center gap-2">
+                <span className="rounded-full border border-fuchsia-400/35 bg-fuchsia-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-fuchsia-300">
                   GAMER PORTAL
                 </span>
                 {isLive && (
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
+                      "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold",
                       sseStatus === "live"
                         ? "bg-emerald-500/15 text-emerald-300"
                         : "bg-amber-500/15 text-amber-300",
                     )}
                   >
-                    <Radio className="h-3 w-3" />
+                    <Radio className="h-3.5 w-3.5" />
                     {sseStatus === "live" ? "SSE Live" : "Đang kết nối"}
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 text-[13px] text-slate-300">
+              <p className="mt-1 truncate text-sm text-slate-300">
                 {previewMode
                   ? "Xem trước giao diện Dual-Personality (đăng nhập @hoangvanem để thao tác thật)"
                   : `Xin chào chiến binh ${dash?.profile.full_name ?? customer?.full_name ?? ""}`}
@@ -588,8 +592,64 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
             </div>
           </div>
 
-          {/* Desktop Tab Switcher */}
-          <nav className="hidden items-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 lg:flex">
+          {/* Right Controls */}
+          <div className="flex shrink-0 items-center gap-2.5">
+            <button
+              type="button"
+              onClick={() => {
+                const next = !muted;
+                setMuted(next);
+                setSoundMuted(next);
+              }}
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-white/[0.06] text-slate-300 transition hover:bg-white/12 hover:text-white cursor-pointer"
+              title={muted ? "Bật âm thanh thông báo" : "Tắt âm thanh thông báo"}
+            >
+              {muted ? <VolumeX className="h-4.5 w-4.5 text-rose-400" /> : <Volume2 className="h-4.5 w-4.5 text-cyan-300" />}
+            </button>
+
+            {isLive && (
+              <button
+                type="button"
+                onClick={() => setNotifOpen(true)}
+                className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-white/[0.06] text-slate-200 transition hover:bg-white/12 cursor-pointer"
+                title="Thông báo trực tiếp"
+              >
+                <Bell className="h-4.5 w-4.5" />
+                {unreadCount > 0 && (
+                  <span className="absolute -right-1 -top-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-fuchsia-500 px-1 font-mono text-[11px] font-bold text-white">
+                    {unreadCount}
+                  </span>
+                )}
+              </button>
+            )}
+
+            {previewMode && actor ? (
+              <Button
+                variant="secondary"
+                size="md"
+                className="shrink-0 whitespace-nowrap border-white/15 bg-white/[0.08] text-white hover:border-white/25 hover:bg-white/15"
+                onClick={() => navigate("/")}
+              >
+                <ArrowLeft className="h-4 w-4" />
+                Staff Portal
+              </Button>
+            ) : (
+              <Button
+                variant="danger"
+                size="md"
+                className="shrink-0 whitespace-nowrap"
+                onClick={() => void logout().then(() => navigate("/login"))}
+              >
+                <LogOut className="h-4 w-4" />
+                <span className="hidden sm:inline">Đăng xuất</span>
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {/* Tier 2: Full-Width Desktop Tab Switcher (never wraps onto 2 lines) */}
+        <div className="hidden border-t border-white/8 bg-slate-950/45 lg:block">
+          <nav className={cn(containerWidthClass, "flex items-center gap-2 py-2.5")}>
             {NAV_TABS.map((t) => {
               const Icon = t.icon;
               return (
@@ -598,71 +658,23 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                   type="button"
                   onClick={() => setTab(t.id)}
                   className={cn(
-                    "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition cursor-pointer",
+                    "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-[15px] font-semibold transition cursor-pointer",
                     tab === t.id
-                      ? "bg-gradient-to-r from-cyan-500/25 to-fuchsia-500/25 text-white shadow-[inset_0_0_0_1px_rgba(34,211,238,0.35)]"
-                      : "text-slate-300 hover:bg-white/[0.06] hover:text-white",
+                      ? "bg-gradient-to-r from-cyan-500/25 to-fuchsia-500/25 text-white shadow-[inset_0_0_0_1px_rgba(34,211,238,0.4)]"
+                      : "text-slate-300 hover:bg-white/[0.07] hover:text-white",
                   )}
                 >
-                  <Icon className="h-4 w-4" />
+                  <Icon className="h-4 w-4 shrink-0" />
                   {t.label}
                 </button>
               );
             })}
           </nav>
-
-          {/* Right Controls */}
-          <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => {
-                const next = !muted;
-                setMuted(next);
-                setSoundMuted(next);
-              }}
-              className="flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/[0.05] text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
-              title={muted ? "Bật âm thanh thông báo" : "Tắt âm thanh thông báo"}
-            >
-              {muted ? <VolumeX className="h-4 w-4 text-rose-400" /> : <Volume2 className="h-4 w-4 text-cyan-300" />}
-            </button>
-
-            {isLive && (
-              <button
-                type="button"
-                onClick={() => setNotifOpen(true)}
-                className="relative flex h-9 w-9 items-center justify-center rounded-xl border border-white/12 bg-white/[0.05] text-slate-200 hover:bg-white/10 cursor-pointer"
-                title="Thông báo trực tiếp"
-              >
-                <Bell className="h-4 w-4" />
-                {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4 min-w-[16px] items-center justify-center rounded-full bg-fuchsia-500 px-1 font-mono text-[10px] font-bold text-white">
-                    {unreadCount}
-                  </span>
-                )}
-              </button>
-            )}
-
-            {previewMode && actor ? (
-              <Button variant="secondary" size="sm" onClick={() => navigate("/")}>
-                <ArrowLeft className="h-3.5 w-3.5" />
-                Staff Portal
-              </Button>
-            ) : (
-              <Button
-                variant="danger"
-                size="sm"
-                onClick={() => void logout().then(() => navigate("/login"))}
-              >
-                <LogOut className="h-3.5 w-3.5" />
-                <span className="hidden sm:inline">Đăng xuất</span>
-              </Button>
-            )}
-          </div>
         </div>
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8">
+      <main className={cn(containerWidthClass, "py-6")}>
         {isLive && dashboardQuery.isLoading ? (
           <div className="space-y-4">
             <Skeleton className="h-48 rounded-3xl" />
@@ -876,13 +888,13 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                         Tính thử
                       </Button>
                     </div>
-                    <div className="mt-2.5 flex flex-wrap gap-1.5">
+                    <div className="mt-3 flex flex-wrap gap-2">
                       {[50_000, 100_000, 200_000, 500_000].map((preset) => (
                         <button
                           key={preset}
                           type="button"
                           onClick={() => setQuoteAmount(String(preset))}
-                          className="rounded-lg border border-white/10 bg-white/[0.05] px-2.5 py-1 font-mono text-[11px] text-slate-300 hover:border-cyan-400/40 hover:text-white cursor-pointer"
+                          className="rounded-lg border border-white/12 bg-white/[0.06] px-3.5 py-1.5 font-mono text-xs font-semibold text-slate-200 transition hover:border-cyan-400/50 hover:text-white cursor-pointer"
                         >
                           {preset / 1000}k
                         </button>
