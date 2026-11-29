@@ -16,6 +16,8 @@ import {
   Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
+import { CommercialPartnersPanel } from "@/components/backoffice/CommercialPartnersPanel";
+import { ProcurementLogisticsPanel } from "@/components/backoffice/ProcurementLogisticsPanel";
 import { Button, Modal, Skeleton } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -81,23 +83,6 @@ export function StoreLogisticsPage() {
   const [incTitle, setIncTitle] = useState("");
   const [incDesc, setIncDesc] = useState("");
 
-  // Procurement modals
-  const [supModalOpen, setSupModalOpen] = useState(false);
-  const [supCode, setSupCode] = useState("");
-  const [supName, setSupName] = useState("");
-  const [supTerms, setSupTerms] = useState("14");
-  const [prModalOpen, setPrModalOpen] = useState(false);
-  const [prReason, setPrReason] = useState("");
-  const [prIngId, setPrIngId] = useState("");
-  const [prQty, setPrQty] = useState("24");
-
-  // Commercial modals
-  const [partnerModalOpen, setPartnerModalOpen] = useState(false);
-  const [cpCode, setCpCode] = useState("");
-  const [cpName, setCpName] = useState("");
-  const [cpType, setCpType] = useState<"GAME" | "AD_NETWORK" | "BOTH">("BOTH");
-  const [cpSecretRef, setCpSecretRef] = useState("CYBERHUB_PARTNER_NEW_SECRET");
-
   // Queries
   const shiftsQuery = useQuery({
     queryKey: ["backoffice", "shifts"],
@@ -115,18 +100,6 @@ export function StoreLogisticsPage() {
     queryKey: ["backoffice", "maintenance"],
     queryFn: () => api.backoffice.maintenance(),
     enabled: canMaint && tab === "maintenance",
-  });
-
-  const procQuery = useQuery({
-    queryKey: ["backoffice", "procurement"],
-    queryFn: () => api.backoffice.procurement(),
-    enabled: canProc && tab === "procurement",
-  });
-
-  const commQuery = useQuery({
-    queryKey: ["backoffice", "commercial"],
-    queryFn: () => api.backoffice.commercial(),
-    enabled: canComm && tab === "commercial",
   });
 
   // Shift mutations
@@ -268,88 +241,6 @@ export function StoreLogisticsPage() {
     onError: (e) => toast.error(e instanceof CyberHubApiError ? e.message : "Không thể chuyển trạng thái"),
   });
 
-  // Procurement mutations
-  const createSupMut = useMutation({
-    mutationFn: () =>
-      api.backoffice.createSupplier({
-        code: supCode.trim().toUpperCase(),
-        name: supName.trim(),
-        payment_terms_days: Number(supTerms) || 0,
-        is_active: true,
-      }),
-    onSuccess: () => {
-      toast.success("Đã thêm nhà cung cấp");
-      void qc.invalidateQueries({ queryKey: ["backoffice", "procurement"] });
-      setSupModalOpen(false);
-      setSupCode("");
-      setSupName("");
-    },
-    onError: (e) => toast.error(e instanceof CyberHubApiError ? e.message : "Không thể tạo nhà cung cấp"),
-  });
-
-  const createPrMut = useMutation({
-    mutationFn: () =>
-      api.backoffice.createPurchaseRequest({
-        reason: prReason.trim(),
-        lines: [{ ingredient_id: Number(prIngId), quantity: Number(prQty) }],
-      }),
-    onSuccess: () => {
-      toast.success("Đã tạo đề nghị mua hàng");
-      void qc.invalidateQueries({ queryKey: ["backoffice", "procurement"] });
-      setPrModalOpen(false);
-      setPrReason("");
-    },
-    onError: (e) => toast.error(e instanceof CyberHubApiError ? e.message : "Không thể tạo đề nghị mua"),
-  });
-
-  const decidePrMut = useMutation({
-    mutationFn: ({ id, approve }: { id: number; approve: boolean }) => api.backoffice.decidePurchaseRequest(id, approve),
-    onSuccess: () => {
-      toast.success("Đã xử lý đề nghị mua hàng");
-      void qc.invalidateQueries({ queryKey: ["backoffice", "procurement"] });
-    },
-    onError: (e) => toast.error(e instanceof CyberHubApiError ? e.message : "Không thể duyệt đề nghị"),
-  });
-
-  const approvePayMut = useMutation({
-    mutationFn: (id: number) => api.backoffice.approvePayable(id, "Đã đối chiếu chứng từ nhận hàng"),
-    onSuccess: () => {
-      toast.success("Đã duyệt thanh toán công nợ NCC");
-      void qc.invalidateQueries({ queryKey: ["backoffice", "procurement"] });
-    },
-    onError: (e) => toast.error(e instanceof CyberHubApiError ? e.message : "Không thể duyệt công nợ"),
-  });
-
-  // Commercial mutations
-  const createPartnerMut = useMutation({
-    mutationFn: () =>
-      api.backoffice.createPartner({
-        code: cpCode.trim().toUpperCase(),
-        name: cpName.trim(),
-        partner_type: cpType,
-        status: "ACTIVE",
-        callback_secret_ref: cpSecretRef.trim().toUpperCase(),
-      }),
-    onSuccess: () => {
-      toast.success("Đã thêm đối tác thương mại");
-      void qc.invalidateQueries({ queryKey: ["backoffice", "commercial"] });
-      setPartnerModalOpen(false);
-      setCpCode("");
-      setCpName("");
-    },
-    onError: (e) => toast.error(e instanceof CyberHubApiError ? e.message : "Không thể lưu đối tác"),
-  });
-
-  const campaignStatusMut = useMutation({
-    mutationFn: ({ id, status }: { id: number; status: "ACTIVE" | "PAUSED" | "ENDED" }) =>
-      api.backoffice.setCampaignStatus(id, status),
-    onSuccess: () => {
-      toast.success("Đã cập nhật trạng thái chiến dịch");
-      void qc.invalidateQueries({ queryKey: ["backoffice", "commercial"] });
-    },
-    onError: (e) => toast.error(e instanceof CyberHubApiError ? e.message : "Không thể đổi trạng thái"),
-  });
-
   const tabs = [
     ...(canShift ? [{ id: "shifts" as const, label: "Ca & Két tiền", icon: Banknote }] : []),
     ...(canInv ? [{ id: "inventory" as const, label: "Kho & Kiểm kê", icon: Package }] : []),
@@ -370,16 +261,6 @@ export function StoreLogisticsPage() {
   const incidents = (maintQuery.data?.incidents ?? []) as Record<string, unknown>[];
   const maintMachines = (maintQuery.data?.machines ?? []) as Record<string, unknown>[];
   const maintEmployees = (maintQuery.data?.employees ?? []) as Record<string, unknown>[];
-
-  const suppliers = (procQuery.data?.suppliers ?? []) as Record<string, unknown>[];
-  const procIngs = (procQuery.data?.ingredients ?? []) as Record<string, unknown>[];
-  const requests = (procQuery.data?.requests ?? []) as Record<string, unknown>[];
-  const orders = (procQuery.data?.orders ?? []) as Record<string, unknown>[];
-  const payables = (procQuery.data?.payables ?? []) as Record<string, unknown>[];
-
-  const partners = (commQuery.data?.partners ?? []) as Record<string, unknown>[];
-  const contracts = (commQuery.data?.contracts ?? []) as Record<string, unknown>[];
-  const campaigns = (commQuery.data?.campaigns ?? []) as Record<string, unknown>[];
 
   return (
     <div className="space-y-6">
@@ -815,182 +696,10 @@ export function StoreLogisticsPage() {
       )}
 
       {/* TAB 4: PROCUREMENT */}
-      {tab === "procurement" && canProc && (
-        <div className="space-y-6">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-fg">Nhà cung cấp &amp; Chuỗi mua hàng</h2>
-            <div className="flex gap-2">
-              {can("procurement_manage_suppliers") && (
-                <Button size="sm" variant="secondary" onClick={() => setSupModalOpen(true)}>
-                  <Plus className="h-4 w-4" /> Nhà cung cấp
-                </Button>
-              )}
-              {can("procurement_request") && (
-                <Button size="sm" variant="primary" onClick={() => setPrModalOpen(true)}>
-                  <Plus className="h-4 w-4" /> Đề nghị mua hàng
-                </Button>
-              )}
-            </div>
-          </div>
-
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            {/* Suppliers */}
-            <div className="rounded-2xl border border-border bg-surface p-4">
-              <h3 className="mb-3 text-sm font-bold text-fg">Nhà cung cấp ({suppliers.length})</h3>
-              <div className="space-y-2.5 text-xs">
-                {suppliers.map((s) => (
-                  <div key={String(s.id)} className="rounded-xl bg-surface-elevated/55 p-3">
-                    <div className="font-mono font-bold text-cyan-600 dark:text-cyan-300">{String(s.code)}</div>
-                    <div className="mt-0.5 font-semibold text-fg">{String(s.name)}</div>
-                    <div className="mt-0.5 text-fg-muted">Công nợ: {String(s.payment_terms_days)} ngày</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Requests & Orders */}
-            <div className="rounded-2xl border border-border bg-surface p-4">
-              <h3 className="mb-3 text-sm font-bold text-fg">
-                Đề nghị ({requests.length}) &amp; Đơn mua ({orders.length})
-              </h3>
-              <div className="space-y-2.5 text-xs">
-                {requests.map((r) => (
-                  <div key={String(r.id)} className="rounded-xl border border-border bg-surface-elevated/45 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-fg">{String(r.code)}</span>
-                      <span className="rounded bg-surface px-2 py-0.5 font-mono text-[10px]">{String(r.status)}</span>
-                    </div>
-                    <div className="mt-1 text-fg-muted">{String(r.reason)}</div>
-                    {r.status === "PENDING" && can("procurement_approve") && r.requested_by !== actor?.employee_id && (
-                      <div className="mt-2 flex gap-1.5">
-                        <Button size="sm" variant="primary" onClick={() => decidePrMut.mutate({ id: Number(r.id), approve: true })}>
-                          Duyệt
-                        </Button>
-                        <Button size="sm" variant="danger" onClick={() => decidePrMut.mutate({ id: Number(r.id), approve: false })}>
-                          Từ chối
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-                {orders.map((o) => (
-                  <div key={String(o.id)} className="rounded-xl border border-cyan-500/25 bg-cyan-500/[0.06] p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-cyan-600 dark:text-cyan-300">{String(o.code)}</span>
-                      <span className="font-mono font-bold text-fg">{formatVnd(Number(o.total_amount ?? 0))}</span>
-                    </div>
-                    <div className="mt-0.5 text-fg-muted">
-                      {String(o.supplier_name)} • {String(o.status)}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-
-            {/* Payables */}
-            <div className="rounded-2xl border border-border bg-surface p-4">
-              <h3 className="mb-3 text-sm font-bold text-fg">Công nợ phải trả ({payables.length})</h3>
-              <div className="space-y-2.5 text-xs">
-                {payables.map((p) => (
-                  <div key={String(p.id)} className="rounded-xl border border-border bg-surface-elevated/55 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-fg">{String(p.order_code)}</span>
-                      <span className="font-mono font-bold text-amber-600 dark:text-amber-300">
-                        {formatVnd(Number(p.amount ?? 0))}
-                      </span>
-                    </div>
-                    <div className="mt-0.5 text-fg-muted">
-                      {String(p.supplier_name)} • {String(p.status)}
-                    </div>
-                    {p.status === "UNPAID" && !p.approved_by && can("procurement_approve_payment") && (
-                      <div className="mt-2">
-                        <Button size="sm" variant="primary" onClick={() => approvePayMut.mutate(Number(p.id))}>
-                          Duyệt chi công nợ
-                        </Button>
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {tab === "procurement" && canProc && <ProcurementLogisticsPanel />}
 
       {/* TAB 5: COMMERCIAL PARTNERS */}
-      {tab === "commercial" && canComm && (
-        <div className="space-y-5">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-fg">Đối tác Thương mại, Hợp đồng &amp; Chiến dịch</h2>
-            {can("commercial_manage") && (
-              <Button size="sm" variant="primary" onClick={() => setPartnerModalOpen(true)}>
-                <Plus className="h-4 w-4" />
-                Thêm đối tác
-              </Button>
-            )}
-          </div>
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            <div className="rounded-2xl border border-border bg-surface p-4">
-              <h3 className="mb-3 text-sm font-bold text-fg">Đối tác ({partners.length})</h3>
-              <div className="space-y-2.5 text-xs">
-                {partners.map((p) => (
-                  <div key={String(p.id)} className="rounded-xl bg-surface-elevated/55 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-cyan-600 dark:text-cyan-300">{String(p.code)}</span>
-                      <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-300">{String(p.status)}</span>
-                    </div>
-                    <div className="mt-0.5 font-semibold text-fg">{String(p.name)}</div>
-                    <div className="mt-0.5 font-mono text-[10px] text-fg-subtle">{String(p.callback_secret_ref)}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="rounded-2xl border border-border bg-surface p-4">
-              <h3 className="mb-3 text-sm font-bold text-fg">Hợp đồng ({contracts.length})</h3>
-              <div className="space-y-2.5 text-xs">
-                {contracts.map((c) => (
-                  <div key={String(c.id)} className="rounded-xl bg-surface-elevated/55 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-fg">{String(c.code)}</span>
-                      <span className="font-mono text-[10px] text-cyan-600 dark:text-cyan-300">{String(c.status)}</span>
-                    </div>
-                    <div className="mt-0.5 text-fg-muted">
-                      {String(c.partner_name)} • {String(c.revenue_model)} ({formatVnd(Number(c.rate_amount ?? 0))})
-                    </div>
-                  </div>
-                ))}
-              </div>
-            </div>
-            <div className="rounded-2xl border border-border bg-surface p-4">
-              <h3 className="mb-3 text-sm font-bold text-fg">Chiến dịch ({campaigns.length})</h3>
-              <div className="space-y-2.5 text-xs">
-                {campaigns.map((cm) => (
-                  <div key={String(cm.id)} className="rounded-xl bg-surface-elevated/55 p-3">
-                    <div className="flex items-center justify-between">
-                      <span className="font-mono font-bold text-fg">{String(cm.code)}</span>
-                      <span className="rounded bg-surface px-2 py-0.5 font-mono text-[10px]">{String(cm.status)}</span>
-                    </div>
-                    <div className="mt-0.5 font-semibold text-fg">{String(cm.name)}</div>
-                    {can("commercial_manage") && cm.status !== "ENDED" && (
-                      <div className="mt-2 flex gap-1.5">
-                        {cm.status === "ACTIVE" ? (
-                          <Button size="sm" variant="secondary" onClick={() => campaignStatusMut.mutate({ id: Number(cm.id), status: "PAUSED" })}>
-                            Tạm dừng
-                          </Button>
-                        ) : (
-                          <Button size="sm" variant="primary" onClick={() => campaignStatusMut.mutate({ id: Number(cm.id), status: "ACTIVE" })}>
-                            Kích hoạt
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {tab === "commercial" && canComm && <CommercialPartnersPanel />}
 
       {/* MODALS */}
       <Modal open={entryModal} onClose={() => setEntryModal(false)} title="Ghi bút toán thu / chi két ca">
@@ -1169,56 +878,6 @@ export function StoreLogisticsPage() {
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setReportOpen(false)}>Hủy</Button>
             <Button type="submit" variant="primary" disabled={reportIncMut.isPending}>Tạo phiếu sự cố</Button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={supModalOpen} onClose={() => setSupModalOpen(false)} title="Thêm nhà cung cấp mới">
-        <form onSubmit={(e: FormEvent) => { e.preventDefault(); createSupMut.mutate(); }} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
-            <input required value={supCode} onChange={(e) => setSupCode(e.target.value.toUpperCase())} placeholder="Mã NCC (VD: NCC-ICE)" className="h-10 rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg" />
-            <input type="number" min={0} max={365} value={supTerms} onChange={(e) => setSupTerms(e.target.value)} placeholder="Hạn công nợ (ngày)" className="h-10 rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg" />
-          </div>
-          <input required value={supName} onChange={(e) => setSupName(e.target.value)} placeholder="Tên công ty / nhà cung cấp" className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg" />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setSupModalOpen(false)}>Hủy</Button>
-            <Button type="submit" variant="primary" disabled={createSupMut.isPending}>Lưu NCC</Button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={prModalOpen} onClose={() => setPrModalOpen(false)} title="Tạo đề nghị mua hàng">
-        <form onSubmit={(e: FormEvent) => { e.preventDefault(); createPrMut.mutate(); }} className="space-y-3.5">
-          <select required value={prIngId} onChange={(e) => setPrIngId(e.target.value)} className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg">
-            <option value="">— Chọn nguyên liệu cần mua —</option>
-            {procIngs.map((i) => (
-              <option key={String(i.id)} value={String(i.id)}>{String(i.name)} ({String(i.unit)})</option>
-            ))}
-          </select>
-          <input type="number" required min={1} value={prQty} onChange={(e) => setPrQty(e.target.value)} placeholder="Số lượng đặt mua" className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg" />
-          <input required value={prReason} onChange={(e) => setPrReason(e.target.value)} placeholder="Lý do đề nghị nhập hàng..." className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg" />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setPrModalOpen(false)}>Hủy</Button>
-            <Button type="submit" variant="primary" disabled={createPrMut.isPending}>Gửi đề nghị</Button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={partnerModalOpen} onClose={() => setPartnerModalOpen(false)} title="Thêm đối tác thương mại">
-        <form onSubmit={(e: FormEvent) => { e.preventDefault(); createPartnerMut.mutate(); }} className="space-y-3.5">
-          <div className="grid grid-cols-2 gap-3">
-            <input required value={cpCode} onChange={(e) => setCpCode(e.target.value.toUpperCase())} placeholder="Mã (VD: VNG_GAMES)" className="h-10 rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg" />
-            <select value={cpType} onChange={(e) => setCpType(e.target.value as typeof cpType)} className="h-10 rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg">
-              <option value="BOTH">GAME + AD_NETWORK</option>
-              <option value="GAME">GAME</option>
-              <option value="AD_NETWORK">AD_NETWORK</option>
-            </select>
-          </div>
-          <input required value={cpName} onChange={(e) => setCpName(e.target.value)} placeholder="Tên đối tác" className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg" />
-          <input required value={cpSecretRef} onChange={(e) => setCpSecretRef(e.target.value.toUpperCase())} placeholder="Tên biến ENV secret (CYBERHUB_PARTNER_*_SECRET)" className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-xs text-fg" />
-          <div className="flex justify-end gap-2">
-            <Button type="button" variant="secondary" onClick={() => setPartnerModalOpen(false)}>Hủy</Button>
-            <Button type="submit" variant="primary" disabled={createPartnerMut.isPending}>Lưu đối tác</Button>
           </div>
         </form>
       </Modal>

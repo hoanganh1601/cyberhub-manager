@@ -2,8 +2,10 @@ import { createContext, useContext, useMemo, type ReactNode } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import type {
   AuthTokens,
+  ChangeEmployeePasswordPayload,
   CustomerSession,
   EmployeeSession,
+  RegisterCustomerPayload,
   SessionState,
 } from "@cyberhub/api-contract";
 import { api } from "./api";
@@ -21,6 +23,10 @@ interface AuthContextValue {
     kind?: "staff" | "customer";
     device_label?: string;
   }) => Promise<AuthTokens>;
+  register: (
+    payload: Omit<RegisterCustomerPayload, "client_type"> & { client_type?: "WEB" | "MOBILE" },
+  ) => Promise<AuthTokens>;
+  changePassword: (payload: ChangeEmployeePasswordPayload) => Promise<AuthTokens>;
   logout: () => Promise<void>;
   switchStore: (storeId: number) => Promise<AuthTokens>;
 }
@@ -51,6 +57,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     },
   });
 
+  const registerMutation = useMutation({
+    mutationFn: (
+      payload: Omit<RegisterCustomerPayload, "client_type"> & { client_type?: "WEB" | "MOBILE" },
+    ) => api.auth.register(payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries();
+    },
+  });
+
+  const changePasswordMutation = useMutation({
+    mutationFn: (payload: ChangeEmployeePasswordPayload) => api.auth.changePassword(payload),
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey: AUTH_SESSION_KEY });
+    },
+  });
+
   const logoutMutation = useMutation({
     mutationFn: () => api.auth.logout(),
     onSuccess: async () => {
@@ -77,12 +99,22 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       isLoading: sessionQuery.isLoading,
       can: (permission: string) => permSet.has(permission),
       login: (payload) => loginMutation.mutateAsync(payload),
+      register: (payload) => registerMutation.mutateAsync(payload),
+      changePassword: (payload) => changePasswordMutation.mutateAsync(payload),
       logout: async () => {
         await logoutMutation.mutateAsync();
       },
       switchStore: (storeId) => switchStoreMutation.mutateAsync(storeId),
     };
-  }, [sessionQuery.data, sessionQuery.isLoading, loginMutation, logoutMutation, switchStoreMutation]);
+  }, [
+    sessionQuery.data,
+    sessionQuery.isLoading,
+    loginMutation,
+    registerMutation,
+    changePasswordMutation,
+    logoutMutation,
+    switchStoreMutation,
+  ]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 }

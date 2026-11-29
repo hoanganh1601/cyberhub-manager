@@ -9,17 +9,16 @@ import {
   Pencil,
   Percent,
   Plus,
+  Power,
   RefreshCw,
   Shield,
-  Sparkles,
-  Ticket,
-  Tv,
   UserCheck,
   UserPlus,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { EmployeeItem, Store } from "@cyberhub/api-contract";
+import type { EmployeeItem, Store, TopUpPromotion } from "@cyberhub/api-contract";
+import { RewardsMarketingAdminPanel } from "@/components/admin/RewardsMarketingAdminPanel";
 import { Button, Modal, Skeleton } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -91,18 +90,18 @@ export function OrganizationAdminPage() {
   const [resetTarget, setResetTarget] = useState<EmployeeItem | null>(null);
   const [tempPw, setTempPw] = useState("");
 
-  // Top-up promo modal
+  // Manager multi-store assignment modal (ADMIN -> MANAGER)
+  const [assignTarget, setAssignTarget] = useState<EmployeeItem | null>(null);
+
+  // Top-up promo modal (create & edit)
   const [promoModalOpen, setPromoModalOpen] = useState(false);
+  const [editingPromo, setEditingPromo] = useState<TopUpPromotion | null>(null);
   const [prCode, setPrCode] = useState("");
   const [prName, setPrName] = useState("");
   const [prMin, setPrMin] = useState("100000");
   const [prPct, setPrPct] = useState("15");
   const [prTier, setPrTier] = useState<"BRONZE" | "SILVER" | "GOLD" | "PLATINUM">("BRONZE");
-
-  // Issue voucher modal
-  const [issueOpen, setIssueOpen] = useState(false);
-  const [issueCatalogId, setIssueCatalogId] = useState("");
-  const [issueCustomerId, setIssueCustomerId] = useState("");
+  const [prActive, setPrActive] = useState(true);
 
   // Loyalty form state
   const [loyEnabled, setLoyEnabled] = useState(true);
@@ -128,6 +127,12 @@ export function OrganizationAdminPage() {
     enabled: canEmployees && tab === "employees",
   });
 
+  const assignQuery = useQuery({
+    queryKey: ["backoffice", "employees", assignTarget?.id, "store-assignments"],
+    queryFn: () => api.backoffice.managerStoreAssignments(assignTarget!.id),
+    enabled: Boolean(assignTarget),
+  });
+
   const promosQuery = useQuery({
     queryKey: ["backoffice", "promotions"],
     queryFn: () => api.backoffice.promotions(),
@@ -138,30 +143,6 @@ export function OrganizationAdminPage() {
     queryKey: ["backoffice", "loyalty"],
     queryFn: () => api.backoffice.loyalty(),
     enabled: canPromos && tab === "promotions",
-  });
-
-  const vouchersQuery = useQuery({
-    queryKey: ["backoffice", "vouchers"],
-    queryFn: () => api.backoffice.vouchers(),
-    enabled: canRewards && tab === "rewards",
-  });
-
-  const gameQuery = useQuery({
-    queryKey: ["backoffice", "game"],
-    queryFn: () => api.backoffice.game(),
-    enabled: canRewards && tab === "rewards",
-  });
-
-  const adsQuery = useQuery({
-    queryKey: ["backoffice", "ads"],
-    queryFn: () => api.backoffice.ads(),
-    enabled: canRewards && tab === "rewards",
-  });
-
-  const customersQuery = useQuery({
-    queryKey: ["customers", ""],
-    queryFn: () => api.customers.list(""),
-    enabled: issueOpen && can("view_customers"),
   });
 
   useEffect(() => {
@@ -315,30 +296,90 @@ export function OrganizationAdminPage() {
     onError: (err) => toast.error(err instanceof CyberHubApiError ? err.message : "Không thể đặt lại mật khẩu"),
   });
 
-  const createPromoMut = useMutation({
+  const toggleAssignMut = useMutation({
+    mutationFn: ({ storeId, enabled }: { storeId: number; enabled: boolean }) =>
+      api.backoffice.setManagerStoreAssignment(assignTarget!.id, storeId, enabled),
+    onSuccess: (_, vars) => {
+      toast.success(vars.enabled ? "Đã cấp quyền quản lý cơ sở phụ" : "Đã gỡ quyền cơ sở phụ");
+      void qc.invalidateQueries({ queryKey: ["backoffice", "employees", assignTarget?.id, "store-assignments"] });
+    },
+    onError: (err) => toast.error(err instanceof CyberHubApiError ? err.message : "Không thể cập nhật cơ sở phụ"),
+  });
+
+  function openPromoModal(item: TopUpPromotion | null) {
+    if (item) {
+      setEditingPromo(item);
+      setPrCode(item.code);
+      setPrName(item.name);
+      setPrMin(String(item.minimum_amount));
+      setPrPct(String(item.bonus_percent));
+      setPrTier((item.minimum_tier as typeof prTier) || "BRONZE");
+      setPrActive(Boolean(item.is_active));
+    } else {
+      setEditingPromo(null);
+      setPrCode("");
+      setPrName("");
+      setPrMin("100000");
+      setPrPct("15");
+      setPrTier("BRONZE");
+      setPrActive(true);
+    }
+    setPromoModalOpen(true);
+  }
+
+  const savePromoMut = useMutation({
     mutationFn: () => {
       const now = new Date();
-      return api.backoffice.createPromotion({
+      const payload = {
         code: prCode.trim().toUpperCase(),
         name: prName.trim(),
-        store_id: actor?.role === "DIRECTOR" || actor?.role === "ADMIN" ? null : actor?.store_id ?? 1,
+        store_id: editingPromo
+          ? (editingPromo.store_id ?? null)
+          : actor?.role === "DIRECTOR" || actor?.role === "ADMIN"
+            ? null
+            : actor?.store_id ?? 1,
         minimum_amount: Number(prMin),
         bonus_percent: Number(prPct),
-        starts_at: now.toISOString(),
-        ends_at: new Date(now.getTime() + 30 * 86_400_000).toISOString(),
-        is_active: true,
+        starts_at: editingPromo ? editingPromo.starts_at : now.toISOString(),
+        ends_at: editingPromo ? editingPromo.ends_at : new Date(now.getTime() + 30 * 86_400_000).toISOString(),
+        is_active: prActive,
         minimum_tier: prTier,
-        minimum_points: 0,
-      });
+        minimum_points: editingPromo?.minimum_points ?? 0,
+      };
+      return editingPromo
+        ? api.backoffice.updatePromotion(editingPromo.id, payload)
+        : api.backoffice.createPromotion(payload);
     },
     onSuccess: () => {
-      toast.success("Đã tạo chính sách khuyến mãi nạp ví");
+      toast.success(editingPromo ? "Đã cập nhật chính sách khuyến mãi" : "Đã tạo chính sách khuyến mãi nạp ví");
       void qc.invalidateQueries({ queryKey: ["backoffice", "promotions"] });
       setPromoModalOpen(false);
+      setEditingPromo(null);
       setPrCode("");
       setPrName("");
     },
     onError: (err) => toast.error(err instanceof CyberHubApiError ? err.message : "Không thể lưu khuyến mãi"),
+  });
+
+  const togglePromoMut = useMutation({
+    mutationFn: (p: TopUpPromotion) =>
+      api.backoffice.updatePromotion(p.id, {
+        code: p.code,
+        name: p.name,
+        store_id: p.store_id ?? null,
+        minimum_amount: p.minimum_amount,
+        bonus_percent: p.bonus_percent,
+        starts_at: p.starts_at,
+        ends_at: p.ends_at,
+        is_active: !p.is_active,
+        minimum_tier: (p.minimum_tier as "BRONZE" | "SILVER" | "GOLD" | "PLATINUM") || "BRONZE",
+        minimum_points: p.minimum_points ?? 0,
+      }),
+    onSuccess: (_, p) => {
+      toast.success(p.is_active ? `Đã tạm tắt khuyến mãi ${p.code}` : `Đã kích hoạt khuyến mãi ${p.code}`);
+      void qc.invalidateQueries({ queryKey: ["backoffice", "promotions"] });
+    },
+    onError: (err) => toast.error(err instanceof CyberHubApiError ? err.message : "Không thể đổi trạng thái"),
   });
 
   const saveLoyaltyMut = useMutation({
@@ -356,16 +397,6 @@ export function OrganizationAdminPage() {
       void qc.invalidateQueries({ queryKey: ["backoffice", "loyalty"] });
     },
     onError: (err) => toast.error(err instanceof CyberHubApiError ? err.message : "Không thể cập nhật hạng"),
-  });
-
-  const issueVoucherMut = useMutation({
-    mutationFn: () => api.backoffice.issueVoucher(Number(issueCatalogId), Number(issueCustomerId)),
-    onSuccess: (res) => {
-      toast.success(`Đã phát voucher ${String((res as { code?: string }).code ?? "")}`);
-      void qc.invalidateQueries({ queryKey: ["backoffice", "vouchers"] });
-      setIssueOpen(false);
-    },
-    onError: (err) => toast.error(err instanceof CyberHubApiError ? err.message : "Không thể phát voucher"),
   });
 
   function openEditStore(st: Store | null) {
@@ -389,12 +420,6 @@ export function OrganizationAdminPage() {
     ...(canPromos ? [{ id: "promotions" as const, label: "Khuyến mãi & Hạng TV", icon: Percent }] : []),
     ...(canRewards ? [{ id: "rewards" as const, label: "Voucher · Game · Quảng cáo", icon: Gift }] : []),
   ];
-
-  const voucherCatalog = ((vouchersQuery.data?.catalog ?? []) as Record<string, unknown>[]);
-  const voucherEvents = ((vouchersQuery.data?.events ?? []) as Record<string, unknown>[]);
-  const gameStats = (gameQuery.data?.stats ?? {}) as Record<string, number>;
-  const adsSettings = (adsQuery.data?.settings ?? {}) as Record<string, unknown>;
-  const adsCreatives = ((adsQuery.data?.creatives ?? []) as Record<string, unknown>[]);
 
   return (
     <div className="space-y-6">
@@ -665,7 +690,13 @@ export function OrganizationAdminPage() {
                           </span>
                         </td>
                         <td className="py-3 text-right">
-                          <div className="inline-flex items-center gap-1.5">
+                          <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
+                            {canCreds && actor?.role === "ADMIN" && emp.role === "MANAGER" && (
+                              <Button size="sm" variant="secondary" onClick={() => setAssignTarget(emp)}>
+                                <Building2 className="h-3.5 w-3.5" />
+                                Cơ sở phụ
+                              </Button>
+                            )}
                             {canCreds && (
                               <Button size="sm" variant="ghost" onClick={() => openEditEmployee(emp)}>
                                 <Pencil className="h-3.5 w-3.5" />
@@ -696,7 +727,7 @@ export function OrganizationAdminPage() {
           <div className="space-y-4 lg:col-span-7">
             <div className="flex items-center justify-between">
               <h2 className="text-lg font-bold text-fg">Chính sách thưởng nạp ví</h2>
-              <Button size="sm" variant="primary" onClick={() => setPromoModalOpen(true)}>
+              <Button size="sm" variant="primary" onClick={() => openPromoModal(null)}>
                 <Plus className="h-4 w-4" />
                 Tạo khuyến mãi nạp
               </Button>
@@ -708,24 +739,59 @@ export function OrganizationAdminPage() {
             ) : (
               <div className="space-y-3">
                 {promosQuery.data!.map((p) => (
-                  <div key={p.id} className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+                  <div
+                    key={p.id}
+                    className={cn(
+                      "rounded-2xl border border-border bg-surface p-4 shadow-sm",
+                      !p.is_active && "opacity-70",
+                    )}
+                  >
                     <div className="flex items-start justify-between gap-2">
                       <div>
-                        <span className="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300">{p.code}</span>
-                        <div className="font-semibold text-fg">{p.name}</div>
+                        <div className="flex items-center gap-2">
+                          <span className="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300">{p.code}</span>
+                          <span
+                            className={cn(
+                              "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                              p.is_active
+                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                : "bg-slate-500/20 text-fg-muted",
+                            )}
+                          >
+                            {p.is_active ? "Đang bật" : "Tạm dừng"}
+                          </span>
+                        </div>
+                        <div className="mt-0.5 font-semibold text-fg">{p.name}</div>
                       </div>
                       <span className="rounded-full bg-emerald-500/15 px-3 py-0.5 font-mono text-sm font-bold text-emerald-700 dark:text-emerald-300">
                         +{p.bonus_percent}%
                       </span>
                     </div>
-                    <div className="mt-2 flex flex-wrap gap-4 text-xs text-fg-muted">
-                      <span>
-                        Nạp tối thiểu: <strong className="font-mono text-fg">{formatVnd(p.minimum_amount)}</strong>
-                      </span>
-                      <span>
-                        Từ hạng: <strong className="font-mono text-fg">{p.minimum_tier}</strong>
-                      </span>
-                      <span>HSD: {formatDateTime(p.ends_at)}</span>
+                    <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
+                      <div className="flex flex-wrap gap-4 text-xs text-fg-muted">
+                        <span>
+                          Nạp tối thiểu: <strong className="font-mono text-fg">{formatVnd(p.minimum_amount)}</strong>
+                        </span>
+                        <span>
+                          Từ hạng: <strong className="font-mono text-fg">{p.minimum_tier}</strong>
+                        </span>
+                        <span>HSD: {formatDateTime(p.ends_at)}</span>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          size="sm"
+                          variant="ghost"
+                          disabled={togglePromoMut.isPending}
+                          onClick={() => togglePromoMut.mutate(p)}
+                        >
+                          <Power className="h-3.5 w-3.5" />
+                          {p.is_active ? "Tắt" : "Bật"}
+                        </Button>
+                        <Button size="sm" variant="secondary" onClick={() => openPromoModal(p)}>
+                          <Pencil className="h-3.5 w-3.5" />
+                          Sửa
+                        </Button>
+                      </div>
                     </div>
                   </div>
                 ))}
@@ -810,111 +876,7 @@ export function OrganizationAdminPage() {
       )}
 
       {/* TAB 4: REWARDS, VOUCHERS, GAME & ADS */}
-      {tab === "rewards" && canRewards && (
-        <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-          <div className="space-y-4 rounded-2xl border border-border bg-surface p-5 lg:col-span-7">
-            <div className="flex items-center justify-between">
-              <h3 className="flex items-center gap-2 text-base font-bold text-fg">
-                <Ticket className="h-4.5 w-4.5 text-fuchsia-400" />
-                Danh mục Voucher phần thưởng ({voucherCatalog.length})
-              </h3>
-              {can("manage_rewards") && (
-                <Button size="sm" variant="primary" onClick={() => setIssueOpen(true)}>
-                  <Sparkles className="h-3.5 w-3.5" />
-                  Phát voucher cho khách
-                </Button>
-              )}
-            </div>
-            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-              {voucherCatalog.map((c) => (
-                <div key={String(c.id)} className="rounded-xl border border-border bg-surface-elevated/50 p-3.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-cyan-600 dark:text-cyan-300">{String(c.code)}</span>
-                    <span className="font-mono text-amber-600 dark:text-amber-300">
-                      {c.coin_cost ? `${String(c.coin_cost)} xu` : "Phát tay"}
-                    </span>
-                  </div>
-                  <div className="mt-1 text-sm font-semibold text-fg">{String(c.name)}</div>
-                  <div className="mt-1 text-fg-muted">
-                    Loại: {String(c.reward_type)} • HSD {String(c.valid_days)} ngày
-                  </div>
-                </div>
-              ))}
-            </div>
-
-            {voucherEvents.length > 0 && (
-              <div className="pt-2">
-                <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-subtle">
-                  Nhật ký phát hành &amp; sử dụng gần đây
-                </h4>
-                <div className="max-h-48 space-y-1.5 overflow-y-auto">
-                  {voucherEvents.slice(0, 12).map((ev, idx) => (
-                    <div key={idx} className="flex items-center justify-between rounded-lg bg-surface-elevated/40 px-3 py-2 text-xs">
-                      <span>
-                        <strong className="font-mono text-fg">{String(ev.voucher_code ?? "—")}</strong> ·{" "}
-                        <span className="text-cyan-600 dark:text-cyan-300">{String(ev.action)}</span>
-                      </span>
-                      <span className="font-mono text-[11px] text-fg-subtle">
-                        {formatDateTime(String(ev.created_at ?? ""))}
-                      </span>
-                    </div>
-                  ))}
-                </div>
-              </div>
-            )}
-          </div>
-
-          <div className="space-y-4 lg:col-span-5">
-            {/* Game Stats */}
-            <div className="rounded-2xl border border-border bg-surface p-5">
-              <h3 className="flex items-center gap-2 text-base font-bold text-fg">
-                <Sparkles className="h-4.5 w-4.5 text-cyan-500" />
-                Thống kê Vòng quay hôm nay
-              </h3>
-              <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-                <div className="rounded-xl bg-surface-elevated/60 p-3">
-                  <div className="text-fg-muted">Lượt quay</div>
-                  <div className="mt-1 font-mono text-xl font-bold text-fg tabular-nums">
-                    {gameStats.sessions ?? 0}
-                  </div>
-                </div>
-                <div className="rounded-xl bg-surface-elevated/60 p-3">
-                  <div className="text-fg-muted">Xu đã phát</div>
-                  <div className="mt-1 font-mono text-xl font-bold text-amber-500 tabular-nums">
-                    {gameStats.coins_awarded ?? 0}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            {/* Rewarded Ads Overview */}
-            <div className="rounded-2xl border border-border bg-surface p-5">
-              <h3 className="flex items-center gap-2 text-base font-bold text-fg">
-                <Tv className="h-4.5 w-4.5 text-fuchsia-400" />
-                Quảng cáo nhận thưởng ({String(adsSettings.mode ?? "HOUSE")})
-              </h3>
-              <p className="mt-1 text-xs text-fg-muted">
-                Trạng thái: <strong>{adsSettings.enabled ? "Đang bật" : "Tạm dừng"}</strong> • Giới hạn{" "}
-                <strong className="font-mono">{String(adsSettings.daily_cap ?? 3)}</strong> lượt/ngày • Thưởng{" "}
-                <strong className="font-mono">
-                  +{String(adsSettings.reward_amount ?? 1)} {String(adsSettings.reward_type ?? "EXTRA_SPIN")}
-                </strong>
-              </p>
-              <div className="mt-3 space-y-2">
-                {adsCreatives.map((cr) => (
-                  <div key={String(cr.id)} className="rounded-xl border border-border bg-surface-elevated/45 p-3 text-xs">
-                    <div className="flex items-center justify-between">
-                      <strong className="text-fg">{String(cr.title)}</strong>
-                      <span className="font-mono text-cyan-600 dark:text-cyan-300">{String(cr.duration_seconds)}s</span>
-                    </div>
-                    <div className="mt-0.5 text-fg-muted">{String(cr.body)}</div>
-                  </div>
-                ))}
-              </div>
-            </div>
-          </div>
-        </div>
-      )}
+      {tab === "rewards" && canRewards && <RewardsMarketingAdminPanel />}
 
       {/* MODALS */}
       <Modal
@@ -1207,11 +1169,78 @@ export function OrganizationAdminPage() {
         </form>
       </Modal>
 
-      <Modal open={promoModalOpen} onClose={() => setPromoModalOpen(false)} title="Tạo khuyến mãi nạp ví">
+      {/* Manager Multi-Store Assignment Modal (ADMIN -> MANAGER) */}
+      <Modal
+        open={Boolean(assignTarget)}
+        onClose={() => setAssignTarget(null)}
+        title={`Cơ sở phụ của Quản lý @${assignTarget?.username ?? ""}`}
+        subtitle="Cho phép Quản lý cơ sở chuyển đổi sang điều hành các chi nhánh phụ trong cùng chuỗi."
+      >
+        <div className="space-y-3">
+          {!isSeparated && (
+            <div className="rounded-xl border border-amber-500/30 bg-amber-500/10 px-3 py-2 text-xs text-amber-700 dark:text-amber-200">
+              Lưu ý: Môi trường hiện tại đang chạy chế độ <code>legacy</code>. Cấp/gỡ cơ sở phụ cho Quản lý được kích hoạt đầy đủ khi bật{" "}
+              <code>CYBERHUB_RBAC_POLICY=separated</code>.
+            </div>
+          )}
+          {assignQuery.isLoading ? (
+            <Skeleton className="h-28 rounded-xl" />
+          ) : (
+            <div className="space-y-2">
+              {(storesQuery.data ?? []).map((st) => {
+                const isHome = st.id === assignTarget?.store_id;
+                const assignedIds = assignQuery.data ?? [];
+                const isExtra = assignedIds.includes(st.id);
+                return (
+                  <div
+                    key={st.id}
+                    className="flex items-center justify-between gap-3 rounded-xl border border-border bg-surface-elevated/55 px-3.5 py-2.5 text-sm"
+                  >
+                    <div>
+                      <div className="font-semibold text-fg">
+                        {st.name} <span className="font-mono text-xs text-fg-muted">({st.code})</span>
+                      </div>
+                      <div className="text-xs text-fg-subtle">{st.address}</div>
+                    </div>
+                    {isHome ? (
+                      <span className="rounded-full bg-cyan-500/15 px-2.5 py-0.5 text-xs font-semibold text-cyan-600 dark:text-cyan-300">
+                        Cơ sở chính
+                      </span>
+                    ) : (
+                      <Button
+                        size="sm"
+                        variant={isExtra ? "danger" : "primary"}
+                        disabled={toggleAssignMut.isPending}
+                        onClick={() => toggleAssignMut.mutate({ storeId: st.id, enabled: !isExtra })}
+                      >
+                        {isExtra ? "Gỡ quyền" : "Cấp quyền"}
+                      </Button>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+          )}
+          <div className="flex justify-end pt-2">
+            <Button type="button" variant="secondary" onClick={() => setAssignTarget(null)}>
+              Đóng
+            </Button>
+          </div>
+        </div>
+      </Modal>
+
+      <Modal
+        open={promoModalOpen}
+        onClose={() => {
+          setPromoModalOpen(false);
+          setEditingPromo(null);
+        }}
+        title={editingPromo ? `Sửa khuyến mãi ${editingPromo.code}` : "Tạo khuyến mãi nạp ví"}
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            createPromoMut.mutate();
+            savePromoMut.mutate();
           }}
           className="space-y-3.5"
         >
@@ -1247,7 +1276,7 @@ export function OrganizationAdminPage() {
               <input
                 type="number"
                 required
-                min={1}
+                min={0}
                 max={100}
                 value={prPct}
                 onChange={(e) => setPrPct(e.target.value)}
@@ -1268,63 +1297,28 @@ export function OrganizationAdminPage() {
               </select>
             </div>
           </div>
+          <label className="flex items-center gap-2 text-xs text-fg cursor-pointer">
+            <input
+              type="checkbox"
+              checked={prActive}
+              onChange={(e) => setPrActive(e.target.checked)}
+              className="h-4 w-4 accent-cyan-500"
+            />
+            Kích hoạt ngay chính sách khuyến mãi này
+          </label>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setPromoModalOpen(false)}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setPromoModalOpen(false);
+                setEditingPromo(null);
+              }}
+            >
               Hủy
             </Button>
-            <Button type="submit" variant="primary" disabled={createPromoMut.isPending}>
+            <Button type="submit" variant="primary" disabled={savePromoMut.isPending}>
               Lưu chính sách
-            </Button>
-          </div>
-        </form>
-      </Modal>
-
-      <Modal open={issueOpen} onClose={() => setIssueOpen(false)} title="Phát voucher thủ công cho hội viên">
-        <form
-          onSubmit={(e) => {
-            e.preventDefault();
-            issueVoucherMut.mutate();
-          }}
-          className="space-y-3.5"
-        >
-          <div>
-            <label className="mb-1 block text-xs text-fg-muted">Phần thưởng</label>
-            <select
-              required
-              value={issueCatalogId}
-              onChange={(e) => setIssueCatalogId(e.target.value)}
-              className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
-            >
-              <option value="">— Chọn loại voucher —</option>
-              {voucherCatalog.map((c) => (
-                <option key={String(c.id)} value={String(c.id)}>
-                  {String(c.code)} — {String(c.name)}
-                </option>
-              ))}
-            </select>
-          </div>
-          <div>
-            <label className="mb-1 block text-xs text-fg-muted">Khách hàng nhận</label>
-            <select
-              required
-              value={issueCustomerId}
-              onChange={(e) => setIssueCustomerId(e.target.value)}
-              className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
-            >
-              <option value="">— Chọn hội viên —</option>
-              {(customersQuery.data ?? []).map((c) => (
-                <option key={c.customer_id} value={c.customer_id}>
-                  {c.full_name} (@{c.username})
-                </option>
-              ))}
-            </select>
-          </div>
-          <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setIssueOpen(false)}>
-              Hủy
-            </Button>
-            <Button type="submit" variant="primary" disabled={issueVoucherMut.isPending}>
-              Phát voucher ngay
             </Button>
           </div>
         </form>

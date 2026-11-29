@@ -48,6 +48,7 @@ interface ModalProps {
   subtitle?: string;
   children: ReactNode;
   maxWidthClass?: string;
+  dismissible?: boolean;
 }
 
 export function Modal({
@@ -57,15 +58,16 @@ export function Modal({
   subtitle,
   children,
   maxWidthClass = "max-w-lg",
+  dismissible = true,
 }: ModalProps) {
   useEffect(() => {
-    if (!open) return;
+    if (!open || !dismissible) return;
     const onKey = (e: KeyboardEvent) => {
       if (e.key === "Escape") onClose();
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [open, onClose]);
+  }, [open, onClose, dismissible]);
 
   return (
     <AnimatePresence>
@@ -76,7 +78,7 @@ export function Modal({
             animate={{ opacity: 1 }}
             exit={{ opacity: 0 }}
             transition={{ duration: 0.16 }}
-            onClick={onClose}
+            onClick={dismissible ? onClose : undefined}
             className="fixed inset-0 bg-slate-950/65 backdrop-blur-sm"
           />
           <motion.div
@@ -85,7 +87,7 @@ export function Modal({
             exit={{ opacity: 0, scale: 0.97, y: 6 }}
             transition={{ type: "spring", stiffness: 420, damping: 32 }}
             className={cn(
-              "relative z-10 w-full rounded-2xl border border-border-strong bg-surface p-6 shadow-2xl",
+              "relative z-10 max-h-[90vh] w-full overflow-y-auto rounded-2xl border border-border-strong bg-surface p-6 shadow-2xl",
               maxWidthClass,
             )}
           >
@@ -94,14 +96,16 @@ export function Modal({
                 <h2 className="text-base font-semibold tracking-tight text-fg">{title}</h2>
                 {subtitle && <p className="mt-1 text-xs text-fg-muted">{subtitle}</p>}
               </div>
-              <button
-                type="button"
-                onClick={onClose}
-                className="rounded-lg p-1.5 text-fg-muted transition hover:bg-surface-elevated hover:text-fg cursor-pointer"
-                aria-label="Đóng"
-              >
-                <X className="h-4 w-4" />
-              </button>
+              {dismissible && (
+                <button
+                  type="button"
+                  onClick={onClose}
+                  className="rounded-lg p-1.5 text-fg-muted transition hover:bg-surface-elevated hover:text-fg cursor-pointer"
+                  aria-label="Đóng"
+                >
+                  <X className="h-4 w-4" />
+                </button>
+              )}
             </div>
             {children}
           </motion.div>

@@ -111,25 +111,67 @@ def test_stores_employees_promotions_loyalty_and_rewards_admin() -> None:
             )
             assert rst.status_code == 200, rst.text
 
-            # Promotions & Loyalty optimistic locking
-            now = datetime.now(timezone.utc)
-            promo = await client.post(
-                "/api/v1/backoffice/promotions",
+            # 3) Provisioned/reset staff logs in with temporary password -> credential_update_required=True -> changes password
+            emp_login = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "nhanvien99", "password": "TempPass999!", "kind": "staff", "client_type": "MOBILE"},
+            )
+            assert emp_login.status_code == 200, emp_login.text
+            assert emp_login.json()["actor"]["credential_update_required"] is True
+            emp_h = {"Authorization": f"Bearer {emp_login.json()['access_token']}"}
+            pw_changed = await client.post(
+                "/api/v1/auth/password",
                 json={
-                    "code": "NAP200",
-                    "name": "Nạp 200k thưởng 20%",
-                    "store_id": None,
-                    "minimum_amount": 200000,
-                    "bonus_percent": 20,
-                    "starts_at": (now - timedelta(hours=1)).isoformat(),
-                    "ends_at": (now + timedelta(days=14)).isoformat(),
-                    "is_active": True,
-                    "minimum_tier": "BRONZE",
-                    "minimum_points": 0,
+                    "current_password": "TempPass999!",
+                    "new_password": "NewSecurePass2026!",
+                    "confirm_password": "NewSecurePass2026!",
                 },
+                headers=emp_h,
+            )
+            assert pw_changed.status_code == 200, pw_changed.text
+            assert pw_changed.json()["actor"]["credential_update_required"] is False
+
+            # 4) Customer self-registration
+            reg = await client.post(
+                "/api/v1/auth/register",
+                json={
+                    "full_name": "Trần Gia Bảo",
+                    "phone": "0988777666",
+                    "username": "giabao2026",
+                    "password": "gamerpassword",
+                    "confirmation": "gamerpassword",
+                    "client_type": "MOBILE",
+                    "device_label": "UnitTest",
+                },
+            )
+            assert reg.status_code == 201, reg.text
+            assert reg.json()["customer"]["username"] == "giabao2026"
+
+            # Promotions (create + update toggle) & Loyalty optimistic locking
+            now = datetime.now(timezone.utc)
+            promo_payload = {
+                "code": "NAP200",
+                "name": "Nạp 200k thưởng 20%",
+                "store_id": None,
+                "minimum_amount": 200000,
+                "bonus_percent": 20,
+                "starts_at": (now - timedelta(hours=1)).isoformat(),
+                "ends_at": (now + timedelta(days=14)).isoformat(),
+                "is_active": True,
+                "minimum_tier": "BRONZE",
+                "minimum_points": 0,
+            }
+            promo = await client.post("/api/v1/backoffice/promotions", json=promo_payload, headers=dir_h)
+            assert promo.status_code == 201, promo.text
+            promo_id = promo.json()["id"]
+            promo_upd = await client.patch(
+                f"/api/v1/backoffice/promotions/{promo_id}",
+                json={**promo_payload, "is_active": False, "bonus_percent": 25},
                 headers=dir_h,
             )
-            assert promo.status_code == 201, promo.text
+            assert promo_upd.status_code == 200, promo_upd.text
+            assert promo_upd.json()["is_active"] is False
+            assert promo_upd.json()["bonus_percent"] == 25
 
             loy = (await client.get("/api/v1/backoffice/loyalty", headers=dir_h)).json()
             upd_loy = await client.put(
@@ -140,15 +182,88 @@ def test_stores_employees_promotions_loyalty_and_rewards_admin() -> None:
             assert upd_loy.status_code == 200, upd_loy.text
             assert upd_loy.json()["version"] == loy["version"] + 1
 
-            # Vouchers, Game, Ads admin overviews
+            # Vouchers catalog CRUD, Game config save, Ads settings & creative CRUD
             v_ov = await client.get("/api/v1/backoffice/vouchers", headers=mgr_h)
             assert v_ov.status_code == 200
             assert len(v_ov.json()["catalog"]) >= 1
 
+            rw_new = await client.post(
+                "/api/v1/backoffice/vouchers/catalog",
+                json={
+                    "code": "FOOD30K",
+                    "name": "Giảm 30k đơn đồ ăn",
+                    "reward_type": "FOOD_DISCOUNT",
+                    "value": 30000,
+                    "min_order_amount": 60000,
+                    "valid_days": 15,
+                    "coin_cost": 180,
+                    "is_active": True,
+                    "all_stores": True,
+                },
+                headers=dir_h,
+            )
+            assert rw_new.status_code == 201, rw_new.text
+            rw_upd = await client.patch(
+                f"/api/v1/backoffice/vouchers/catalog/{rw_new.json()['id']}",
+                json={
+                    "code": "FOOD30K",
+                    "name": "Giảm 30k đồ ăn VIP",
+                    "reward_type": "FOOD_DISCOUNT",
+                    "value": 30000,
+                    "min_order_amount": 60000,
+                    "valid_days": 30,
+                    "coin_cost": 150,
+                    "is_active": True,
+                    "all_stores": True,
+                },
+                headers=dir_h,
+            )
+            assert rw_upd.status_code == 200, rw_upd.text
+
             g_ov = await client.get("/api/v1/backoffice/game", headers=dir_h)
             assert g_ov.status_code == 200
+            g_save = await client.put(
+                "/api/v1/backoffice/game",
+                json={
+                    "is_active": True,
+                    "daily_limit": 5,
+                    "min_interval_seconds": 3,
+                    "prizes": [
+                        {"label": "10 xu", "coins": 10, "weight": 60},
+                        {"label": "50 xu", "coins": 50, "weight": 40},
+                    ],
+                },
+                headers=dir_h,
+            )
+            assert g_save.status_code == 200, g_save.text
+
             a_ov = await client.get("/api/v1/backoffice/ads", headers=dir_h)
             assert a_ov.status_code == 200
+            a_set = await client.put(
+                "/api/v1/backoffice/ads/settings",
+                json={
+                    "enabled": True,
+                    "mode": "HOUSE",
+                    "daily_cap": 4,
+                    "reward_type": "COINS",
+                    "reward_amount": 15,
+                },
+                headers=dir_h,
+            )
+            assert a_set.status_code == 200, a_set.text
+            a_cr = await client.post(
+                "/api/v1/backoffice/ads/creatives",
+                json={
+                    "code": "AD-NIGHT",
+                    "title": "Combo đêm 5 tiếng",
+                    "body": "Giảm 20% nước ngọt khi chơi ca đêm",
+                    "cta": "Xem ngay",
+                    "duration_seconds": 12,
+                    "is_active": True,
+                },
+                headers=dir_h,
+            )
+            assert a_cr.status_code == 201, a_cr.text
 
     _run(scenario())
 
@@ -244,25 +359,79 @@ def test_shifts_inventory_maintenance_procurement_commercial_workflows() -> None
                 )
                 assert tr.status_code == 200, tr.text
 
-            # 4. Procurement: thukho01 requests -> quanly01 approves; giamdoc01 approves payable
+            # 4. Procurement full lifecycle: PR -> Approve -> PO -> GR -> Approve Payable -> Pay Payable
             pr = await client.post(
                 "/api/v1/backoffice/procurement/requests",
                 json={"reason": "Nhập thêm trà", "lines": [{"ingredient_id": ing_id, "quantity": 30}]},
                 headers=inv_h,
             )
             assert pr.status_code == 201, pr.text
+            pr_id = pr.json()["id"]
             pr_dec = await client.post(
-                f"/api/v1/backoffice/procurement/requests/{pr.json()['id']}/decide",
+                f"/api/v1/backoffice/procurement/requests/{pr_id}/decide",
                 json={"approve": True},
                 headers=mgr_h,
             )
             assert pr_dec.status_code == 200, pr_dec.text
             assert pr_dec.json()["status"] == "APPROVED"
 
-            # 5. Commercial Partners overview & partner creation (giamdoc01)
+            p_ov = (await client.get("/api/v1/backoffice/procurement", headers=mgr_h)).json()
+            supplier_id = p_ov["suppliers"][0]["id"]
+            po = await client.post(
+                "/api/v1/backoffice/procurement/orders",
+                json={
+                    "request_id": pr_id,
+                    "supplier_id": supplier_id,
+                    "expected_at": None,
+                    "lines": [{"ingredient_id": ing_id, "quantity": 30, "unit_cost": 5000}],
+                },
+                headers=mgr_h,
+            )
+            assert po.status_code == 201, po.text
+            po_id = po.json()["id"]
+
+            gr = await client.post(
+                f"/api/v1/backoffice/procurement/orders/{po_id}/receive",
+                json={
+                    "request_id": str(uuid4()),
+                    "note": "Đã kiểm đủ 30 gói",
+                    "lines": [
+                        {
+                            "ingredient_id": ing_id,
+                            "accepted_quantity": 30,
+                            "damaged_quantity": 0,
+                            "missing_quantity": 0,
+                        }
+                    ],
+                },
+                headers=inv_h,
+            )
+            assert gr.status_code == 200, gr.text
+
+            p_after = (await client.get("/api/v1/backoffice/procurement", headers=dir_h)).json()
+            payable = next(p for p in p_after["payables"] if p["order_id"] == po_id)
+            ap = await client.post(
+                f"/api/v1/backoffice/procurement/payables/{payable['id']}/approve",
+                json={"note": "Đã đối chiếu phiếu nhập kho"},
+                headers=dir_h,
+            )
+            assert ap.status_code == 200, ap.text
+
+            mgr_shift = await client.post("/api/v1/backoffice/shifts/open", json={"opening_cash": 1000000}, headers=mgr_h)
+            assert mgr_shift.status_code == 201, mgr_shift.text
+            paid = await client.post(
+                f"/api/v1/backoffice/procurement/payables/{payable['id']}/pay",
+                json={"method": "TRANSFER"},
+                headers=mgr_h,
+            )
+            assert paid.status_code == 200, paid.text
+            assert paid.json()["status"] == "PAID"
+
+            # 5. Commercial Partners lifecycle: partner -> contract -> campaign on active contract
             c_ov = await client.get("/api/v1/backoffice/commercial", headers=dir_h)
             assert c_ov.status_code == 200
-            assert len(c_ov.json()["partners"]) >= 1
+            c_data = c_ov.json()
+            assert len(c_data["partners"]) >= 1
 
             new_p = await client.post(
                 "/api/v1/backoffice/commercial/partners",
@@ -276,6 +445,45 @@ def test_shifts_inventory_maintenance_procurement_commercial_workflows() -> None
                 headers=dir_h,
             )
             assert new_p.status_code == 201, new_p.text
+
+            ct_start = datetime.now(timezone.utc).date()
+            ct_end = ct_start + timedelta(days=30)
+            new_ct = await client.post(
+                "/api/v1/backoffice/commercial/contracts",
+                json={
+                    "partner_id": new_p.json()["id"],
+                    "code": "HD-RIOT-01",
+                    "revenue_model": "FIXED",
+                    "rate_amount": 8000000,
+                    "starts_on": ct_start.isoformat(),
+                    "ends_on": ct_end.isoformat(),
+                },
+                headers=dir_h,
+            )
+            assert new_ct.status_code == 201, new_ct.text
+            assert new_ct.json()["status"] == "DRAFT"
+
+            active_ct = next((c for c in c_data["contracts"] if c["status"] == "ACTIVE"), None)
+            if active_ct is not None:
+                c_start = str(active_ct["starts_on"])[:10]
+                c_end = str(active_ct["ends_on"])[:10]
+                camp_kind = "GAME" if active_ct.get("partner_type") == "GAME" else "AD"
+                camp = await client.post(
+                    "/api/v1/backoffice/commercial/campaigns",
+                    json={
+                        "contract_id": active_ct["id"],
+                        "code": "CMP-NEW-01",
+                        "name": "Chiến dịch thử nghiệm",
+                        "kind": camp_kind,
+                        "starts_at": f"{c_start}T00:00:00Z",
+                        "ends_at": f"{c_end}T23:59:59Z",
+                        "budget_amount": 5000000,
+                        "reward_type": "NONE",
+                        "reward_amount": 0,
+                    },
+                    headers=dir_h,
+                )
+                assert camp.status_code == 201, camp.text
 
     _run(scenario())
 

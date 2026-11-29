@@ -9,11 +9,13 @@ import {
   Lock,
   Monitor,
   Moon,
+  Phone,
   Radio,
   ShieldCheck,
   Sparkles,
   Sun,
   User,
+  UserPlus,
   Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -52,22 +54,58 @@ const PREVIEW_NODES = [
 ];
 
 export function LoginPage() {
-  const { actor, customer, session, login } = useAuth();
+  const { actor, customer, session, login, register } = useAuth();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
 
   const [kind, setKind] = useState<"staff" | "customer">("staff");
+  const [customerMode, setCustomerMode] = useState<"login" | "register">("login");
   const [username, setUsername] = useState("quanly01");
   const [password, setPassword] = useState("demo123");
+  const [regFullName, setRegFullName] = useState("");
+  const [regPhone, setRegPhone] = useState("");
+  const [regConfirm, setRegConfirm] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
   if (actor) return <Navigate to={defaultRouteForRole(actor.role)} replace />;
   if (customer) return <Navigate to="/customer" replace />;
 
+  const isRegistering = kind === "customer" && customerMode === "register";
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
     setErrorMessage(null);
+
+    if (isRegistering) {
+      if (password !== regConfirm) {
+        setErrorMessage("Mật khẩu xác nhận không khớp.");
+        return;
+      }
+      setSubmitting(true);
+      try {
+        const res = await register({
+          full_name: regFullName.trim(),
+          phone: regPhone.trim(),
+          username: username.trim(),
+          password,
+          confirmation: regConfirm,
+          device_label: "CyberHub Web Portal",
+        });
+        toast.success(`Đăng ký thành công! Chào mừng ${res.customer?.full_name ?? "hội viên mới"}`);
+        navigate("/customer", { replace: true });
+      } catch (err) {
+        if (err instanceof CyberHubApiError) {
+          setErrorMessage(err.message);
+        } else {
+          setErrorMessage("Không thể đăng ký tài khoản lúc này.");
+        }
+      } finally {
+        setSubmitting(false);
+      }
+      return;
+    }
+
     setSubmitting(true);
     try {
       const res = await login({ username: username.trim(), password, kind });
@@ -237,18 +275,26 @@ export function LoginPage() {
             {/* Subtle top highlight bar */}
             <div className="pointer-events-none absolute inset-x-0 top-0 h-[2px] bg-gradient-to-r from-transparent via-cyan-400/70 to-transparent" />
 
-            <div className="mb-7">
-              <h2 className="text-2xl font-bold tracking-tight text-fg">Đăng nhập hệ thống</h2>
+            <div className="mb-6">
+              <h2 className="text-2xl font-bold tracking-tight text-fg">
+                {isRegistering ? "Đăng ký Hội viên mới" : "Đăng nhập hệ thống"}
+              </h2>
               <p className="mt-1.5 text-sm text-fg-muted">
-                Chọn vai trò vận hành quầy hoặc đăng nhập cổng hội viên phòng máy.
+                {isRegistering
+                  ? "Tạo tài khoản Gaming để tích điểm, quay thưởng và gọi món ngay tại máy."
+                  : "Chọn vai trò vận hành quầy hoặc đăng nhập cổng hội viên phòng máy."}
               </p>
             </div>
 
             {/* Staff / Customer mode switch */}
-            <div className="mb-6 grid grid-cols-2 gap-1.5 rounded-2xl border border-border bg-surface-elevated p-1.5">
+            <div className="mb-5 grid grid-cols-2 gap-1.5 rounded-2xl border border-border bg-surface-elevated p-1.5">
               <button
                 type="button"
-                onClick={() => setKind("staff")}
+                onClick={() => {
+                  setKind("staff");
+                  setCustomerMode("login");
+                  setErrorMessage(null);
+                }}
                 className={cn(
                   "flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition cursor-pointer",
                   kind === "staff"
@@ -261,7 +307,10 @@ export function LoginPage() {
               </button>
               <button
                 type="button"
-                onClick={() => setKind("customer")}
+                onClick={() => {
+                  setKind("customer");
+                  setErrorMessage(null);
+                }}
                 className={cn(
                   "flex items-center justify-center gap-2 rounded-xl py-2.5 text-sm font-semibold transition cursor-pointer",
                   kind === "customer"
@@ -274,9 +323,69 @@ export function LoginPage() {
               </button>
             </div>
 
-            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-5">
+            {kind === "customer" && (
+              <div className="mb-5 flex items-center justify-between rounded-xl border border-fuchsia-500/20 bg-fuchsia-500/[0.06] px-3 py-2 text-xs">
+                <span className="text-fg-muted">
+                  {isRegistering ? "Đã có tài khoản hội viên?" : "Chưa có tài khoản CyberHub?"}
+                </span>
+                <button
+                  type="button"
+                  onClick={() => {
+                    const next = isRegistering ? "login" : "register";
+                    setCustomerMode(next);
+                    setErrorMessage(null);
+                    if (next === "register") {
+                      setUsername("");
+                      setPassword("");
+                      setRegConfirm("");
+                    }
+                  }}
+                  className="inline-flex items-center gap-1 font-semibold text-fuchsia-600 hover:underline dark:text-fuchsia-300 cursor-pointer"
+                >
+                  <UserPlus className="h-3.5 w-3.5" />
+                  {isRegistering ? "Quay lại đăng nhập" : "Đăng ký ngay"}
+                </button>
+              </div>
+            )}
+
+            <form onSubmit={(e) => void handleSubmit(e)} className="space-y-4">
+              {isRegistering && (
+                <>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-fg">Họ và tên</label>
+                    <div className="relative">
+                      <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
+                      <input
+                        value={regFullName}
+                        onChange={(e) => setRegFullName(e.target.value)}
+                        required
+                        minLength={2}
+                        maxLength={100}
+                        placeholder="Nguyễn Minh Khang"
+                        className="h-11 w-full rounded-xl border border-border-strong bg-surface-elevated/75 pl-10 pr-4 text-[15px] text-fg placeholder:text-fg-subtle transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                      />
+                    </div>
+                  </div>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-fg">Số điện thoại</label>
+                    <div className="relative">
+                      <Phone className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
+                      <input
+                        value={regPhone}
+                        onChange={(e) => setRegPhone(e.target.value)}
+                        required
+                        minLength={10}
+                        maxLength={15}
+                        placeholder="0912345678"
+                        className="h-11 w-full rounded-xl border border-border-strong bg-surface-elevated/75 pl-10 pr-4 font-mono text-[15px] text-fg placeholder:text-fg-subtle transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                      />
+                    </div>
+                  </div>
+                </>
+              )}
+
               <div>
-                <label className="mb-2 block text-sm font-medium text-fg">Tên đăng nhập</label>
+                <label className="mb-1.5 block text-sm font-medium text-fg">Tên đăng nhập</label>
                 <div className="relative">
                   <User className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
                   <input
@@ -284,27 +393,50 @@ export function LoginPage() {
                     onChange={(e) => setUsername(e.target.value)}
                     autoComplete="username"
                     required
-                    placeholder={kind === "staff" ? "quanly01" : "nguyenvanan"}
-                    className="h-12 w-full rounded-xl border border-border-strong bg-surface-elevated/75 pl-10 pr-4 text-[15px] text-fg placeholder:text-fg-subtle transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                    minLength={isRegistering ? 4 : 1}
+                    placeholder={kind === "staff" ? "quanly01" : "minhkhang99"}
+                    className="h-11 w-full rounded-xl border border-border-strong bg-surface-elevated/75 pl-10 pr-4 text-[15px] text-fg placeholder:text-fg-subtle transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
                   />
                 </div>
               </div>
 
               <div>
-                <label className="mb-2 block text-sm font-medium text-fg">Mật khẩu</label>
+                <label className="mb-1.5 block text-sm font-medium text-fg">
+                  {isRegistering ? "Mật khẩu (tối thiểu 6 ký tự)" : "Mật khẩu"}
+                </label>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
                   <input
                     type="password"
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
-                    autoComplete="current-password"
+                    autoComplete={isRegistering ? "new-password" : "current-password"}
                     required
+                    minLength={isRegistering ? 6 : 1}
                     placeholder="••••••••"
-                    className="h-12 w-full rounded-xl border border-border-strong bg-surface-elevated/75 pl-10 pr-4 text-[15px] text-fg placeholder:text-fg-subtle transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                    className="h-11 w-full rounded-xl border border-border-strong bg-surface-elevated/75 pl-10 pr-4 text-[15px] text-fg placeholder:text-fg-subtle transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
                   />
                 </div>
               </div>
+
+              {isRegistering && (
+                <div>
+                  <label className="mb-1.5 block text-sm font-medium text-fg">Xác nhận mật khẩu</label>
+                  <div className="relative">
+                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
+                    <input
+                      type="password"
+                      value={regConfirm}
+                      onChange={(e) => setRegConfirm(e.target.value)}
+                      autoComplete="new-password"
+                      required
+                      minLength={6}
+                      placeholder="Nhập lại mật khẩu"
+                      className="h-11 w-full rounded-xl border border-border-strong bg-surface-elevated/75 pl-10 pr-4 text-[15px] text-fg placeholder:text-fg-subtle transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                    />
+                  </div>
+                </div>
+              )}
 
               {errorMessage && (
                 <div className="rounded-xl border border-rose-500/35 bg-rose-500/12 px-4 py-3 text-sm font-medium text-rose-600 dark:text-rose-300">
@@ -319,13 +451,19 @@ export function LoginPage() {
                 disabled={submitting}
                 className="h-12 w-full rounded-xl text-[15px] font-semibold"
               >
-                {submitting ? "Đang xác thực..." : "Đăng nhập ngay"}
+                {submitting
+                  ? isRegistering
+                    ? "Đang tạo tài khoản..."
+                    : "Đang xác thực..."
+                  : isRegistering
+                    ? "Tạo tài khoản Hội viên"
+                    : "Đăng nhập ngay"}
                 {!submitting && <ArrowRight className="h-4 w-4" />}
               </Button>
             </form>
 
             {/* Demo quick-fill helper */}
-            {(!session || session.mode === "demo") && (
+            {(!session || session.mode === "demo") && !isRegistering && (
               <div className="mt-7 border-t border-border pt-6">
                 <div className="mb-3 flex items-center justify-between text-xs">
                   <span className="flex items-center gap-1.5 font-semibold text-fg-muted">
@@ -345,6 +483,7 @@ export function LoginPage() {
                         type="button"
                         onClick={() => {
                           setKind(acc.kind);
+                          setCustomerMode("login");
                           setUsername(acc.username);
                           setPassword("demo123");
                           setErrorMessage(null);

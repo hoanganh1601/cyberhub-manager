@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type FormEvent } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
+  AlertTriangle,
   BarChart3,
   Bot,
   Briefcase,
@@ -11,6 +12,7 @@ import {
   ChevronRight,
   Command,
   Gamepad2,
+  KeyRound,
   LogOut,
   Menu,
   Monitor,
@@ -23,7 +25,8 @@ import {
   UtensilsCrossed,
 } from "lucide-react";
 import { toast } from "sonner";
-import { api } from "@/lib/api";
+import { Button, Modal } from "@/components/ui";
+import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useSse } from "@/lib/sse";
 import { useTheme } from "@/lib/theme";
@@ -63,7 +66,7 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
 ];
 
 export function AppShell() {
-  const { actor, session, can, logout, switchStore } = useAuth();
+  const { actor, session, can, logout, switchStore, changePassword } = useAuth();
   const { status: sseStatus, lastEvent } = useSse();
   const { theme, toggleTheme } = useTheme();
   const navigate = useNavigate();
@@ -71,6 +74,45 @@ export function AppShell() {
   const [collapsed, setCollapsed] = useState(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
+
+  // Staff password change & forced credential update modal
+  const [pwModalOpen, setPwModalOpen] = useState(false);
+  const [curPw, setCurPw] = useState("");
+  const [newPw, setNewPw] = useState("");
+  const [confPw, setConfPw] = useState("");
+  const [pwError, setPwError] = useState<string | null>(null);
+  const [pwSubmitting, setPwSubmitting] = useState(false);
+  const mustChangePassword = Boolean(actor?.credential_update_required);
+
+  async function handleChangePassword(e: FormEvent) {
+    e.preventDefault();
+    setPwError(null);
+    if (newPw.length < 8) {
+      setPwError("Mật khẩu mới cần tối thiểu 8 ký tự.");
+      return;
+    }
+    if (newPw !== confPw) {
+      setPwError("Xác nhận mật khẩu mới không khớp.");
+      return;
+    }
+    setPwSubmitting(true);
+    try {
+      await changePassword({
+        current_password: curPw,
+        new_password: newPw,
+        confirm_password: confPw,
+      });
+      toast.success("Đã cập nhật mật khẩu đăng nhập an toàn");
+      setPwModalOpen(false);
+      setCurPw("");
+      setNewPw("");
+      setConfPw("");
+    } catch (err) {
+      setPwError(err instanceof CyberHubApiError ? err.message : "Không thể đổi mật khẩu.");
+    } finally {
+      setPwSubmitting(false);
+    }
+  }
 
   const storesQuery = useQuery({
     queryKey: ["stores"],
@@ -230,14 +272,27 @@ export function AppShell() {
               </div>
             )}
             {!collapsed && (
-              <button
-                type="button"
-                onClick={() => void handleLogout()}
-                className="rounded-lg p-2 text-fg-muted transition hover:bg-rose-500/12 hover:text-rose-500 cursor-pointer"
-                title="Đăng xuất"
-              >
-                <LogOut className="h-4 w-4" />
-              </button>
+              <div className="flex items-center gap-1">
+                <button
+                  type="button"
+                  onClick={() => {
+                    setPwError(null);
+                    setPwModalOpen(true);
+                  }}
+                  className="rounded-lg p-2 text-fg-muted transition hover:bg-cyan-500/12 hover:text-cyan-500 cursor-pointer"
+                  title="Đổi mật khẩu"
+                >
+                  <KeyRound className="h-4 w-4" />
+                </button>
+                <button
+                  type="button"
+                  onClick={() => void handleLogout()}
+                  className="rounded-lg p-2 text-fg-muted transition hover:bg-rose-500/12 hover:text-rose-500 cursor-pointer"
+                  title="Đăng xuất"
+                >
+                  <LogOut className="h-4 w-4" />
+                </button>
+              </div>
             )}
           </div>
         </div>
@@ -349,6 +404,87 @@ export function AppShell() {
       </div>
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
+
+      <Modal
+        open={Boolean(actor) && (pwModalOpen || mustChangePassword)}
+        onClose={() => {
+          if (!mustChangePassword) setPwModalOpen(false);
+        }}
+        dismissible={!mustChangePassword}
+        title={mustChangePassword ? "Bắt buộc đổi mật khẩu mới" : "Đổi mật khẩu tài khoản"}
+        subtitle={
+          mustChangePassword
+            ? "Quản trị hệ thống vừa cấp hoặc đặt lại mật khẩu tạm. Hãy thiết lập mật khẩu cá nhân trước khi vận hành."
+            : `Đang đăng nhập: @${actor?.username ?? ""}`
+        }
+      >
+        <form onSubmit={(e) => void handleChangePassword(e)} className="space-y-3.5">
+          {mustChangePassword && (
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-200">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+              <span>
+                Tài khoản của bạn đang dùng mật khẩu tạm do <strong>ADMIN</strong> cấp. Để bảo vệ phiên làm việc, bạn cần đổi sang mật khẩu mới tối thiểu 8 ký tự.
+              </span>
+            </div>
+          )}
+          <div>
+            <label className="mb-1 block text-xs font-medium text-fg-muted">
+              {mustChangePassword ? "Mật khẩu tạm hiện tại" : "Mật khẩu hiện tại"}
+            </label>
+            <input
+              type="password"
+              required
+              autoComplete="current-password"
+              value={curPw}
+              onChange={(e) => setCurPw(e.target.value)}
+              className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-fg-muted">Mật khẩu mới (≥ 8 ký tự)</label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={newPw}
+              onChange={(e) => setNewPw(e.target.value)}
+              className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
+            />
+          </div>
+          <div>
+            <label className="mb-1 block text-xs font-medium text-fg-muted">Xác nhận mật khẩu mới</label>
+            <input
+              type="password"
+              required
+              minLength={8}
+              autoComplete="new-password"
+              value={confPw}
+              onChange={(e) => setConfPw(e.target.value)}
+              className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
+            />
+          </div>
+          {pwError && (
+            <div className="rounded-xl border border-rose-500/35 bg-rose-500/12 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-300">
+              {pwError}
+            </div>
+          )}
+          <div className="flex justify-end gap-2 pt-2">
+            {mustChangePassword ? (
+              <Button type="button" variant="ghost" onClick={() => void handleLogout()}>
+                Đăng xuất
+              </Button>
+            ) : (
+              <Button type="button" variant="secondary" onClick={() => setPwModalOpen(false)}>
+                Hủy
+              </Button>
+            )}
+            <Button type="submit" variant="primary" disabled={pwSubmitting}>
+              {pwSubmitting ? "Đang lưu..." : "Cập nhật mật khẩu"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
     </div>
   );
 }

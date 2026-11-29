@@ -656,18 +656,54 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
       vouchers: () => request<Record<string, unknown>>("GET", "/api/v1/backoffice/vouchers"),
       createReward: (payload: SaveRewardCatalogPayload) =>
         request<Record<string, unknown>>("POST", "/api/v1/backoffice/vouchers/catalog", { body: payload }),
+      updateReward: (catalogId: number, payload: SaveRewardCatalogPayload) =>
+        request<Record<string, unknown>>("PATCH", `/api/v1/backoffice/vouchers/catalog/${catalogId}`, { body: payload }),
       issueVoucher: (catalogId: number, customerId: number) =>
         request<Record<string, unknown>>("POST", "/api/v1/backoffice/vouchers/issue", {
           body: { catalog_id: catalogId, customer_id: customerId },
         }),
+      revokeVoucher: (voucherId: number, reason: string) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/vouchers/${voucherId}/revoke`, {
+          body: { reason },
+        }),
       game: () => request<Record<string, unknown>>("GET", "/api/v1/backoffice/game"),
+      saveGameConfig: (payload: {
+        is_active: boolean;
+        daily_limit: number;
+        min_interval_seconds: number;
+        prizes: { label: string; coins: number; weight: number }[];
+      }) => request<Record<string, unknown>>("PUT", "/api/v1/backoffice/game", { body: payload }),
       setGameWalletLock: (accountId: number, locked: boolean, reason = "") =>
         request<Record<string, unknown>>("POST", `/api/v1/backoffice/game/wallets/${accountId}/lock`, {
           body: { locked, reason },
         }),
       ads: () => request<Record<string, unknown>>("GET", "/api/v1/backoffice/ads"),
-      saveAdSettings: (payload: Record<string, unknown>) =>
-        request<Record<string, unknown>>("PUT", "/api/v1/backoffice/ads/settings", { body: payload }),
+      saveAdSettings: (payload: {
+        enabled: boolean;
+        mode: "HOUSE" | "NETWORK";
+        daily_cap: number;
+        reward_type: "EXTRA_SPIN" | "COINS";
+        reward_amount: number;
+      }) => request<Record<string, unknown>>("PUT", "/api/v1/backoffice/ads/settings", { body: payload }),
+      createAdCreative: (payload: {
+        code: string;
+        title: string;
+        body: string;
+        cta: string;
+        duration_seconds: number;
+        is_active: boolean;
+      }) => request<Record<string, unknown>>("POST", "/api/v1/backoffice/ads/creatives", { body: payload }),
+      updateAdCreative: (
+        creativeId: number,
+        payload: {
+          code: string;
+          title: string;
+          body: string;
+          cta: string;
+          duration_seconds: number;
+          is_active: boolean;
+        },
+      ) => request<Record<string, unknown>>("PATCH", `/api/v1/backoffice/ads/creatives/${creativeId}`, { body: payload }),
 
       // Inventory
       inventory: () => request<Record<string, unknown>>("GET", "/api/v1/backoffice/inventory"),

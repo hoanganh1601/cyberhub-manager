@@ -15,6 +15,13 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     await page.goto("/login");
     await expect(page.getByText("Đăng nhập hệ thống")).toBeVisible();
 
+    // Smoke-check Customer Self-Registration toggle
+    await page.getByRole("button", { name: /^Hội viên Gaming$/i }).click();
+    await page.getByRole("button", { name: /Đăng ký ngay/i }).click();
+    await expect(page.getByText("Đăng ký Hội viên mới")).toBeVisible();
+    await page.getByRole("button", { name: /Quay lại đăng nhập/i }).click();
+    await page.getByRole("button", { name: /^Nhân viên quầy$/i }).click();
+
     // Quick-login as quanly01 (MANAGER)
     await page.getByRole("button", { name: /Quản lý cơ sở/i }).click();
     await page.getByRole("button", { name: /Đăng nhập ngay/i }).click();
@@ -36,7 +43,23 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
       await expect(page.getByRole("heading", { name: headingRegex })).toBeVisible();
     }
 
+    // Verify Procurement & Commercial tabs in Back-Office
+    await page.goto("/backoffice");
+    await page.getByRole("button", { name: /Mua hàng & NCC/i }).click();
+    await expect(page.getByText(/Chuỗi mua hàng/i)).toBeVisible();
+    await page.getByRole("button", { name: /Đối tác thương mại/i }).click();
+    await expect(page.getByText(/Bảng quyết toán đối tác/i)).toBeVisible();
+
+    // Verify Admin Hub HR, Promotions & Rewards panels
+    await page.goto("/admin");
+    await expect(page.getByText(/Bước 1 · Hồ sơ nhân sự HR/i)).toBeVisible();
+    await page.getByRole("button", { name: /Khuyến mãi & Hạng TV/i }).click();
+    await expect(page.getByText(/Chính sách thưởng nạp ví/i)).toBeVisible();
+    await page.getByRole("button", { name: /Voucher · Game · Quảng cáo/i }).click();
+    await expect(page.getByText(/Vòng quay may mắn/i)).toBeVisible();
+
     // Trigger AI Assistant live analysis
+    await page.goto("/assistant");
     await page.getByPlaceholder(/Hỏi trợ lý về doanh thu/i).fill("Tổng hợp doanh thu và cảnh báo kho?");
     await page.getByRole("button", { name: /^Gửi$/i }).click();
     await expect(page.getByText(/Engine:/i)).toBeVisible();
