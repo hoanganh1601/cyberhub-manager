@@ -97,11 +97,17 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     await page.locator("button:visible", { hasText: /Đặt đồ ăn/i }).first().click();
     await expect(page.getByText(/Đang ngồi máy/i)).toBeVisible();
 
-    // Switch to Game & Xu tab, open playable Snake Arena mini-game, and launch Sandboxed Partner Game
+    // Switch to Game & Xu tab, open Snake Arena, Aim Lab Pro & Neon Mines, and launch Sandboxed Partner Game
     await page.locator("button:visible", { hasText: /Game & Xu/i }).first().click();
     await expect(page.getByText(/Vòng quay CyberHub/i)).toBeVisible();
-    await page.getByRole("button", { name: /Snake Arena/i }).click();
-    await expect(page.getByRole("dialog", { name: /Snake Arena/i })).toBeVisible();
+    for (const gameRegex of [/Suika Merge/i, /Aim Lab Pro/i, /Cyber Wordle/i, /Flappy Cyber/i, /Neon Mines/i]) {
+      await expect(page.getByRole("button", { name: gameRegex })).toBeVisible();
+    }
+    await page.getByRole("button", { name: /Aim Lab Pro/i }).click();
+    await expect(page.getByRole("dialog", { name: /Aim Lab Pro/i })).toBeVisible();
+    await page.getByRole("button", { name: /Đóng mini-game/i }).click();
+    await page.getByRole("button", { name: /Neon Mines/i }).click();
+    await expect(page.getByRole("dialog", { name: /Neon Mines/i })).toBeVisible();
     await page.getByRole("button", { name: /Đóng mini-game/i }).click();
     await page.getByRole("button", { name: /Giải đấu CyberHub Arena Q4/i }).click();
     await expect(page.getByRole("dialog", { name: /Game đối tác/i })).toBeVisible();

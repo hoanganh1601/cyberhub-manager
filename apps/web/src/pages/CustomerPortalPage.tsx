@@ -113,7 +113,12 @@ const MOCK_PREVIEW_DASHBOARD: PortalDashboard = {
 const MOCK_PREVIEW_GAME: PortalGame = {
   catalog: [
     { code: "wheel", name: "Vòng quay may mắn", active: true, featured: true, sponsored: false, reward_mode: "SERVER_DRAW" },
-    { code: "2048", name: "Cyber 2048", active: true, featured: true, sponsored: false, reward_mode: "SERVER_DRAW" },
+    { code: "suika", name: "Suika Merge", active: true, featured: true, sponsored: false, reward_mode: "SERVER_DRAW" },
+    { code: "aim", name: "Aim Lab Pro", active: true, featured: true, sponsored: false, reward_mode: "SERVER_DRAW" },
+    { code: "wordle", name: "Cyber Wordle", active: true, featured: true, sponsored: false, reward_mode: "SERVER_DRAW" },
+    { code: "flappy", name: "Flappy Cyber", active: true, featured: true, sponsored: false, reward_mode: "SERVER_DRAW" },
+    { code: "mines", name: "Neon Mines", active: true, featured: true, sponsored: false, reward_mode: "SERVER_DRAW" },
+    { code: "2048", name: "Cyber 2048", active: true, featured: false, sponsored: false, reward_mode: "SERVER_DRAW" },
     { code: "snake", name: "Snake Arena", active: true, featured: false, sponsored: false, reward_mode: "SERVER_DRAW" },
     { code: "memory", name: "Puzzle ký ức", active: true, featured: false, sponsored: false, reward_mode: "SERVER_DRAW" },
   ],
@@ -1189,15 +1194,16 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                         </p>
                       </div>
                     </div>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
+                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
                       {gameData.catalog.map((g) => {
                         const isWheel = g.code === "wheel";
                         const playableMini = g.code in PLAYABLE_MINI_GAMES;
                         const canPlay = g.active && (isWheel || playableMini);
+                        const miniMeta = playableMini ? PLAYABLE_MINI_GAMES[g.code as MiniGameCode] : null;
                         const emoji = isWheel
                           ? "🎡"
-                          : playableMini
-                            ? PLAYABLE_MINI_GAMES[g.code as MiniGameCode].icon
+                          : miniMeta
+                            ? miniMeta.icon
                             : g.code === "bubble"
                               ? "🫧"
                               : g.code === "candy"
@@ -1221,18 +1227,27 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                             className={cn(
                               "group flex flex-col justify-between rounded-2xl border p-3.5 text-left transition",
                               canPlay
-                                ? "border-cyan-400/35 bg-cyan-500/[0.07] hover:-translate-y-0.5 hover:border-cyan-300/70 hover:bg-cyan-500/15 hover:shadow-lg hover:shadow-cyan-950/50 cursor-pointer"
+                                ? miniMeta?.badge
+                                  ? "border-fuchsia-400/35 bg-gradient-to-br from-fuchsia-500/[0.08] via-slate-900/70 to-cyan-500/[0.08] hover:-translate-y-0.5 hover:border-cyan-300/75 hover:shadow-lg hover:shadow-cyan-950/50 cursor-pointer"
+                                  : "border-cyan-400/35 bg-cyan-500/[0.07] hover:-translate-y-0.5 hover:border-cyan-300/70 hover:bg-cyan-500/15 hover:shadow-lg hover:shadow-cyan-950/50 cursor-pointer"
                                 : "border-white/8 bg-white/[0.02] opacity-55 cursor-not-allowed",
                             )}
                           >
                             <div>
-                              <div className="flex items-center justify-between">
+                              <div className="flex items-center justify-between gap-1.5">
                                 <span className="text-xl" aria-hidden="true">{emoji}</span>
-                                {canPlay && (
-                                  <span className="rounded-full bg-cyan-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200 transition group-hover:bg-cyan-400 group-hover:text-slate-950">
-                                    Chơi ngay
-                                  </span>
-                                )}
+                                <div className="flex items-center gap-1">
+                                  {miniMeta?.badge && (
+                                    <span className="rounded-full bg-fuchsia-500/25 px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-fuchsia-200">
+                                      {miniMeta.badge}
+                                    </span>
+                                  )}
+                                  {canPlay && (
+                                    <span className="rounded-full bg-cyan-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200 transition group-hover:bg-cyan-400 group-hover:text-slate-950">
+                                      Chơi ngay
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                               <div className="mt-2.5 text-sm font-bold text-white">{g.name}</div>
                             </div>
@@ -1240,7 +1255,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                               {canPlay
                                 ? isWheel
                                   ? "Quay thưởng mỗi ngày"
-                                  : PLAYABLE_MINI_GAMES[g.code as MiniGameCode].goalLabel
+                                  : miniMeta!.goalLabel
                                 : g.sponsored
                                   ? "Tài trợ sắp ra mắt"
                                   : "Tạm đóng"}

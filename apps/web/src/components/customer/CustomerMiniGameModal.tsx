@@ -13,12 +13,25 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
+import { AimLabProGame } from "@/components/customer/games/AimLabProGame";
+import { CyberWordleGame } from "@/components/customer/games/CyberWordleGame";
+import { FlappyCyberGame } from "@/components/customer/games/FlappyCyberGame";
+import { NeonMinesGame } from "@/components/customer/games/NeonMinesGame";
+import { SuikaMergeGame } from "@/components/customer/games/SuikaMergeGame";
 import { Button } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { playCustomerChime } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
-export type MiniGameCode = "2048" | "snake" | "memory";
+export type MiniGameCode =
+  | "2048"
+  | "snake"
+  | "memory"
+  | "suika"
+  | "aim"
+  | "wordle"
+  | "flappy"
+  | "mines";
 
 interface MiniGameMeta {
   code: MiniGameCode;
@@ -27,9 +40,55 @@ interface MiniGameMeta {
   help: string;
   goalLabel: string;
   accentClass: string;
+  badge?: string;
 }
 
 export const PLAYABLE_MINI_GAMES: Record<MiniGameCode, MiniGameMeta> = {
+  suika: {
+    code: "suika",
+    name: "Suika Merge",
+    icon: "🍉",
+    help: "Di chuyển chuột/chạm để thả trái cây giống nhau ghép lên cấp lớn hơn. Đạt 200 điểm để mở thưởng!",
+    goalLabel: "Mục tiêu: 200 điểm",
+    accentClass: "from-rose-500/20 to-emerald-500/20 border-rose-400/35",
+    badge: "HOT",
+  },
+  aim: {
+    code: "aim",
+    name: "Aim Lab Pro",
+    icon: "🎯",
+    help: "Luyện phản xạ Gridshot chuẩn Esports: bắn trúng 25 mục tiêu neon trong 25 giây!",
+    goalLabel: "Mục tiêu: 25 mục tiêu / 25s",
+    accentClass: "from-cyan-500/20 to-fuchsia-500/20 border-cyan-400/35",
+    badge: "ESPORTS",
+  },
+  wordle: {
+    code: "wordle",
+    name: "Cyber Wordle",
+    icon: "🔤",
+    help: "Đoán từ tiếng Anh 5 chữ cái chủ đề Gaming/Tech trong tối đa 6 lượt theo gợi ý màu.",
+    goalLabel: "Mục tiêu: Giải trong 6 lượt",
+    accentClass: "from-indigo-500/20 to-emerald-500/20 border-indigo-400/35",
+    badge: "TREND",
+  },
+  flappy: {
+    code: "flappy",
+    name: "Flappy Cyber",
+    icon: "🚀",
+    help: "Chạm màn hình hoặc nhấn Space/↑ điều khiển Drone Neon lách qua 8 cổng laser!",
+    goalLabel: "Mục tiêu: 8 cổng laser",
+    accentClass: "from-sky-500/20 to-fuchsia-500/20 border-sky-400/35",
+    badge: "ARCADE",
+  },
+  mines: {
+    code: "mines",
+    name: "Neon Mines",
+    icon: "💎",
+    help: "Lật mở 8 ô kim cương an toàn trong két sắt 5×5 (tránh 4 quả mìn plasma) để mở thưởng!",
+    goalLabel: "Mục tiêu: 8 ô an toàn",
+    accentClass: "from-emerald-500/20 to-amber-500/20 border-emerald-400/35",
+    badge: "TREND",
+  },
   "2048": {
     code: "2048",
     name: "Cyber 2048",
@@ -725,11 +784,11 @@ export function CustomerMiniGameModal({
         role="dialog"
         aria-modal="true"
         aria-label={meta.name}
-        className="w-full max-w-lg overflow-hidden rounded-3xl border border-white/15 bg-slate-900 shadow-2xl"
+        className="max-h-[92vh] w-full max-w-lg overflow-y-auto rounded-3xl border border-white/15 bg-slate-900 shadow-2xl"
       >
         <div className={cn("flex items-center justify-between gap-3 border-b border-white/10 bg-gradient-to-r p-5", meta.accentClass)}>
           <div className="flex items-center gap-3">
-            <div className="flex h-11 w-11 items-center justify-center rounded-2xl border border-white/15 bg-slate-950/60 text-2xl">
+            <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl border border-white/15 bg-slate-950/60 text-2xl">
               {meta.icon}
             </div>
             <div>
@@ -750,12 +809,25 @@ export function CustomerMiniGameModal({
         <div className="space-y-4 p-5">
           <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-slate-950/60 px-4 py-2.5 text-xs">
             <span className="font-mono font-bold text-cyan-300">
-              {code === "memory" ? `Đã ghép: ${score}/6` : `Điểm: ${score}`}
+              {code === "memory"
+                ? `Đã ghép: ${score}/6`
+                : code === "mines"
+                  ? `An toàn: ${score}/8`
+                  : code === "flappy"
+                    ? `Cổng vượt: ${score}/8`
+                    : code === "aim"
+                      ? `Trúng: ${score}/25`
+                      : `Điểm: ${score}`}
             </span>
             <span className="font-semibold text-slate-300">{meta.goalLabel}</span>
             <span className="font-mono text-amber-300">Lượt thưởng: {spinsLeft}</span>
           </div>
 
+          {code === "suika" && <SuikaMergeGame onScore={setScore} onWin={() => setWon(true)} />}
+          {code === "aim" && <AimLabProGame onScore={setScore} onWin={() => setWon(true)} />}
+          {code === "wordle" && <CyberWordleGame onScore={setScore} onWin={() => setWon(true)} />}
+          {code === "flappy" && <FlappyCyberGame onScore={setScore} onWin={() => setWon(true)} />}
+          {code === "mines" && <NeonMinesGame onScore={setScore} onWin={() => setWon(true)} />}
           {code === "2048" && <Cyber2048Game onScore={setScore} onWin={() => setWon(true)} />}
           {code === "snake" && <SnakeArenaGame onScore={setScore} onWin={() => setWon(true)} />}
           {code === "memory" && <MemoryPuzzleGame onScore={setScore} onWin={() => setWon(true)} />}
