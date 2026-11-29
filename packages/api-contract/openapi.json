@@ -3813,6 +3813,104 @@
         }
       }
     },
+    "/api/v1/backoffice/employees/{employee_id}/store-assignments": {
+      "get": {
+        "tags": [
+          "organization-admin"
+        ],
+        "summary": "List extra stores assigned to a MANAGER (ADMIN)",
+        "operationId": "list_manager_store_assignments_api_v1_backoffice_employees__employee_id__store_assignments_get",
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Employee Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "integer"
+                  },
+                  "title": "Response List Manager Store Assignments Api V1 Backoffice Employees  Employee Id  Store Assignments Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "organization-admin"
+        ],
+        "summary": "Grant or revoke extra store assignment for a MANAGER (ADMIN)",
+        "operationId": "set_manager_store_assignment_api_v1_backoffice_employees__employee_id__store_assignments_post",
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Employee Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SetStoreAssignmentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Set Manager Store Assignment Api V1 Backoffice Employees  Employee Id  Store Assignments Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/backoffice/employee-profiles": {
       "get": {
         "tags": [
@@ -12499,6 +12597,25 @@
           "available"
         ],
         "title": "SetMenuItemAvailabilityRequest"
+      },
+      "SetStoreAssignmentRequest": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "minimum": 1.0,
+            "title": "Store Id"
+          },
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id",
+          "enabled"
+        ],
+        "title": "SetStoreAssignmentRequest"
       },
       "ShiftEntryRequest": {
         "properties": {

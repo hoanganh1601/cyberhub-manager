@@ -22,6 +22,7 @@ from cyberhub_manager.presentation.api.schemas import (
     SaveEmployeeRequest,
     SaveStoreRequest,
     SaveTopUpPromotionRequest,
+    SetStoreAssignmentRequest,
     StoreDTO,
     TopUpPromotionDTO,
 )
@@ -117,6 +118,29 @@ def reset_employee_password(
     )
     runtime.auth_sessions.revoke_all("EMPLOYEE", employee_id)
     return EmployeeDTO.model_validate(updated)
+
+
+@router.get("/employees/{employee_id}/store-assignments", response_model=list[int], summary="List extra stores assigned to a MANAGER (ADMIN)")
+def list_manager_store_assignments(
+    employee_id: int,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_EMPLOYEE_CREDENTIALS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> list[int]:
+    return runtime.services.management.list_manager_store_assignments(actor, employee_id)
+
+
+@router.post("/employees/{employee_id}/store-assignments", response_model=dict, summary="Grant or revoke extra store assignment for a MANAGER (ADMIN)")
+def set_manager_store_assignment(
+    employee_id: int,
+    payload: SetStoreAssignmentRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_EMPLOYEE_CREDENTIALS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> dict:
+    res = runtime.services.management.set_manager_store_assignment(
+        actor, employee_id, payload.store_id, payload.enabled
+    )
+    runtime.auth_sessions.revoke_all("EMPLOYEE", employee_id)
+    return json_safe(res)
 
 
 @router.get("/employee-profiles", response_model=list[dict], summary="List HR employee profiles")

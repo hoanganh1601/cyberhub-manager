@@ -3,8 +3,10 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
   Crown,
+  FileBadge2,
   Gift,
   KeyRound,
+  Pencil,
   Percent,
   Plus,
   RefreshCw,
@@ -12,6 +14,8 @@ import {
   Sparkles,
   Ticket,
   Tv,
+  UserCheck,
+  UserPlus,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -23,13 +27,25 @@ import { cn, formatDateTime, formatVnd, ROLE_LABELS } from "@/lib/utils";
 
 type AdminTab = "stores" | "employees" | "promotions" | "rewards";
 
+interface EmployeeProfileItem {
+  id: number;
+  employee_id: number | null;
+  code: string;
+  home_store_id: number;
+  full_name: string;
+  employment_status: "ACTIVE" | "INACTIVE";
+}
+
 export function OrganizationAdminPage() {
-  const { actor, can } = useAuth();
+  const { actor, session, can } = useAuth();
   const qc = useQueryClient();
 
+  const isSeparated = session?.rbac_policy === "separated";
   const canStores = can("manage_stores");
   const canEmployees = can("manage_employees") || can("manage_employee_credentials");
   const canCreds = can("manage_employee_credentials");
+  const canManageHrProfiles = can("manage_employees") && !(isSeparated && actor?.role === "ADMIN");
+  const canDirectProvision = canCreds && !isSeparated;
   const canPromos = can("manage_promotions");
   const canRewards = can("manage_rewards") || can("operate");
 
@@ -49,14 +65,26 @@ export function OrganizationAdminPage() {
   const [stAddr, setStAddr] = useState("");
   const [stStatus, setStStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
 
-  // Employee create modal
+  // HR Employee Profile modal (Step 1: DIRECTOR / MANAGER)
+  const [profileModal, setProfileModal] = useState<{ open: boolean; item: EmployeeProfileItem | null }>({
+    open: false,
+    item: null,
+  });
+  const [profName, setProfName] = useState("");
+  const [profStoreId, setProfStoreId] = useState<number>(actor?.store_id ?? 1);
+  const [profStatus, setProfStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
+
+  // Employee Credential Provision / Edit modal (Step 2: ADMIN)
   const [empModalOpen, setEmpModalOpen] = useState(false);
+  const [provisionProfile, setProvisionProfile] = useState<EmployeeProfileItem | null>(null);
+  const [editingEmp, setEditingEmp] = useState<EmployeeItem | null>(null);
   const [empName, setEmpName] = useState("");
   const [empUser, setEmpUser] = useState("");
   const [empPass, setEmpPass] = useState("");
   const [empRole, setEmpRole] = useState<
     "STAFF" | "KITCHEN" | "INVENTORY" | "MANAGER" | "DIRECTOR" | "ADMIN"
   >("STAFF");
+  const [empStatus, setEmpStatus] = useState<"ACTIVE" | "INACTIVE" | "LOCKED">("ACTIVE");
   const [empStoreId, setEmpStoreId] = useState<number>(actor?.store_id ?? 1);
 
   // Password reset modal
@@ -91,6 +119,12 @@ export function OrganizationAdminPage() {
   const employeesQuery = useQuery({
     queryKey: ["backoffice", "employees"],
     queryFn: () => api.backoffice.employees(),
+    enabled: canEmployees && tab === "employees",
+  });
+
+  const profilesQuery = useQuery({
+    queryKey: ["backoffice", "employee-profiles"],
+    queryFn: async () => (await api.backoffice.employeeProfiles()) as unknown as EmployeeProfileItem[],
     enabled: canEmployees && tab === "employees",
   });
 
@@ -155,26 +189,121 @@ export function OrganizationAdminPage() {
     onError: (err) => toast.error(err instanceof CyberHubApiError ? err.message : "Không thể lưu cơ sở"),
   });
 
-  const createEmpMut = useMutation({
-    mutationFn: () =>
-      api.backoffice.createEmployee({
-        store_id: empStoreId,
-        full_name: empName.trim(),
+  const saveProfileMut = useMutation({
+    mutationFn: () => {
+      const payload = {
+        store_id: profStoreId,
+        full_name: profName.trim(),
+        employment_status: profStatus,
+      };
+      return profileModal.item
+        ? api.backoffice.updateEmployeeProfile(profileModal.item.id, payload)
+        : api.backoffice.createEmployeeProfile(payload);
+    },
+    onSuccess: () => {
+      toast.success(
+        profileModal.item
+          ? "Đã cập nhật hồ sơ nhân sự"
+          : "Đã lập hồ sơ nhân sự mới — chờ Quản trị hệ thống (ADMIN) cấp tài khoản đăng nhập",
+      );
+      void qc.invalidateQueries({ queryKey: ["backoffice", "employee-profiles"] });
+      void qc.invalidateQueries({ queryKey: ["backoffice", "employees"] });
+      setProfileModal({ open: false, item: null });
+      setProfName("");
+    },
+    onError: (err) => toast.error(err instanceof CyberHubApiError ? err.message : "Không thể lưu hồ sơ nhân sự"),
+  });
+
+  const saveEmpMut = useMutation({
+    mutationFn: () => {
+      if (editingEmp) {
+        return api.backoffice.updateEmployee(editingEmp.id, {
+          store_id: empStoreId,
+          full_name: empName.trim(),
+          username: empUser.trim(),
+          role: empRole,
+          status: empStatus,
+          password: "",
+        });
+      }
+      return api.backoffice.createEmployee({
+        store_id: provisionProfile ? provisionProfile.home_store_id : empStoreId,
+        full_name: provisionProfile ? provisionProfile.full_name : empName.trim(),
         username: empUser.trim(),
         role: empRole,
         status: "ACTIVE",
         password: empPass,
-      }),
+        profile_id: provisionProfile ? provisionProfile.id : null,
+      });
+    },
     onSuccess: () => {
-      toast.success("Đã tạo tài khoản nhân sự");
+      toast.success(
+        editingEmp
+          ? `Đã cập nhật tài khoản @${editingEmp.username}`
+          : provisionProfile
+            ? `Đã cấp tài khoản @${empUser.trim()} cho hồ sơ ${provisionProfile.code}`
+            : "Đã tạo tài khoản nhân sự",
+      );
       void qc.invalidateQueries({ queryKey: ["backoffice", "employees"] });
+      void qc.invalidateQueries({ queryKey: ["backoffice", "employee-profiles"] });
       setEmpModalOpen(false);
+      setProvisionProfile(null);
+      setEditingEmp(null);
       setEmpName("");
       setEmpUser("");
       setEmpPass("");
     },
-    onError: (err) => toast.error(err instanceof CyberHubApiError ? err.message : "Không thể tạo tài khoản"),
+    onError: (err) => toast.error(err instanceof CyberHubApiError ? err.message : "Không thể lưu tài khoản"),
   });
+
+  function openProfileModal(item: EmployeeProfileItem | null) {
+    if (item) {
+      setProfName(item.full_name);
+      setProfStoreId(item.home_store_id);
+      setProfStatus(item.employment_status);
+    } else {
+      setProfName("");
+      setProfStoreId(actor?.store_id ?? storesQuery.data?.[0]?.id ?? 1);
+      setProfStatus("ACTIVE");
+    }
+    setProfileModal({ open: true, item });
+  }
+
+  function openProvisionFromProfile(profile: EmployeeProfileItem) {
+    setEditingEmp(null);
+    setProvisionProfile(profile);
+    setEmpName(profile.full_name);
+    setEmpStoreId(profile.home_store_id);
+    setEmpUser("");
+    setEmpPass("");
+    setEmpRole("STAFF");
+    setEmpStatus("ACTIVE");
+    setEmpModalOpen(true);
+  }
+
+  function openDirectCreateEmployee() {
+    setEditingEmp(null);
+    setProvisionProfile(null);
+    setEmpName("");
+    setEmpStoreId(actor?.store_id ?? storesQuery.data?.[0]?.id ?? 1);
+    setEmpUser("");
+    setEmpPass("");
+    setEmpRole("STAFF");
+    setEmpStatus("ACTIVE");
+    setEmpModalOpen(true);
+  }
+
+  function openEditEmployee(emp: EmployeeItem) {
+    setProvisionProfile(null);
+    setEditingEmp(emp);
+    setEmpName(emp.full_name);
+    setEmpStoreId(emp.store_id);
+    setEmpUser(emp.username);
+    setEmpPass("");
+    setEmpRole(emp.role as typeof empRole);
+    setEmpStatus((emp.status as "ACTIVE" | "INACTIVE" | "LOCKED") || "ACTIVE");
+    setEmpModalOpen(true);
+  }
 
   const resetPwMut = useMutation({
     mutationFn: () => api.backoffice.resetEmployeePassword(resetTarget!.id, tempPw),
@@ -351,76 +480,213 @@ export function OrganizationAdminPage() {
         </div>
       )}
 
-      {/* TAB 2: EMPLOYEES */}
+      {/* TAB 2: EMPLOYEES (2-Step RBAC: HR Profiles -> ADMIN Account Provisioning) */}
       {tab === "employees" && canEmployees && (
-        <div className="space-y-4">
-          <div className="flex flex-wrap items-center justify-between gap-3">
-            <div>
-              <h2 className="text-lg font-bold text-fg">Đội ngũ nhân sự ({employeesQuery.data?.length ?? 0})</h2>
-              <p className="text-xs text-fg-muted">
-                Khóa tài khoản hoặc đặt lại mật khẩu sẽ lập tức thu hồi mọi refresh token Web &amp; Mobile.
-              </p>
+        <div className="space-y-6">
+          {/* RBAC 2-step workflow banner */}
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.07] px-4 py-3 text-xs">
+            <div className="flex items-start gap-2.5 text-fg">
+              <Shield className="mt-0.5 h-4 w-4 shrink-0 text-cyan-500" />
+              <div>
+                <strong className="font-semibold">Quy trình tách quyền HR ↔ Bảo mật (RBAC):</strong>{" "}
+                <span className="text-fg-muted">
+                  <strong>Giám đốc / Quản lý</strong> lập <strong>Hồ sơ nhân sự (HR)</strong> ở bước 1 →{" "}
+                  <strong>Quản trị hệ thống (ADMIN)</strong> kiểm tra hồ sơ chờ và{" "}
+                  <strong>Cấp tài khoản đăng nhập / Role / Đặt lại mật khẩu</strong> ở bước 2.
+                </span>
+              </div>
             </div>
-            <Button variant="primary" size="sm" onClick={() => setEmpModalOpen(true)}>
-              <Plus className="h-4 w-4" />
-              Tạo tài khoản nhân viên
-            </Button>
+            <span className="rounded-full border border-cyan-500/30 bg-surface px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-cyan-600 dark:text-cyan-300">
+              Policy: {session?.rbac_policy ?? "legacy"}
+            </span>
           </div>
 
-          {employeesQuery.isLoading ? (
-            <Skeleton className="h-64 rounded-2xl" />
-          ) : (
-            <div className="overflow-x-auto rounded-2xl border border-border bg-surface p-4">
-              <table className="w-full text-left text-sm">
-                <thead className="border-b border-border text-xs uppercase text-fg-subtle">
-                  <tr>
-                    <th className="py-2.5 pr-4">Mã NV</th>
-                    <th className="py-2.5 pr-4">Họ tên</th>
-                    <th className="py-2.5 pr-4">Username</th>
-                    <th className="py-2.5 pr-4">Vai trò</th>
-                    <th className="py-2.5 pr-4">Trạng thái</th>
-                    <th className="py-2.5 text-right">Thao tác</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-border">
-                  {(employeesQuery.data ?? []).map((emp) => (
-                    <tr key={emp.id} className="hover:bg-surface-elevated/45">
-                      <td className="py-3 pr-4 font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300">
-                        {emp.code}
-                      </td>
-                      <td className="py-3 pr-4 font-semibold text-fg">{emp.full_name}</td>
-                      <td className="py-3 pr-4 font-mono text-xs text-fg-muted">@{emp.username}</td>
-                      <td className="py-3 pr-4">
-                        <span className="rounded-lg bg-surface-elevated px-2.5 py-1 text-xs font-semibold text-fg">
-                          {ROLE_LABELS[emp.role] ?? emp.role}
-                        </span>
-                      </td>
-                      <td className="py-3 pr-4">
-                        <span
-                          className={cn(
-                            "rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold",
-                            emp.status === "ACTIVE"
-                              ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                              : "bg-rose-500/15 text-rose-600 dark:text-rose-300",
-                          )}
-                        >
-                          {emp.status}
-                        </span>
-                      </td>
-                      <td className="py-3 text-right">
-                        {canCreds && emp.id !== actor?.employee_id && (
-                          <Button size="sm" variant="ghost" onClick={() => setResetTarget(emp)}>
-                            <KeyRound className="h-3.5 w-3.5" />
-                            Đặt lại MK
-                          </Button>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
+          {/* SECTION A: HR EMPLOYEE PROFILES */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-lg font-bold text-fg">
+                  <FileBadge2 className="h-5 w-5 text-cyan-500" />
+                  Bước 1 · Hồ sơ nhân sự HR ({profilesQuery.data?.length ?? 0})
+                </h2>
+                <p className="text-xs text-fg-muted">
+                  Giám đốc chuỗi &amp; Quản lý cơ sở lập hồ sơ việc làm. Hồ sơ chưa có tài khoản sẽ hiện nút{" "}
+                  <strong>Cấp tài khoản</strong> cho ADMIN.
+                </p>
+              </div>
+              {canManageHrProfiles && (
+                <Button variant="primary" size="sm" onClick={() => openProfileModal(null)}>
+                  <UserPlus className="h-4 w-4" />
+                  Lập hồ sơ nhân sự
+                </Button>
+              )}
             </div>
-          )}
+
+            {profilesQuery.isLoading ? (
+              <Skeleton className="h-40 rounded-2xl" />
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-border bg-surface p-4">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-border text-xs uppercase text-fg-subtle">
+                    <tr>
+                      <th className="py-2.5 pr-4">Mã hồ sơ</th>
+                      <th className="py-2.5 pr-4">Họ tên</th>
+                      <th className="py-2.5 pr-4">Cơ sở làm việc</th>
+                      <th className="py-2.5 pr-4">Trạng thái HR</th>
+                      <th className="py-2.5 pr-4">Tài khoản đăng nhập</th>
+                      <th className="py-2.5 text-right">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {(profilesQuery.data ?? []).map((prof) => {
+                      const storeName =
+                        storesQuery.data?.find((s) => s.id === prof.home_store_id)?.name ??
+                        `Cơ sở #${prof.home_store_id}`;
+                      const waitingProvision =
+                        prof.employee_id === null && prof.employment_status === "ACTIVE";
+                      return (
+                        <tr key={prof.id} className="hover:bg-surface-elevated/45">
+                          <td className="py-3 pr-4 font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300">
+                            {prof.code}
+                          </td>
+                          <td className="py-3 pr-4 font-semibold text-fg">{prof.full_name}</td>
+                          <td className="py-3 pr-4 text-xs text-fg-muted">{storeName}</td>
+                          <td className="py-3 pr-4">
+                            <span
+                              className={cn(
+                                "rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold",
+                                prof.employment_status === "ACTIVE"
+                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                  : "bg-slate-500/15 text-fg-muted",
+                              )}
+                            >
+                              {prof.employment_status}
+                            </span>
+                          </td>
+                          <td className="py-3 pr-4">
+                            {prof.employee_id !== null ? (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                                <UserCheck className="h-3.5 w-3.5" />
+                                Đã cấp tài khoản (#{prof.employee_id})
+                              </span>
+                            ) : (
+                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                                Chờ ADMIN cấp tài khoản
+                              </span>
+                            )}
+                          </td>
+                          <td className="py-3 text-right">
+                            <div className="inline-flex items-center gap-1.5">
+                              {canManageHrProfiles && (
+                                <Button size="sm" variant="ghost" onClick={() => openProfileModal(prof)}>
+                                  <Pencil className="h-3.5 w-3.5" />
+                                  Sửa HR
+                                </Button>
+                              )}
+                              {canCreds && waitingProvision && (
+                                <Button
+                                  size="sm"
+                                  variant="primary"
+                                  onClick={() => openProvisionFromProfile(prof)}
+                                >
+                                  <KeyRound className="h-3.5 w-3.5" />
+                                  Cấp tài khoản
+                                </Button>
+                              )}
+                            </div>
+                          </td>
+                        </tr>
+                      );
+                    })}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
+
+          {/* SECTION B: PROVISIONED LOGIN ACCOUNTS & CREDENTIALS */}
+          <div className="space-y-3">
+            <div className="flex flex-wrap items-center justify-between gap-3">
+              <div>
+                <h2 className="flex items-center gap-2 text-lg font-bold text-fg">
+                  <KeyRound className="h-5 w-5 text-indigo-400" />
+                  Bước 2 · Tài khoản đăng nhập &amp; Bảo mật ({employeesQuery.data?.length ?? 0})
+                </h2>
+                <p className="text-xs text-fg-muted">
+                  Chỉ <strong>ADMIN</strong> có quyền cấp tài khoản mới, đổi vai trò, khóa tài khoản hoặc đặt lại mật khẩu (tự động thu hồi mọi refresh token Web &amp; Mobile).
+                </p>
+              </div>
+              {canDirectProvision && (
+                <Button variant="secondary" size="sm" onClick={openDirectCreateEmployee}>
+                  <Plus className="h-4 w-4" />
+                  Cấp nhanh tài khoản (Legacy)
+                </Button>
+              )}
+            </div>
+
+            {employeesQuery.isLoading ? (
+              <Skeleton className="h-64 rounded-2xl" />
+            ) : (
+              <div className="overflow-x-auto rounded-2xl border border-border bg-surface p-4">
+                <table className="w-full text-left text-sm">
+                  <thead className="border-b border-border text-xs uppercase text-fg-subtle">
+                    <tr>
+                      <th className="py-2.5 pr-4">Mã NV</th>
+                      <th className="py-2.5 pr-4">Họ tên</th>
+                      <th className="py-2.5 pr-4">Username</th>
+                      <th className="py-2.5 pr-4">Vai trò</th>
+                      <th className="py-2.5 pr-4">Trạng thái</th>
+                      <th className="py-2.5 text-right">Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-border">
+                    {(employeesQuery.data ?? []).map((emp) => (
+                      <tr key={emp.id} className="hover:bg-surface-elevated/45">
+                        <td className="py-3 pr-4 font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300">
+                          {emp.code}
+                        </td>
+                        <td className="py-3 pr-4 font-semibold text-fg">{emp.full_name}</td>
+                        <td className="py-3 pr-4 font-mono text-xs text-fg-muted">@{emp.username}</td>
+                        <td className="py-3 pr-4">
+                          <span className="rounded-lg bg-surface-elevated px-2.5 py-1 text-xs font-semibold text-fg">
+                            {ROLE_LABELS[emp.role] ?? emp.role}
+                          </span>
+                        </td>
+                        <td className="py-3 pr-4">
+                          <span
+                            className={cn(
+                              "rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold",
+                              emp.status === "ACTIVE"
+                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                                : "bg-rose-500/15 text-rose-600 dark:text-rose-300",
+                            )}
+                          >
+                            {emp.status}
+                          </span>
+                        </td>
+                        <td className="py-3 text-right">
+                          <div className="inline-flex items-center gap-1.5">
+                            {canCreds && (
+                              <Button size="sm" variant="ghost" onClick={() => openEditEmployee(emp)}>
+                                <Pencil className="h-3.5 w-3.5" />
+                                Sửa / Khóa
+                              </Button>
+                            )}
+                            {canCreds && emp.id !== actor?.employee_id && (
+                              <Button size="sm" variant="ghost" onClick={() => setResetTarget(emp)}>
+                                <KeyRound className="h-3.5 w-3.5" />
+                                Đặt lại MK
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </div>
         </div>
       )}
 
@@ -717,11 +983,95 @@ export function OrganizationAdminPage() {
         </form>
       </Modal>
 
-      <Modal open={empModalOpen} onClose={() => setEmpModalOpen(false)} title="Tạo tài khoản nhân viên mới">
+      {/* HR Employee Profile Modal (Step 1: DIRECTOR / MANAGER) */}
+      <Modal
+        open={profileModal.open}
+        onClose={() => setProfileModal({ open: false, item: null })}
+        title={profileModal.item ? `Cập nhật hồ sơ HR ${profileModal.item.code}` : "Lập hồ sơ nhân sự mới (Bước 1)"}
+        subtitle="Sau khi lập hồ sơ, Quản trị hệ thống (ADMIN) sẽ kiểm tra và cấp tài khoản đăng nhập + phân quyền."
+      >
         <form
           onSubmit={(e) => {
             e.preventDefault();
-            createEmpMut.mutate();
+            saveProfileMut.mutate();
+          }}
+          className="space-y-3.5"
+        >
+          <div>
+            <label className="mb-1 block text-xs font-medium text-fg-muted">Họ tên nhân sự</label>
+            <input
+              required
+              minLength={2}
+              value={profName}
+              onChange={(e) => setProfName(e.target.value)}
+              placeholder="Ví dụ: Nguyễn Minh Quân"
+              className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
+            />
+          </div>
+          <div className="grid grid-cols-2 gap-3">
+            <div>
+              <label className="mb-1 block text-xs font-medium text-fg-muted">Cơ sở làm việc</label>
+              <select
+                value={profStoreId}
+                onChange={(e) => setProfStoreId(Number(e.target.value))}
+                disabled={actor?.role === "MANAGER"}
+                className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg disabled:opacity-65"
+              >
+                {(storesQuery.data ?? []).map((s) => (
+                  <option key={s.id} value={s.id}>
+                    {s.name}
+                  </option>
+                ))}
+              </select>
+            </div>
+            <div>
+              <label className="mb-1 block text-xs font-medium text-fg-muted">Trạng thái làm việc</label>
+              <select
+                value={profStatus}
+                onChange={(e) => setProfStatus(e.target.value as "ACTIVE" | "INACTIVE")}
+                className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
+              >
+                <option value="ACTIVE">Đang làm việc (ACTIVE)</option>
+                <option value="INACTIVE">Nghỉ việc (INACTIVE)</option>
+              </select>
+            </div>
+          </div>
+          <div className="flex justify-end gap-2 pt-2">
+            <Button type="button" variant="secondary" onClick={() => setProfileModal({ open: false, item: null })}>
+              Hủy
+            </Button>
+            <Button type="submit" variant="primary" disabled={saveProfileMut.isPending}>
+              {profileModal.item ? "Lưu hồ sơ HR" : "Tạo hồ sơ HR"}
+            </Button>
+          </div>
+        </form>
+      </Modal>
+
+      {/* Provision / Edit Employee Credentials Modal (Step 2: ADMIN) */}
+      <Modal
+        open={empModalOpen}
+        onClose={() => {
+          setEmpModalOpen(false);
+          setProvisionProfile(null);
+          setEditingEmp(null);
+        }}
+        title={
+          editingEmp
+            ? `Cập nhật tài khoản @${editingEmp.username}`
+            : provisionProfile
+              ? `Cấp tài khoản cho hồ sơ ${provisionProfile.code}`
+              : "Cấp tài khoản nhân viên mới"
+        }
+        subtitle={
+          provisionProfile
+            ? `Gắn trực tiếp vào hồ sơ HR của ${provisionProfile.full_name}. Nhân viên sẽ buộc đổi mật khẩu ở lần đăng nhập đầu.`
+            : undefined
+        }
+      >
+        <form
+          onSubmit={(e) => {
+            e.preventDefault();
+            saveEmpMut.mutate();
           }}
           className="space-y-3.5"
         >
@@ -730,8 +1080,9 @@ export function OrganizationAdminPage() {
             <input
               required
               value={empName}
+              disabled={Boolean(provisionProfile) || (Boolean(editingEmp) && isSeparated)}
               onChange={(e) => setEmpName(e.target.value)}
-              className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
+              className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg disabled:opacity-65"
             />
           </div>
           <div className="grid grid-cols-2 gap-3">
@@ -766,8 +1117,9 @@ export function OrganizationAdminPage() {
               <label className="mb-1 block text-xs font-medium text-fg-muted">Cơ sở</label>
               <select
                 value={empStoreId}
+                disabled={Boolean(provisionProfile) || (Boolean(editingEmp) && isSeparated)}
                 onChange={(e) => setEmpStoreId(Number(e.target.value))}
-                className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
+                className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg disabled:opacity-65"
               >
                 {(storesQuery.data ?? []).map((s) => (
                   <option key={s.id} value={s.id}>
@@ -776,24 +1128,47 @@ export function OrganizationAdminPage() {
                 ))}
               </select>
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-fg-muted">Mật khẩu (≥ 8 ký tự)</label>
-              <input
-                type="password"
-                required
-                minLength={8}
-                value={empPass}
-                onChange={(e) => setEmpPass(e.target.value)}
-                className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
-              />
-            </div>
+            {editingEmp ? (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-fg-muted">Trạng thái tài khoản</label>
+                <select
+                  value={empStatus}
+                  onChange={(e) => setEmpStatus(e.target.value as typeof empStatus)}
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
+                >
+                  <option value="ACTIVE">Đang hoạt động (ACTIVE)</option>
+                  <option value="LOCKED">Tạm khóa (LOCKED)</option>
+                  <option value="INACTIVE">Ngừng hoạt động (INACTIVE)</option>
+                </select>
+              </div>
+            ) : (
+              <div>
+                <label className="mb-1 block text-xs font-medium text-fg-muted">Mật khẩu tạm (≥ 8 ký tự)</label>
+                <input
+                  type="password"
+                  required
+                  minLength={8}
+                  value={empPass}
+                  onChange={(e) => setEmpPass(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
+                />
+              </div>
+            )}
           </div>
           <div className="flex justify-end gap-2 pt-2">
-            <Button type="button" variant="secondary" onClick={() => setEmpModalOpen(false)}>
+            <Button
+              type="button"
+              variant="secondary"
+              onClick={() => {
+                setEmpModalOpen(false);
+                setProvisionProfile(null);
+                setEditingEmp(null);
+              }}
+            >
               Hủy
             </Button>
-            <Button type="submit" variant="primary" disabled={createEmpMut.isPending}>
-              Tạo nhân sự
+            <Button type="submit" variant="primary" disabled={saveEmpMut.isPending}>
+              {editingEmp ? "Lưu thay đổi" : "Cấp tài khoản"}
             </Button>
           </div>
         </form>

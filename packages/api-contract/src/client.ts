@@ -628,6 +628,19 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
       employeeProfiles: () => request<Record<string, unknown>[]>("GET", "/api/v1/backoffice/employee-profiles"),
       createEmployeeProfile: (payload: { store_id: number; full_name: string; employment_status?: "ACTIVE" | "INACTIVE" }) =>
         request<Record<string, unknown>>("POST", "/api/v1/backoffice/employee-profiles", { body: payload }),
+      updateEmployeeProfile: (
+        profileId: number,
+        payload: { store_id: number; full_name: string; employment_status?: "ACTIVE" | "INACTIVE" },
+      ) =>
+        request<Record<string, unknown>>("PATCH", `/api/v1/backoffice/employee-profiles/${profileId}`, {
+          body: payload,
+        }),
+      managerStoreAssignments: (employeeId: number) =>
+        request<number[]>("GET", `/api/v1/backoffice/employees/${employeeId}/store-assignments`),
+      setManagerStoreAssignment: (employeeId: number, storeId: number, enabled: boolean) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/employees/${employeeId}/store-assignments`, {
+          body: { store_id: storeId, enabled },
+        }),
 
       // Top-up Promotions & Loyalty
       promotions: () => request<TopUpPromotion[]>("GET", "/api/v1/backoffice/promotions"),

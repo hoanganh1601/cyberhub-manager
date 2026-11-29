@@ -1372,6 +1372,24 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backoffice/employees/{employee_id}/store-assignments": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List extra stores assigned to a MANAGER (ADMIN) */
+        get: operations["list_manager_store_assignments_api_v1_backoffice_employees__employee_id__store_assignments_get"];
+        put?: never;
+        /** Grant or revoke extra store assignment for a MANAGER (ADMIN) */
+        post: operations["set_manager_store_assignment_api_v1_backoffice_employees__employee_id__store_assignments_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backoffice/employee-profiles": {
         parameters: {
             query?: never;
@@ -4917,6 +4935,13 @@ export interface components {
             /** Available */
             available: boolean;
         };
+        /** SetStoreAssignmentRequest */
+        SetStoreAssignmentRequest: {
+            /** Store Id */
+            store_id: number;
+            /** Enabled */
+            enabled: boolean;
+        };
         /** ShiftEntryRequest */
         ShiftEntryRequest: {
             /**
@@ -7912,6 +7937,74 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmployeeDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_manager_store_assignments_api_v1_backoffice_employees__employee_id__store_assignments_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employee_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": number[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    set_manager_store_assignment_api_v1_backoffice_employees__employee_id__store_assignments_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employee_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SetStoreAssignmentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */

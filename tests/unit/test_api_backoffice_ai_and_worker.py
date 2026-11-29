@@ -57,7 +57,33 @@ def test_stores_employees_promotions_loyalty_and_rewards_admin() -> None:
             assert st.status_code == 201, st.text
             assert st.json()["code"] == "CH09"
 
-            # Manager creates a staff employee & Admin resets password (revoking active tokens)
+            # Two-step HR Profile -> ADMIN Provisioning workflow:
+            # 1) Director creates HR profile (cannot directly provision login credentials)
+            prof = await client.post(
+                "/api/v1/backoffice/employee-profiles",
+                json={"store_id": 1, "full_name": "Lê Minh Khoa", "employment_status": "ACTIVE"},
+                headers=dir_h,
+            )
+            assert prof.status_code == 201, prof.text
+            profile_id = prof.json()["id"]
+            assert prof.json()["employee_id"] is None
+
+            direct_dir = await client.post(
+                "/api/v1/backoffice/employees",
+                json={
+                    "store_id": 1,
+                    "full_name": "Lê Minh Khoa",
+                    "username": "nhanvien99",
+                    "role": "STAFF",
+                    "status": "ACTIVE",
+                    "password": "password123",
+                    "profile_id": profile_id,
+                },
+                headers=dir_h,
+            )
+            assert direct_dir.status_code == 403
+
+            # 2) ADMIN provisions login account linked to the approved HR profile & can reset password
             emp = await client.post(
                 "/api/v1/backoffice/employees",
                 json={
@@ -67,11 +93,16 @@ def test_stores_employees_promotions_loyalty_and_rewards_admin() -> None:
                     "role": "STAFF",
                     "status": "ACTIVE",
                     "password": "password123",
+                    "profile_id": profile_id,
                 },
-                headers=mgr_h,
+                headers=admin_h,
             )
             assert emp.status_code == 201, emp.text
             emp_id = emp.json()["id"]
+
+            profiles_after = (await client.get("/api/v1/backoffice/employee-profiles", headers=admin_h)).json()
+            linked = next(p for p in profiles_after if p["id"] == profile_id)
+            assert linked["employee_id"] == emp_id
 
             rst = await client.post(
                 f"/api/v1/backoffice/employees/{emp_id}/reset-password",
