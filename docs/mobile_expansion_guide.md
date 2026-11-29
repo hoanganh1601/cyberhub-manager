@@ -95,7 +95,7 @@ es.addEventListener("pos.order_updated", (event) => {
 
 1. Bật `HTTPS` + `CYBERHUB_RBAC_POLICY=separated` + Redis 7 (`CYBERHUB_REDIS_URL`) cho rate-limit và SSE pub/sub đa worker.
 2. Cấu hình `CYBERHUB_JWT_SECRET` ≥ 64 ký tự ngẫu nhiên từ Secrets Manager.
-3. Chạy worker nền song song: `python scripts/run_v2_worker.py --mode mysql --interval 30`.
+3. Chạy worker nền song song: `python scripts/run_operations_worker.py --mode mysql --interval 30`.
 4. Kiểm thử lại toàn bộ contract trước khi build IPA/AAB:
    ```powershell
    python scripts/export_openapi.py

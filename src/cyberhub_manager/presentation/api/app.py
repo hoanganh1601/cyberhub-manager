@@ -13,7 +13,21 @@ from fastapi.responses import JSONResponse
 
 from cyberhub_manager.domain.exceptions import ApplicationError
 from cyberhub_manager.presentation.api.config import load_api_settings
-from cyberhub_manager.presentation.api.routers import auth, backoffice, events, health, operations, portal, pos
+from cyberhub_manager.presentation.api.routers import (
+    ai_assistant,
+    auth,
+    billing_refunds,
+    customer_portal,
+    customers_wallet,
+    floor_machines,
+    health,
+    organization_admin,
+    pos_kitchen,
+    realtime_events,
+    revenue_forecasting,
+    rewards_marketing_admin,
+    store_logistics,
+)
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 
 logger = logging.getLogger(__name__)
@@ -176,9 +190,15 @@ def create_api_app(settings_overrides: dict[str, Any] | None = None) -> FastAPI:
 
     app.include_router(health.router)
     app.include_router(auth.router)
-    app.include_router(operations.router)
-    app.include_router(pos.router)
-    app.include_router(portal.router)
-    app.include_router(backoffice.router)
-    app.include_router(events.router)
+    app.include_router(floor_machines.router)
+    app.include_router(customers_wallet.router)
+    app.include_router(billing_refunds.router)
+    app.include_router(revenue_forecasting.router)
+    app.include_router(pos_kitchen.router)
+    app.include_router(customer_portal.router)
+    app.include_router(organization_admin.router)
+    app.include_router(rewards_marketing_admin.router)
+    app.include_router(store_logistics.router)
+    app.include_router(ai_assistant.router)
+    app.include_router(realtime_events.router)
     return app

@@ -27,7 +27,7 @@ NOW = datetime(2026, 10, 18, 9, tzinfo=timezone.utc)
 
 @pytest.fixture
 def ctx():
-    bundle = build_mock_services(p1=True, clock=MockClock(NOW))
+    bundle = build_mock_services(include_chain_admin=True, clock=MockClock(NOW))
     return dict(
         bundle=bundle,
         menu=bundle.menu,
@@ -48,7 +48,7 @@ def find(menu_data, name):
 
 def test_hold_warning_and_expiry_are_idempotent_and_leave_preparing_alone():
     clock = MockClock(NOW)
-    bundle = build_mock_services(p1=True, clock=clock)
+    bundle = build_mock_services(include_chain_admin=True, clock=clock)
     customer = bundle.portal.login("lethibinh", DEMO_PASSWORD)
     manager = bundle.auth.login("quanly01", DEMO_PASSWORD)
     item = find(bundle.menu.portal_menu(customer), "Coca")
@@ -67,7 +67,7 @@ def test_hold_warning_and_expiry_are_idempotent_and_leave_preparing_alone():
 
 def test_served_cancellation_and_paid_refund_need_separate_manager_approval():
     clock = MockClock(NOW)
-    bundle = build_mock_services(p1=True, clock=clock)
+    bundle = build_mock_services(include_chain_admin=True, clock=clock)
     player = bundle.portal.login("lethibinh", DEMO_PASSWORD)
     staff = bundle.auth.login("nhanvien01", DEMO_PASSWORD)
     manager = bundle.auth.login("quanly01", DEMO_PASSWORD)
@@ -108,7 +108,7 @@ def test_served_cancellation_and_paid_refund_need_separate_manager_approval():
 
 def test_paid_pos_revenue_uses_payment_day_in_vietnam():
     clock = MockClock(NOW)
-    bundle = build_mock_services(p1=True, clock=clock)
+    bundle = build_mock_services(include_chain_admin=True, clock=clock)
     customer = bundle.portal.login("lethibinh", DEMO_PASSWORD)
     manager = bundle.auth.login("quanly01", DEMO_PASSWORD)
     coca = find(bundle.menu.portal_menu(customer), "Coca")

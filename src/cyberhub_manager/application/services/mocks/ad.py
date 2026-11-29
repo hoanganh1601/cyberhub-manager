@@ -1,4 +1,4 @@
-"""Đợt 4 — Repository quảng cáo nhận thưởng trong bộ nhớ (demo, unit test).
+"""Repository quảng cáo nhận thưởng trong bộ nhớ (demo, unit test).
 
 Cùng chữ ký với repositories/ad_repository.py. Sự kiện được lưu trong MemoryGameRepository.ad_events
 để vòng quay đếm được lượt quay thêm; transaction bọc transaction của game (→ voucher → P1).

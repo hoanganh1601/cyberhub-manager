@@ -19,7 +19,7 @@ from cyberhub_manager.domain.exceptions import (
     PermissionDeniedError,
     ValidationError,
 )
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 from cyberhub_manager.application.services.commercial_service import CommercialService
 
 

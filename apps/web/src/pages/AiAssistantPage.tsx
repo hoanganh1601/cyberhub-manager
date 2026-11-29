@@ -37,7 +37,7 @@ const SUGGESTED_PROMPTS = [
   "Đề xuất tối ưu vận hành bếp POS & dàn máy trong ca cao điểm hôm nay?",
 ];
 
-export function AssistantPage() {
+export function AiAssistantPage() {
   const { actor, can } = useAuth();
   const canAnalytics = can("view_revenue");
   const [days, setDays] = useState<7 | 30 | 90>(30);

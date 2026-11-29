@@ -10,7 +10,7 @@ from cyberhub_manager.domain.exceptions import ConflictError, PermissionDeniedEr
 from cyberhub_manager.infrastructure.repositories.auth_repository import AuthRepository
 from cyberhub_manager.infrastructure.repositories.account_repository import AccountRepository
 from cyberhub_manager.infrastructure.repositories.management_repository import ManagementRepository
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 from cyberhub_manager.application.services.wallet_service import WalletService
 from cyberhub_manager.application.services.session_service import SessionService
 from cyberhub_manager.application.services.management_service import ManagementService

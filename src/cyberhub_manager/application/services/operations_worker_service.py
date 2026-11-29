@@ -1,4 +1,4 @@
-"""Unified CyberHub v2 background worker (POS stock holds, customer email outbox, health ticks)."""
+"""Unified background operations worker service (POS stock holds & customer email outbox)."""
 
 from __future__ import annotations
 
@@ -11,11 +11,11 @@ from typing import Any
 
 from cyberhub_manager.application.services.bootstrap import create_service_bundle
 
-logger = logging.getLogger("cyberhub.worker")
+logger = logging.getLogger("cyberhub.operations_worker")
 
 
 @dataclass(frozen=True)
-class WorkerTickResult:
+class OperationsWorkerTick:
     timestamp: str
     pos_warned: int
     pos_expired: int
@@ -23,7 +23,7 @@ class WorkerTickResult:
     mode: str
 
 
-class BackgroundWorker:
+class OperationsWorkerService:
     """Runs periodic non-HTTP operational maintenance tasks safely and idempotently."""
 
     def __init__(self, *, mode: str = "demo", services: Any = None) -> None:
@@ -34,7 +34,7 @@ class BackgroundWorker:
     def request_stop(self) -> None:
         self._stop_requested = True
 
-    def run_once(self) -> WorkerTickResult:
+    def run_once(self) -> OperationsWorkerTick:
         pos_warned = 0
         pos_expired = 0
         emails_processed = 0
@@ -58,7 +58,7 @@ class BackgroundWorker:
             except Exception:  # noqa: BLE001
                 logger.exception("Customer email outbox dispatch failed during worker tick")
 
-        tick = WorkerTickResult(
+        tick = OperationsWorkerTick(
             timestamp=datetime.now(timezone.utc).isoformat(),
             pos_warned=pos_warned,
             pos_expired=pos_expired,
@@ -66,7 +66,7 @@ class BackgroundWorker:
             mode=self.mode,
         )
         logger.info(
-            "worker_tick mode=%s pos_warned=%d pos_expired=%d emails=%d",
+            "operations_worker_tick mode=%s pos_warned=%d pos_expired=%d emails=%d",
             tick.mode,
             tick.pos_warned,
             tick.pos_expired,
@@ -79,7 +79,7 @@ class BackgroundWorker:
             raise ValueError("interval_seconds must be between 5 and 3600")
 
         def _handle_signal(_signum, _frame) -> None:
-            logger.info("Shutdown signal received; stopping background worker gracefully.")
+            logger.info("Shutdown signal received; stopping operations worker gracefully.")
             self.request_stop()
 
         for sig in (signal.SIGINT, signal.SIGTERM):

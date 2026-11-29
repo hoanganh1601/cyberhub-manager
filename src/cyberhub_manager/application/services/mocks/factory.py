@@ -40,11 +40,11 @@ def build_mock_services(
     scenario: MockScenario = MockScenario.SUCCESS,
     *,
     clock: MockClock | None = None,
-    p1: bool = False,
+    include_chain_admin: bool = False,
     customer_offers: bool = False,
     pos_samples: bool = False,
 ) -> ServiceBundle:
-    """Tạo một bộ dữ liệu demo mới và sáu mock service dùng chung bộ dữ liệu đó.
+    """Tạo một bộ dữ liệu demo mới và các service dùng chung bộ dữ liệu đó.
 
     Mỗi lần gọi trả bundle độc lập; gọi lại factory để reset dữ liệu.
     Truyền `clock` khi cần điều khiển thời gian từ bên ngoài.
@@ -60,7 +60,7 @@ def build_mock_services(
     data.invoice_loyalty.update({i.id:invoice_award(i.usage_cost,data.invoice_bonus.get(i.id,0),data.loyalty_settings) for i in data.invoices.values()})
     from cyberhub_manager.application.services.management_service import ManagementService
     from cyberhub_manager.application.services.portal_service import PortalService
-    if p1:
+    if include_chain_admin:
         from cyberhub_manager.domain.models import Employee, Store
         from cyberhub_manager.domain.enums import EmployeeStatus, Role, StoreStatus
         from cyberhub_manager.infrastructure.security import hash_password
@@ -90,7 +90,7 @@ def build_mock_services(
         entity_id=data.next_id('promotion')
         data.promotions[entity_id]=Promotion(entity_id,'DEMO-PERSONAL','Ưu đãi thành viên CyberHub',None,300000,25,
             clock.now()-timedelta(days=1),clock.now()+timedelta(days=7),True,'BRONZE',5,1)
-    if p1:
+    if include_chain_admin:
         # Demo location: eight standard PCs, two four-PC VIP rooms, one
         # two-PC couple room and two private single-PC super-VIP rooms.
         repo.room_types.update({machine.id: (
@@ -103,7 +103,7 @@ def build_mock_services(
             machine.update_info(
                 machine.name, DEMO_ROOM_HOURLY_RATES[repo.room_types[machine.id]]
             )
-    # Đợt 1: menu demo cho mọi cơ sở, dùng chung khóa/transaction với repo P1.
+    # F&B POS menu catalog and inventory ledger sharing transactional lock with management store.
     from cyberhub_manager.application.services.menu_service import MenuService
     menu_repo = MemoryMenuRepository(data, repo, clock=clock.now)
     menu_repo.seed_demo()
@@ -112,7 +112,7 @@ def build_mock_services(
     inventory_repo.seed_demo()
     if pos_samples and scenario == MockScenario.SUCCESS:
         menu_repo.seed_pos_orders()
-    # Đợt 2: danh mục phần thưởng + voucher mẫu.
+    # Reward catalog and voucher ledger.
     from cyberhub_manager.application.services.voucher_service import VoucherService
     voucher_repo = MemoryVoucherRepository(data, repo, clock=clock.now)
     voucher_repo.seed_demo()
@@ -121,12 +121,12 @@ def build_mock_services(
     def food_voucher_transaction():
         with menu_repo.transaction() as conn, voucher_repo.transaction():
             yield conn
-    vouchers = VoucherService(repo=voucher_repo,p1_repo=repo,menu_repo=menu_repo,
-                              transaction_factory=food_voucher_transaction,clock=clock.now)
-    # Đợt 3: vòng quay + ví xu, transaction bọc voucher để đổi xu và phát voucher cùng rollback.
+    vouchers = VoucherService(repo=voucher_repo, management_repo=repo, menu_repo=menu_repo,
+                              transaction_factory=food_voucher_transaction, clock=clock.now)
+    # Lucky wheel game & coin wallet; shares voucher transaction for atomic coin-to-voucher redemption.
     from cyberhub_manager.application.services.game_service import GameService
     game_repo = MemoryGameRepository(data, voucher_repo)
-    # Đợt 4: quảng cáo nội bộ; sự kiện lưu trong game_repo để vòng quay đếm lượt thêm.
+    # Rewarded advertising; ad events live in game_repo so wheel bonus spins stay consistent.
     from cyberhub_manager.application.services.ad_service import AdService
     ad_repo = MemoryAdRepository(data, game_repo)
 
@@ -162,7 +162,7 @@ def build_mock_services(
     from cyberhub_manager.application.services.commercial_service import CommercialService
     from cyberhub_manager.application.services.invoice_refund_service import InvoiceRefundService
     from cyberhub_manager.application.services.maintenance_service import MaintenanceService
-    from cyberhub_manager.application.services.mocks.backoffice import (
+    from cyberhub_manager.application.services.mocks.repositories import (
         MemoryCashShiftRepository,
         MemoryCommercialRepository,
         MemoryMaintenanceRepository,
@@ -203,13 +203,13 @@ def build_mock_services(
         identity=_MemoryIdentityService(),
         management=ManagementService(repo=repo,transaction_factory=repo.transaction),
         portal=PortalService(repo=repo,transaction_factory=repo.transaction,clock=clock.now),
-        menu=MenuService(repo=menu_repo,p1_repo=repo,inventory_repo=inventory_repo,
-                         transaction_factory=menu_repo.transaction,clock=clock.now),
+        menu=MenuService(repo=menu_repo, management_repo=repo, inventory_repo=inventory_repo,
+                         transaction_factory=menu_repo.transaction, clock=clock.now),
         vouchers=vouchers,
-        games=GameService(repo=game_repo,p1_repo=repo,vouchers=vouchers,
-                          transaction_factory=game_repo.transaction,clock=clock.now),
-        ads=AdService(repo=ad_repo,game_repo=game_repo,vouchers=vouchers,p1_repo=repo,
-                      transaction_factory=ad_repo.transaction,clock=clock.now),
+        games=GameService(repo=game_repo, management_repo=repo, vouchers=vouchers,
+                          transaction_factory=game_repo.transaction, clock=clock.now),
+        ads=AdService(repo=ad_repo, game_repo=game_repo, vouchers=vouchers, management_repo=repo,
+                      transaction_factory=ad_repo.transaction, clock=clock.now),
         shifts=shifts_service,
         maintenance=maint_service,
         procurement=proc_service,

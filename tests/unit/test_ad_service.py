@@ -43,7 +43,7 @@ class FixedRandom:
 @pytest.fixture
 def ctx():
     clock = MockClock(NOW)
-    bundle = build_mock_services(p1=True, clock=clock)
+    bundle = build_mock_services(include_chain_admin=True, clock=clock)
     bundle.games._random = FixedRandom()
     bundle.ads._secret = b""  # không phụ thuộc biến môi trường của máy chạy test
     return dict(

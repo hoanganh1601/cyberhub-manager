@@ -1,4 +1,4 @@
-"""Đợt 1 — Truy cập dữ liệu menu và yêu cầu gọi món (MySQL). Không tự commit."""
+"""Truy cập dữ liệu menu và yêu cầu gọi món (MySQL). Không tự commit."""
 
 from __future__ import annotations
 
@@ -17,7 +17,7 @@ from cyberhub_manager.domain.menu import (
     MenuPaymentMethod,
     MenuPage,
 )
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 
 _ITEM_SELECT = """
     SELECT i.id, c.store_id, i.category_id, i.name, i.description, i.price, i.sort_order,

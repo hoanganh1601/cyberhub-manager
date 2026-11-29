@@ -284,7 +284,7 @@
     "/api/v1/stores": {
       "get": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "List stores visible to current staff",
         "operationId": "list_stores_api_v1_stores_get",
@@ -309,7 +309,7 @@
     "/api/v1/stores/switch": {
       "post": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "Switch active operating store",
         "operationId": "switch_store_api_v1_stores_switch_post",
@@ -350,7 +350,7 @@
     "/api/v1/machines": {
       "get": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "List workstations & live session status",
         "operationId": "list_machines_api_v1_machines_get",
@@ -369,7 +369,7 @@
       },
       "post": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "Create a new workstation and assign its room category",
         "operationId": "create_machine_api_v1_machines_post",
@@ -410,7 +410,7 @@
     "/api/v1/machines/{machine_id}/open-preview": {
       "post": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "Preview balance eligibility before opening a session",
         "operationId": "preview_open_session_api_v1_machines__machine_id__open_preview_post",
@@ -462,7 +462,7 @@
     "/api/v1/machines/{machine_id}/open": {
       "post": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "Open a new usage session on an available workstation",
         "operationId": "open_session_api_v1_machines__machine_id__open_post",
@@ -514,7 +514,7 @@
     "/api/v1/machines/{machine_id}/checkout-preview": {
       "get": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "Calculate live checkout charges and required settlement",
         "operationId": "preview_checkout_api_v1_machines__machine_id__checkout_preview_get",
@@ -556,7 +556,7 @@
     "/api/v1/machines/{machine_id}/checkout": {
       "post": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "Complete session checkout, settle balance, and issue invoice",
         "operationId": "complete_checkout_api_v1_machines__machine_id__checkout_post",
@@ -608,7 +608,7 @@
     "/api/v1/machines/{machine_id}/cancel": {
       "post": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "Cancel an active session (blocked if open POS orders exist)",
         "operationId": "cancel_session_api_v1_machines__machine_id__cancel_post",
@@ -650,7 +650,7 @@
     "/api/v1/machines/{machine_id}/maintenance": {
       "post": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "Toggle machine maintenance status",
         "operationId": "toggle_maintenance_api_v1_machines__machine_id__maintenance_post",
@@ -704,7 +704,7 @@
     "/api/v1/machines/{machine_id}/transfer": {
       "post": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "Transfer active session to another available machine preserving per-segment pricing",
         "operationId": "transfer_machine_api_v1_machines__machine_id__transfer_post",
@@ -756,7 +756,7 @@
     "/api/v1/machines/{machine_id}": {
       "patch": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "Update workstation name, hourly rate, and optional room category",
         "operationId": "update_machine_api_v1_machines__machine_id__patch",
@@ -808,7 +808,7 @@
     "/api/v1/machines/{machine_id}/room-type": {
       "patch": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "Change workstation room category",
         "operationId": "set_machine_room_api_v1_machines__machine_id__room_type_patch",
@@ -862,7 +862,7 @@
     "/api/v1/machines/{machine_id}/archive": {
       "post": {
         "tags": [
-          "operations"
+          "floor-machines"
         ],
         "summary": "Archive or delete an idle workstation",
         "operationId": "archive_machine_api_v1_machines__machine_id__archive_post",
@@ -904,7 +904,7 @@
     "/api/v1/customers": {
       "get": {
         "tags": [
-          "operations"
+          "customers-wallet"
         ],
         "summary": "Search customers",
         "operationId": "list_customers_api_v1_customers_get",
@@ -950,7 +950,7 @@
       },
       "post": {
         "tags": [
-          "operations"
+          "customers-wallet"
         ],
         "summary": "Create a new customer and prepaid wallet account",
         "operationId": "create_customer_api_v1_customers_post",
@@ -991,7 +991,7 @@
     "/api/v1/customers/{customer_id}": {
       "patch": {
         "tags": [
-          "operations"
+          "customers-wallet"
         ],
         "summary": "Update customer profile name and phone",
         "operationId": "update_customer_api_v1_customers__customer_id__patch",
@@ -1043,7 +1043,7 @@
     "/api/v1/customers/{customer_id}/status": {
       "post": {
         "tags": [
-          "operations"
+          "customers-wallet"
         ],
         "summary": "Lock or unlock customer account (ACTIVE / INACTIVE)",
         "operationId": "set_customer_status_api_v1_customers__customer_id__status_post",
@@ -1095,7 +1095,7 @@
     "/api/v1/customers/{customer_id}/transactions": {
       "get": {
         "tags": [
-          "operations"
+          "customers-wallet"
         ],
         "summary": "Customer wallet history",
         "operationId": "customer_transactions_api_v1_customers__customer_id__transactions_get",
@@ -1141,7 +1141,7 @@
     "/api/v1/customers/{customer_id}/topup-preview": {
       "post": {
         "tags": [
-          "operations"
+          "customers-wallet"
         ],
         "summary": "Quote top-up promotion bonus",
         "operationId": "preview_top_up_api_v1_customers__customer_id__topup_preview_post",
@@ -1193,7 +1193,7 @@
     "/api/v1/customers/{customer_id}/topup": {
       "post": {
         "tags": [
-          "operations"
+          "customers-wallet"
         ],
         "summary": "Top up customer prepaid wallet",
         "operationId": "top_up_customer_api_v1_customers__customer_id__topup_post",
@@ -1245,7 +1245,7 @@
     "/api/v1/invoices": {
       "get": {
         "tags": [
-          "operations"
+          "billing-refunds"
         ],
         "summary": "List store invoices",
         "operationId": "list_invoices_api_v1_invoices_get",
@@ -1343,7 +1343,7 @@
     "/api/v1/invoices/export-csv": {
       "get": {
         "tags": [
-          "operations"
+          "billing-refunds"
         ],
         "summary": "Export filtered store invoices as CSV",
         "operationId": "export_invoices_csv_api_v1_invoices_export_csv_get",
@@ -1435,7 +1435,7 @@
     "/api/v1/invoices/{invoice_id}": {
       "get": {
         "tags": [
-          "operations"
+          "billing-refunds"
         ],
         "summary": "Get invoice detail",
         "operationId": "get_invoice_api_v1_invoices__invoice_id__get",
@@ -1477,7 +1477,7 @@
     "/api/v1/invoices/{invoice_id}/export": {
       "get": {
         "tags": [
-          "operations"
+          "billing-refunds"
         ],
         "summary": "Export single invoice receipt as printable HTML or CSV",
         "operationId": "export_single_invoice_api_v1_invoices__invoice_id__export_get",
@@ -1537,7 +1537,7 @@
     "/api/v1/invoices/{invoice_id}/void": {
       "post": {
         "tags": [
-          "operations"
+          "billing-refunds"
         ],
         "summary": "Void a paid invoice (business manager only)",
         "operationId": "void_invoice_api_v1_invoices__invoice_id__void_post",
@@ -1579,7 +1579,7 @@
     "/api/v1/refunds": {
       "get": {
         "tags": [
-          "operations"
+          "billing-refunds"
         ],
         "summary": "List Maker-Checker invoice refund requests",
         "operationId": "list_refunds_api_v1_refunds_get",
@@ -1632,7 +1632,7 @@
     "/api/v1/invoices/{invoice_id}/refunds": {
       "post": {
         "tags": [
-          "operations"
+          "billing-refunds"
         ],
         "summary": "Submit a Maker-Checker refund request for a PAID invoice",
         "operationId": "request_invoice_refund_api_v1_invoices__invoice_id__refunds_post",
@@ -1684,7 +1684,7 @@
     "/api/v1/refunds/{refund_id}/decide": {
       "post": {
         "tags": [
-          "operations"
+          "billing-refunds"
         ],
         "summary": "Approve or reject a pending invoice refund (Checker must differ from Maker)",
         "operationId": "decide_invoice_refund_api_v1_refunds__refund_id__decide_post",
@@ -1736,7 +1736,7 @@
     "/api/v1/revenue": {
       "get": {
         "tags": [
-          "operations"
+          "revenue-forecasting"
         ],
         "summary": "Combined daily machine + POS revenue with period comparison",
         "operationId": "daily_revenue_api_v1_revenue_get",
@@ -1803,7 +1803,7 @@
     "/api/v1/forecasting": {
       "get": {
         "tags": [
-          "operations"
+          "revenue-forecasting"
         ],
         "summary": "ML revenue, customer & room-type forecasting dashboard (7 or 30 days)",
         "operationId": "forecasting_dashboard_api_v1_forecasting_get",
@@ -3555,7 +3555,7 @@
     "/api/v1/backoffice/stores": {
       "post": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "Create a store branch",
         "operationId": "create_store_api_v1_backoffice_stores_post",
@@ -3596,7 +3596,7 @@
     "/api/v1/backoffice/stores/{store_id}": {
       "patch": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "Update store details or status",
         "operationId": "update_store_api_v1_backoffice_stores__store_id__patch",
@@ -3648,7 +3648,7 @@
     "/api/v1/backoffice/employees": {
       "get": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "List staff accounts",
         "operationId": "list_employees_api_v1_backoffice_employees_get",
@@ -3671,7 +3671,7 @@
       },
       "post": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "Create employee account",
         "operationId": "create_employee_api_v1_backoffice_employees_post",
@@ -3712,7 +3712,7 @@
     "/api/v1/backoffice/employees/{employee_id}": {
       "patch": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "Update employee profile or status",
         "operationId": "update_employee_api_v1_backoffice_employees__employee_id__patch",
@@ -3764,7 +3764,7 @@
     "/api/v1/backoffice/employees/{employee_id}/reset-password": {
       "post": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "Reset employee password & revoke sessions (ADMIN)",
         "operationId": "reset_employee_password_api_v1_backoffice_employees__employee_id__reset_password_post",
@@ -3816,7 +3816,7 @@
     "/api/v1/backoffice/employee-profiles": {
       "get": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "List HR employee profiles",
         "operationId": "list_employee_profiles_api_v1_backoffice_employee_profiles_get",
@@ -3840,7 +3840,7 @@
       },
       "post": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "Create HR employee profile",
         "operationId": "create_employee_profile_api_v1_backoffice_employee_profiles_post",
@@ -3883,7 +3883,7 @@
     "/api/v1/backoffice/employee-profiles/{profile_id}": {
       "patch": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "Update HR employee profile",
         "operationId": "update_employee_profile_api_v1_backoffice_employee_profiles__profile_id__patch",
@@ -3937,7 +3937,7 @@
     "/api/v1/backoffice/promotions": {
       "get": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "List wallet top-up promotions",
         "operationId": "list_topup_promotions_api_v1_backoffice_promotions_get",
@@ -3960,7 +3960,7 @@
       },
       "post": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "Create wallet top-up promotion",
         "operationId": "create_topup_promotion_api_v1_backoffice_promotions_post",
@@ -4001,7 +4001,7 @@
     "/api/v1/backoffice/promotions/{promotion_id}": {
       "patch": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "Update wallet top-up promotion",
         "operationId": "update_topup_promotion_api_v1_backoffice_promotions__promotion_id__patch",
@@ -4053,7 +4053,7 @@
     "/api/v1/backoffice/loyalty": {
       "get": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "Get loyalty tier & earning thresholds",
         "operationId": "get_loyalty_settings_api_v1_backoffice_loyalty_get",
@@ -4072,7 +4072,7 @@
       },
       "put": {
         "tags": [
-          "backoffice"
+          "organization-admin"
         ],
         "summary": "Update loyalty tier settings (optimistic lock)",
         "operationId": "update_loyalty_settings_api_v1_backoffice_loyalty_put",
@@ -4113,7 +4113,7 @@
     "/api/v1/backoffice/vouchers": {
       "get": {
         "tags": [
-          "backoffice"
+          "rewards-marketing-admin"
         ],
         "summary": "Voucher catalog & redemption audit overview",
         "operationId": "voucher_admin_overview_api_v1_backoffice_vouchers_get",
@@ -4136,7 +4136,7 @@
     "/api/v1/backoffice/vouchers/catalog": {
       "post": {
         "tags": [
-          "backoffice"
+          "rewards-marketing-admin"
         ],
         "summary": "Create voucher reward catalog item",
         "operationId": "create_reward_catalog_api_v1_backoffice_vouchers_catalog_post",
@@ -4179,7 +4179,7 @@
     "/api/v1/backoffice/vouchers/catalog/{catalog_id}": {
       "patch": {
         "tags": [
-          "backoffice"
+          "rewards-marketing-admin"
         ],
         "summary": "Update voucher reward catalog item",
         "operationId": "update_reward_catalog_api_v1_backoffice_vouchers_catalog__catalog_id__patch",
@@ -4233,7 +4233,7 @@
     "/api/v1/backoffice/vouchers/issue": {
       "post": {
         "tags": [
-          "backoffice"
+          "rewards-marketing-admin"
         ],
         "summary": "Manually issue a voucher to a customer",
         "operationId": "issue_manual_voucher_api_v1_backoffice_vouchers_issue_post",
@@ -4276,7 +4276,7 @@
     "/api/v1/backoffice/vouchers/{voucher_id}/revoke": {
       "post": {
         "tags": [
-          "backoffice"
+          "rewards-marketing-admin"
         ],
         "summary": "Revoke an unused voucher",
         "operationId": "revoke_voucher_api_v1_backoffice_vouchers__voucher_id__revoke_post",
@@ -4330,7 +4330,7 @@
     "/api/v1/backoffice/game": {
       "get": {
         "tags": [
-          "backoffice"
+          "rewards-marketing-admin"
         ],
         "summary": "Lucky Wheel config, statistics & locked wallets",
         "operationId": "game_admin_overview_api_v1_backoffice_game_get",
@@ -4351,7 +4351,7 @@
       },
       "put": {
         "tags": [
-          "backoffice"
+          "rewards-marketing-admin"
         ],
         "summary": "Save Lucky Wheel configuration (chain director)",
         "operationId": "save_game_config_api_v1_backoffice_game_put",
@@ -4394,7 +4394,7 @@
     "/api/v1/backoffice/game/wallets/{account_id}/lock": {
       "post": {
         "tags": [
-          "backoffice"
+          "rewards-marketing-admin"
         ],
         "summary": "Lock or unlock customer game coin wallet",
         "operationId": "set_game_wallet_lock_api_v1_backoffice_game_wallets__account_id__lock_post",
@@ -4448,7 +4448,7 @@
     "/api/v1/backoffice/ads": {
       "get": {
         "tags": [
-          "backoffice"
+          "rewards-marketing-admin"
         ],
         "summary": "Rewarded Ads settings, creatives & daily stats",
         "operationId": "ads_admin_overview_api_v1_backoffice_ads_get",
@@ -4471,7 +4471,7 @@
     "/api/v1/backoffice/ads/settings": {
       "put": {
         "tags": [
-          "backoffice"
+          "rewards-marketing-admin"
         ],
         "summary": "Update Rewarded Ads settings",
         "operationId": "save_ad_settings_api_v1_backoffice_ads_settings_put",
@@ -4514,7 +4514,7 @@
     "/api/v1/backoffice/ads/creatives": {
       "post": {
         "tags": [
-          "backoffice"
+          "rewards-marketing-admin"
         ],
         "summary": "Create house ad creative",
         "operationId": "create_ad_creative_api_v1_backoffice_ads_creatives_post",
@@ -4557,7 +4557,7 @@
     "/api/v1/backoffice/ads/creatives/{creative_id}": {
       "patch": {
         "tags": [
-          "backoffice"
+          "rewards-marketing-admin"
         ],
         "summary": "Update house ad creative",
         "operationId": "update_ad_creative_api_v1_backoffice_ads_creatives__creative_id__patch",
@@ -4611,7 +4611,7 @@
     "/api/v1/backoffice/inventory": {
       "get": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Store ingredient stock, movements, counts & recipes",
         "operationId": "inventory_overview_api_v1_backoffice_inventory_get",
@@ -4634,7 +4634,7 @@
     "/api/v1/backoffice/inventory/ingredients": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Add store ingredient",
         "operationId": "add_ingredient_api_v1_backoffice_inventory_ingredients_post",
@@ -4677,7 +4677,7 @@
     "/api/v1/backoffice/inventory/ingredients/{ingredient_id}/receive": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Receive stock into inventory (idempotent UUID)",
         "operationId": "receive_ingredient_api_v1_backoffice_inventory_ingredients__ingredient_id__receive_post",
@@ -4731,7 +4731,7 @@
     "/api/v1/backoffice/inventory/ingredients/{ingredient_id}/move": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Manual stock issue or return",
         "operationId": "move_ingredient_api_v1_backoffice_inventory_ingredients__ingredient_id__move_post",
@@ -4785,7 +4785,7 @@
     "/api/v1/backoffice/inventory/ingredients/{ingredient_id}/counts": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Propose physical stock count adjustment",
         "operationId": "propose_inventory_count_api_v1_backoffice_inventory_ingredients__ingredient_id__counts_post",
@@ -4839,7 +4839,7 @@
     "/api/v1/backoffice/inventory/counts/{count_id}/decide": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Approve or reject stock count (Maker-Checker SoD)",
         "operationId": "decide_inventory_count_api_v1_backoffice_inventory_counts__count_id__decide_post",
@@ -4893,7 +4893,7 @@
     "/api/v1/backoffice/shifts": {
       "get": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Cash shifts overview & active shift ledger",
         "operationId": "shifts_overview_api_v1_backoffice_shifts_get",
@@ -4916,7 +4916,7 @@
     "/api/v1/backoffice/shifts/open": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Open a new cashier shift",
         "operationId": "open_shift_api_v1_backoffice_shifts_open_post",
@@ -4959,7 +4959,7 @@
     "/api/v1/backoffice/shifts/entries": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Record cash shift expense, drop, refund, or adjustment",
         "operationId": "add_shift_entry_api_v1_backoffice_shifts_entries_post",
@@ -5002,7 +5002,7 @@
     "/api/v1/backoffice/shifts/close": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Submit cash count & close active shift",
         "operationId": "close_shift_api_v1_backoffice_shifts_close_post",
@@ -5045,7 +5045,7 @@
     "/api/v1/backoffice/shifts/{shift_id}/review": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Manager review of shift variance (Maker-Checker SoD)",
         "operationId": "review_shift_api_v1_backoffice_shifts__shift_id__review_post",
@@ -5099,7 +5099,7 @@
     "/api/v1/backoffice/maintenance": {
       "get": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "List hardware maintenance incidents & store machines",
         "operationId": "maintenance_overview_api_v1_backoffice_maintenance_get",
@@ -5150,7 +5150,7 @@
     "/api/v1/backoffice/maintenance/incidents": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Report a machine maintenance incident",
         "operationId": "report_incident_api_v1_backoffice_maintenance_incidents_post",
@@ -5193,7 +5193,7 @@
     "/api/v1/backoffice/maintenance/incidents/{incident_id}/transition": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Transition maintenance incident workflow",
         "operationId": "transition_incident_api_v1_backoffice_maintenance_incidents__incident_id__transition_post",
@@ -5247,7 +5247,7 @@
     "/api/v1/backoffice/procurement": {
       "get": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Suppliers, purchase requests, orders & payables",
         "operationId": "procurement_overview_api_v1_backoffice_procurement_get",
@@ -5270,7 +5270,7 @@
     "/api/v1/backoffice/procurement/suppliers": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Create supplier",
         "operationId": "create_supplier_api_v1_backoffice_procurement_suppliers_post",
@@ -5313,7 +5313,7 @@
     "/api/v1/backoffice/procurement/suppliers/{supplier_id}": {
       "patch": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Update supplier",
         "operationId": "update_supplier_api_v1_backoffice_procurement_suppliers__supplier_id__patch",
@@ -5367,7 +5367,7 @@
     "/api/v1/backoffice/procurement/requests": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Create purchase request",
         "operationId": "create_purchase_request_api_v1_backoffice_procurement_requests_post",
@@ -5410,7 +5410,7 @@
     "/api/v1/backoffice/procurement/requests/{request_id}/decide": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Approve or reject purchase request (Maker-Checker SoD)",
         "operationId": "decide_purchase_request_api_v1_backoffice_procurement_requests__request_id__decide_post",
@@ -5464,7 +5464,7 @@
     "/api/v1/backoffice/procurement/orders": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Issue purchase order from approved request",
         "operationId": "create_purchase_order_api_v1_backoffice_procurement_orders_post",
@@ -5507,7 +5507,7 @@
     "/api/v1/backoffice/procurement/orders/{order_id}/receive": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Receive goods against purchase order",
         "operationId": "receive_purchase_order_api_v1_backoffice_procurement_orders__order_id__receive_post",
@@ -5561,7 +5561,7 @@
     "/api/v1/backoffice/procurement/payables/{payable_id}/approve": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Approve supplier payable",
         "operationId": "approve_payable_api_v1_backoffice_procurement_payables__payable_id__approve_post",
@@ -5615,7 +5615,7 @@
     "/api/v1/backoffice/procurement/payables/{payable_id}/pay": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Pay supplier payable",
         "operationId": "pay_payable_api_v1_backoffice_procurement_payables__payable_id__pay_post",
@@ -5669,7 +5669,7 @@
     "/api/v1/backoffice/commercial": {
       "get": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Commercial partners, contracts, campaigns & settlements",
         "operationId": "commercial_overview_api_v1_backoffice_commercial_get",
@@ -5692,7 +5692,7 @@
     "/api/v1/backoffice/commercial/partners": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Create commercial partner",
         "operationId": "create_commercial_partner_api_v1_backoffice_commercial_partners_post",
@@ -5735,7 +5735,7 @@
     "/api/v1/backoffice/commercial/partners/{partner_id}": {
       "patch": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Update commercial partner",
         "operationId": "update_commercial_partner_api_v1_backoffice_commercial_partners__partner_id__patch",
@@ -5789,7 +5789,7 @@
     "/api/v1/backoffice/commercial/contracts": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Create commercial contract",
         "operationId": "create_commercial_contract_api_v1_backoffice_commercial_contracts_post",
@@ -5832,7 +5832,7 @@
     "/api/v1/backoffice/commercial/contracts/{contract_id}/activate": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Activate commercial contract (Maker-Checker SoD)",
         "operationId": "activate_commercial_contract_api_v1_backoffice_commercial_contracts__contract_id__activate_post",
@@ -5876,7 +5876,7 @@
     "/api/v1/backoffice/commercial/campaigns": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Create commercial campaign",
         "operationId": "create_commercial_campaign_api_v1_backoffice_commercial_campaigns_post",
@@ -5919,7 +5919,7 @@
     "/api/v1/backoffice/commercial/campaigns/{campaign_id}/status": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Set commercial campaign status",
         "operationId": "set_commercial_campaign_status_api_v1_backoffice_commercial_campaigns__campaign_id__status_post",
@@ -5973,7 +5973,7 @@
     "/api/v1/backoffice/commercial/settlements": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Generate commercial settlement statement",
         "operationId": "generate_commercial_settlement_api_v1_backoffice_commercial_settlements_post",
@@ -6016,7 +6016,7 @@
     "/api/v1/backoffice/commercial/settlements/{settlement_id}/approve": {
       "post": {
         "tags": [
-          "backoffice"
+          "store-logistics"
         ],
         "summary": "Approve commercial settlement (Maker-Checker SoD)",
         "operationId": "approve_commercial_settlement_api_v1_backoffice_commercial_settlements__settlement_id__approve_post",
@@ -6060,7 +6060,7 @@
     "/api/v1/backoffice/assistant/context": {
       "get": {
         "tags": [
-          "backoffice"
+          "ai-assistant"
         ],
         "summary": "Live role-scoped operational telemetry context for AI Assistant",
         "operationId": "assistant_context_api_v1_backoffice_assistant_context_get",
@@ -6105,7 +6105,7 @@
     "/api/v1/backoffice/assistant/chat": {
       "post": {
         "tags": [
-          "backoffice"
+          "ai-assistant"
         ],
         "summary": "Ask Gemini AI Assistant grounded in live store metrics",
         "operationId": "assistant_chat_api_v1_backoffice_assistant_chat_post",

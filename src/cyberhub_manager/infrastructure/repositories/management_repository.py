@@ -5,7 +5,7 @@ from uuid import uuid4
 
 from cyberhub_manager.domain.policies import EmployeeSummary, Promotion, StoreSummary
 
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows, utc
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows, utc
 
 
 class ManagementRepository:

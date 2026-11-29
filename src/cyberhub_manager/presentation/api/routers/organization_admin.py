@@ -1,0 +1,241 @@
+"""Stores, Employees HR & credentials, Top-Up Promotions, and Loyalty Tier settings REST v1 router."""
+
+from __future__ import annotations
+
+from fastapi import APIRouter, Depends
+
+from cyberhub_manager.domain.dtos import EmployeeSession
+from cyberhub_manager.domain.loyalty import LoyaltySettings
+from cyberhub_manager.domain.policies import Permission, Promotion
+from cyberhub_manager.presentation.api.dependencies import (
+    get_runtime,
+    require_employee,
+    require_permission,
+)
+from cyberhub_manager.presentation.api.routers._serializers import json_safe
+from cyberhub_manager.presentation.api.runtime import ApiRuntime
+from cyberhub_manager.presentation.api.schemas import (
+    EmployeeDTO,
+    LoyaltySettingsDTO,
+    ResetEmployeePasswordRequest,
+    SaveEmployeeProfileRequest,
+    SaveEmployeeRequest,
+    SaveStoreRequest,
+    SaveTopUpPromotionRequest,
+    StoreDTO,
+    TopUpPromotionDTO,
+)
+
+router = APIRouter(prefix="/api/v1/backoffice", tags=["organization-admin"])
+
+
+@router.post("/stores", response_model=StoreDTO, status_code=201, summary="Create a store branch")
+def create_store(
+    payload: SaveStoreRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_STORES)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> StoreDTO:
+    res = runtime.services.management.save_store(
+        actor, None, payload.code, payload.name, payload.address, payload.status
+    )
+    return StoreDTO(id=res.id, code=res.code, name=res.name, address=res.address, status=str(res.status))
+
+
+@router.patch("/stores/{store_id}", response_model=StoreDTO, summary="Update store details or status")
+def update_store(
+    store_id: int,
+    payload: SaveStoreRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_STORES)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> StoreDTO:
+    res = runtime.services.management.save_store(
+        actor, store_id, payload.code, payload.name, payload.address, payload.status
+    )
+    return StoreDTO(id=res.id, code=res.code, name=res.name, address=res.address, status=str(res.status))
+
+
+@router.get("/employees", response_model=list[EmployeeDTO], summary="List staff accounts")
+def list_employees(
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> list[EmployeeDTO]:
+    items = runtime.services.management.list_employees(actor)
+    return [EmployeeDTO.model_validate(e) for e in items]
+
+
+@router.post("/employees", response_model=EmployeeDTO, status_code=201, summary="Create employee account")
+def create_employee(
+    payload: SaveEmployeeRequest,
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> EmployeeDTO:
+    created = runtime.services.management.save_employee(
+        actor,
+        None,
+        payload.store_id,
+        payload.full_name,
+        payload.username,
+        payload.role,
+        payload.status,
+        payload.password,
+        payload.profile_id,
+    )
+    return EmployeeDTO.model_validate(created)
+
+
+@router.patch("/employees/{employee_id}", response_model=EmployeeDTO, summary="Update employee profile or status")
+def update_employee(
+    employee_id: int,
+    payload: SaveEmployeeRequest,
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> EmployeeDTO:
+    updated = runtime.services.management.save_employee(
+        actor,
+        employee_id,
+        payload.store_id,
+        payload.full_name,
+        payload.username,
+        payload.role,
+        payload.status,
+        "",
+    )
+    if payload.status != "ACTIVE":
+        runtime.auth_sessions.revoke_all("EMPLOYEE", employee_id)
+    return EmployeeDTO.model_validate(updated)
+
+
+@router.post("/employees/{employee_id}/reset-password", response_model=EmployeeDTO, summary="Reset employee password & revoke sessions (ADMIN)")
+def reset_employee_password(
+    employee_id: int,
+    payload: ResetEmployeePasswordRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_EMPLOYEE_CREDENTIALS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> EmployeeDTO:
+    updated = runtime.services.management.reset_employee_password(
+        actor, employee_id, payload.temporary_password
+    )
+    runtime.auth_sessions.revoke_all("EMPLOYEE", employee_id)
+    return EmployeeDTO.model_validate(updated)
+
+
+@router.get("/employee-profiles", response_model=list[dict], summary="List HR employee profiles")
+def list_employee_profiles(
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> list[dict]:
+    return json_safe(runtime.services.management.list_employee_profiles(actor))
+
+
+@router.post("/employee-profiles", response_model=dict, status_code=201, summary="Create HR employee profile")
+def create_employee_profile(
+    payload: SaveEmployeeProfileRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_EMPLOYEES)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> dict:
+    return json_safe(
+        runtime.services.management.save_employee_profile(
+            actor, None, payload.store_id, payload.full_name, payload.employment_status
+        )
+    )
+
+
+@router.patch("/employee-profiles/{profile_id}", response_model=dict, summary="Update HR employee profile")
+def update_employee_profile(
+    profile_id: int,
+    payload: SaveEmployeeProfileRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_EMPLOYEES)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> dict:
+    return json_safe(
+        runtime.services.management.save_employee_profile(
+            actor, profile_id, payload.store_id, payload.full_name, payload.employment_status
+        )
+    )
+
+
+@router.get("/promotions", response_model=list[TopUpPromotionDTO], summary="List wallet top-up promotions")
+def list_topup_promotions(
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_PROMOTIONS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> list[TopUpPromotionDTO]:
+    items = runtime.services.management.list_promotions(actor)
+    return [TopUpPromotionDTO.model_validate(p) for p in items]
+
+
+@router.post("/promotions", response_model=TopUpPromotionDTO, status_code=201, summary="Create wallet top-up promotion")
+def create_topup_promotion(
+    payload: SaveTopUpPromotionRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_PROMOTIONS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> TopUpPromotionDTO:
+    policy = Promotion(
+        id=0,
+        code=payload.code,
+        name=payload.name,
+        store_id=payload.store_id,
+        minimum_amount=payload.minimum_amount,
+        bonus_percent=payload.bonus_percent,
+        starts_at=payload.starts_at,
+        ends_at=payload.ends_at,
+        is_active=payload.is_active,
+        minimum_tier=payload.minimum_tier,
+        minimum_points=payload.minimum_points,
+        target_customer_id=payload.target_customer_id,
+    )
+    saved = runtime.services.management.save_promotion(actor, policy)
+    return TopUpPromotionDTO.model_validate(saved)
+
+
+@router.patch("/promotions/{promotion_id}", response_model=TopUpPromotionDTO, summary="Update wallet top-up promotion")
+def update_topup_promotion(
+    promotion_id: int,
+    payload: SaveTopUpPromotionRequest,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_PROMOTIONS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> TopUpPromotionDTO:
+    policy = Promotion(
+        id=promotion_id,
+        code=payload.code,
+        name=payload.name,
+        store_id=payload.store_id,
+        minimum_amount=payload.minimum_amount,
+        bonus_percent=payload.bonus_percent,
+        starts_at=payload.starts_at,
+        ends_at=payload.ends_at,
+        is_active=payload.is_active,
+        minimum_tier=payload.minimum_tier,
+        minimum_points=payload.minimum_points,
+        target_customer_id=payload.target_customer_id,
+    )
+    saved = runtime.services.management.save_promotion(actor, policy)
+    return TopUpPromotionDTO.model_validate(saved)
+
+
+@router.get("/loyalty", response_model=LoyaltySettingsDTO, summary="Get loyalty tier & earning thresholds")
+def get_loyalty_settings(
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_PROMOTIONS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> LoyaltySettingsDTO:
+    s = runtime.services.management.loyalty_settings(actor)
+    return LoyaltySettingsDTO.model_validate(s)
+
+
+@router.put("/loyalty", response_model=LoyaltySettingsDTO, summary="Update loyalty tier settings (optimistic lock)")
+def update_loyalty_settings(
+    payload: LoyaltySettingsDTO,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_PROMOTIONS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> LoyaltySettingsDTO:
+    saved = runtime.services.management.update_loyalty_settings(
+        actor,
+        LoyaltySettings(
+            enabled=payload.enabled,
+            unit_amount=payload.unit_amount,
+            silver_spend=payload.silver_spend,
+            gold_spend=payload.gold_spend,
+            platinum_spend=payload.platinum_spend,
+            version=payload.version,
+        ),
+    )
+    return LoyaltySettingsDTO.model_validate(saved)

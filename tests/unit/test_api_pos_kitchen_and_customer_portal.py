@@ -1,4 +1,4 @@
-"""Stage 4 unit & API tests: POS F&B, KDS Kanban real-time SSE, Menu Catalog, Promotions, Reversals, Vouchers & Customer Gaming Portal."""
+"""unit & API tests: POS F&B, KDS Kanban real-time SSE, Menu Catalog, Promotions, Reversals, Vouchers & Customer Gaming Portal."""
 
 from __future__ import annotations
 

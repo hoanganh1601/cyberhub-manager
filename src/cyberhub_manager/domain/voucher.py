@@ -1,4 +1,4 @@
-"""Đợt 2 — Voucher và phần thưởng.
+"""Voucher và phần thưởng.
 
 Nguyên tắc: voucher KHÔNG có giá trị tiền mặt. Mỗi loại chỉ có một cách dùng:
 - FOOD_DISCOUNT: giảm tiền một yêu cầu gọi món (nhân viên trừ khi thu tại quầy).

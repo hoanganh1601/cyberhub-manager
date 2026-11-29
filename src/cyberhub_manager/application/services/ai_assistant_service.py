@@ -20,7 +20,7 @@ def _vnd(value: int | float) -> str:
     return f"{int(round(value)):,}".replace(",", ".") + " ₫"
 
 
-class AssistantFacadeService:
+class AiAssistantService:
     """Role-scoped operational & executive AI assistant (no SQL, no PII, no write side effects)."""
 
     def collect_context(

@@ -55,7 +55,7 @@ def test_policy_scope_period_and_local_precedence():
 
 @pytest.fixture
 def bundle():
-    return build_mock_services(p1=True)
+    return build_mock_services(include_chain_admin=True)
 
 
 def test_topup_then_checkout_spends_bonus_first_and_snapshots_receipt(bundle):

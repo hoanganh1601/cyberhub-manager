@@ -1,8 +1,10 @@
-"""CLI entrypoint for CyberHub Manager v2 unified background worker.
+"""CLI entrypoint for the CyberHub Manager scheduled operations worker.
+
+Runs POS stock-hold expiration checks and customer email outbox dispatch.
 
 Usage:
-    python scripts/run_v2_worker.py --mode demo --once
-    python scripts/run_v2_worker.py --mode mysql --interval 30
+    python scripts/run_operations_worker.py --mode demo --once
+    python scripts/run_operations_worker.py --mode mysql --interval 30
 """
 
 from __future__ import annotations
@@ -13,11 +15,11 @@ import sys
 
 from dotenv import load_dotenv
 
-from cyberhub_manager.application.services.background_worker import BackgroundWorker
+from cyberhub_manager.application.services.operations_worker_service import OperationsWorkerService
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="CyberHub Manager v2 Background Worker")
+    parser = argparse.ArgumentParser(description="CyberHub Manager Scheduled Operations Worker")
     parser.add_argument("--mode", choices=("demo", "mysql"), default="mysql")
     parser.add_argument("--once", action="store_true", help="Run a single maintenance tick and exit")
     parser.add_argument("--interval", type=int, default=30, help="Polling interval in seconds (5..3600)")
@@ -28,7 +30,7 @@ def main(argv: list[str] | None = None) -> int:
         level=logging.INFO,
         format="%(asctime)s %(levelname)s [%(name)s] %(message)s",
     )
-    worker = BackgroundWorker(mode=args.mode)
+    worker = OperationsWorkerService(mode=args.mode)
     if args.once:
         result = worker.run_once()
         print(

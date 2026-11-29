@@ -30,7 +30,7 @@ NOW = datetime(2026, 10, 18, 9, tzinfo=timezone.utc)
 
 @pytest.fixture
 def ctx():
-    bundle = build_mock_services(p1=True, clock=MockClock(NOW))
+    bundle = build_mock_services(include_chain_admin=True, clock=MockClock(NOW))
     return dict(
         bundle=bundle,
         svc=bundle.vouchers,

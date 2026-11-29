@@ -23,7 +23,7 @@ import { cn, formatDateTime, formatVnd, ROLE_LABELS } from "@/lib/utils";
 
 type AdminTab = "stores" | "employees" | "promotions" | "rewards";
 
-export function AdminHubPage() {
+export function OrganizationAdminPage() {
   const { actor, can } = useAuth();
   const qc = useQueryClient();
 

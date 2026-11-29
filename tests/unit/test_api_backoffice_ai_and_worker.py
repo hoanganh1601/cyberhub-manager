@@ -1,4 +1,4 @@
-"""Stage 5 unit & API tests: Full Back-Office Administration, Maker-Checker Workflows, AI Assistant & Background Worker."""
+"""unit & API tests: Full Back-Office Administration, Maker-Checker Workflows, AI Assistant & Background Worker."""
 
 from __future__ import annotations
 
@@ -8,7 +8,7 @@ from uuid import uuid4
 
 import httpx
 
-from cyberhub_manager.application.services.background_worker import BackgroundWorker
+from cyberhub_manager.application.services.operations_worker_service import OperationsWorkerService
 from cyberhub_manager.presentation.api.app import create_api_app
 
 TEST_SECRET = "cyberhub-v2-stage5-secret-key-at-least-32-characters!"
@@ -290,7 +290,7 @@ def test_ai_assistant_rbac_and_background_worker() -> None:
     _run(scenario())
 
     # Background worker tick runs cleanly in demo mode
-    tick = BackgroundWorker(mode="demo").run_once()
+    tick = OperationsWorkerService(mode="demo").run_once()
     assert tick.mode == "demo"
     assert tick.pos_warned >= 0
     assert tick.pos_expired >= 0

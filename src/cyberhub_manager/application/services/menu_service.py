@@ -1,4 +1,4 @@
-"""Đợt 1 — Menu đồ ăn/đồ uống và yêu cầu gọi món.
+"""Menu đồ ăn/đồ uống và yêu cầu gọi món.
 
 Quy tắc:
 - Khách xem menu của cửa hàng đang hoạt động; chỉ được gọi món khi đang có phiên ACTIVE,
@@ -63,7 +63,6 @@ class MenuService(MenuCatalogMixin, MenuInventoryMixin, MenuOrderMixin):
     def __init__(
         self,
         repo=None,
-        p1_repo=None,
         auth_repo=None,
         transaction_factory=None,
         actor_provider=None,
@@ -75,8 +74,7 @@ class MenuService(MenuCatalogMixin, MenuInventoryMixin, MenuOrderMixin):
         loyalty_repo=None,
     ):
         # Bản demo dùng repository bộ nhớ có resolve_actor; bản thật dùng MySQL.
-        memory_repo = management_repo or p1_repo
-        self._memory = hasattr(memory_repo, "resolve_actor")
+        self._memory = hasattr(management_repo, "resolve_actor")
         if not self._memory:
             from cyberhub_manager.infrastructure.database.transaction import transaction
             from cyberhub_manager.infrastructure.repositories.auth_repository import AuthRepository
@@ -89,18 +87,13 @@ class MenuService(MenuCatalogMixin, MenuInventoryMixin, MenuOrderMixin):
             transaction_factory = transaction_factory or transaction
             auth_repo = auth_repo or AuthRepository()
             repo = repo or MenuRepository()
-            management_repo = management_repo or p1_repo or ManagementRepository()
-            portal_repo = portal_repo or (
-                p1_repo if hasattr(p1_repo, "customer_credentials") else PortalRepository()
-            )
-            loyalty_repo = loyalty_repo or (
-                p1_repo if hasattr(p1_repo, "loyalty_summary") else LoyaltyRepository()
-            )
+            management_repo = management_repo or ManagementRepository()
+            portal_repo = portal_repo or PortalRepository()
+            loyalty_repo = loyalty_repo or LoyaltyRepository()
             inventory_repo = inventory_repo or InventoryRepository()
         else:
-            management_repo = memory_repo
-            portal_repo = portal_repo or memory_repo
-            loyalty_repo = loyalty_repo or memory_repo
+            portal_repo = portal_repo or management_repo
+            loyalty_repo = loyalty_repo or management_repo
         self._repo = repo
         self._inventory = inventory_repo
         self._management = management_repo

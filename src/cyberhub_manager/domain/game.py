@@ -1,4 +1,4 @@
-"""Đợt 3 — Game (vòng quay may mắn) và xu game.
+"""Game (vòng quay may mắn) và xu game.
 
 Xu game là đơn vị riêng: không phải tiền, không phải điểm thành viên. Kết quả mỗi lượt do
 máy chủ bốc thăm; trình duyệt chỉ nhận kết quả để chạy hiệu ứng.

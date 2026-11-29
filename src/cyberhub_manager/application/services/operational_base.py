@@ -2,21 +2,30 @@
 
 from contextlib import contextmanager
 
+from cyberhub_manager.application.services.service_runtime import errors
 from cyberhub_manager.domain.exceptions import PermissionDeniedError
 from cyberhub_manager.domain.policies import can
-from cyberhub_manager.infrastructure.repositories.auth_repository import AuthRepository
-from cyberhub_manager.infrastructure.repositories.management_repository import ManagementRepository
-
-from cyberhub_manager.infrastructure.db_errors import translate_db_errors
 
 
 class OperationalServiceBase:
     def __init__(self, *, auth_repo=None, audit_repo=None, transaction_factory=None):
+        self._memory = hasattr(audit_repo, "resolve_actor")
         if transaction_factory is None:
             from cyberhub_manager.infrastructure.database.transaction import transaction
+
             transaction_factory = transaction
-        self._auth = auth_repo or AuthRepository()
-        self._audit = audit_repo or ManagementRepository()
+        if auth_repo is None:
+            from cyberhub_manager.infrastructure.repositories.auth_repository import AuthRepository
+
+            auth_repo = AuthRepository()
+        if audit_repo is None:
+            from cyberhub_manager.infrastructure.repositories.management_repository import (
+                ManagementRepository,
+            )
+
+            audit_repo = ManagementRepository()
+        self._auth = auth_repo
+        self._audit = audit_repo
         self._transaction = transaction_factory
 
     def _actor(self, conn, actor, permission):
@@ -29,5 +38,5 @@ class OperationalServiceBase:
 
     @contextmanager
     def _errors(self):
-        with translate_db_errors():
+        with errors(self._memory):
             yield

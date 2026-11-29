@@ -1,4 +1,4 @@
-"""Đợt 4 — Quảng cáo nhận thưởng.
+"""Quảng cáo nhận thưởng.
 
 Không cộng thưởng chỉ dựa vào tín hiệu từ trình duyệt:
 - start(): máy chủ cấp token ngẫu nhiên (secrets) dùng một lần, ghi lại thời điểm bắt đầu,
@@ -62,15 +62,13 @@ class AdService:
         repo=None,
         game_repo=None,
         vouchers=None,
-        p1_repo=None,
         transaction_factory=None,
         actor_provider=None,
         clock=None,
         ssv_secret=None,
         management_repo=None,
     ):
-        memory_repo = management_repo or p1_repo
-        self._memory = hasattr(memory_repo, "resolve_actor")
+        self._memory = hasattr(management_repo, "resolve_actor")
         if not self._memory:
             from cyberhub_manager.infrastructure.database.transaction import transaction
             from cyberhub_manager.infrastructure.repositories.ad_repository import AdRepository
@@ -81,10 +79,8 @@ class AdService:
             transaction_factory = transaction_factory or transaction
             repo = repo or AdRepository()
             game_repo = game_repo or GameRepository()
-            management_repo = management_repo or p1_repo or ManagementRepository()
+            management_repo = management_repo or ManagementRepository()
             vouchers = vouchers or VoucherService(actor_provider=actor_provider)
-        else:
-            management_repo = memory_repo
         self._repo = repo
         self._games = game_repo
         self._vouchers = vouchers  # dùng lại xác thực khách/nhân viên

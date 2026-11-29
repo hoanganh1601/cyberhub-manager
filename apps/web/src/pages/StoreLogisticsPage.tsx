@@ -34,7 +34,7 @@ function newUuidV4(): string {
   });
 }
 
-export function BackofficeOpsPage() {
+export function StoreLogisticsPage() {
   const { actor, can } = useAuth();
   const qc = useQueryClient();
 

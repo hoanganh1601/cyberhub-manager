@@ -42,7 +42,7 @@ import {
 const ROOM_ORDER = ["STANDARD", "VIP", "COUPLE", "SUPER_VIP"] as const;
 type RoomType = (typeof ROOM_ORDER)[number];
 
-export function DashboardPage() {
+export function FloorOperationsPage() {
   const { actor, can } = useAuth();
   const queryClient = useQueryClient();
   const [searchParams, setSearchParams] = useSearchParams();

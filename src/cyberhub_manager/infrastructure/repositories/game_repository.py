@@ -1,4 +1,4 @@
-"""Đợt 3 — Truy cập dữ liệu game và xu (MySQL). Không tự commit."""
+"""Truy cập dữ liệu game và xu (MySQL). Không tự commit."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from cyberhub_manager.domain.game import (
     LedgerReason,
 )
 from cyberhub_manager.domain.business_time import utc_day_bounds
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 
 
 def _utc(value):

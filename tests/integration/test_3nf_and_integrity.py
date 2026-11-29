@@ -20,7 +20,7 @@ from uuid import uuid4
 import pytest
 from mysql.connector import Error as MySQLError, IntegrityError
 
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 
 
 READ_VIEWS = (

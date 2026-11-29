@@ -7,16 +7,16 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { AuthProvider, useAuth } from "@/lib/auth";
 import { SseProvider } from "@/lib/sse";
 import { ThemeProvider, useTheme } from "@/lib/theme";
-import { AdminHubPage } from "@/pages/AdminHubPage";
-import { AssistantPage } from "@/pages/AssistantPage";
-import { BackofficeOpsPage } from "@/pages/BackofficeOpsPage";
+import { AiAssistantPage } from "@/pages/AiAssistantPage";
+import { BillingRefundsPage } from "@/pages/BillingRefundsPage";
 import { CustomerPortalPage } from "@/pages/CustomerPortalPage";
-import { CustomersPage } from "@/pages/CustomersPage";
-import { DashboardPage } from "@/pages/DashboardPage";
-import { InvoicesPage } from "@/pages/InvoicesPage";
+import { CustomersWalletPage } from "@/pages/CustomersWalletPage";
+import { FloorOperationsPage } from "@/pages/FloorOperationsPage";
 import { LoginPage } from "@/pages/LoginPage";
-import { PosKdsPage } from "@/pages/PosKdsPage";
-import { RevenuePage } from "@/pages/RevenuePage";
+import { OrganizationAdminPage } from "@/pages/OrganizationAdminPage";
+import { PosKitchenPage } from "@/pages/PosKitchenPage";
+import { RevenueForecastPage } from "@/pages/RevenueForecastPage";
+import { StoreLogisticsPage } from "@/pages/StoreLogisticsPage";
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -85,14 +85,14 @@ export function App() {
                     </RequireStaff>
                   }
                 >
-                  <Route index element={<DashboardPage />} />
-                  <Route path="/customers" element={<CustomersPage />} />
-                  <Route path="/invoices" element={<InvoicesPage />} />
-                  <Route path="/revenue" element={<RevenuePage />} />
-                  <Route path="/pos" element={<PosKdsPage />} />
-                  <Route path="/backoffice" element={<BackofficeOpsPage />} />
-                  <Route path="/admin" element={<AdminHubPage />} />
-                  <Route path="/assistant" element={<AssistantPage />} />
+                  <Route index element={<FloorOperationsPage />} />
+                  <Route path="/customers" element={<CustomersWalletPage />} />
+                  <Route path="/invoices" element={<BillingRefundsPage />} />
+                  <Route path="/revenue" element={<RevenueForecastPage />} />
+                  <Route path="/pos" element={<PosKitchenPage />} />
+                  <Route path="/backoffice" element={<StoreLogisticsPage />} />
+                  <Route path="/admin" element={<OrganizationAdminPage />} />
+                  <Route path="/assistant" element={<AiAssistantPage />} />
                   <Route
                     path="/customer-preview"
                     element={<CustomerPortalPage previewMode />}

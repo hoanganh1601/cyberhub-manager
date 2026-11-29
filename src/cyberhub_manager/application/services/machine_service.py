@@ -1,4 +1,4 @@
-"""LI-05 — Linh: MachineService quản lý và hiển thị máy theo cửa hàng.
+"""MachineService quản lý và hiển thị máy theo cửa hàng.
 
 Service chỉ làm việc qua MachineRepository, SessionRepository, CustomerRepository
 và database.transaction.transaction(); UI không gọi repository hay SQL trực tiếp.

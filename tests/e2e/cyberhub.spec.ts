@@ -22,7 +22,7 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     // Dashboard Floor Plan loads
     await expect(page.getByRole("heading", { name: /Trung tâm điều hành dàn máy/i })).toBeVisible();
 
-    // Navigate through core + Stage 3 + Stage 4 + Stage 5 routes
+    // Navigate through all staff business domain routes
     for (const [path, headingRegex] of [
       ["/customers", /Khách hàng & Quản trị ví/i],
       ["/invoices", /Quản lý hóa đơn & Hoàn tiền/i],

@@ -39,8 +39,8 @@ import { toast } from "sonner";
 import type { AdStartResult, PortalDashboard, PortalGame, PortalMenu, PortalVouchers } from "@cyberhub/api-contract";
 import { BrandLogo } from "@/components/BrandLogo";
 import { EChart } from "@/components/EChart";
-import { PortalMenuAndCart } from "@/components/customer/PortalMenuAndCart";
-import { LuckyWheelCard, MetallicTierCard, NumberTicker, RewardedAdModal } from "@/components/customer/PortalWidgets";
+import { CustomerFoodOrderPanel } from "@/components/customer/CustomerFoodOrderPanel";
+import { LuckyWheelCard, MetallicTierCard, NumberTicker, RewardedAdModal } from "@/components/customer/CustomerLoyaltyWidgets";
 import { Button, Skeleton } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { AUTH_SESSION_KEY, useAuth } from "@/lib/auth";
@@ -997,7 +997,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
             {/* ============================================================ */}
             {tab === "menu" && (
               menuData ? (
-                <PortalMenuAndCart
+                <CustomerFoodOrderPanel
                   menu={menuData}
                   selectedStoreId={activeStoreId}
                   onSelectStore={setSelectedStoreId}

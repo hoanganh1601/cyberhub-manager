@@ -19,7 +19,7 @@ import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatDateTime, formatVnd } from "@/lib/utils";
 
-export function InvoicesPage() {
+export function BillingRefundsPage() {
   const { actor, can } = useAuth();
   const [activeTab, setActiveTab] = useState<"invoices" | "refunds">("invoices");
   const [keyword, setKeyword] = useState("");

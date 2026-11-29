@@ -21,7 +21,7 @@ NOW = datetime(2026, 11, 8, 9, tzinfo=timezone.utc)
 @pytest.fixture
 def scenario():
     clock = MockClock(NOW)
-    bundle = build_mock_services(p1=True, customer_offers=True, clock=clock)
+    bundle = build_mock_services(include_chain_admin=True, customer_offers=True, clock=clock)
     customer = bundle.portal.login("nguyenvanan", "demo123")
     admin = bundle.auth.login("admin01", "demo123")
     return bundle, customer, admin, clock

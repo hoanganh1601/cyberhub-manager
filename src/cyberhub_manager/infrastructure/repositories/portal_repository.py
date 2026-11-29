@@ -3,7 +3,7 @@
 from datetime import timezone
 
 from cyberhub_manager.domain.policies import CustomerSession
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows, utc
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows, utc
 
 
 def _rows(conn, sql, params=()):

@@ -10,7 +10,7 @@ from cyberhub_manager.domain.exceptions import ValidationError, PermissionDenied
 from cyberhub_manager.domain.policies import CustomerSession, Promotion
 from cyberhub_manager.infrastructure.repositories.auth_repository import AuthRepository
 from cyberhub_manager.infrastructure.repositories.management_repository import ManagementRepository
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 from cyberhub_manager.application.services.portal_service import PortalService
 from cyberhub_manager.application.services.session_service import SessionService
 from cyberhub_manager.application.services.wallet_service import WalletService

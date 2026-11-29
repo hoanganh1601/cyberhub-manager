@@ -34,7 +34,7 @@ import {
   MenuItemModal,
   PosPromotionModal,
   RequestPosReversalModal,
-} from "@/components/PosModals";
+} from "@/components/PosKitchenModals";
 import { Button, Skeleton } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -58,7 +58,7 @@ const ORDER_STATUS_BADGE: Record<string, { label: string; cls: string }> = {
   REFUNDED: { label: "Đã hoàn", cls: "border-rose-500/35 bg-rose-500/12 text-rose-600 dark:text-rose-300" },
 };
 
-export function PosKdsPage() {
+export function PosKitchenPage() {
   const { actor, can } = useAuth();
   const qc = useQueryClient();
 

@@ -29,7 +29,7 @@ function isoDaysAgo(daysAgo: number): string {
   return local.toISOString().slice(0, 10);
 }
 
-export function RevenuePage() {
+export function RevenueForecastPage() {
   const { theme } = useTheme();
   const [tab, setTab] = useState<"revenue" | "forecast">("revenue");
   const [preset, setPreset] = useState<7 | 30 | 90 | "custom">(30);

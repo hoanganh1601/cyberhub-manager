@@ -14,7 +14,7 @@ from cyberhub_manager.presentation.desktop.management_views import (
 
 @pytest.fixture
 def context():
-    bundle = build_mock_services(p1=True)
+    bundle = build_mock_services(include_chain_admin=True)
     actor = bundle.auth.login("admin01", "demo123")
     return ViewContext(bundle, actor, "en", lambda _: True)
 
@@ -64,7 +64,7 @@ def test_customer_workspace_readonly(tk_root, context):
 
 def test_separated_employee_page_loads_accounts_and_profiles(tk_root, monkeypatch):
     monkeypatch.setenv("CYBERHUB_RBAC_POLICY", "separated")
-    bundle = build_mock_services(p1=True)
+    bundle = build_mock_services(include_chain_admin=True)
     actor = bundle.auth.login("admin01", "demo123")
     context = ViewContext(bundle, actor, "en", lambda _: True)
     view = ManagementView(

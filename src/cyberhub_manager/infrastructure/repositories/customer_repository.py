@@ -4,7 +4,7 @@ from mysql.connector.pooling import PooledMySQLConnection
 from cyberhub_manager.domain.enums import AccountStatus, CustomerStatus
 from cyberhub_manager.domain.models import Account, Customer
 from cyberhub_manager.domain.dtos import CustomerSummary
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 
 class CustomerRepository:
     def customer_id_by_code_phone(self, conn, code, phone):

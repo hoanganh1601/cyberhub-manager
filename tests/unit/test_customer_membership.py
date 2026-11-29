@@ -23,7 +23,7 @@ from cyberhub_manager.infrastructure.avatar import normalize_avatar
 @pytest.fixture
 def scenario():
     clock = MockClock()
-    bundle = build_mock_services(p1=True, customer_offers=True, clock=clock)
+    bundle = build_mock_services(include_chain_admin=True, customer_offers=True, clock=clock)
     return (
         bundle,
         bundle.portal.login("nguyenvanan", "demo123"),

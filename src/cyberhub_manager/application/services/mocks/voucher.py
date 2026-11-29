@@ -1,4 +1,4 @@
-"""Đợt 2 — Repository voucher trong bộ nhớ cho chế độ demo và unit test.
+"""Repository voucher trong bộ nhớ cho chế độ demo và unit test.
 
 Cùng chữ ký với repositories/voucher_repository.py. Transaction bọc transaction của
 MemoryManagementRepository (khách, tài khoản, audit) và tự chụp lại trạng thái voucher, giao dịch ví,
@@ -38,9 +38,9 @@ def _value(enum_or_text):
 
 
 class MemoryVoucherRepository:
-    def __init__(self, data, p1_repo, clock=None):
+    def __init__(self, data, management_repo, clock=None):
         self.data = data
-        self.p1 = p1_repo
+        self.management_repo = management_repo
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.catalog: dict[int, RewardCatalogItem] = {}
         self.vouchers: dict[int, dict] = {}
@@ -52,7 +52,7 @@ class MemoryVoucherRepository:
     # ----- Transaction ----------------------------------------------------------
     @contextmanager
     def transaction(self):
-        with self.p1.transaction() as conn:
+        with self.management_repo.transaction() as conn:
             snapshot = deepcopy((self.catalog, self.vouchers, self.events, self._ids,
                                  self.data.transactions, self.data.transaction_stores,
                                  self.data.loyalty_point_grants))

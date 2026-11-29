@@ -21,7 +21,7 @@ import { cn, formatDateTime, formatVnd } from "@/lib/utils";
 
 const QUICK_AMOUNTS = [50_000, 100_000, 200_000, 500_000];
 
-export function CustomersPage() {
+export function CustomersWalletPage() {
   const { can } = useAuth();
   const queryClient = useQueryClient();
 

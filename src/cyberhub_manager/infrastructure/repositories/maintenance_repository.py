@@ -1,6 +1,6 @@
 """Persistence for machine incidents, parts and immutable status history."""
 
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 
 
 class MaintenanceRepository:

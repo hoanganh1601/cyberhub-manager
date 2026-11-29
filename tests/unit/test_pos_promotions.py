@@ -31,7 +31,7 @@ def test_best_single_rule_and_tie_priority():
 
 
 def test_demo_pricing_snapshot_survives_rule_change_and_manager_can_edit():
-    bundle = build_mock_services(p1=True, clock=MockClock(NOW))
+    bundle = build_mock_services(include_chain_admin=True, clock=MockClock(NOW))
     customer = bundle.portal.login("lethibinh", "demo123")
     manager = bundle.auth.login("quanly01", "demo123")
     staff = bundle.auth.login("nhanvien01", "demo123")

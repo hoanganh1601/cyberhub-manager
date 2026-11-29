@@ -138,11 +138,11 @@ class AccountRepository:
     def credit_bonus(self, conn, account_id, amount):
         if type(amount) is not int or amount <= 0:
             raise ValueError("Bonus must be a positive integer")
-        from cyberhub_manager.infrastructure.repositories.sql import execute
+        from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute
         return bool(execute(conn,"UPDATE accounts SET balance=balance+%s,bonus_balance=bonus_balance+%s WHERE id=%s",(amount,amount,account_id)))
 
     def insert_bonus_transaction(self, conn, *, code, account_id, employee_id, amount, store_id, promotion_id):
-        from cyberhub_manager.infrastructure.repositories.sql import execute
+        from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute
         return execute(conn,"INSERT INTO account_transactions(code,account_id,employee_id,store_id,promotion_id,type,amount,method) "
                        "VALUES(%s,%s,%s,%s,%s,'PROMOTION',%s,'PROMOTION')",
                        (code,account_id,employee_id,store_id,promotion_id,amount))

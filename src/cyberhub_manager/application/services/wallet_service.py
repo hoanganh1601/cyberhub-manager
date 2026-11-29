@@ -1,4 +1,4 @@
-"""LI-04 — Linh: WalletService nạp tiền và xem lịch sử giao dịch.
+"""WalletService nạp tiền và xem lịch sử giao dịch.
 
 Service chỉ làm việc qua repository và database.transaction.transaction();
 UI không gọi repository hay SQL trực tiếp.

@@ -101,7 +101,7 @@ def _demo_login(client, username: str, password: str = DEMO_PASSWORD) -> dict[st
 
 
 def test_mock_cancel_session_frees_machine_and_preserves_balance():
-    services = build_mock_services(p1=True)
+    services = build_mock_services(include_chain_admin=True)
     staff = services.auth.login("nhanvien01", DEMO_PASSWORD)
 
     in_use = next(
@@ -127,7 +127,7 @@ def test_mock_cancel_session_frees_machine_and_preserves_balance():
 
 
 def test_mock_cancel_session_blocks_when_open_pos_order_exists():
-    services = build_mock_services(p1=True)
+    services = build_mock_services(include_chain_admin=True)
     staff = services.auth.login("nhanvien01", DEMO_PASSWORD)
     player = services.portal.login("lethibinh", DEMO_PASSWORD)
     in_use = next(
@@ -153,7 +153,7 @@ def test_mock_cancel_session_blocks_when_open_pos_order_exists():
 
 
 def test_mock_void_invoice_excludes_from_revenue_and_rejects_second_void():
-    services = build_mock_services(p1=True)
+    services = build_mock_services(include_chain_admin=True)
     manager = services.auth.login("quanly01", DEMO_PASSWORD)
     staff = services.auth.login("nhanvien01", DEMO_PASSWORD)
 
@@ -194,7 +194,7 @@ def test_mock_void_invoice_excludes_from_revenue_and_rejects_second_void():
 
 def test_mock_void_invoice_blocks_separated_admin(monkeypatch):
     monkeypatch.setenv("CYBERHUB_RBAC_POLICY", "separated")
-    services = build_mock_services(p1=True)
+    services = build_mock_services(include_chain_admin=True)
     admin = services.auth.login("admin01", DEMO_PASSWORD)
     paid_invoices = services.reports.list_invoices(admin.store_id, None)
     paid = next(i for i in paid_invoices if i.status == InvoiceStatus.PAID)

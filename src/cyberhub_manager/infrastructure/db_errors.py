@@ -1,4 +1,4 @@
-"""LI-10 — Phân loại lỗi MySQL và đổi sang lỗi nghiệp vụ, dùng chung cho mọi service.
+"""MySQL error classification and translation to domain exceptions shared across services.
 
 - `classify(exc)`: đọc errno để biết lỗi thuộc loại nào (trùng UNIQUE, FK, deadlock, mất kết nối...).
 - `translate_db_errors(...)`: context manager bọc transaction; lỗi MySQL ra khỏi khối sẽ thành

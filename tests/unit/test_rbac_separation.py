@@ -99,7 +99,7 @@ def test_manager_cannot_provision_or_promote_staff(app):
 
 
 def test_role_change_revokes_existing_session(app):
-    services = build_mock_services(p1=True)
+    services = build_mock_services(include_chain_admin=True)
     admin = services.auth.login("admin01", "demo123")
     staff = services.auth.login("nhanvien01", "demo123")
     row = next(e for e in services.management.list_employees(admin) if e.id == staff.employee_id)
@@ -113,7 +113,7 @@ def test_personnel_profile_provisioning_and_manager_store_assignment(monkeypatch
     """Desktop and Web share this staged HR -> identity -> store-access workflow."""
 
     monkeypatch.setenv("CYBERHUB_RBAC_POLICY", "separated")
-    services = build_mock_services(p1=True)
+    services = build_mock_services(include_chain_admin=True)
     director = services.auth.login("giamdoc01", "demo123")
     admin = services.auth.login("admin01", "demo123")
     manager = services.auth.login("quanly01", "demo123")

@@ -1,4 +1,4 @@
-"""Persistence for rotating employee & customer refresh token sessions (migration 033)."""
+"""Persistence for rotating employee & customer refresh token sessions (migration 033_auth_refresh_sessions)."""
 
 from __future__ import annotations
 

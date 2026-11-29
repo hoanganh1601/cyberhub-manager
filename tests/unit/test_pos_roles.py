@@ -21,7 +21,7 @@ def test_kitchen_and_inventory_permissions_are_explicit():
 
 
 def test_specialist_accounts_are_created_by_admin_and_enforced_in_service():
-    bundle = build_mock_services(p1=True)
+    bundle = build_mock_services(include_chain_admin=True)
     admin = bundle.auth.login("admin01", "demo123")
     manager = bundle.auth.login("quanly01", "demo123")
     with pytest.raises(PermissionDeniedError):
@@ -44,7 +44,7 @@ def test_specialist_accounts_are_created_by_admin_and_enforced_in_service():
 
 
 def test_demo_inventory_role_has_a_working_stock_ledger():
-    bundle = build_mock_services(p1=True)
+    bundle = build_mock_services(include_chain_admin=True)
     stock = bundle.auth.login("thukho01", "demo123")
 
     before = bundle.menu.inventory_overview(stock)

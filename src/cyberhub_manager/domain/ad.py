@@ -1,4 +1,4 @@
-"""Đợt 4 — Quảng cáo nhận thưởng.
+"""Quảng cáo nhận thưởng.
 
 Nguyên tắc: xem quảng cáo luôn tự nguyện; không cộng thưởng chỉ dựa vào tín hiệu từ trình duyệt.
 - HOUSE: máy chủ cấp token dùng một lần lúc bắt đầu và chỉ chấp nhận hoàn thành khi đã đủ

@@ -46,7 +46,7 @@ class FixedRandom:
 @pytest.fixture
 def ctx():
     clock = MockClock(NOW)
-    bundle = build_mock_services(p1=True, clock=clock)
+    bundle = build_mock_services(include_chain_admin=True, clock=clock)
     games = bundle.games
     games._random = FixedRandom(5)  # 100 xu
     return dict(

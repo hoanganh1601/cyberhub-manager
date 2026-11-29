@@ -1,4 +1,4 @@
-"""Stage 2 unit & API tests: Transfer Machine, Unified Checkout POS Guard, Maker-Checker Refunds, Machine CRUD & Room Zones."""
+"""unit & API tests: Transfer Machine, Unified Checkout POS Guard, Maker-Checker Refunds, Machine CRUD & Room Zones."""
 
 from __future__ import annotations
 

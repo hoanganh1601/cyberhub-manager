@@ -1,4 +1,4 @@
-"""Đợt 2 — Truy cập dữ liệu phần thưởng/voucher (MySQL). Không tự commit."""
+"""Truy cập dữ liệu phần thưởng/voucher (MySQL). Không tự commit."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from cyberhub_manager.domain.voucher import (
     VoucherSource,
     VoucherStatus,
 )
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 
 _CATALOG_COLUMNS = "id, code, name, store_id, reward_type, value, min_order_amount, valid_days, coin_cost, is_active"
 

@@ -17,7 +17,7 @@ from cyberhub_manager.presentation.api.dependencies import (
     require_customer,
     set_auth_cookies,
 )
-from cyberhub_manager.presentation.api.routers.pos import serialize_menu_order, serialize_voucher_view
+from cyberhub_manager.presentation.api.routers.pos_kitchen import serialize_menu_order, serialize_voucher_view
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 from cyberhub_manager.presentation.api.schemas import (
     AdCompleteRequest,

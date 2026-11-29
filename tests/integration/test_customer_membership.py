@@ -8,7 +8,7 @@ import pytest
 from PIL import Image
 
 from cyberhub_manager.infrastructure.repositories.management_repository import ManagementRepository
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 from cyberhub_manager.infrastructure.repositories.auth_repository import AuthRepository
 from cyberhub_manager.domain.policies import Promotion, CustomerSession
 from cyberhub_manager.domain.enums import PaymentMethod

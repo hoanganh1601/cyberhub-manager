@@ -1,4 +1,4 @@
-"""LI-06/LI-07 — Linh: SessionService mở phiên và checkout máy.
+"""SessionService mở phiên và checkout máy.
 
 Service chỉ làm việc qua repository và database.transaction.transaction();
 UI không gọi repository hay SQL trực tiếp.
@@ -220,7 +220,7 @@ def _build_checkout_preview(
     closed_segments: list[SessionSegmentSummary] | None = None,
     unsettled_pos_orders: list[UnsettledPosOrderSummary] | None = None,
 ) -> CheckoutPreview:
-    """SES-07, SES-08 + Stage 2 multi-segment & unified POS guard.
+    """SES-07, SES-08 + multi-segment & unified POS guard.
 
     preview_checkout và complete_checkout dùng chung để hai bên không lệch số.
     """

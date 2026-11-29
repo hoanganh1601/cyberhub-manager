@@ -1,4 +1,4 @@
-"""Đợt 1 — Repository menu trong bộ nhớ cho chế độ demo (web demo, --mock, unit test).
+"""Repository menu trong bộ nhớ cho chế độ demo (web demo, --mock, unit test).
 
 Cùng chữ ký với repositories/menu_repository.py để MenuService chạy y hệt bản MySQL.
 Transaction bọc transaction của MemoryManagementRepository (audit cùng rollback) và tự chụp
@@ -63,9 +63,9 @@ DEMO_MENU = (
 
 
 class MemoryMenuRepository:
-    def __init__(self, data, p1_repo, clock=None):
+    def __init__(self, data, management_repo, clock=None):
         self.data = data
-        self.p1 = p1_repo
+        self.management_repo = management_repo
         self.clock = clock or (lambda: datetime.now(timezone.utc))
         self.categories: dict[int, MenuCategory] = {}
         self.items: dict[int, MenuItem] = {}
@@ -83,7 +83,7 @@ class MemoryMenuRepository:
     # ----- Transaction ---------------------------------------------------------
     @contextmanager
     def transaction(self):
-        with self.p1.transaction() as conn:
+        with self.management_repo.transaction() as conn:
             snapshot = deepcopy(
                 (self.categories, self.items, self.images, self.changes, self.orders,
                  self.order_sessions, self.promotions, self.order_pricing, self.reversals, self._ids)
@@ -326,29 +326,29 @@ class MemoryMenuRepository:
 
     def record_hold_warning(self, conn, order, created_at):
         key = f"menu-order:{order.id}:EXPIRING"
-        if any(event["notification_key"] == key for event in self.p1.order_notifications):
+        if any(event["notification_key"] == key for event in self.management_repo.order_notifications):
             return False
-        self.p1.order_notifications.append(dict(
-            id=len(self.p1.order_notifications) + 1, notification_key=key,
+        self.management_repo.order_notifications.append(dict(
+            id=len(self.management_repo.order_notifications) + 1, notification_key=key,
             account_id=order.account_id, store_id=order.store_id,
             kind="MENU_ORDER_EXPIRING", code=order.code,
             amount=max(0, order.total_amount - order.discount_amount), created_at=created_at))
         return True
 
     def record_unavailable_notification(self, conn, account_id, store_id, created_at):
-        self.p1.order_notifications.append(dict(
-            id=len(self.p1.order_notifications)+1,
+        self.management_repo.order_notifications.append(dict(
+            id=len(self.management_repo.order_notifications)+1,
             notification_key=f"menu-item-unavailable:{uuid4().hex}",
             account_id=account_id, store_id=store_id, kind="MENU_ITEM_UNAVAILABLE",
             code="MENU", amount=0, created_at=created_at))
 
     def record_order_notification(self, conn, order, status, created_at):
         key = f"menu-order:{order.id}:{status.value}"
-        if any(event["notification_key"] == key for event in self.p1.order_notifications):
+        if any(event["notification_key"] == key for event in self.management_repo.order_notifications):
             return
-        self.p1.order_notifications.append(
+        self.management_repo.order_notifications.append(
             dict(
-                id=len(self.p1.order_notifications) + 1,
+                id=len(self.management_repo.order_notifications) + 1,
                 notification_key=key,
                 account_id=order.account_id,
                 store_id=order.store_id,

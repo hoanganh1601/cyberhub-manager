@@ -1,4 +1,4 @@
-"""Đợt 1 — Menu đồ ăn/đồ uống theo cửa hàng và yêu cầu gọi món.
+"""Menu đồ ăn/đồ uống theo cửa hàng và yêu cầu gọi món.
 
 Giá luôn là số nguyên VND và được backend đọc lại từ database khi khách đặt món;
 trình duyệt chỉ gửi mã món và số lượng.

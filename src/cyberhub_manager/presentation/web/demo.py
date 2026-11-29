@@ -66,7 +66,7 @@ def build_demo_bundle(*, customer_portal: bool = False) -> ServiceBundle:
 
     return build_mock_services(
         clock=RunningClock(datetime.now(UTC)),
-        p1=True,
+        include_chain_admin=True,
         customer_offers=customer_portal,
         pos_samples=not customer_portal,
     )

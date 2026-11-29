@@ -1,8 +1,8 @@
-"""Small cursor helpers shared by MySQL repositories.
+"""Shared MySQL cursor execution helpers for infrastructure repositories.
 
-Transaction ownership remains in the service layer.  These helpers only execute
-parameterized statements on the connection supplied by the caller and always
-close their cursor.
+Transaction ownership remains in the application service layer. These helpers
+only execute parameterized SQL statements on the caller-supplied connection and
+guarantee cursor cleanup.
 """
 
 from __future__ import annotations

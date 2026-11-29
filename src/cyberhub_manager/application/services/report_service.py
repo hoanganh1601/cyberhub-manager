@@ -1,4 +1,4 @@
-"""LI-08 — Linh: ReportService xem hóa đơn và doanh thu theo ngày của một cửa hàng.
+"""ReportService xem hóa đơn và doanh thu theo ngày của một cửa hàng.
 
 Service chỉ làm việc qua repository và database.transaction.transaction();
 UI không gọi repository hay SQL trực tiếp.

@@ -34,7 +34,7 @@ function stepIndex(status: string): number {
   return idx;
 }
 
-export function PortalMenuAndCart({
+export function CustomerFoodOrderPanel({
   menu,
   selectedStoreId,
   onSelectStore,

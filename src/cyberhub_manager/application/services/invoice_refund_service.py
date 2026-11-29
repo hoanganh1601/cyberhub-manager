@@ -1,14 +1,15 @@
-"""Application service for Maker-Checker invoice refunds (CyberHub v2 Stage 2)."""
+"""Application service for Maker-Checker invoice refunds."""
 
 from __future__ import annotations
 
 from collections.abc import Callable
 from contextlib import AbstractContextManager, nullcontext
 from datetime import datetime, timezone
-from typing import Any
+from typing import TYPE_CHECKING, Any
 from uuid import uuid4
 
 from cyberhub_manager.application.services.access import operating_actor
+from cyberhub_manager.application.services.service_runtime import errors, retry_on_transient
 from cyberhub_manager.domain.dtos import EmployeeSession, InvoiceRefundSummary
 from cyberhub_manager.domain.enums import (
     InvoiceStatus,
@@ -26,16 +27,16 @@ from cyberhub_manager.domain.exceptions import (
 from cyberhub_manager.domain.identifiers import new_transaction_code
 from cyberhub_manager.domain.models import AccountTransaction
 from cyberhub_manager.domain.policies import Permission, business_manager, can, chain_director
-from cyberhub_manager.infrastructure.db_errors import retry_on_transient, translate_db_errors
-from cyberhub_manager.infrastructure.repositories.account_repository import AccountRepository
-from cyberhub_manager.infrastructure.repositories.auth_repository import AuthRepository
-from cyberhub_manager.infrastructure.repositories.customer_repository import CustomerRepository
 from cyberhub_manager.infrastructure.repositories.invoice_refund_repository import (
     InvoiceRefundRepository,
     MemoryInvoiceRefundRepository,
 )
-from cyberhub_manager.infrastructure.repositories.invoice_repository import InvoiceRepository
-from cyberhub_manager.infrastructure.repositories.management_repository import ManagementRepository
+
+if TYPE_CHECKING:
+    from cyberhub_manager.infrastructure.repositories.account_repository import AccountRepository
+    from cyberhub_manager.infrastructure.repositories.auth_repository import AuthRepository
+    from cyberhub_manager.infrastructure.repositories.customer_repository import CustomerRepository
+    from cyberhub_manager.infrastructure.repositories.invoice_repository import InvoiceRepository
 
 ActorProvider = Callable[[], EmployeeSession | None]
 
@@ -78,14 +79,26 @@ class InvoiceRefundService:
         self._memory = memory_data is not None
         self._data = memory_data
         self._mgmt_repo = memory_mgmt_repo
-        self._refunds = refund_repo or (
-            MemoryInvoiceRefundRepository(memory_data) if self._memory else InvoiceRefundRepository()
-        )
-        self._invoices = invoice_repo or (None if self._memory else InvoiceRepository())
-        self._accounts = account_repo or (None if self._memory else AccountRepository())
-        self._customers = customer_repo or (None if self._memory else CustomerRepository())
-        self._auth = auth_repo or (None if self._memory else AuthRepository())
-        self._audit = audit_repo or (memory_mgmt_repo if self._memory else ManagementRepository())
+        if self._memory:
+            self._refunds = refund_repo or MemoryInvoiceRefundRepository(memory_data)
+            self._invoices = invoice_repo
+            self._accounts = account_repo
+            self._customers = customer_repo
+            self._auth = auth_repo
+            self._audit = audit_repo or memory_mgmt_repo
+        else:
+            from cyberhub_manager.infrastructure.repositories.account_repository import AccountRepository
+            from cyberhub_manager.infrastructure.repositories.auth_repository import AuthRepository
+            from cyberhub_manager.infrastructure.repositories.customer_repository import CustomerRepository
+            from cyberhub_manager.infrastructure.repositories.invoice_repository import InvoiceRepository
+            from cyberhub_manager.infrastructure.repositories.management_repository import ManagementRepository
+
+            self._refunds = refund_repo or InvoiceRefundRepository()
+            self._invoices = invoice_repo or InvoiceRepository()
+            self._accounts = account_repo or AccountRepository()
+            self._customers = customer_repo or CustomerRepository()
+            self._auth = auth_repo or AuthRepository()
+            self._audit = audit_repo or ManagementRepository()
         self._actor_provider = actor_provider
         self._clock = clock
         self._shifts = shift_service
@@ -343,7 +356,7 @@ class InvoiceRefundService:
                 self._stack = ExitStack()
 
             def __enter__(self):
-                self._stack.enter_context(translate_db_errors())
+                self._stack.enter_context(errors(memory=False))
                 return self._stack.enter_context(self._tx_factory())
 
             def __exit__(self, exc_type, exc, tb):

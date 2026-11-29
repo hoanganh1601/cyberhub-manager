@@ -1,4 +1,4 @@
-"""Đợt 3 — Vòng quay may mắn và xu game.
+"""Vòng quay may mắn và xu game.
 
 Chống gian lận:
 - Endpoint quay không nhận dữ liệu nào từ trình duyệt; máy chủ bốc thăm bằng `secrets.SystemRandom`
@@ -58,7 +58,6 @@ class GameService:
     def __init__(
         self,
         repo=None,
-        p1_repo=None,
         vouchers=None,
         transaction_factory=None,
         actor_provider=None,
@@ -66,8 +65,7 @@ class GameService:
         random=None,
         management_repo=None,
     ):
-        memory_repo = management_repo or p1_repo
-        self._memory = hasattr(memory_repo, "resolve_actor")
+        self._memory = hasattr(management_repo, "resolve_actor")
         if not self._memory:
             from cyberhub_manager.infrastructure.database.transaction import transaction
             from cyberhub_manager.infrastructure.repositories.game_repository import GameRepository
@@ -76,10 +74,8 @@ class GameService:
 
             transaction_factory = transaction_factory or transaction
             repo = repo or GameRepository()
-            management_repo = management_repo or p1_repo or ManagementRepository()
+            management_repo = management_repo or ManagementRepository()
             vouchers = vouchers or VoucherService(actor_provider=actor_provider)
-        else:
-            management_repo = memory_repo
         self._repo = repo
         self._management = management_repo
         # Dùng lại VoucherService: xác thực nhân viên/khách và phát voucher trong cùng transaction.

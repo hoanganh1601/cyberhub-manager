@@ -533,7 +533,7 @@ class ForecastingDashboardResponse(ApiModel):
 
 
 # ---------------------------------------------------------------------------
-# Stage 4: POS F&B, Kitchen Display System (KDS), Promotions, Reversals & Vouchers
+# POS Kitchen & Customer Gaming Portal DTOs: POS F&B, Kitchen Display System (KDS), Promotions, Reversals & Vouchers
 # ---------------------------------------------------------------------------
 class MenuCategoryDTO(ApiModel):
     id: int
@@ -731,7 +731,7 @@ class PosVoucherRedeemResultDTO(ApiModel):
 
 
 # ---------------------------------------------------------------------------
-# Stage 4: Customer Gaming Portal (/api/v1/portal/*)
+# POS Kitchen & Customer Gaming Portal DTOs: Customer Gaming Portal (/api/v1/portal/*)
 # ---------------------------------------------------------------------------
 class PortalWalletDTO(ApiModel):
     balance: int
@@ -1106,7 +1106,7 @@ class AvatarUpdateResponse(ApiModel):
 
 
 # ---------------------------------------------------------------------------
-# Stage 5: Full Back-Office Administration & Gemini AI Assistant
+# Back-Office Administration & AI Assistant DTOs: Full Back-Office Administration & Gemini AI Assistant
 # ---------------------------------------------------------------------------
 class SaveStoreRequest(ApiModel):
     code: str = Field(min_length=1, max_length=20)

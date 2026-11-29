@@ -3,7 +3,7 @@
 from collections import defaultdict
 
 from cyberhub_manager.domain.exceptions import ConflictError
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 
 
 class InventoryRepository:

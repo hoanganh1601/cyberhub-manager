@@ -1,4 +1,4 @@
-"""LI-03 — Linh: AuthService đăng nhập nhân viên.
+"""AuthService đăng nhập nhân viên.
 
 Service chỉ làm việc qua AuthRepository, security.verify_password và
 database.transaction.transaction(); UI không gọi repository hay SQL trực tiếp.

@@ -1,4 +1,4 @@
-"""Đợt 2 — Voucher và phần thưởng cơ bản.
+"""Voucher và phần thưởng cơ bản.
 
 Quy tắc chính:
 - Voucher không quy đổi thành tiền mặt; không có API nào trả tiền từ voucher.
@@ -79,7 +79,6 @@ class VoucherService:
     def __init__(
         self,
         repo=None,
-        p1_repo=None,
         menu_repo=None,
         auth_repo=None,
         transaction_factory=None,
@@ -88,8 +87,7 @@ class VoucherService:
         management_repo=None,
         portal_repo=None,
     ):
-        memory_repo = management_repo or p1_repo
-        self._memory = hasattr(memory_repo, "resolve_actor")
+        self._memory = hasattr(management_repo, "resolve_actor")
         if not self._memory:
             from cyberhub_manager.infrastructure.database.transaction import transaction
             from cyberhub_manager.infrastructure.repositories.auth_repository import AuthRepository
@@ -101,14 +99,11 @@ class VoucherService:
             transaction_factory = transaction_factory or transaction
             auth_repo = auth_repo or AuthRepository()
             repo = repo or VoucherRepository()
-            management_repo = management_repo or p1_repo or ManagementRepository()
-            portal_repo = portal_repo or (
-                p1_repo if hasattr(p1_repo, "customer_credentials") else PortalRepository()
-            )
+            management_repo = management_repo or ManagementRepository()
+            portal_repo = portal_repo or PortalRepository()
             menu_repo = menu_repo or MenuRepository()
         else:
-            management_repo = memory_repo
-            portal_repo = portal_repo or memory_repo
+            portal_repo = portal_repo or management_repo
         self._repo = repo
         self._management = management_repo
         self._portal = portal_repo

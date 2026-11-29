@@ -1,4 +1,4 @@
-"""Persistence for Maker-Checker invoice refund requests (migration 034)."""
+"""Persistence for Maker-Checker invoice refund requests (migration 034_session_segments_and_invoice_refunds)."""
 
 from __future__ import annotations
 

@@ -1,4 +1,4 @@
-"""LI-03 — Linh: CustomerService tạo, xem, tìm, sửa và đổi trạng thái khách.
+"""CustomerService tạo, xem, tìm, sửa và đổi trạng thái khách.
 
 Service chỉ làm việc qua CustomerRepository, AccountRepository và
 database.transaction.transaction(); UI không gọi repository hay SQL trực tiếp.

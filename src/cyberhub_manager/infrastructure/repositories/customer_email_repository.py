@@ -1,6 +1,6 @@
 """Customer email activation, recovery, outbox and security audit persistence."""
 
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 
 
 class CustomerEmailRepository:

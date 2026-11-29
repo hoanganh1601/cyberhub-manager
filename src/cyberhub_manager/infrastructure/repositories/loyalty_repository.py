@@ -3,7 +3,7 @@
 from datetime import timezone
 
 from cyberhub_manager.domain.loyalty import LoyaltySettings, membership
-from cyberhub_manager.infrastructure.repositories.sql import execute, rows
+from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 
 
 class LoyaltyRepository:

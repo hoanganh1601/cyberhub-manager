@@ -1,4 +1,4 @@
-"""Đợt 3 — Repository game/xu trong bộ nhớ cho chế độ demo và unit test.
+"""Repository game/xu trong bộ nhớ cho chế độ demo và unit test.
 
 Cùng chữ ký với repositories/game_repository.py. Transaction bọc transaction của
 MemoryVoucherRepository (voucher + P1) để đổi xu và phát voucher cùng thành công hoặc cùng rollback.

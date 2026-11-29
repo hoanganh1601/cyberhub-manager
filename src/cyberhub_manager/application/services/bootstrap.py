@@ -15,7 +15,7 @@ def create_service_bundle(
         from cyberhub_manager.application.services.mocks.factory import build_mock_services
 
         from cyberhub_manager.application.services.mocks.clock import RunningClock
-        return build_mock_services(p1=True,clock=RunningClock())
+        return build_mock_services(include_chain_admin=True, clock=RunningClock())
 
     from cyberhub_manager.application.services.auth_service import AuthService
     from cyberhub_manager.application.services.customer_service import CustomerService

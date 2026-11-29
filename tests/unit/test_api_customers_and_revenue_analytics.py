@@ -1,4 +1,4 @@
-"""Stage 3 unit & API tests: Customer CRUD & Lock, Invoice CSV/HTML Export, Combined Revenue & ML Forecasting."""
+"""unit & API tests: Customer CRUD & Lock, Invoice CSV/HTML Export, Combined Revenue & ML Forecasting."""
 
 from __future__ import annotations
 
