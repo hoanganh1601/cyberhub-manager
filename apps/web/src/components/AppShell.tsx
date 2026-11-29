@@ -164,9 +164,12 @@ export function AppShell() {
       {/* Navigation */}
       <nav className="flex-1 space-y-6 overflow-y-auto p-3.5">
         {NAV_GROUPS.map((group) => {
-          const visibleItems = group.items.filter(
-            (item) => !item.permission || can(item.permission),
-          );
+          const isSeparatedAdmin =
+            session?.rbac_policy === "separated" && actor?.role === "ADMIN";
+          const visibleItems = group.items.filter((item) => {
+            if (isSeparatedAdmin) return item.to === "/admin";
+            return !item.permission || can(item.permission);
+          });
           if (!visibleItems.length) return null;
           return (
             <div key={group.label}>

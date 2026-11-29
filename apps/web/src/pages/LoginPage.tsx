@@ -25,13 +25,22 @@ import { useTheme } from "@/lib/theme";
 import { cn } from "@/lib/utils";
 
 const DEMO_ACCOUNTS = [
+  { label: "Quản trị hệ thống", username: "admin01", kind: "staff" as const, roleTag: "ADMIN" },
+  { label: "Giám đốc chuỗi", username: "giamdoc01", kind: "staff" as const, roleTag: "DIRECTOR" },
   { label: "Quản lý cơ sở", username: "quanly01", kind: "staff" as const, roleTag: "MANAGER" },
   { label: "Nhân viên quầy", username: "nhanvien01", kind: "staff" as const, roleTag: "STAFF" },
   { label: "Bếp KDS", username: "bep01", kind: "staff" as const, roleTag: "KITCHEN" },
-  { label: "Giám đốc chuỗi", username: "giamdoc01", kind: "staff" as const, roleTag: "DIRECTOR" },
+  { label: "Thủ kho", username: "thukho01", kind: "staff" as const, roleTag: "INVENTORY" },
   { label: "Hội viên (ngồi PC05)", username: "hoangvanem", kind: "customer" as const, roleTag: "PC05" },
   { label: "Hội viên (Voucher)", username: "nguyenvanan", kind: "customer" as const, roleTag: "MEMBER" },
 ];
+
+function defaultRouteForRole(role?: string): string {
+  if (role === "ADMIN") return "/admin";
+  if (role === "KITCHEN") return "/pos";
+  if (role === "INVENTORY") return "/backoffice";
+  return "/";
+}
 
 const PREVIEW_NODES = [
   { code: "PC01", zone: "STD", state: "available" as const, meta: "Sẵn sàng" },
@@ -53,7 +62,7 @@ export function LoginPage() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
-  if (actor) return <Navigate to="/" replace />;
+  if (actor) return <Navigate to={defaultRouteForRole(actor.role)} replace />;
   if (customer) return <Navigate to="/customer" replace />;
 
   async function handleSubmit(e: FormEvent) {
@@ -67,7 +76,7 @@ export function LoginPage() {
         navigate("/customer", { replace: true });
       } else {
         toast.success(`Xin chào ${res.actor?.full_name ?? "bạn"}`);
-        navigate(res.actor?.role === "KITCHEN" ? "/pos" : "/", { replace: true });
+        navigate(defaultRouteForRole(res.actor?.role), { replace: true });
       }
     } catch (err) {
       if (err instanceof CyberHubApiError) {
@@ -341,14 +350,28 @@ export function LoginPage() {
                           setErrorMessage(null);
                         }}
                         className={cn(
-                          "flex flex-col rounded-xl border px-3.5 py-2.5 text-left transition cursor-pointer",
+                          "flex flex-col rounded-xl border px-3 py-2 text-left transition cursor-pointer",
                           selected
                             ? "border-cyan-500/50 bg-cyan-500/10"
                             : "border-border bg-surface-elevated/60 hover:border-border-strong hover:bg-surface-elevated",
                         )}
                       >
-                        <span className="text-sm font-semibold text-fg">{acc.label}</span>
-                        <span className="mt-0.5 font-mono text-xs text-fg-muted">
+                        <div className="flex items-center justify-between gap-1.5">
+                          <span className="truncate text-xs font-semibold text-fg">{acc.label}</span>
+                          <span
+                            className={cn(
+                              "shrink-0 rounded px-1.5 py-0.5 font-mono text-[9px] font-bold",
+                              acc.roleTag === "ADMIN"
+                                ? "bg-rose-500/15 text-rose-500 dark:text-rose-300"
+                                : acc.kind === "customer"
+                                  ? "bg-fuchsia-500/15 text-fuchsia-600 dark:text-fuchsia-300"
+                                  : "bg-cyan-500/12 text-cyan-700 dark:text-cyan-300",
+                            )}
+                          >
+                            {acc.roleTag}
+                          </span>
+                        </div>
+                        <span className="mt-0.5 font-mono text-[11px] text-fg-muted">
                           @{acc.username}
                         </span>
                       </button>

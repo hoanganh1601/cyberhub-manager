@@ -54,7 +54,9 @@ export function OrganizationAdminPage() {
   const [empName, setEmpName] = useState("");
   const [empUser, setEmpUser] = useState("");
   const [empPass, setEmpPass] = useState("");
-  const [empRole, setEmpRole] = useState<"STAFF" | "KITCHEN" | "INVENTORY" | "MANAGER" | "DIRECTOR">("STAFF");
+  const [empRole, setEmpRole] = useState<
+    "STAFF" | "KITCHEN" | "INVENTORY" | "MANAGER" | "DIRECTOR" | "ADMIN"
+  >("STAFF");
   const [empStoreId, setEmpStoreId] = useState<number>(actor?.store_id ?? 1);
 
   // Password reset modal
@@ -755,6 +757,7 @@ export function OrganizationAdminPage() {
                 <option value="INVENTORY">Thủ kho</option>
                 <option value="MANAGER">Quản lý cơ sở</option>
                 <option value="DIRECTOR">Giám đốc chuỗi</option>
+                {actor?.role === "ADMIN" && <option value="ADMIN">Quản trị hệ thống (ADMIN)</option>}
               </select>
             </div>
           </div>
