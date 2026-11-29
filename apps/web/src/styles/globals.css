@@ -31,8 +31,20 @@
   --ch-fg-subtle: #64748b;
   --ch-accent: #0284c7;
   --ch-accent-fg: #ffffff;
-  --ch-glow: radial-gradient(900px circle at 15% -10%, rgba(14, 165, 233, 0.08), transparent 55%),
-    radial-gradient(700px circle at 90% 0%, rgba(99, 102, 241, 0.06), transparent 50%);
+  --ch-glow: radial-gradient(900px circle at 15% -10%, rgba(14, 165, 233, 0.07), transparent 55%),
+    radial-gradient(700px circle at 90% 0%, rgba(99, 102, 241, 0.05), transparent 50%);
+
+  /* Balanced, lower-chroma sage-emerald scale for Light Mode (replaces harsh neon #00bc7d) */
+  --color-emerald-50: #f2f9f6;
+  --color-emerald-100: #dff1ea;
+  --color-emerald-200: #bfe3d5;
+  --color-emerald-300: #87c7b0;
+  --color-emerald-400: #3d997b;
+  --color-emerald-500: #257a5f;
+  --color-emerald-600: #1d654f;
+  --color-emerald-700: #175240;
+  --color-emerald-800: #144234;
+  --color-emerald-900: #10362b;
 }
 
 .dark {
@@ -49,6 +61,18 @@
   --ch-accent-fg: #06131c;
   --ch-glow: radial-gradient(950px circle at 12% -10%, rgba(34, 211, 238, 0.09), transparent 55%),
     radial-gradient(750px circle at 88% -5%, rgba(99, 102, 241, 0.08), transparent 50%);
+
+  /* Restore luminous esports emerald on Dark Mode surfaces */
+  --color-emerald-50: #ecfdf5;
+  --color-emerald-100: #d1fae5;
+  --color-emerald-200: #a7f3d0;
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
+  --color-emerald-800: #065f46;
+  --color-emerald-900: #064e3b;
 }
 
 @layer base {
@@ -125,8 +149,13 @@
   background-size: 24px 24px;
 }
 
-/* Gaming / Esports surface accent for Customer Portal preview */
+/* Gaming / Esports surface accent for Customer Portal preview (always dark neon palette) */
 .ch-gaming-mesh {
+  --color-emerald-300: #6ee7b7;
+  --color-emerald-400: #34d399;
+  --color-emerald-500: #10b981;
+  --color-emerald-600: #059669;
+  --color-emerald-700: #047857;
   background-color: #060812;
   background-image:
     radial-gradient(800px circle at 10% 0%, rgba(168, 85, 247, 0.2), transparent 50%),
@@ -134,4 +163,14 @@
     linear-gradient(rgba(148, 163, 184, 0.04) 1px, transparent 1px),
     linear-gradient(90deg, rgba(148, 163, 184, 0.04) 1px, transparent 1px);
   background-size: auto, auto, 36px 36px, 36px 36px;
+}
+
+/* Harmonize Sonner success toast in Light Mode with calm sage-emerald palette */
+:root:not(.dark) [data-sonner-toast][data-type="success"] {
+  --normal-bg: #f2f9f6;
+  --normal-border: #bfe3d5;
+  --normal-text: #175240;
+  background: #f2f9f6 !important;
+  border-color: #bfe3d5 !important;
+  color: #175240 !important;
 }

@@ -384,14 +384,14 @@ export function AppShell() {
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-full border px-3 py-1 text-xs font-medium",
                 sseStatus === "live"
-                  ? "border-emerald-500/30 bg-emerald-500/10 text-emerald-700 dark:text-emerald-300"
+                  ? "border-emerald-500/25 bg-emerald-500/8 text-emerald-700 dark:border-emerald-500/30 dark:bg-emerald-500/10 dark:text-emerald-300"
                   : "border-amber-500/30 bg-amber-500/10 text-amber-700 dark:text-amber-300",
               )}
             >
               <span
                 className={cn(
                   "h-2 w-2 rounded-full",
-                  sseStatus === "live" ? "bg-emerald-400 animate-pulse" : "bg-amber-400",
+                  sseStatus === "live" ? "bg-emerald-500 dark:bg-emerald-400 animate-pulse" : "bg-amber-400",
                 )}
               />
               <Radio className="h-3.5 w-3.5" />

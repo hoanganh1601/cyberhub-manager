@@ -487,14 +487,14 @@ export function OrganizationAdminPage() {
             </div>
             <div className="rounded-2xl border border-border bg-surface px-5 py-4">
               <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Đang vận hành</div>
-              <div className="mt-1.5 font-mono text-2xl font-bold text-emerald-500 tabular-nums">
+              <div className="mt-1.5 font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                 {(storesQuery.data ?? []).filter((s) => s.status === "ACTIVE").length}
               </div>
               <div className="mt-1 text-xs text-fg-muted">Đang mở cửa phục vụ dàn máy &amp; POS</div>
             </div>
             <div className="rounded-2xl border border-border bg-surface px-5 py-4">
               <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Tạm ngưng</div>
-              <div className="mt-1.5 font-mono text-2xl font-bold text-amber-500 tabular-nums">
+              <div className="mt-1.5 font-mono text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
                 {(storesQuery.data ?? []).filter((s) => s.status !== "ACTIVE").length}
               </div>
               <div className="mt-1 text-xs text-fg-muted">Cơ sở đang bảo trì hoặc tạm đóng</div>
@@ -573,21 +573,21 @@ export function OrganizationAdminPage() {
             </div>
             <div className="rounded-2xl border border-border bg-surface px-5 py-4">
               <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Chờ ADMIN cấp TK</div>
-              <div className="mt-1.5 font-mono text-2xl font-bold text-amber-500 tabular-nums">
+              <div className="mt-1.5 font-mono text-2xl font-bold text-amber-600 dark:text-amber-400 tabular-nums">
                 {(profilesQuery.data ?? []).filter((p) => p.employee_id === null && p.employment_status === "ACTIVE").length}
               </div>
               <div className="mt-1 text-xs text-fg-muted">Hồ sơ hoạt động chưa tạo đăng nhập</div>
             </div>
             <div className="rounded-2xl border border-border bg-surface px-5 py-4">
               <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Tài khoản hoạt động</div>
-              <div className="mt-1.5 font-mono text-2xl font-bold text-emerald-500 tabular-nums">
+              <div className="mt-1.5 font-mono text-2xl font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">
                 {(employeesQuery.data ?? []).filter((e) => e.status === "ACTIVE").length}
               </div>
               <div className="mt-1 text-xs text-fg-muted">Đang được phép truy cập hệ thống</div>
             </div>
             <div className="rounded-2xl border border-border bg-surface px-5 py-4">
               <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Tài khoản đã khóa</div>
-              <div className="mt-1.5 font-mono text-2xl font-bold text-rose-500 tabular-nums">
+              <div className="mt-1.5 font-mono text-2xl font-bold text-rose-600 dark:text-rose-400 tabular-nums">
                 {(employeesQuery.data ?? []).filter((e) => e.status !== "ACTIVE").length}
               </div>
               <div className="mt-1 text-xs text-fg-muted">Thu hồi phiên Web &amp; Mobile tự động</div>
@@ -647,10 +647,10 @@ export function OrganizationAdminPage() {
                           <td className="py-3.5 pr-4">
                             <span
                               className={cn(
-                                "rounded-full px-2.5 py-1 font-mono text-xs font-semibold",
+                                "rounded-full px-2.5 py-1 font-mono text-xs font-semibold ring-1 ring-inset",
                                 prof.employment_status === "ACTIVE"
-                                  ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                                  : "bg-slate-500/15 text-fg-muted",
+                                  ? "bg-emerald-500/10 text-emerald-700 ring-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25"
+                                  : "bg-slate-500/10 text-fg-muted ring-border",
                               )}
                             >
                               {prof.employment_status}
@@ -658,12 +658,12 @@ export function OrganizationAdminPage() {
                           </td>
                           <td className="py-3.5 pr-4">
                             {prof.employee_id !== null ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
-                                <UserCheck className="h-3.5 w-3.5" />
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-elevated px-3 py-1 text-xs font-medium text-fg ring-1 ring-inset ring-border">
+                                <UserCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
                                 Đã cấp tài khoản (#{prof.employee_id})
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-500/25 dark:text-amber-300">
                                 Chờ ADMIN cấp tài khoản
                               </span>
                             )}
@@ -748,10 +748,10 @@ export function OrganizationAdminPage() {
                         <td className="py-3.5 pr-4">
                           <span
                             className={cn(
-                              "rounded-full px-2.5 py-1 font-mono text-xs font-semibold",
+                              "rounded-full px-2.5 py-1 font-mono text-xs font-semibold ring-1 ring-inset",
                               emp.status === "ACTIVE"
-                                ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                                : "bg-rose-500/15 text-rose-600 dark:text-rose-300",
+                                ? "bg-emerald-500/10 text-emerald-700 ring-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25"
+                                : "bg-rose-500/10 text-rose-700 ring-rose-500/20 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-400/25",
                             )}
                           >
                             {emp.status}
