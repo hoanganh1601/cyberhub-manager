@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CheckCircle2, FileCheck2, Globe, Megaphone, Plus, Receipt } from "lucide-react";
 import { toast } from "sonner";
-import { Button, Modal } from "@/components/ui";
+import { Button, Modal, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatVnd } from "@/lib/utils";
@@ -583,7 +583,7 @@ export function CommercialPartnersPanel() {
           </div>
           <div>
             <label className="mb-1 block text-xs text-fg-muted">Đơn giá / Giá trị hợp đồng (VND)</label>
-            <input type="number" required min={0} value={ctRate} onChange={(e) => setCtRate(e.target.value)} className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg" />
+            <VndInput required value={ctRate} onValueChange={setCtRate} placeholder="5.000.000" className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg" />
           </div>
           <div className="grid grid-cols-2 gap-3">
             <div>
@@ -632,8 +632,8 @@ export function CommercialPartnersPanel() {
           </div>
           <div className="grid grid-cols-3 gap-2.5">
             <div>
-              <label className="mb-1 block text-xs text-fg-muted">Ngân sách</label>
-              <input type="number" min={0} value={cmBudget} onChange={(e) => setCmBudget(e.target.value)} className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-2.5 font-mono text-xs text-fg" />
+              <label className="mb-1 block text-xs text-fg-muted">Ngân sách (VND)</label>
+              <VndInput value={cmBudget} onValueChange={setCmBudget} placeholder="10.000.000" className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-2.5 font-mono text-xs text-fg" />
             </div>
             <div>
               <label className="mb-1 block text-xs text-fg-muted">Loại thưởng</label>
@@ -729,7 +729,7 @@ export function CommercialPartnersPanel() {
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1 block text-xs text-fg-muted">Điều chỉnh (VND, ±)</label>
-              <input type="number" value={stAdj} onChange={(e) => setStAdj(e.target.value)} className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg" />
+              <VndInput allowNegative value={stAdj} onValueChange={setStAdj} placeholder="0" className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg" />
             </div>
             <div>
               <label className="mb-1 block text-xs text-fg-muted">Lý do điều chỉnh (nếu ≠ 0)</label>

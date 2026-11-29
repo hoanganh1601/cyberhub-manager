@@ -130,6 +130,16 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     await expect(page.getByText(/Ví Gaming Realtime/i)).toBeVisible();
     await expect(page.getByText(/Đang chơi tại PC05/i)).toBeVisible();
 
+    // Verify VndInput live Vietnamese thousands auto-formatting (100 -> 100, 1000 -> 1.000, 100000 -> 100.000)
+    const quoteInput = page.getByLabel("Số tiền nạp ước tính (VND)");
+    await expect(quoteInput).toHaveValue("100.000");
+    await quoteInput.fill("100");
+    await expect(quoteInput).toHaveValue("100");
+    await quoteInput.fill("1000");
+    await expect(quoteInput).toHaveValue("1.000");
+    await quoteInput.fill("100000");
+    await expect(quoteInput).toHaveValue("100.000");
+
     // Switch to Food & Drink Menu tab and verify PC05 ordering ready
     await page.locator("button:visible", { hasText: /Đặt đồ ăn/i }).first().click();
     await expect(page.getByText(/Đang ngồi máy/i)).toBeVisible();

@@ -17,7 +17,7 @@ import type {
   PosReversal,
   PosVoucherLookup,
 } from "@cyberhub/api-contract";
-import { Button, Modal } from "@/components/ui";
+import { Button, Modal, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { cn, formatDateTime, formatVnd } from "@/lib/utils";
 
@@ -380,13 +380,11 @@ export function MenuItemModal({
           <div className="grid grid-cols-2 gap-3">
             <div>
               <label className="mb-1.5 block text-xs font-medium text-fg-muted">Đơn giá (VND)</label>
-              <input
-                type="number"
+              <VndInput
                 required
-                min={1000}
-                step={1000}
                 value={price}
-                onChange={(e) => setPrice(e.target.value)}
+                onValueChange={setPrice}
+                placeholder="25.000"
                 className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3.5 font-mono text-sm text-fg focus:border-cyan-500 focus:outline-none"
               />
             </div>
@@ -686,12 +684,11 @@ export function PosPromotionModal({
               <label className="mb-1.5 block text-xs font-medium text-fg-muted">
                 {kind === "BOGO" ? "Số món tặng (cố định = 1)" : "Mức giảm (VND)"}
               </label>
-              <input
-                type="number"
+              <VndInput
                 disabled={kind === "BOGO"}
-                min={1}
                 value={kind === "BOGO" ? "1" : value}
-                onChange={(e) => setValue(e.target.value)}
+                onValueChange={setValue}
+                placeholder="10.000"
                 className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg disabled:opacity-60 focus:border-cyan-500 focus:outline-none"
               />
             </div>

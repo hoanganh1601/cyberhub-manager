@@ -46,7 +46,7 @@ import { CustomerFoodOrderPanel } from "@/components/customer/CustomerFoodOrderP
 import { LuckyWheelCard, MetallicTierCard, NumberTicker, RewardedAdModal } from "@/components/customer/CustomerLoyaltyWidgets";
 import { CustomerMiniGameModal, PLAYABLE_MINI_GAMES, type MiniGameCode } from "@/components/customer/CustomerMiniGameModal";
 import { PartnerGameIframeModal, type LaunchedPartnerGame } from "@/components/customer/PartnerGameIframeModal";
-import { Button, Skeleton } from "@/components/ui";
+import { Button, Skeleton, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { AUTH_SESSION_KEY, useAuth } from "@/lib/auth";
 import { isSoundMuted, setSoundMuted } from "@/lib/sound";
@@ -872,14 +872,18 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                       Kiểm tra chính xác tiền khuyến mãi được cộng khi nạp tại quầy.
                     </p>
                     <div className="mt-4 flex gap-2">
-                      <input
-                        type="number"
-                        step={10000}
-                        min={10000}
-                        value={quoteAmount}
-                        onChange={(e) => setQuoteAmount(e.target.value)}
-                        className="h-10 flex-1 rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-sm text-white focus:border-cyan-400 focus:outline-none"
-                      />
+                      <div className="relative flex-1">
+                        <VndInput
+                          value={quoteAmount}
+                          onValueChange={setQuoteAmount}
+                          placeholder="100.000"
+                          aria-label="Số tiền nạp ước tính (VND)"
+                          className="h-10 w-full rounded-xl border border-white/15 bg-slate-950 pl-3.5 pr-9 font-mono text-sm font-semibold text-white focus:border-cyan-400 focus:outline-none"
+                        />
+                        <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-slate-400">
+                          ₫
+                        </span>
+                      </div>
                       <Button
                         variant="primary"
                         disabled={!isLive || !activeStoreId || quoteMutation.isPending}

@@ -19,7 +19,7 @@ import {
 import { toast } from "sonner";
 import type { EmployeeItem, Store, TopUpPromotion } from "@cyberhub/api-contract";
 import { RewardsMarketingAdminPanel } from "@/components/admin/RewardsMarketingAdminPanel";
-import { Button, Modal, Skeleton } from "@/components/ui";
+import { Button, Modal, Skeleton, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatDateTime, formatVnd, ROLE_LABELS } from "@/lib/utils";
@@ -896,38 +896,38 @@ export function OrganizationAdminPage() {
                   </label>
                   <div>
                     <label className="mb-1.5 block text-sm font-medium text-fg-muted">Chi tiêu quy đổi 1 điểm (VND)</label>
-                    <input
-                      type="number"
+                    <VndInput
                       value={loyUnit}
-                      onChange={(e) => setLoyUnit(e.target.value)}
+                      onValueChange={setLoyUnit}
+                      placeholder="10.000"
                       className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
                     />
                   </div>
                   <div className="grid grid-cols-3 gap-3">
                     <div>
                       <label className="mb-1.5 block text-sm font-medium text-fg-muted">Mốc Bạc</label>
-                      <input
-                        type="number"
+                      <VndInput
                         value={loySilver}
-                        onChange={(e) => setLoySilver(e.target.value)}
+                        onValueChange={setLoySilver}
+                        placeholder="1.000.000"
                         className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
                       />
                     </div>
                     <div>
                       <label className="mb-1.5 block text-sm font-medium text-fg-muted">Mốc Vàng</label>
-                      <input
-                        type="number"
+                      <VndInput
                         value={loyGold}
-                        onChange={(e) => setLoyGold(e.target.value)}
+                        onValueChange={setLoyGold}
+                        placeholder="3.000.000"
                         className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
                       />
                     </div>
                     <div>
                       <label className="mb-1.5 block text-sm font-medium text-fg-muted">Bạch Kim</label>
-                      <input
-                        type="number"
+                      <VndInput
                         value={loyPlat}
-                        onChange={(e) => setLoyPlat(e.target.value)}
+                        onValueChange={setLoyPlat}
+                        placeholder="5.000.000"
                         className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
                       />
                     </div>
@@ -1338,12 +1338,12 @@ export function OrganizationAdminPage() {
           </div>
           <div className="grid grid-cols-3 gap-3">
             <div>
-              <label className="mb-1 block text-xs text-fg-muted">Nạp tối thiểu</label>
-              <input
-                type="number"
+              <label className="mb-1 block text-xs text-fg-muted">Nạp tối thiểu (VND)</label>
+              <VndInput
                 required
                 value={prMin}
-                onChange={(e) => setPrMin(e.target.value)}
+                onValueChange={setPrMin}
+                placeholder="100.000"
                 className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
               />
             </div>

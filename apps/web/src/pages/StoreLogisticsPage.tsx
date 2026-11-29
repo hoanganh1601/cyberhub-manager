@@ -19,7 +19,7 @@ import { toast } from "sonner";
 import { CommercialPartnersPanel } from "@/components/backoffice/CommercialPartnersPanel";
 import { InventoryRecipeBomPanel } from "@/components/backoffice/InventoryRecipeBomPanel";
 import { ProcurementLogisticsPanel } from "@/components/backoffice/ProcurementLogisticsPanel";
-import { Button, Modal, Skeleton } from "@/components/ui";
+import { Button, Modal, Skeleton, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatDateTime, formatVnd } from "@/lib/utils";
@@ -366,13 +366,11 @@ export function StoreLogisticsPage() {
               </div>
               {can("shift_operate") && (
                 <div className="flex items-center gap-2">
-                  <input
-                    type="number"
-                    min={0}
-                    step={50000}
+                  <VndInput
                     value={openCash}
-                    onChange={(e) => setOpenCash(e.target.value)}
-                    className="h-10 w-40 rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
+                    onValueChange={setOpenCash}
+                    placeholder="500.000"
+                    className="h-10 w-44 rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
                   />
                   <Button variant="primary" disabled={openShiftMut.isPending} onClick={() => openShiftMut.mutate()}>
                     Mở ca ngay
@@ -726,13 +724,11 @@ export function StoreLogisticsPage() {
             <option value="CASH_DROP">Nộp bớt tiền về két chủ (CASH_DROP)</option>
             <option value="REFUND">Hoàn tiền mặt (REFUND)</option>
           </select>
-          <input
-            type="number"
+          <VndInput
             required
-            min={1000}
             value={entryAmount}
-            onChange={(e) => setEntryAmount(e.target.value)}
-            placeholder="Số tiền (VND)"
+            onValueChange={setEntryAmount}
+            placeholder="Số tiền (VND, VD: 50.000)"
             className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
           />
           <input
@@ -751,12 +747,10 @@ export function StoreLogisticsPage() {
 
       <Modal open={closeModal} onClose={() => setCloseModal(false)} title="Đóng ca & Đối soát tiền mặt thực đếm">
         <form onSubmit={(e: FormEvent) => { e.preventDefault(); closeShiftMut.mutate(); }} className="space-y-4">
-          <input
-            type="number"
+          <VndInput
             required
-            min={0}
             value={countedCash}
-            onChange={(e) => setCountedCash(e.target.value)}
+            onValueChange={setCountedCash}
             placeholder="Tổng tiền mặt đếm được trong ngăn kéo (VND)"
             className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
           />

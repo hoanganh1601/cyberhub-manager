@@ -13,7 +13,7 @@ import {
   Unlock,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Button, Modal } from "@/components/ui";
+import { Button, Modal, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatDateTime, formatVnd } from "@/lib/utils";
@@ -676,12 +676,11 @@ export function RewardsMarketingAdminPanel() {
               <label className="mb-1 block text-xs text-fg-muted">
                 {rwType === "MEMBER_POINTS" ? "Số điểm" : "Giá trị (VND)"}
               </label>
-              <input
-                type="number"
+              <VndInput
                 required
-                min={1}
                 value={rwValue}
-                onChange={(e) => setRwValue(e.target.value)}
+                onValueChange={setRwValue}
+                placeholder={rwType === "MEMBER_POINTS" ? "100" : "20.000"}
                 className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-2.5 font-mono text-sm text-fg"
               />
             </div>
@@ -712,11 +711,10 @@ export function RewardsMarketingAdminPanel() {
           {(rwType === "FOOD_DISCOUNT" || rwType === "FREE_DRINK") && (
             <div>
               <label className="mb-1 block text-xs text-fg-muted">Đơn tối thiểu (VND)</label>
-              <input
-                type="number"
-                min={0}
+              <VndInput
                 value={rwMinOrder}
-                onChange={(e) => setRwMinOrder(e.target.value)}
+                onValueChange={setRwMinOrder}
+                placeholder="50.000"
                 className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
               />
             </div>

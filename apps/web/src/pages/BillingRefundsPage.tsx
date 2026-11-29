@@ -14,7 +14,7 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { InvoiceRefund, InvoiceSummary } from "@cyberhub/api-contract";
-import { Button, Modal, Skeleton } from "@/components/ui";
+import { Button, Modal, Skeleton, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatDateTime, formatVnd } from "@/lib/utils";
@@ -584,14 +584,17 @@ function RequestRefundModal({
       <div className="space-y-4">
         <div>
           <label className="mb-1.5 block text-sm font-medium text-fg">Số tiền hoàn (VND)</label>
-          <input
-            type="number"
-            min={1}
-            max={invoice?.usage_cost ?? 1}
-            value={effectiveAmount}
-            onChange={(e) => setAmount(Number(e.target.value) || 0)}
-            className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3.5 font-mono text-sm font-bold text-fg tabular-nums focus:border-cyan-500 focus:outline-none"
-          />
+          <div className="relative">
+            <VndInput
+              value={effectiveAmount || ""}
+              onValueChange={(raw) => setAmount(Number(raw) || 0)}
+              placeholder="50.000"
+              className="h-10 w-full rounded-xl border border-border bg-surface-elevated pl-3.5 pr-9 font-mono text-sm font-bold text-fg focus:border-cyan-500 focus:outline-none"
+            />
+            <span className="pointer-events-none absolute right-3 top-1/2 -translate-y-1/2 font-mono text-xs font-bold text-fg-subtle">
+              ₫
+            </span>
+          </div>
         </div>
 
         <div>

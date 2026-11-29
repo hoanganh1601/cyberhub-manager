@@ -2,7 +2,7 @@ import { useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Banknote, CheckCircle2, FileText, PackageCheck, Plus } from "lucide-react";
 import { toast } from "sonner";
-import { Button, Modal } from "@/components/ui";
+import { Button, Modal, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatVnd } from "@/lib/utils";
@@ -558,16 +558,15 @@ export function ProcurementLogisticsPanel() {
                 </div>
                 <div className="col-span-6">
                   <label className="mb-0.5 block text-xs text-fg-subtle">Đơn giá (VND)</label>
-                  <input
-                    type="number"
+                  <VndInput
                     required
-                    min={0}
                     value={ln.unit_cost}
-                    onChange={(e) =>
+                    onValueChange={(raw) =>
                       setPoLines((prev) =>
-                        prev.map((it, i) => (i === idx ? { ...it, unit_cost: e.target.value } : it)),
+                        prev.map((it, i) => (i === idx ? { ...it, unit_cost: raw } : it)),
                       )
                     }
+                    placeholder="10.000"
                     className="h-9 w-full rounded-lg border border-border-strong bg-surface px-2.5 font-mono text-xs text-fg"
                   />
                 </div>

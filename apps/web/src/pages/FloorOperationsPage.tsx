@@ -27,7 +27,7 @@ import {
 import { toast } from "sonner";
 import type { Machine } from "@cyberhub/api-contract";
 import { FloorPlanView } from "@/components/FloorPlanView";
-import { Button, Modal, Skeleton } from "@/components/ui";
+import { Button, Modal, Skeleton, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
@@ -1257,13 +1257,11 @@ function MachineConfigModal({
         <div className="grid grid-cols-2 gap-3">
           <div>
             <label className="mb-1.5 block text-sm font-medium text-fg">Đơn giá (VND/giờ)</label>
-            <input
-              type="number"
-              min={1000}
-              step={1000}
-              value={hourlyRate}
-              onChange={(e) => setHourlyRate(Number(e.target.value) || 0)}
-              className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3.5 font-mono text-sm font-semibold text-fg tabular-nums focus:border-cyan-500 focus:outline-none"
+            <VndInput
+              value={hourlyRate || ""}
+              onValueChange={(raw) => setHourlyRate(Number(raw) || 0)}
+              placeholder="15.000"
+              className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3.5 font-mono text-sm font-semibold text-fg focus:border-cyan-500 focus:outline-none"
             />
           </div>
           <div>

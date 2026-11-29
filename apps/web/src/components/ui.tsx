@@ -1,4 +1,12 @@
-import { useEffect, type ButtonHTMLAttributes, type ReactNode } from "react";
+import {
+  useEffect,
+  useRef,
+  type ChangeEvent,
+  type InputHTMLAttributes,
+  type KeyboardEvent as ReactKeyboardEvent,
+  type ButtonHTMLAttributes,
+  type ReactNode,
+} from "react";
 import { AnimatePresence, motion } from "framer-motion";
 import { X } from "lucide-react";
 import { cn } from "@/lib/utils";
@@ -39,6 +47,118 @@ export function Button({
 
 export function Skeleton({ className }: { className?: string }) {
   return <div className={cn("ch-skeleton rounded-lg", className)} />;
+}
+
+export function normalizeVndDigits(raw: string, allowNegative = false): string {
+  const trimmed = raw.trim();
+  const isNeg = allowNegative && trimmed.startsWith("-");
+  const digits = trimmed.replace(/\D/g, "").replace(/^0+(?=\d)/, "");
+  if (!digits) return isNeg ? "-" : "";
+  return isNeg ? `-${digits}` : digits;
+}
+
+export function formatVndDigits(raw: string | number, allowNegative = false): string {
+  const normalized = normalizeVndDigits(String(raw ?? ""), allowNegative);
+  if (!normalized || normalized === "-") return normalized;
+  const isNeg = normalized.startsWith("-");
+  const digits = isNeg ? normalized.slice(1) : normalized;
+  const grouped = digits.replace(/\B(?=(\d{3})+(?!\d))/g, ".");
+  return isNeg ? `-${grouped}` : grouped;
+}
+
+interface VndInputProps
+  extends Omit<InputHTMLAttributes<HTMLInputElement>, "type" | "value" | "onChange"> {
+  value: string | number;
+  onValueChange: (rawDigits: string) => void;
+  allowNegative?: boolean;
+}
+
+/**
+ * Vietnamese currency input that auto-formats thousands with dots as you type
+ * (100 -> 100, 1000 -> 1.000, 100000 -> 100.000) while keeping raw digit state
+ * and preserving caret position during mid-string edits.
+ */
+export function VndInput({
+  value,
+  onValueChange,
+  allowNegative = false,
+  className,
+  onKeyDown,
+  ...props
+}: VndInputProps) {
+  const inputRef = useRef<HTMLInputElement | null>(null);
+  const formatted = formatVndDigits(value, allowNegative);
+
+  function restoreCaret(digitsBeforeCaret: number, hasLeadingMinus: boolean, nextFormatted: string) {
+    window.requestAnimationFrame(() => {
+      const el = inputRef.current;
+      if (!el || document.activeElement !== el) return;
+      if (digitsBeforeCaret === 0) {
+        const pos = hasLeadingMinus && nextFormatted.startsWith("-") ? 1 : 0;
+        el.setSelectionRange(pos, pos);
+        return;
+      }
+      let seenDigits = 0;
+      let pos = nextFormatted.length;
+      for (let i = 0; i < nextFormatted.length; i++) {
+        if (/\d/.test(nextFormatted[i])) {
+          seenDigits += 1;
+          if (seenDigits >= digitsBeforeCaret) {
+            pos = i + 1;
+            break;
+          }
+        }
+      }
+      el.setSelectionRange(pos, pos);
+    });
+  }
+
+  function handleKeyDown(e: ReactKeyboardEvent<HTMLInputElement>) {
+    onKeyDown?.(e);
+    if (e.defaultPrevented) return;
+    if (e.key === "Backspace") {
+      const el = e.currentTarget;
+      const start = el.selectionStart ?? 0;
+      const end = el.selectionEnd ?? 0;
+      if (start === end && start > 1 && el.value[start - 1] === ".") {
+        e.preventDefault();
+        // Delete the digit immediately before the dot separator
+        const before = el.value.slice(0, start - 2);
+        const after = el.value.slice(start);
+        const combined = before + after;
+        const digitsBefore = before.replace(/\D/g, "").length;
+        const raw = normalizeVndDigits(combined, allowNegative);
+        const nextFormatted = formatVndDigits(raw, allowNegative);
+        onValueChange(raw);
+        restoreCaret(digitsBefore, raw.startsWith("-"), nextFormatted);
+      }
+    }
+  }
+
+  function handleChange(e: ChangeEvent<HTMLInputElement>) {
+    const el = e.target;
+    const caret = el.selectionStart ?? el.value.length;
+    const beforeCaret = el.value.slice(0, caret);
+    const digitsBefore = beforeCaret.replace(/\D/g, "").length;
+    const raw = normalizeVndDigits(el.value, allowNegative);
+    const nextFormatted = formatVndDigits(raw, allowNegative);
+    onValueChange(raw);
+    restoreCaret(digitsBefore, raw.startsWith("-"), nextFormatted);
+  }
+
+  return (
+    <input
+      ref={inputRef}
+      {...props}
+      type="text"
+      inputMode={allowNegative ? "text" : "numeric"}
+      autoComplete="off"
+      value={formatted}
+      onKeyDown={handleKeyDown}
+      onChange={handleChange}
+      className={cn("tabular-nums", className)}
+    />
+  );
 }
 
 interface ModalProps {
