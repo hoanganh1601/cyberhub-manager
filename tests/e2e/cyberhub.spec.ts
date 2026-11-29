@@ -67,9 +67,12 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     await page.locator("button:visible", { hasText: /Đặt đồ ăn/i }).first().click();
     await expect(page.getByText(/Đang ngồi máy/i)).toBeVisible();
 
-    // Switch to Game & Xu tab
+    // Switch to Game & Xu tab and open playable Snake Arena mini-game
     await page.locator("button:visible", { hasText: /Game & Xu/i }).first().click();
     await expect(page.getByText(/Vòng quay CyberHub/i)).toBeVisible();
+    await page.getByRole("button", { name: /Snake Arena/i }).click();
+    await expect(page.getByRole("dialog", { name: /Snake Arena/i })).toBeVisible();
+    await page.getByRole("button", { name: /Đóng mini-game/i }).click();
 
     // Switch to Vouchers tab
     await page.locator("button:visible", { hasText: /Voucher/i }).first().click();

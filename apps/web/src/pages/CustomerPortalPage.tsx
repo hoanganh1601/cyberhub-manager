@@ -41,6 +41,7 @@ import { BrandLogo } from "@/components/BrandLogo";
 import { EChart } from "@/components/EChart";
 import { CustomerFoodOrderPanel } from "@/components/customer/CustomerFoodOrderPanel";
 import { LuckyWheelCard, MetallicTierCard, NumberTicker, RewardedAdModal } from "@/components/customer/CustomerLoyaltyWidgets";
+import { CustomerMiniGameModal, PLAYABLE_MINI_GAMES, type MiniGameCode } from "@/components/customer/CustomerMiniGameModal";
 import { Button, Skeleton } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { AUTH_SESSION_KEY, useAuth } from "@/lib/auth";
@@ -235,6 +236,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [quoteAmount, setQuoteAmount] = useState("100000");
   const [adSession, setAdSession] = useState<AdStartResult | null>(null);
+  const [activeMiniGame, setActiveMiniGame] = useState<MiniGameCode | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [tickSec, setTickSec] = useState(0);
 
@@ -1015,7 +1017,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
               gameData ? (
                 <div className="space-y-6">
                   <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                    <div className="lg:col-span-6">
+                    <div id="lucky-wheel-stage" className="lg:col-span-6">
                       <LuckyWheelCard gameData={gameData} previewMode={previewMode} />
                     </div>
 
@@ -1100,27 +1102,75 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
 
                   {/* Game Center Catalog */}
                   <div className="rounded-3xl border border-white/12 bg-slate-900/75 p-5 backdrop-blur-xl">
-                    <h3 className="mb-3 font-display text-base font-bold text-white">
-                      CyberHub Game Center
-                    </h3>
+                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                      <div>
+                        <h3 className="font-display text-base font-bold text-white">
+                          CyberHub Game Center
+                        </h3>
+                        <p className="text-xs text-slate-400">
+                          Bấm vào bất kỳ mini-game sẵn sàng bên dưới để chơi ngay và mở khóa lượt nhận thưởng máy chủ.
+                        </p>
+                      </div>
+                    </div>
                     <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-6">
-                      {gameData.catalog.map((g) => (
-                        <div
-                          key={g.code}
-                          className={cn(
-                            "rounded-2xl border p-3.5 transition",
-                            g.active
-                              ? "border-cyan-400/30 bg-cyan-500/[0.07]"
-                              : "border-white/8 bg-white/[0.02] opacity-60",
-                          )}
-                        >
-                          <Gamepad2 className="h-5 w-5 text-cyan-300" />
-                          <div className="mt-2 text-sm font-bold text-white">{g.name}</div>
-                          <div className="mt-1 font-mono text-[10px] text-slate-400">
-                            {g.active ? "Sẵn sàng" : g.sponsored ? "Tài trợ sắp ra mắt" : "Tạm đóng"}
-                          </div>
-                        </div>
-                      ))}
+                      {gameData.catalog.map((g) => {
+                        const isWheel = g.code === "wheel";
+                        const playableMini = g.code in PLAYABLE_MINI_GAMES;
+                        const canPlay = g.active && (isWheel || playableMini);
+                        const emoji = isWheel
+                          ? "🎡"
+                          : playableMini
+                            ? PLAYABLE_MINI_GAMES[g.code as MiniGameCode].icon
+                            : g.code === "bubble"
+                              ? "🫧"
+                              : g.code === "candy"
+                                ? "🍬"
+                                : "🎮";
+                        return (
+                          <button
+                            key={g.code}
+                            type="button"
+                            disabled={!canPlay}
+                            onClick={() => {
+                              if (!canPlay) return;
+                              if (isWheel) {
+                                document
+                                  .getElementById("lucky-wheel-stage")
+                                  ?.scrollIntoView({ behavior: "smooth", block: "start" });
+                              } else {
+                                setActiveMiniGame(g.code as MiniGameCode);
+                              }
+                            }}
+                            className={cn(
+                              "group flex flex-col justify-between rounded-2xl border p-3.5 text-left transition",
+                              canPlay
+                                ? "border-cyan-400/35 bg-cyan-500/[0.07] hover:-translate-y-0.5 hover:border-cyan-300/70 hover:bg-cyan-500/15 hover:shadow-lg hover:shadow-cyan-950/50 cursor-pointer"
+                                : "border-white/8 bg-white/[0.02] opacity-55 cursor-not-allowed",
+                            )}
+                          >
+                            <div>
+                              <div className="flex items-center justify-between">
+                                <span className="text-xl" aria-hidden="true">{emoji}</span>
+                                {canPlay && (
+                                  <span className="rounded-full bg-cyan-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200 transition group-hover:bg-cyan-400 group-hover:text-slate-950">
+                                    Chơi ngay
+                                  </span>
+                                )}
+                              </div>
+                              <div className="mt-2.5 text-sm font-bold text-white">{g.name}</div>
+                            </div>
+                            <div className="mt-1.5 font-mono text-[10px] text-slate-400">
+                              {canPlay
+                                ? isWheel
+                                  ? "Quay thưởng mỗi ngày"
+                                  : PLAYABLE_MINI_GAMES[g.code as MiniGameCode].goalLabel
+                                : g.sponsored
+                                  ? "Tài trợ sắp ra mắt"
+                                  : "Tạm đóng"}
+                            </div>
+                          </button>
+                        );
+                      })}
                     </div>
                   </div>
                 </div>
@@ -1508,6 +1558,14 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
 
       {/* Rewarded Ad Modal */}
       <RewardedAdModal adSession={adSession} onClose={() => setAdSession(null)} />
+
+      {/* Interactive Mini-Game Modal (Cyber 2048, Snake Arena, Memory Puzzle) */}
+      <CustomerMiniGameModal
+        code={activeMiniGame}
+        spinsLeft={gameData?.spins_left ?? 0}
+        previewMode={previewMode}
+        onClose={() => setActiveMiniGame(null)}
+      />
     </div>
   );
 }
