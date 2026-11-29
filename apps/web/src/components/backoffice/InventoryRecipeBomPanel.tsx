@@ -77,34 +77,36 @@ export function InventoryRecipeBomPanel({
   if (items.length === 0) return null;
 
   return (
-    <div className="rounded-2xl border border-border bg-surface p-5">
-      <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+    <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
         <div>
-          <h3 className="flex items-center gap-2 text-base font-bold text-fg">
-            <ChefHat className="h-4.5 w-4.5 text-cyan-500" />
+          <h3 className="flex items-center gap-2 text-lg font-bold text-fg">
+            <ChefHat className="h-5 w-5 text-cyan-500" />
             Định mức công thức món ăn (Recipe BOM — Tự trừ kho POS)
           </h3>
-          <p className="mt-0.5 text-xs text-fg-muted">
+          <p className="mt-1 text-sm text-fg-muted">
             Khi bật quản lý kho, mỗi đơn đặt món sẽ tự động giữ chỗ &amp; trừ nguyên liệu theo đúng định lượng công thức.
           </p>
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+      <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
         {items.map((item) => {
           const itemId = Number(item.id);
           const itemParts = recipeMap.get(itemId) ?? [];
           const tracked = Boolean(tracking[String(itemId)]);
           return (
-            <div key={itemId} className="rounded-xl border border-border bg-surface-elevated/50 p-3.5 text-xs">
+            <div key={itemId} className="rounded-xl border border-border bg-surface-elevated/55 p-4 text-sm">
               <div className="flex items-start justify-between gap-2">
                 <div>
-                  <div className="font-semibold text-fg">{String(item.name)}</div>
-                  <div className="font-mono text-[11px] text-fg-muted">{formatVnd(Number(item.price ?? 0))}</div>
+                  <div className="text-[15px] font-bold text-fg">{String(item.name)}</div>
+                  <div className="mt-0.5 font-mono text-xs font-semibold text-fg-muted">
+                    {formatVnd(Number(item.price ?? 0))}
+                  </div>
                 </div>
                 <span
                   className={cn(
-                    "shrink-0 rounded-full px-2 py-0.5 font-mono text-[10px] font-semibold",
+                    "shrink-0 rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold",
                     tracked
                       ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                       : "bg-slate-500/15 text-fg-muted",
@@ -114,7 +116,7 @@ export function InventoryRecipeBomPanel({
                 </span>
               </div>
 
-              <div className="mt-2 min-h-[30px] text-[11px] text-fg-muted">
+              <div className="mt-2.5 min-h-[36px] text-[13px] text-fg-muted">
                 {itemParts.length === 0 ? (
                   <span className="italic text-fg-subtle">Chưa gắn định mức nguyên liệu</span>
                 ) : (
@@ -127,9 +129,9 @@ export function InventoryRecipeBomPanel({
                 )}
               </div>
 
-              <div className="mt-2.5 flex justify-end">
+              <div className="mt-3 flex justify-end">
                 <Button size="sm" variant="secondary" onClick={() => openBomModal(item)}>
-                  <SlidersHorizontal className="h-3.5 w-3.5" />
+                  <SlidersHorizontal className="h-4 w-4" />
                   Định mức BOM
                 </Button>
               </div>

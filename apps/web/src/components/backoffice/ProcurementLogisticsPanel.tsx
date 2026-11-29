@@ -233,56 +233,114 @@ export function ProcurementLogisticsPanel() {
     onError: (e) => toast.error(e instanceof CyberHubApiError ? e.message : "Không thể thanh toán công nợ"),
   });
 
+  const unpaidTotal = payables
+    .filter((p) => p.status === "UNPAID")
+    .reduce((sum, p) => sum + Number(p.amount ?? 0), 0);
+  const openOrdersCount = orders.filter((o) => o.status === "OPEN" || o.status === "PARTIALLY_RECEIVED").length;
+
   return (
     <div className="space-y-6">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-fg">Nhà cung cấp &amp; Chuỗi mua hàng (PR → PO → GR → Công nợ)</h2>
-        <div className="flex flex-wrap gap-2">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-fg">
+            Nhà cung cấp &amp; Chuỗi mua hàng (PR → PO → GR → Công nợ)
+          </h2>
+          <p className="mt-1 text-sm text-fg-muted">
+            Quản lý trọn quy trình đề nghị mua, lập đơn đặt hàng, kiểm nhận nhập kho và đối chiếu thanh toán công nợ.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-2.5">
           {can("procurement_manage_suppliers") && (
-            <Button size="sm" variant="secondary" onClick={() => setSupModalOpen(true)}>
+            <Button size="md" variant="secondary" onClick={() => setSupModalOpen(true)}>
               <Plus className="h-4 w-4" /> Nhà cung cấp
             </Button>
           )}
           {can("procurement_request") && (
-            <Button size="sm" variant="primary" onClick={() => setPrModalOpen(true)}>
+            <Button size="md" variant="primary" onClick={() => setPrModalOpen(true)}>
               <Plus className="h-4 w-4" /> Đề nghị mua hàng
             </Button>
           )}
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      {/* Balanced Executive KPI Strip */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Nhà cung cấp</div>
+          <div className="mt-1.5 font-mono text-2xl font-extrabold text-fg tabular-nums">{suppliers.length}</div>
+          <div className="mt-0.5 text-xs text-fg-muted">Đối tác cung ứng đang hoạt động</div>
+        </div>
+        <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Đề nghị mua (PR)</div>
+          <div className="mt-1.5 font-mono text-2xl font-extrabold text-cyan-600 dark:text-cyan-300 tabular-nums">
+            {requests.length}
+          </div>
+          <div className="mt-0.5 text-xs text-fg-muted">Yêu cầu nhập hàng từ kho</div>
+        </div>
+        <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Đơn mua (PO)</div>
+          <div className="mt-1.5 font-mono text-2xl font-extrabold text-indigo-500 dark:text-indigo-300 tabular-nums">
+            {orders.length}
+          </div>
+          <div className="mt-0.5 text-xs text-fg-muted">{openOrdersCount} đơn đang chờ nhận hàng</div>
+        </div>
+        <div className="rounded-2xl border border-amber-500/25 bg-amber-500/[0.05] p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-amber-600 dark:text-amber-300">
+            Công nợ chưa thanh toán
+          </div>
+          <div className="mt-1.5 font-mono text-2xl font-extrabold text-amber-600 dark:text-amber-300 tabular-nums">
+            {formatVnd(unpaidTotal)}
+          </div>
+          <div className="mt-0.5 text-xs text-fg-muted">{payables.length} phiếu công nợ NCC</div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* Suppliers */}
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <h3 className="mb-3 text-sm font-bold text-fg">Nhà cung cấp ({suppliers.length})</h3>
-          <div className="space-y-2.5 text-xs">
+        <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
+            <h3 className="text-base font-bold text-fg">Nhà cung cấp</h3>
+            <span className="rounded-full bg-surface-elevated px-2.5 py-0.5 font-mono text-xs font-bold text-fg-muted">
+              {suppliers.length}
+            </span>
+          </div>
+          <div className="space-y-3 text-sm">
             {suppliers.map((s) => (
-              <div key={String(s.id)} className="rounded-xl bg-surface-elevated/55 p-3">
-                <div className="font-mono font-bold text-cyan-600 dark:text-cyan-300">{String(s.code)}</div>
-                <div className="mt-0.5 font-semibold text-fg">{String(s.name)}</div>
-                <div className="mt-0.5 text-fg-muted">Công nợ: {String(s.payment_terms_days)} ngày</div>
+              <div key={String(s.id)} className="rounded-xl border border-border/70 bg-surface-elevated/60 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300">{String(s.code)}</span>
+                  <span className="rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    Công nợ {String(s.payment_terms_days)} ngày
+                  </span>
+                </div>
+                <div className="mt-1.5 text-[15px] font-semibold text-fg">{String(s.name)}</div>
               </div>
             ))}
           </div>
         </div>
 
         {/* Requests & Purchase Orders */}
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <h3 className="mb-3 text-sm font-bold text-fg">
-            Đề nghị ({requests.length}) &amp; Đơn mua ({orders.length})
-          </h3>
-          <div className="space-y-2.5 text-xs">
+        <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
+            <h3 className="text-base font-bold text-fg">Đề nghị &amp; Đơn mua</h3>
+            <span className="rounded-full bg-surface-elevated px-2.5 py-0.5 font-mono text-xs font-bold text-fg-muted">
+              {requests.length} PR · {orders.length} PO
+            </span>
+          </div>
+          <div className="space-y-3 text-sm">
             {requests.map((r) => {
               const rLines = (r.lines ?? []) as Record<string, unknown>[];
               return (
-                <div key={String(r.id)} className="rounded-xl border border-border bg-surface-elevated/45 p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-fg">{String(r.code)}</span>
-                    <span className="rounded bg-surface px-2 py-0.5 font-mono text-[10px]">{String(r.status)}</span>
+                <div key={String(r.id)} className="rounded-xl border border-border bg-surface-elevated/50 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-sm font-bold text-fg">{String(r.code)}</span>
+                    <span className="rounded-full bg-surface px-2.5 py-0.5 font-mono text-xs font-semibold text-fg-muted">
+                      {String(r.status)}
+                    </span>
                   </div>
-                  <div className="mt-1 text-fg-muted">{String(r.reason)}</div>
+                  <div className="mt-1.5 text-sm font-medium text-fg">{String(r.reason)}</div>
                   {rLines.length > 0 && (
-                    <div className="mt-1 text-[11px] text-fg-subtle">
+                    <div className="mt-1 text-[13px] text-fg-muted">
                       {rLines
                         .map((ln) => {
                           const info = ingLookup.get(Number(ln.ingredient_id));
@@ -292,9 +350,9 @@ export function ProcurementLogisticsPanel() {
                     </div>
                   )}
                   {r.status === "PENDING" && can("procurement_approve") && r.requested_by !== actor?.employee_id && (
-                    <div className="mt-2 flex gap-1.5">
+                    <div className="mt-3 flex gap-2">
                       <Button size="sm" variant="primary" onClick={() => decidePrMut.mutate({ id: Number(r.id), approve: true })}>
-                        Duyệt
+                        Duyệt đề nghị
                       </Button>
                       <Button size="sm" variant="danger" onClick={() => decidePrMut.mutate({ id: Number(r.id), approve: false })}>
                         Từ chối
@@ -302,9 +360,9 @@ export function ProcurementLogisticsPanel() {
                     </div>
                   )}
                   {r.status === "APPROVED" && can("procurement_approve") && (
-                    <div className="mt-2">
+                    <div className="mt-3">
                       <Button size="sm" variant="primary" onClick={() => openPoModal(r)}>
-                        <FileText className="h-3.5 w-3.5" />
+                        <FileText className="h-4 w-4" />
                         Lập đơn mua (PO)
                       </Button>
                     </div>
@@ -318,16 +376,21 @@ export function ProcurementLogisticsPanel() {
                 can("procurement_receive") && (o.status === "OPEN" || o.status === "PARTIALLY_RECEIVED");
               const oLines = (o.lines ?? []) as Record<string, unknown>[];
               return (
-                <div key={String(o.id)} className="rounded-xl border border-cyan-500/25 bg-cyan-500/[0.06] p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-cyan-600 dark:text-cyan-300">{String(o.code)}</span>
-                    <span className="font-mono font-bold text-fg">{formatVnd(Number(o.total_amount ?? 0))}</span>
+                <div key={String(o.id)} className="rounded-xl border border-cyan-500/30 bg-cyan-500/[0.07] p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300">{String(o.code)}</span>
+                    <span className="font-mono text-[15px] font-extrabold text-fg tabular-nums">
+                      {formatVnd(Number(o.total_amount ?? 0))}
+                    </span>
                   </div>
-                  <div className="mt-0.5 text-fg-muted">
-                    {String(o.supplier_name)} • {String(o.status)}
+                  <div className="mt-1 text-sm font-medium text-fg">
+                    {String(o.supplier_name)}{" "}
+                    <span className="ml-1 rounded-full bg-surface px-2 py-0.5 font-mono text-xs font-semibold text-cyan-600 dark:text-cyan-300">
+                      {String(o.status)}
+                    </span>
                   </div>
                   {oLines.length > 0 && (
-                    <div className="mt-1 text-[11px] text-fg-subtle">
+                    <div className="mt-1.5 text-[13px] text-fg-muted">
                       {oLines
                         .map((ln) => {
                           const info = ingLookup.get(Number(ln.ingredient_id));
@@ -337,9 +400,9 @@ export function ProcurementLogisticsPanel() {
                     </div>
                   )}
                   {canReceiveOrder && (
-                    <div className="mt-2">
+                    <div className="mt-3">
                       <Button size="sm" variant="primary" onClick={() => openGrModal(o)}>
-                        <PackageCheck className="h-3.5 w-3.5" />
+                        <PackageCheck className="h-4 w-4" />
                         Nhập hàng (GR)
                       </Button>
                     </div>
@@ -351,9 +414,14 @@ export function ProcurementLogisticsPanel() {
         </div>
 
         {/* Payables */}
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <h3 className="mb-3 text-sm font-bold text-fg">Công nợ phải trả ({payables.length})</h3>
-          <div className="space-y-2.5 text-xs">
+        <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
+            <h3 className="text-base font-bold text-fg">Công nợ phải trả</h3>
+            <span className="rounded-full bg-surface-elevated px-2.5 py-0.5 font-mono text-xs font-bold text-fg-muted">
+              {payables.length}
+            </span>
+          </div>
+          <div className="space-y-3 text-sm">
             {payables.map((p) => {
               const isApproved = Boolean(p.approved_by);
               const canPayNow =
@@ -361,21 +429,30 @@ export function ProcurementLogisticsPanel() {
                 can("procurement_pay") &&
                 (!approvalRequired || (isApproved && p.approved_by !== actor?.employee_id));
               return (
-                <div key={String(p.id)} className="rounded-xl border border-border bg-surface-elevated/55 p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-fg">{String(p.order_code)}</span>
-                    <span className="font-mono font-bold text-amber-600 dark:text-amber-300">
+                <div key={String(p.id)} className="rounded-xl border border-border bg-surface-elevated/60 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-sm font-bold text-fg">{String(p.order_code)}</span>
+                    <span className="font-mono text-base font-extrabold text-amber-600 dark:text-amber-300 tabular-nums">
                       {formatVnd(Number(p.amount ?? 0))}
                     </span>
                   </div>
-                  <div className="mt-0.5 text-fg-muted">
-                    {String(p.supplier_name)} • {String(p.status)}
-                    {isApproved ? " • Đã duyệt chi" : ""}
+                  <div className="mt-1.5 text-sm text-fg-muted">
+                    {String(p.supplier_name)}
                   </div>
-                  <div className="mt-2 flex flex-wrap gap-1.5">
+                  <div className="mt-2 flex flex-wrap items-center gap-2">
+                    <span className="rounded-full bg-surface px-2.5 py-0.5 font-mono text-xs font-semibold text-fg">
+                      {String(p.status)}
+                    </span>
+                    {isApproved && (
+                      <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                        Đã duyệt chi
+                      </span>
+                    )}
+                  </div>
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {p.status === "UNPAID" && !isApproved && can("procurement_approve_payment") && (
                       <Button size="sm" variant="secondary" onClick={() => approvePayMut.mutate(Number(p.id))}>
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <CheckCircle2 className="h-4 w-4" />
                         Duyệt chi
                       </Button>
                     )}
@@ -388,7 +465,7 @@ export function ProcurementLogisticsPanel() {
                           setPayMethod("TRANSFER");
                         }}
                       >
-                        <Banknote className="h-3.5 w-3.5" />
+                        <Banknote className="h-4 w-4" />
                         Chi trả NCC
                       </Button>
                     )}

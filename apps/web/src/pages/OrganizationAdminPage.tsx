@@ -426,12 +426,12 @@ export function OrganizationAdminPage() {
       {/* Header */}
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-cyan-600 dark:text-cyan-400">
+          <div className="flex items-center gap-2 text-sm font-semibold text-cyan-600 dark:text-cyan-400">
             <Shield className="h-4 w-4" />
             <span>Quản trị hệ thống &amp; Chuỗi CyberHub</span>
           </div>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-fg">Quản trị Chuỗi &amp; Nhân sự</h1>
-          <p className="mt-1 text-sm text-fg-muted">
+          <p className="mt-1.5 text-[15px] text-fg-muted">
             Cấu hình chi nhánh, phân quyền tài khoản nhân sự, chính sách khuyến mãi nạp ví, hạng thành viên và phần thưởng.
           </p>
         </div>
@@ -442,7 +442,7 @@ export function OrganizationAdminPage() {
       </div>
 
       {/* Tabs */}
-      <div className="flex flex-wrap gap-1.5 rounded-2xl border border-border bg-surface p-1.5">
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-border bg-surface p-2">
         {tabs.map((t) => {
           const Icon = t.icon;
           return (
@@ -451,7 +451,7 @@ export function OrganizationAdminPage() {
               type="button"
               onClick={() => setTab(t.id)}
               className={cn(
-                "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition cursor-pointer",
+                "flex items-center gap-2 rounded-xl px-4 py-2.5 text-[15px] font-semibold transition cursor-pointer",
                 tab === t.id
                   ? "bg-cyan-500/14 text-cyan-700 dark:text-cyan-300 shadow-[inset_0_0_0_1px_rgba(34,211,238,0.28)]"
                   : "text-fg-muted hover:bg-surface-elevated hover:text-fg",
@@ -466,35 +466,61 @@ export function OrganizationAdminPage() {
 
       {/* TAB 1: STORES */}
       {tab === "stores" && canStores && (
-        <div className="space-y-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-fg">Danh sách cơ sở ({storesQuery.data?.length ?? 0})</h2>
+        <div className="space-y-5">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-3">
+            <div className="rounded-2xl border border-border bg-surface px-5 py-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Tổng cơ sở</div>
+              <div className="mt-1.5 font-mono text-2xl font-bold text-fg tabular-nums">
+                {storesQuery.data?.length ?? 0}
+              </div>
+              <div className="mt-1 text-xs text-fg-muted">Chi nhánh trực thuộc chuỗi CyberHub</div>
+            </div>
+            <div className="rounded-2xl border border-border bg-surface px-5 py-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Đang vận hành</div>
+              <div className="mt-1.5 font-mono text-2xl font-bold text-emerald-500 tabular-nums">
+                {(storesQuery.data ?? []).filter((s) => s.status === "ACTIVE").length}
+              </div>
+              <div className="mt-1 text-xs text-fg-muted">Đang mở cửa phục vụ dàn máy &amp; POS</div>
+            </div>
+            <div className="rounded-2xl border border-border bg-surface px-5 py-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Tạm ngưng</div>
+              <div className="mt-1.5 font-mono text-2xl font-bold text-amber-500 tabular-nums">
+                {(storesQuery.data ?? []).filter((s) => s.status !== "ACTIVE").length}
+              </div>
+              <div className="mt-1 text-xs text-fg-muted">Cơ sở đang bảo trì hoặc tạm đóng</div>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-xl font-bold text-fg">Danh sách cơ sở ({storesQuery.data?.length ?? 0})</h2>
             <Button variant="primary" size="sm" onClick={() => openEditStore(null)}>
               <Plus className="h-4 w-4" />
               Thêm cơ sở mới
             </Button>
           </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2 lg:grid-cols-3">
             {(storesQuery.data ?? []).map((st) => (
-              <div key={st.id} className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-                <div className="flex items-start justify-between gap-2">
-                  <div>
-                    <span className="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300">{st.code}</span>
-                    <h3 className="mt-0.5 text-base font-bold text-fg">{st.name}</h3>
+              <div key={st.id} className="flex flex-col justify-between rounded-2xl border border-border bg-surface p-6 shadow-sm">
+                <div>
+                  <div className="flex items-start justify-between gap-2">
+                    <div>
+                      <span className="font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300">{st.code}</span>
+                      <h3 className="mt-1 text-lg font-bold text-fg">{st.name}</h3>
+                    </div>
+                    <span
+                      className={cn(
+                        "rounded-full px-3 py-1 text-xs font-semibold",
+                        st.status === "ACTIVE"
+                          ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
+                          : "bg-slate-500/15 text-fg-muted",
+                      )}
+                    >
+                      {st.status}
+                    </span>
                   </div>
-                  <span
-                    className={cn(
-                      "rounded-full px-2.5 py-0.5 text-xs font-semibold",
-                      st.status === "ACTIVE"
-                        ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
-                        : "bg-slate-500/15 text-fg-muted",
-                    )}
-                  >
-                    {st.status}
-                  </span>
+                  <p className="mt-2.5 text-sm leading-relaxed text-fg-muted">{st.address}</p>
                 </div>
-                <p className="mt-2 text-xs text-fg-muted">{st.address}</p>
-                <div className="mt-4 flex justify-end">
+                <div className="mt-5 flex justify-end border-t border-border/70 pt-4">
                   <Button size="sm" variant="secondary" onClick={() => openEditStore(st)}>
                     Chỉnh sửa
                   </Button>
@@ -509,9 +535,9 @@ export function OrganizationAdminPage() {
       {tab === "employees" && canEmployees && (
         <div className="space-y-6">
           {/* RBAC 2-step workflow banner */}
-          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.07] px-4 py-3 text-xs">
-            <div className="flex items-start gap-2.5 text-fg">
-              <Shield className="mt-0.5 h-4 w-4 shrink-0 text-cyan-500" />
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.07] px-5 py-4 text-sm leading-relaxed">
+            <div className="flex items-start gap-3 text-fg">
+              <Shield className="mt-0.5 h-5 w-5 shrink-0 text-cyan-500" />
               <div>
                 <strong className="font-semibold">Quy trình tách quyền HR ↔ Bảo mật (RBAC):</strong>{" "}
                 <span className="text-fg-muted">
@@ -521,20 +547,52 @@ export function OrganizationAdminPage() {
                 </span>
               </div>
             </div>
-            <span className="rounded-full border border-cyan-500/30 bg-surface px-2.5 py-0.5 font-mono text-[10px] font-bold uppercase text-cyan-600 dark:text-cyan-300">
+            <span className="rounded-full border border-cyan-500/30 bg-surface px-3 py-1 font-mono text-xs font-bold uppercase text-cyan-600 dark:text-cyan-300">
               Policy: {session?.rbac_policy ?? "legacy"}
             </span>
           </div>
 
+          {/* Executive KPI Strip */}
+          <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+            <div className="rounded-2xl border border-border bg-surface px-5 py-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Hồ sơ nhân sự (HR)</div>
+              <div className="mt-1.5 font-mono text-2xl font-bold text-fg tabular-nums">
+                {profilesQuery.data?.length ?? 0}
+              </div>
+              <div className="mt-1 text-xs text-fg-muted">Tổng hồ sơ việc làm trên toàn hệ thống</div>
+            </div>
+            <div className="rounded-2xl border border-border bg-surface px-5 py-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Chờ ADMIN cấp TK</div>
+              <div className="mt-1.5 font-mono text-2xl font-bold text-amber-500 tabular-nums">
+                {(profilesQuery.data ?? []).filter((p) => p.employee_id === null && p.employment_status === "ACTIVE").length}
+              </div>
+              <div className="mt-1 text-xs text-fg-muted">Hồ sơ hoạt động chưa tạo đăng nhập</div>
+            </div>
+            <div className="rounded-2xl border border-border bg-surface px-5 py-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Tài khoản hoạt động</div>
+              <div className="mt-1.5 font-mono text-2xl font-bold text-emerald-500 tabular-nums">
+                {(employeesQuery.data ?? []).filter((e) => e.status === "ACTIVE").length}
+              </div>
+              <div className="mt-1 text-xs text-fg-muted">Đang được phép truy cập hệ thống</div>
+            </div>
+            <div className="rounded-2xl border border-border bg-surface px-5 py-4">
+              <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Tài khoản đã khóa</div>
+              <div className="mt-1.5 font-mono text-2xl font-bold text-rose-500 tabular-nums">
+                {(employeesQuery.data ?? []).filter((e) => e.status !== "ACTIVE").length}
+              </div>
+              <div className="mt-1 text-xs text-fg-muted">Thu hồi phiên Web &amp; Mobile tự động</div>
+            </div>
+          </div>
+
           {/* SECTION A: HR EMPLOYEE PROFILES */}
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="flex items-center gap-2 text-lg font-bold text-fg">
+                <h2 className="flex items-center gap-2 text-xl font-bold text-fg">
                   <FileBadge2 className="h-5 w-5 text-cyan-500" />
                   Bước 1 · Hồ sơ nhân sự HR ({profilesQuery.data?.length ?? 0})
                 </h2>
-                <p className="text-xs text-fg-muted">
+                <p className="mt-1 text-sm text-fg-muted">
                   Giám đốc chuỗi &amp; Quản lý cơ sở lập hồ sơ việc làm. Hồ sơ chưa có tài khoản sẽ hiện nút{" "}
                   <strong>Cấp tài khoản</strong> cho ADMIN.
                 </p>
@@ -550,16 +608,16 @@ export function OrganizationAdminPage() {
             {profilesQuery.isLoading ? (
               <Skeleton className="h-40 rounded-2xl" />
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-border bg-surface p-4">
+              <div className="overflow-x-auto rounded-2xl border border-border bg-surface p-5">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-border text-xs uppercase text-fg-subtle">
                     <tr>
-                      <th className="py-2.5 pr-4">Mã hồ sơ</th>
-                      <th className="py-2.5 pr-4">Họ tên</th>
-                      <th className="py-2.5 pr-4">Cơ sở làm việc</th>
-                      <th className="py-2.5 pr-4">Trạng thái HR</th>
-                      <th className="py-2.5 pr-4">Tài khoản đăng nhập</th>
-                      <th className="py-2.5 text-right">Thao tác</th>
+                      <th className="py-3 pr-4">Mã hồ sơ</th>
+                      <th className="py-3 pr-4">Họ tên</th>
+                      <th className="py-3 pr-4">Cơ sở làm việc</th>
+                      <th className="py-3 pr-4">Trạng thái HR</th>
+                      <th className="py-3 pr-4">Tài khoản đăng nhập</th>
+                      <th className="py-3 text-right">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -571,15 +629,15 @@ export function OrganizationAdminPage() {
                         prof.employee_id === null && prof.employment_status === "ACTIVE";
                       return (
                         <tr key={prof.id} className="hover:bg-surface-elevated/45">
-                          <td className="py-3 pr-4 font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300">
+                          <td className="py-3.5 pr-4 font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300">
                             {prof.code}
                           </td>
-                          <td className="py-3 pr-4 font-semibold text-fg">{prof.full_name}</td>
-                          <td className="py-3 pr-4 text-xs text-fg-muted">{storeName}</td>
-                          <td className="py-3 pr-4">
+                          <td className="py-3.5 pr-4 text-[15px] font-semibold text-fg">{prof.full_name}</td>
+                          <td className="py-3.5 pr-4 text-sm text-fg-muted">{storeName}</td>
+                          <td className="py-3.5 pr-4">
                             <span
                               className={cn(
-                                "rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold",
+                                "rounded-full px-2.5 py-1 font-mono text-xs font-semibold",
                                 prof.employment_status === "ACTIVE"
                                   ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                   : "bg-slate-500/15 text-fg-muted",
@@ -588,20 +646,20 @@ export function OrganizationAdminPage() {
                               {prof.employment_status}
                             </span>
                           </td>
-                          <td className="py-3 pr-4">
+                          <td className="py-3.5 pr-4">
                             {prof.employee_id !== null ? (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2.5 py-0.5 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-emerald-500/12 px-3 py-1 text-xs font-semibold text-emerald-700 dark:text-emerald-300">
                                 <UserCheck className="h-3.5 w-3.5" />
                                 Đã cấp tài khoản (#{prof.employee_id})
                               </span>
                             ) : (
-                              <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-semibold text-amber-700 dark:text-amber-300">
+                              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/15 px-3 py-1 text-xs font-semibold text-amber-700 dark:text-amber-300">
                                 Chờ ADMIN cấp tài khoản
                               </span>
                             )}
                           </td>
-                          <td className="py-3 text-right">
-                            <div className="inline-flex items-center gap-1.5">
+                          <td className="py-3.5 text-right">
+                            <div className="inline-flex items-center gap-2">
                               {canManageHrProfiles && (
                                 <Button size="sm" variant="ghost" onClick={() => openProfileModal(prof)}>
                                   <Pencil className="h-3.5 w-3.5" />
@@ -630,14 +688,14 @@ export function OrganizationAdminPage() {
           </div>
 
           {/* SECTION B: PROVISIONED LOGIN ACCOUNTS & CREDENTIALS */}
-          <div className="space-y-3">
+          <div className="space-y-3.5">
             <div className="flex flex-wrap items-center justify-between gap-3">
               <div>
-                <h2 className="flex items-center gap-2 text-lg font-bold text-fg">
+                <h2 className="flex items-center gap-2 text-xl font-bold text-fg">
                   <KeyRound className="h-5 w-5 text-indigo-400" />
                   Bước 2 · Tài khoản đăng nhập &amp; Bảo mật ({employeesQuery.data?.length ?? 0})
                 </h2>
-                <p className="text-xs text-fg-muted">
+                <p className="mt-1 text-sm text-fg-muted">
                   Chỉ <strong>ADMIN</strong> có quyền cấp tài khoản mới, đổi vai trò, khóa tài khoản hoặc đặt lại mật khẩu (tự động thu hồi mọi refresh token Web &amp; Mobile).
                 </p>
               </div>
@@ -652,35 +710,35 @@ export function OrganizationAdminPage() {
             {employeesQuery.isLoading ? (
               <Skeleton className="h-64 rounded-2xl" />
             ) : (
-              <div className="overflow-x-auto rounded-2xl border border-border bg-surface p-4">
+              <div className="overflow-x-auto rounded-2xl border border-border bg-surface p-5">
                 <table className="w-full text-left text-sm">
                   <thead className="border-b border-border text-xs uppercase text-fg-subtle">
                     <tr>
-                      <th className="py-2.5 pr-4">Mã NV</th>
-                      <th className="py-2.5 pr-4">Họ tên</th>
-                      <th className="py-2.5 pr-4">Username</th>
-                      <th className="py-2.5 pr-4">Vai trò</th>
-                      <th className="py-2.5 pr-4">Trạng thái</th>
-                      <th className="py-2.5 text-right">Thao tác</th>
+                      <th className="py-3 pr-4">Mã NV</th>
+                      <th className="py-3 pr-4">Họ tên</th>
+                      <th className="py-3 pr-4">Username</th>
+                      <th className="py-3 pr-4">Vai trò</th>
+                      <th className="py-3 pr-4">Trạng thái</th>
+                      <th className="py-3 text-right">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
                     {(employeesQuery.data ?? []).map((emp) => (
                       <tr key={emp.id} className="hover:bg-surface-elevated/45">
-                        <td className="py-3 pr-4 font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300">
+                        <td className="py-3.5 pr-4 font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300">
                           {emp.code}
                         </td>
-                        <td className="py-3 pr-4 font-semibold text-fg">{emp.full_name}</td>
-                        <td className="py-3 pr-4 font-mono text-xs text-fg-muted">@{emp.username}</td>
-                        <td className="py-3 pr-4">
+                        <td className="py-3.5 pr-4 text-[15px] font-semibold text-fg">{emp.full_name}</td>
+                        <td className="py-3.5 pr-4 font-mono text-sm text-fg-muted">@{emp.username}</td>
+                        <td className="py-3.5 pr-4">
                           <span className="rounded-lg bg-surface-elevated px-2.5 py-1 text-xs font-semibold text-fg">
                             {ROLE_LABELS[emp.role] ?? emp.role}
                           </span>
                         </td>
-                        <td className="py-3 pr-4">
+                        <td className="py-3.5 pr-4">
                           <span
                             className={cn(
-                              "rounded-full px-2.5 py-0.5 font-mono text-xs font-semibold",
+                              "rounded-full px-2.5 py-1 font-mono text-xs font-semibold",
                               emp.status === "ACTIVE"
                                 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                 : "bg-rose-500/15 text-rose-600 dark:text-rose-300",
@@ -689,7 +747,7 @@ export function OrganizationAdminPage() {
                             {emp.status}
                           </span>
                         </td>
-                        <td className="py-3 text-right">
+                        <td className="py-3.5 text-right">
                           <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
                             {canCreds && actor?.role === "ADMIN" && emp.role === "MANAGER" && (
                               <Button size="sm" variant="secondary" onClick={() => setAssignTarget(emp)}>
@@ -725,8 +783,8 @@ export function OrganizationAdminPage() {
       {tab === "promotions" && canPromos && (
         <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
           <div className="space-y-4 lg:col-span-7">
-            <div className="flex items-center justify-between">
-              <h2 className="text-lg font-bold text-fg">Chính sách thưởng nạp ví</h2>
+            <div className="flex items-center justify-between gap-3">
+              <h2 className="text-xl font-bold text-fg">Chính sách thưởng nạp ví</h2>
               <Button size="sm" variant="primary" onClick={() => openPromoModal(null)}>
                 <Plus className="h-4 w-4" />
                 Tạo khuyến mãi nạp
@@ -737,22 +795,22 @@ export function OrganizationAdminPage() {
                 Chưa có chính sách khuyến mãi nạp ví nào. Bấm <strong>Tạo khuyến mãi nạp</strong> để thiết lập mức thưởng % tự động.
               </div>
             ) : (
-              <div className="space-y-3">
+              <div className="space-y-3.5">
                 {promosQuery.data!.map((p) => (
                   <div
                     key={p.id}
                     className={cn(
-                      "rounded-2xl border border-border bg-surface p-4 shadow-sm",
+                      "rounded-2xl border border-border bg-surface p-5 shadow-sm",
                       !p.is_active && "opacity-70",
                     )}
                   >
-                    <div className="flex items-start justify-between gap-2">
+                    <div className="flex items-start justify-between gap-3">
                       <div>
-                        <div className="flex items-center gap-2">
-                          <span className="font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300">{p.code}</span>
+                        <div className="flex flex-wrap items-center gap-2">
+                          <span className="font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300">{p.code}</span>
                           <span
                             className={cn(
-                              "rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                              "rounded-full px-2.5 py-0.5 text-xs font-semibold",
                               p.is_active
                                 ? "bg-emerald-500/15 text-emerald-700 dark:text-emerald-300"
                                 : "bg-slate-500/20 text-fg-muted",
@@ -761,14 +819,14 @@ export function OrganizationAdminPage() {
                             {p.is_active ? "Đang bật" : "Tạm dừng"}
                           </span>
                         </div>
-                        <div className="mt-0.5 font-semibold text-fg">{p.name}</div>
+                        <div className="mt-1 text-base font-bold text-fg">{p.name}</div>
                       </div>
-                      <span className="rounded-full bg-emerald-500/15 px-3 py-0.5 font-mono text-sm font-bold text-emerald-700 dark:text-emerald-300">
+                      <span className="rounded-full bg-emerald-500/15 px-3.5 py-1 font-mono text-base font-bold text-emerald-700 dark:text-emerald-300">
                         +{p.bonus_percent}%
                       </span>
                     </div>
-                    <div className="mt-2 flex flex-wrap items-center justify-between gap-3">
-                      <div className="flex flex-wrap gap-4 text-xs text-fg-muted">
+                    <div className="mt-3.5 flex flex-wrap items-center justify-between gap-3 border-t border-border/70 pt-3.5">
+                      <div className="flex flex-wrap gap-4 text-sm text-fg-muted">
                         <span>
                           Nạp tối thiểu: <strong className="font-mono text-fg">{formatVnd(p.minimum_amount)}</strong>
                         </span>
@@ -777,7 +835,7 @@ export function OrganizationAdminPage() {
                         </span>
                         <span>HSD: {formatDateTime(p.ends_at)}</span>
                       </div>
-                      <div className="flex items-center gap-1.5">
+                      <div className="flex items-center gap-2">
                         <Button
                           size="sm"
                           variant="ghost"
@@ -800,12 +858,12 @@ export function OrganizationAdminPage() {
           </div>
 
           {/* Loyalty Thresholds */}
-          <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm lg:col-span-5">
-            <h3 className="flex items-center gap-2 text-base font-bold text-fg">
-              <Crown className="h-4.5 w-4.5 text-amber-500" />
+          <div className="rounded-2xl border border-border bg-surface p-6 shadow-sm lg:col-span-5">
+            <h3 className="flex items-center gap-2 text-lg font-bold text-fg">
+              <Crown className="h-5 w-5 text-amber-500" />
               Cấu hình Hạng thành viên (Loyalty v{loyaltyQuery.data?.version ?? 1})
             </h3>
-            <p className="mt-1 text-xs text-fg-muted">
+            <p className="mt-1.5 text-sm leading-relaxed text-fg-muted">
               Áp dụng toàn chuỗi — chỉ Giám đốc chuỗi được lưu thay đổi (khóa lạc quan theo version).
             </p>
             <form
@@ -813,9 +871,9 @@ export function OrganizationAdminPage() {
                 e.preventDefault();
                 saveLoyaltyMut.mutate();
               }}
-              className="mt-4 space-y-3.5"
+              className="mt-5 space-y-4"
             >
-              <label className="flex items-center gap-2 text-sm text-fg cursor-pointer">
+              <label className="flex items-center gap-2.5 text-sm font-medium text-fg cursor-pointer">
                 <input
                   type="checkbox"
                   checked={loyEnabled}
@@ -825,7 +883,7 @@ export function OrganizationAdminPage() {
                 Kích hoạt tích điểm &amp; xét hạng thành viên
               </label>
               <div>
-                <label className="mb-1 block text-xs font-medium text-fg-muted">Chi tiêu quy đổi 1 điểm (VND)</label>
+                <label className="mb-1.5 block text-sm font-medium text-fg-muted">Chi tiêu quy đổi 1 điểm (VND)</label>
                 <input
                   type="number"
                   value={loyUnit}
@@ -833,32 +891,32 @@ export function OrganizationAdminPage() {
                   className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
                 />
               </div>
-              <div className="grid grid-cols-3 gap-2.5">
+              <div className="grid grid-cols-3 gap-3">
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-fg-muted">Mốc Bạc</label>
+                  <label className="mb-1.5 block text-sm font-medium text-fg-muted">Mốc Bạc</label>
                   <input
                     type="number"
                     value={loySilver}
                     onChange={(e) => setLoySilver(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-2.5 font-mono text-xs text-fg"
+                    className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-fg-muted">Mốc Vàng</label>
+                  <label className="mb-1.5 block text-sm font-medium text-fg-muted">Mốc Vàng</label>
                   <input
                     type="number"
                     value={loyGold}
                     onChange={(e) => setLoyGold(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-2.5 font-mono text-xs text-fg"
+                    className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
                   />
                 </div>
                 <div>
-                  <label className="mb-1 block text-xs font-medium text-fg-muted">Bạch Kim</label>
+                  <label className="mb-1.5 block text-sm font-medium text-fg-muted">Bạch Kim</label>
                   <input
                     type="number"
                     value={loyPlat}
                     onChange={(e) => setLoyPlat(e.target.value)}
-                    className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-2.5 font-mono text-xs text-fg"
+                    className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
                   />
                 </div>
               </div>

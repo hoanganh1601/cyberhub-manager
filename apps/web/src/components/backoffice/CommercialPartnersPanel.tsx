@@ -273,9 +273,16 @@ export function CommercialPartnersPanel() {
   });
 
   return (
-    <div className="space-y-5">
-      <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 className="text-lg font-bold text-fg">Đối tác Thương mại, Hợp đồng, Chiến dịch &amp; Quyết toán</h2>
+    <div className="space-y-6">
+      <div className="flex flex-wrap items-center justify-between gap-4">
+        <div>
+          <h2 className="text-xl font-bold tracking-tight text-fg">
+            Đối tác Thương mại, Hợp đồng, Chiến dịch &amp; Quyết toán
+          </h2>
+          <p className="mt-1 text-sm text-fg-muted">
+            Quản lý đối tác Game &amp; Ad Network, hợp đồng tài trợ, vị trí nhúng Iframe Sandbox và đối soát quyết toán 2 cấp.
+          </p>
+        </div>
         <div className="flex flex-wrap gap-2">
           {can("commercial_manage") && (
             <>
@@ -301,53 +308,101 @@ export function CommercialPartnersPanel() {
         </div>
       </div>
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+      {/* Commercial KPI Strip */}
+      <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+        <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Đối tác thương mại</div>
+          <div className="mt-1.5 font-mono text-2xl font-extrabold text-fg tabular-nums">{partners.length}</div>
+          <div className="mt-0.5 text-xs text-fg-muted">Game &amp; Mạng quảng cáo</div>
+        </div>
+        <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Hợp đồng</div>
+          <div className="mt-1.5 font-mono text-2xl font-extrabold text-cyan-600 dark:text-cyan-300 tabular-nums">
+            {contracts.length}
+          </div>
+          <div className="mt-0.5 text-xs text-fg-muted">{activeContracts.length} hợp đồng đang hiệu lực</div>
+        </div>
+        <div className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Chiến dịch · Nhúng</div>
+          <div className="mt-1.5 font-mono text-2xl font-extrabold text-indigo-500 dark:text-indigo-300 tabular-nums">
+            {campaigns.length} / {placements.length}
+          </div>
+          <div className="mt-0.5 text-xs text-fg-muted">Vị trí Iframe Sandbox</div>
+        </div>
+        <div className="rounded-2xl border border-emerald-500/25 bg-emerald-500/[0.05] p-4 shadow-sm">
+          <div className="text-xs font-semibold uppercase tracking-wider text-emerald-600 dark:text-emerald-300">
+            Kỳ quyết toán
+          </div>
+          <div className="mt-1.5 font-mono text-2xl font-extrabold text-emerald-600 dark:text-emerald-300 tabular-nums">
+            {settlements.length}
+          </div>
+          <div className="mt-0.5 text-xs text-fg-muted">Đối soát Maker-Checker</div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">
         {/* Partners */}
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <h3 className="mb-3 text-sm font-bold text-fg">Đối tác ({partners.length})</h3>
-          <div className="space-y-2.5 text-xs">
+        <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
+            <h3 className="text-base font-bold text-fg">Đối tác</h3>
+            <span className="rounded-full bg-surface-elevated px-2.5 py-0.5 font-mono text-xs font-bold text-fg-muted">
+              {partners.length}
+            </span>
+          </div>
+          <div className="space-y-3 text-sm">
             {partners.map((p) => (
-              <div key={String(p.id)} className="rounded-xl bg-surface-elevated/55 p-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-cyan-600 dark:text-cyan-300">{String(p.code)}</span>
-                  <span className="font-mono text-[10px] text-emerald-600 dark:text-emerald-300">{String(p.status)}</span>
+              <div key={String(p.id)} className="rounded-xl border border-border/70 bg-surface-elevated/60 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300">{String(p.code)}</span>
+                  <span className="rounded-full bg-emerald-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-emerald-700 dark:text-emerald-300">
+                    {String(p.status)}
+                  </span>
                 </div>
-                <div className="mt-0.5 font-semibold text-fg">{String(p.name)}</div>
-                <div className="mt-0.5 font-mono text-[10px] text-fg-subtle">{String(p.callback_secret_ref)}</div>
+                <div className="mt-1.5 text-[15px] font-semibold text-fg">{String(p.name)}</div>
+                <div className="mt-1 truncate font-mono text-xs text-fg-muted">{String(p.callback_secret_ref)}</div>
               </div>
             ))}
           </div>
         </div>
 
         {/* Contracts */}
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <h3 className="mb-3 text-sm font-bold text-fg">Hợp đồng ({contracts.length})</h3>
-          <div className="space-y-2.5 text-xs">
+        <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
+            <h3 className="text-base font-bold text-fg">Hợp đồng</h3>
+            <span className="rounded-full bg-surface-elevated px-2.5 py-0.5 font-mono text-xs font-bold text-fg-muted">
+              {contracts.length}
+            </span>
+          </div>
+          <div className="space-y-3 text-sm">
             {contracts.map((c) => {
               const isDraft = c.status === "DRAFT";
               const canActivate = can("commercial_manage") && isDraft && c.created_by !== actor?.employee_id;
               return (
-                <div key={String(c.id)} className="rounded-xl bg-surface-elevated/55 p-3">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-fg">{String(c.code)}</span>
-                    <span className="font-mono text-[10px] text-cyan-600 dark:text-cyan-300">{String(c.status)}</span>
+                <div key={String(c.id)} className="rounded-xl border border-border/70 bg-surface-elevated/60 p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-sm font-bold text-fg">{String(c.code)}</span>
+                    <span className="rounded-full bg-cyan-500/15 px-2.5 py-0.5 font-mono text-xs font-semibold text-cyan-700 dark:text-cyan-300">
+                      {String(c.status)}
+                    </span>
                   </div>
-                  <div className="mt-0.5 text-fg-muted">
-                    {String(c.partner_name)} • {String(c.revenue_model)} ({formatVnd(Number(c.rate_amount ?? 0))})
+                  <div className="mt-1.5 text-[15px] font-semibold text-fg">{String(c.partner_name)}</div>
+                  <div className="mt-1 text-sm text-fg-muted">
+                    {String(c.revenue_model)} ·{" "}
+                    <strong className="font-mono text-fg">{formatVnd(Number(c.rate_amount ?? 0))}</strong>
                   </div>
-                  <div className="mt-0.5 font-mono text-[10px] text-fg-subtle">
+                  <div className="mt-1 font-mono text-xs text-fg-subtle">
                     {String(c.starts_on ?? "").slice(0, 10)} → {String(c.ends_on ?? "").slice(0, 10)}
                   </div>
                   {canActivate && (
-                    <div className="mt-2">
+                    <div className="mt-3">
                       <Button size="sm" variant="primary" onClick={() => activateContractMut.mutate(Number(c.id))}>
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <CheckCircle2 className="h-4 w-4" />
                         Kích hoạt HĐ
                       </Button>
                     </div>
                   )}
                   {isDraft && c.created_by === actor?.employee_id && (
-                    <div className="mt-1.5 text-[11px] text-amber-600 dark:text-amber-300">
+                    <div className="mt-2 text-xs font-medium text-amber-600 dark:text-amber-300">
                       Chờ quản lý khác duyệt kích hoạt (SoD)
                     </div>
                   )}
@@ -358,21 +413,28 @@ export function CommercialPartnersPanel() {
         </div>
 
         {/* Campaigns */}
-        <div className="rounded-2xl border border-border bg-surface p-4">
-          <h3 className="mb-3 text-sm font-bold text-fg">Chiến dịch ({campaigns.length})</h3>
-          <div className="space-y-2.5 text-xs">
+        <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+          <div className="mb-4 flex items-center justify-between border-b border-border pb-3">
+            <h3 className="text-base font-bold text-fg">Chiến dịch</h3>
+            <span className="rounded-full bg-surface-elevated px-2.5 py-0.5 font-mono text-xs font-bold text-fg-muted">
+              {campaigns.length}
+            </span>
+          </div>
+          <div className="space-y-3 text-sm">
             {campaigns.map((cm) => (
-              <div key={String(cm.id)} className="rounded-xl bg-surface-elevated/55 p-3">
-                <div className="flex items-center justify-between">
-                  <span className="font-mono font-bold text-fg">{String(cm.code)}</span>
-                  <span className="rounded bg-surface px-2 py-0.5 font-mono text-[10px]">{String(cm.status)}</span>
+              <div key={String(cm.id)} className="rounded-xl border border-border/70 bg-surface-elevated/60 p-4">
+                <div className="flex items-center justify-between gap-2">
+                  <span className="font-mono text-sm font-bold text-fg">{String(cm.code)}</span>
+                  <span className="rounded-full bg-surface px-2.5 py-0.5 font-mono text-xs font-semibold text-fg-muted">
+                    {String(cm.status)}
+                  </span>
                 </div>
-                <div className="mt-0.5 font-semibold text-fg">{String(cm.name)}</div>
-                <div className="mt-0.5 text-[11px] text-fg-subtle">
-                  {String(cm.kind)} • Thưởng: {String(cm.reward_type ?? "NONE")}
+                <div className="mt-1.5 text-[15px] font-semibold text-fg">{String(cm.name)}</div>
+                <div className="mt-1 text-[13px] text-fg-muted">
+                  {String(cm.kind)} • Thưởng: <strong className="font-mono text-fg">{String(cm.reward_type ?? "NONE")}</strong>
                 </div>
                 {can("commercial_manage") && cm.status !== "ENDED" && (
-                  <div className="mt-2 flex gap-1.5">
+                  <div className="mt-3 flex flex-wrap gap-2">
                     {cm.status === "ACTIVE" ? (
                       <Button size="sm" variant="secondary" onClick={() => campaignStatusMut.mutate({ id: Number(cm.id), status: "PAUSED" })}>
                         Tạm dừng
@@ -395,23 +457,27 @@ export function CommercialPartnersPanel() {
 
       {/* Active Sandboxed Iframe Placements */}
       {placements.length > 0 && (
-        <div className="rounded-2xl border border-border bg-surface p-5">
-          <div className="mb-3 flex items-center justify-between">
-            <h3 className="text-sm font-bold text-fg">Vị trí nhúng Iframe Sandbox ({placements.length})</h3>
-            <span className="font-mono text-[11px] text-cyan-600 dark:text-cyan-300">sandbox=&quot;allow-scripts&quot;</span>
+        <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+          <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+            <h3 className="text-base font-bold text-fg">Vị trí nhúng Iframe Sandbox ({placements.length})</h3>
+            <span className="rounded-full bg-cyan-500/12 px-3 py-1 font-mono text-xs font-semibold text-cyan-600 dark:text-cyan-300">
+              sandbox=&quot;allow-scripts allow-pointer-lock&quot;
+            </span>
           </div>
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {placements.map((pl) => (
-              <div key={String(pl.id)} className="rounded-xl border border-border bg-surface-elevated/50 p-3 text-xs">
+              <div key={String(pl.id)} className="rounded-xl border border-border bg-surface-elevated/55 p-4 text-sm">
                 <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-bold text-cyan-600 dark:text-cyan-300">{String(pl.code)}</span>
-                  <span className="rounded bg-surface px-2 py-0.5 font-mono text-[10px]">{String(pl.surface)}</span>
+                  <span className="font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300">{String(pl.code)}</span>
+                  <span className="rounded-full bg-surface px-2.5 py-0.5 font-mono text-xs font-semibold text-fg-muted">
+                    {String(pl.surface)}
+                  </span>
                 </div>
-                <div className="mt-1 font-semibold text-fg">
+                <div className="mt-1.5 text-[15px] font-semibold text-fg">
                   {String(pl.campaign_name || `Chiến dịch #${pl.campaign_id}`)}
                 </div>
                 {pl.embed_url ? (
-                  <div className="mt-1 truncate font-mono text-[10px] text-fg-subtle">{String(pl.embed_url)}</div>
+                  <div className="mt-1 truncate font-mono text-xs text-fg-muted">{String(pl.embed_url)}</div>
                 ) : null}
               </div>
             ))}
@@ -420,48 +486,50 @@ export function CommercialPartnersPanel() {
       )}
 
       {/* Settlements Reconciliation Ledger */}
-      <div className="rounded-2xl border border-border bg-surface p-5">
-        <div className="mb-3 flex items-center justify-between">
-          <h3 className="text-sm font-bold text-fg">Bảng quyết toán đối tác ({settlements.length})</h3>
-          <span className="text-xs text-fg-subtle">Áp dụng đối soát 2 cấp (Maker-Checker SoD)</span>
+      <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+        <div className="mb-4 flex flex-wrap items-center justify-between gap-2 border-b border-border pb-3">
+          <h3 className="text-base font-bold text-fg">Bảng quyết toán đối tác ({settlements.length})</h3>
+          <span className="text-sm text-fg-muted">Áp dụng đối soát 2 cấp (Maker-Checker SoD)</span>
         </div>
         {settlements.length === 0 ? (
-          <div className="rounded-xl border border-dashed border-border p-6 text-center text-xs text-fg-muted">
+          <div className="rounded-xl border border-dashed border-border p-8 text-center text-sm text-fg-muted">
             Chưa có kỳ quyết toán nào. Bấm <strong>Lập quyết toán</strong> để tổng hợp doanh thu hợp đồng.
           </div>
         ) : (
-          <div className="grid grid-cols-1 gap-3 md:grid-cols-2 lg:grid-cols-3">
+          <div className="grid grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3">
             {settlements.map((st) => {
               const isPending = st.status === "PENDING" || st.status === "DRAFT";
               const canApprove =
                 can("commercial_reconcile") && isPending && st.generated_by !== actor?.employee_id;
               return (
-                <div key={String(st.id)} className="rounded-xl border border-border bg-surface-elevated/50 p-3.5 text-xs">
-                  <div className="flex items-center justify-between">
-                    <span className="font-mono font-bold text-cyan-600 dark:text-cyan-300">
+                <div key={String(st.id)} className="rounded-xl border border-border bg-surface-elevated/55 p-4 text-sm">
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300">
                       {String(st.contract_code ?? `HĐ #${st.contract_id}`)}
                     </span>
-                    <span className="rounded bg-surface px-2 py-0.5 font-mono text-[10px]">{String(st.status)}</span>
+                    <span className="rounded-full bg-surface px-2.5 py-0.5 font-mono text-xs font-semibold text-fg-muted">
+                      {String(st.status)}
+                    </span>
                   </div>
-                  <div className="mt-1 font-mono text-[11px] text-fg-muted">
+                  <div className="mt-1.5 font-mono text-xs text-fg-muted">
                     Kỳ: {String(st.period_start ?? "").slice(0, 10)} → {String(st.period_end ?? "").slice(0, 10)}
                   </div>
-                  <div className="mt-2 flex items-center justify-between text-sm">
-                    <span className="text-xs text-fg-subtle">Thực nhận (Net)</span>
-                    <strong className="font-mono text-emerald-600 dark:text-emerald-300">
+                  <div className="mt-3 flex items-center justify-between">
+                    <span className="text-sm text-fg-muted">Thực nhận (Net)</span>
+                    <strong className="font-mono text-base font-extrabold text-emerald-600 dark:text-emerald-300 tabular-nums">
                       {formatVnd(Number(st.net_amount ?? 0))}
                     </strong>
                   </div>
                   {canApprove && (
-                    <div className="mt-2.5">
+                    <div className="mt-3">
                       <Button size="sm" variant="primary" onClick={() => approveSettlementMut.mutate(Number(st.id))}>
-                        <CheckCircle2 className="h-3.5 w-3.5" />
+                        <CheckCircle2 className="h-4 w-4" />
                         Duyệt quyết toán
                       </Button>
                     </div>
                   )}
                   {isPending && st.generated_by === actor?.employee_id && (
-                    <div className="mt-1.5 text-[11px] text-amber-600 dark:text-amber-300">
+                    <div className="mt-2 text-xs font-medium text-amber-600 dark:text-amber-300">
                       Chờ người đối soát khác duyệt (SoD)
                     </div>
                   )}

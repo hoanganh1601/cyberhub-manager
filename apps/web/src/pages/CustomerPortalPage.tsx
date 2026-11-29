@@ -558,18 +558,18 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
           previewMode && "rounded-t-3xl",
         )}
       >
-        <div className="mx-auto flex max-w-6xl items-center justify-between gap-3 px-4 py-3.5 lg:px-8">
+        <div className="mx-auto flex max-w-7xl items-center justify-between gap-3 px-4 py-3.5 lg:px-8">
           <div className="flex items-center gap-3">
             <BrandLogo size="sm" />
             <div className="hidden sm:block">
               <div className="flex items-center gap-2">
-                <span className="rounded-full border border-fuchsia-400/35 bg-fuchsia-500/15 px-2 py-0.5 font-mono text-[10px] font-bold text-fuchsia-300">
+                <span className="rounded-full border border-fuchsia-400/35 bg-fuchsia-500/15 px-2.5 py-0.5 font-mono text-[11px] font-bold text-fuchsia-300">
                   GAMER PORTAL
                 </span>
                 {isLive && (
                   <span
                     className={cn(
-                      "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-semibold",
+                      "inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold",
                       sseStatus === "live"
                         ? "bg-emerald-500/15 text-emerald-300"
                         : "bg-amber-500/15 text-amber-300",
@@ -580,7 +580,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                   </span>
                 )}
               </div>
-              <p className="mt-0.5 text-xs text-slate-400">
+              <p className="mt-0.5 text-[13px] text-slate-300">
                 {previewMode
                   ? "Xem trước giao diện Dual-Personality (đăng nhập @hoangvanem để thao tác thật)"
                   : `Xin chào chiến binh ${dash?.profile.full_name ?? customer?.full_name ?? ""}`}
@@ -589,7 +589,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
           </div>
 
           {/* Desktop Tab Switcher */}
-          <nav className="hidden items-center gap-1 rounded-2xl border border-white/10 bg-white/[0.04] p-1 lg:flex">
+          <nav className="hidden items-center gap-1.5 rounded-2xl border border-white/10 bg-white/[0.04] p-1.5 lg:flex">
             {NAV_TABS.map((t) => {
               const Icon = t.icon;
               return (
@@ -598,13 +598,13 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                   type="button"
                   onClick={() => setTab(t.id)}
                   className={cn(
-                    "flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-semibold transition cursor-pointer",
+                    "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition cursor-pointer",
                     tab === t.id
                       ? "bg-gradient-to-r from-cyan-500/25 to-fuchsia-500/25 text-white shadow-[inset_0_0_0_1px_rgba(34,211,238,0.35)]"
                       : "text-slate-300 hover:bg-white/[0.06] hover:text-white",
                   )}
                 >
-                  <Icon className="h-3.5 w-3.5" />
+                  <Icon className="h-4 w-4" />
                   {t.label}
                 </button>
               );
@@ -662,7 +662,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
       </header>
 
       {/* Main Content */}
-      <main className="mx-auto max-w-6xl px-4 py-6 lg:px-8">
+      <main className="mx-auto max-w-7xl px-4 py-6 lg:px-8">
         {isLive && dashboardQuery.isLoading ? (
           <div className="space-y-4">
             <Skeleton className="h-48 rounded-3xl" />
@@ -793,13 +793,13 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                 {/* Room Availability & Top-up Bonus Simulator */}
                 <div className="grid grid-cols-1 gap-5 lg:grid-cols-12">
                   {/* Live Room Availability */}
-                  <div className="rounded-3xl border border-white/12 bg-slate-900/75 p-5 backdrop-blur-xl lg:col-span-7">
+                  <div className="rounded-3xl border border-white/12 bg-slate-900/75 p-6 backdrop-blur-xl lg:col-span-7">
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
                       <div>
-                        <h3 className="font-display text-base font-bold text-white">
+                        <h3 className="font-display text-lg font-bold text-white">
                           Tình trạng phòng trống trực tiếp
                         </h3>
-                        <p className="text-xs text-slate-400">
+                        <p className="mt-0.5 text-sm text-slate-300">
                           Số máy trống theo phân khu — chọn cơ sở trước khi đến quán.
                         </p>
                       </div>
@@ -807,7 +807,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                         <select
                           value={activeStoreId ?? ""}
                           onChange={(e) => setSelectedStoreId(Number(e.target.value))}
-                          className="h-9 rounded-xl border border-white/12 bg-slate-950 px-3 text-xs font-semibold text-white focus:border-cyan-400 focus:outline-none"
+                          className="h-10 rounded-xl border border-white/12 bg-slate-950 px-3.5 text-sm font-semibold text-white focus:border-cyan-400 focus:outline-none"
                         >
                           {dash.stores.map((s) => (
                             <option key={s.id} value={s.id}>
@@ -818,7 +818,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                       )}
                     </div>
 
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+                    <div className="grid grid-cols-2 gap-3.5 sm:grid-cols-4">
                       {(
                         availabilityQuery.data?.rooms ?? [
                           { room_type: "STANDARD", available: 6, in_use: 2, maintenance: 0, total: 8, min_rate: 10000 },
@@ -831,16 +831,16 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                         return (
                           <div
                             key={r.room_type}
-                            className="rounded-2xl border border-white/10 bg-white/[0.04] p-3.5"
+                            className="rounded-2xl border border-white/10 bg-white/[0.04] p-4"
                           >
-                            <div className="font-mono text-[11px] font-bold text-cyan-300">{meta.short}</div>
-                            <div className="mt-1 text-xs font-semibold text-white">{meta.label}</div>
+                            <div className="font-mono text-xs font-bold text-cyan-300">{meta.short}</div>
+                            <div className="mt-1 text-sm font-semibold text-white">{meta.label}</div>
                             <div className="mt-2 font-mono text-2xl font-extrabold text-emerald-300 tabular-nums">
                               {r.available}
                               <span className="text-xs font-medium text-slate-400">/{r.total} trống</span>
                             </div>
                             {r.min_rate ? (
-                              <div className="mt-1 font-mono text-[11px] text-slate-400">
+                              <div className="mt-1 font-mono text-xs text-slate-300">
                                 Từ {formatVnd(r.min_rate)}/h
                               </div>
                             ) : null}
@@ -851,12 +851,12 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                   </div>
 
                   {/* Top-Up Bonus Simulator */}
-                  <div className="rounded-3xl border border-white/12 bg-slate-900/75 p-5 backdrop-blur-xl lg:col-span-5">
-                    <h3 className="flex items-center gap-2 font-display text-base font-bold text-white">
-                      <Calculator className="h-4 w-4 text-fuchsia-400" />
+                  <div className="rounded-3xl border border-white/12 bg-slate-900/75 p-6 backdrop-blur-xl lg:col-span-5">
+                    <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+                      <Calculator className="h-5 w-5 text-fuchsia-400" />
                       Ước tính thưởng khi nạp ví
                     </h3>
-                    <p className="mt-1 text-xs text-slate-400">
+                    <p className="mt-1 text-sm text-slate-300">
                       Kiểm tra chính xác tiền khuyến mãi được cộng khi nạp tại quầy.
                     </p>
                     <div className="mt-4 flex gap-2">
@@ -963,13 +963,13 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
 
                 {/* History Explorer */}
                 {isLive && (
-                  <div className="rounded-3xl border border-white/12 bg-slate-900/75 p-5 backdrop-blur-xl">
+                  <div className="rounded-3xl border border-white/12 bg-slate-900/75 p-6 backdrop-blur-xl">
                     <div className="mb-4 flex flex-wrap items-center justify-between gap-3">
-                      <h3 className="flex items-center gap-2 font-display text-base font-bold text-white">
-                        <History className="h-4 w-4 text-cyan-400" />
+                      <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+                        <History className="h-5 w-5 text-cyan-400" />
                         Lịch sử hoạt động
                       </h3>
-                      <div className="flex gap-1.5">
+                      <div className="flex flex-wrap gap-2">
                         {(
                           [
                             { id: "transactions", label: "Giao dịch ví" },
@@ -982,10 +982,10 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                             type="button"
                             onClick={() => setHistoryKind(k.id)}
                             className={cn(
-                              "rounded-xl border px-3 py-1.5 text-xs font-semibold cursor-pointer",
+                              "rounded-xl border px-3.5 py-2 text-sm font-semibold cursor-pointer",
                               historyKind === k.id
                                 ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-200"
-                                : "border-white/10 bg-white/[0.04] text-slate-400 hover:text-white",
+                                : "border-white/10 bg-white/[0.04] text-slate-300 hover:text-white",
                             )}
                           >
                             {k.label}
@@ -997,19 +997,19 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                     {historyQuery.isLoading ? (
                       <Skeleton className="h-36 rounded-xl" />
                     ) : (historyQuery.data?.items.length ?? 0) === 0 ? (
-                      <div className="rounded-xl border border-dashed border-white/15 py-8 text-center text-xs text-slate-400">
+                      <div className="rounded-xl border border-dashed border-white/15 py-8 text-center text-sm text-slate-400">
                         Chưa có bản ghi nào trong mục này.
                       </div>
                     ) : (
                       <div className="overflow-x-auto">
-                        <table className="w-full text-left text-xs">
-                          <thead className="border-b border-white/10 text-slate-400">
+                        <table className="w-full text-left text-sm">
+                          <thead className="border-b border-white/10 text-xs uppercase text-slate-400">
                             <tr>
-                              <th className="py-2 pr-3">Mã</th>
-                              <th className="py-2 pr-3">Loại / Trạng thái</th>
-                              <th className="py-2 pr-3 text-right">Số tiền / Thời lượng</th>
-                              <th className="py-2 text-right">Thời gian</th>
-                              {historyKind === "invoices" && <th className="py-2 pl-3 text-right">Biên lai</th>}
+                              <th className="py-2.5 pr-3">Mã</th>
+                              <th className="py-2.5 pr-3">Loại / Trạng thái</th>
+                              <th className="py-2.5 pr-3 text-right">Số tiền / Thời lượng</th>
+                              <th className="py-2.5 text-right">Thời gian</th>
+                              {historyKind === "invoices" && <th className="py-2.5 pl-3 text-right">Biên lai</th>}
                             </tr>
                           </thead>
                           <tbody className="divide-y divide-white/8">
@@ -1017,13 +1017,13 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                               const invoiceId = Number(row.id ?? row.invoice_id ?? 0);
                               return (
                                 <tr key={i} className="hover:bg-white/[0.03]">
-                                  <td className="py-2.5 pr-3 font-mono font-semibold text-cyan-300">
+                                  <td className="py-3 pr-3 font-mono font-semibold text-cyan-300">
                                     {String(row.code ?? row.invoice_code ?? row.machine_code ?? `#${i + 1}`)}
                                   </td>
-                                  <td className="py-2.5 pr-3 text-slate-200">
+                                  <td className="py-3 pr-3 text-slate-200">
                                     {String(row.type ?? row.status ?? row.machine_code ?? "—")}
                                   </td>
-                                  <td className="py-2.5 pr-3 text-right font-mono font-bold text-white tabular-nums">
+                                  <td className="py-3 pr-3 text-right font-mono font-bold text-white tabular-nums">
                                     {typeof row.amount === "number"
                                       ? formatVnd(row.amount)
                                       : typeof row.total_amount === "number"
@@ -1032,30 +1032,30 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                                           ? formatVnd(row.cost)
                                           : "—"}
                                   </td>
-                                  <td className="py-2.5 text-right font-mono text-slate-400">
+                                  <td className="py-3 text-right font-mono text-xs text-slate-400">
                                     {formatDateTime(String(row.created_at ?? row.started_at ?? ""))}
                                   </td>
                                   {historyKind === "invoices" && (
-                                    <td className="py-2.5 pl-3 text-right">
+                                    <td className="py-3 pl-3 text-right">
                                       {invoiceId > 0 ? (
                                         <div className="inline-flex items-center gap-1.5">
                                           <a
                                             href={api.portal.exportInvoiceUrl(invoiceId, "html")}
                                             target="_blank"
                                             rel="noopener noreferrer"
-                                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/15 px-2 py-1 font-semibold text-cyan-200 hover:bg-cyan-500/25"
+                                            className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/15 px-2.5 py-1.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25"
                                             title="Xem & in biên lai HTML"
                                           >
-                                            <Printer className="h-3 w-3" />
+                                            <Printer className="h-3.5 w-3.5" />
                                             In
                                           </a>
                                           <a
                                             href={api.portal.exportInvoiceUrl(invoiceId, "csv")}
                                             download
-                                            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2 py-1 text-slate-200 hover:bg-white/15"
+                                            className="inline-flex items-center gap-1 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1.5 text-xs text-slate-200 hover:bg-white/15"
                                             title="Tải CSV"
                                           >
-                                            <Download className="h-3 w-3" />
+                                            <Download className="h-3.5 w-3.5" />
                                             CSV
                                           </a>
                                         </div>
@@ -1108,14 +1108,14 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                       <div className="rounded-3xl border border-fuchsia-400/30 bg-gradient-to-br from-fuchsia-950/50 via-slate-900/90 to-indigo-950/60 p-6 shadow-xl">
                         <div className="flex items-start justify-between gap-3">
                           <div>
-                            <div className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-fuchsia-500/15 px-2.5 py-0.5 text-xs font-semibold text-fuchsia-200">
+                            <div className="inline-flex items-center gap-1.5 rounded-full border border-fuchsia-400/35 bg-fuchsia-500/15 px-3 py-1 text-xs font-semibold text-fuchsia-200">
                               <Tv className="h-3.5 w-3.5" />
                               Quảng cáo nhận thưởng tự nguyện
                             </div>
-                            <h3 className="mt-2 font-display text-lg font-bold text-white">
+                            <h3 className="mt-2.5 font-display text-xl font-bold text-white">
                               Xem tin ưu đãi 10–15 giây → Nhận thêm lượt quay!
                             </h3>
-                            <p className="mt-1 text-xs text-slate-300">
+                            <p className="mt-1.5 text-sm leading-relaxed text-slate-300">
                               Xác minh thời lượng bằng đồng hồ máy chủ. Còn{" "}
                               <strong className="font-mono text-cyan-300">
                                 {adsQuery.data?.remaining ?? 3}/{adsQuery.data?.daily_cap ?? 3}
@@ -1124,7 +1124,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                             </p>
                           </div>
                         </div>
-                        <div className="mt-4">
+                        <div className="mt-5">
                           <Button
                             variant="primary"
                             disabled={
@@ -1141,27 +1141,27 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                       </div>
 
                       {/* Coin Reward Shop */}
-                      <div className="rounded-3xl border border-white/12 bg-slate-900/75 p-5 backdrop-blur-xl">
-                        <div className="mb-3 flex items-center justify-between">
-                          <h3 className="flex items-center gap-2 font-display text-base font-bold text-white">
-                            <Coins className="h-4 w-4 text-amber-300" />
+                      <div className="rounded-3xl border border-white/12 bg-slate-900/75 p-6 backdrop-blur-xl">
+                        <div className="mb-4 flex items-center justify-between gap-2">
+                          <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
+                            <Coins className="h-5 w-5 text-amber-300" />
                             Cửa hàng đổi Xu → Voucher
                           </h3>
-                          <span className="font-mono text-xs font-bold text-amber-300">
+                          <span className="font-mono text-sm font-bold text-amber-300">
                             Đang có {gameData.wallet.balance} xu
                           </span>
                         </div>
-                        <div className="space-y-2.5">
+                        <div className="space-y-3">
                           {gameData.shop.map((reward) => {
                             const affordable = !previewMode && gameData.wallet.balance >= reward.coin_cost;
                             return (
                               <div
                                 key={reward.id}
-                                className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-3.5"
+                                className="flex items-center justify-between gap-3 rounded-2xl border border-white/10 bg-white/[0.04] p-4"
                               >
                                 <div>
-                                  <div className="text-sm font-semibold text-white">{reward.name}</div>
-                                  <div className="mt-0.5 text-xs text-slate-400">
+                                  <div className="text-[15px] font-bold text-white">{reward.name}</div>
+                                  <div className="mt-1 text-xs text-slate-300">
                                     HSD {reward.valid_days} ngày • {reward.store_name ?? "Mọi cơ sở CyberHub"}
                                   </div>
                                 </div>
@@ -1171,7 +1171,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                                   disabled={!affordable || redeemShopMutation.isPending}
                                   onClick={() => redeemShopMutation.mutate(reward.id)}
                                 >
-                                  <Coins className="h-3.5 w-3.5" />
+                                  <Coins className="h-4 w-4" />
                                   {reward.coin_cost} xu
                                 </Button>
                               </div>
@@ -1183,18 +1183,21 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                   </div>
 
                   {/* Game Center Catalog */}
-                  <div className="rounded-3xl border border-white/12 bg-slate-900/75 p-5 backdrop-blur-xl">
-                    <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
+                  <div className="rounded-3xl border border-white/12 bg-slate-900/75 p-6 backdrop-blur-xl">
+                    <div className="mb-5 flex flex-wrap items-center justify-between gap-3">
                       <div>
-                        <h3 className="font-display text-base font-bold text-white">
+                        <h3 className="font-display text-xl font-bold text-white">
                           CyberHub Game Center
                         </h3>
-                        <p className="text-xs text-slate-400">
+                        <p className="mt-1 text-sm text-slate-300">
                           Bấm vào bất kỳ mini-game sẵn sàng bên dưới để chơi ngay và mở khóa lượt nhận thưởng máy chủ.
                         </p>
                       </div>
+                      <span className="rounded-full border border-cyan-400/25 bg-cyan-500/10 px-3 py-1 font-mono text-xs font-semibold text-cyan-200">
+                        {gameData.catalog.filter((g) => g.active).length} game sẵn sàng
+                      </span>
                     </div>
-                    <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4 xl:grid-cols-5">
+                    <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-4">
                       {gameData.catalog.map((g) => {
                         const isWheel = g.code === "wheel";
                         const playableMini = g.code in PLAYABLE_MINI_GAMES;
@@ -1225,33 +1228,33 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                               }
                             }}
                             className={cn(
-                              "group flex flex-col justify-between rounded-2xl border p-3.5 text-left transition",
+                              "group flex min-h-[128px] flex-col justify-between rounded-2xl border p-4 text-left transition",
                               canPlay
                                 ? miniMeta?.badge
-                                  ? "border-fuchsia-400/35 bg-gradient-to-br from-fuchsia-500/[0.08] via-slate-900/70 to-cyan-500/[0.08] hover:-translate-y-0.5 hover:border-cyan-300/75 hover:shadow-lg hover:shadow-cyan-950/50 cursor-pointer"
-                                  : "border-cyan-400/35 bg-cyan-500/[0.07] hover:-translate-y-0.5 hover:border-cyan-300/70 hover:bg-cyan-500/15 hover:shadow-lg hover:shadow-cyan-950/50 cursor-pointer"
+                                  ? "border-fuchsia-400/35 bg-gradient-to-br from-fuchsia-500/[0.09] via-slate-900/75 to-cyan-500/[0.09] hover:-translate-y-0.5 hover:border-cyan-300/75 hover:shadow-lg hover:shadow-cyan-950/50 cursor-pointer"
+                                  : "border-cyan-400/35 bg-cyan-500/[0.08] hover:-translate-y-0.5 hover:border-cyan-300/70 hover:bg-cyan-500/15 hover:shadow-lg hover:shadow-cyan-950/50 cursor-pointer"
                                 : "border-white/8 bg-white/[0.02] opacity-55 cursor-not-allowed",
                             )}
                           >
                             <div>
-                              <div className="flex items-center justify-between gap-1.5">
-                                <span className="text-xl" aria-hidden="true">{emoji}</span>
-                                <div className="flex items-center gap-1">
+                              <div className="flex items-center justify-between gap-2">
+                                <span className="text-2xl leading-none" aria-hidden="true">{emoji}</span>
+                                <div className="flex flex-wrap items-center justify-end gap-1.5">
                                   {miniMeta?.badge && (
-                                    <span className="rounded-full bg-fuchsia-500/25 px-1.5 py-0.5 font-mono text-[9px] font-extrabold text-fuchsia-200">
+                                    <span className="rounded-full bg-fuchsia-500/25 px-2 py-0.5 font-mono text-[11px] font-extrabold text-fuchsia-200">
                                       {miniMeta.badge}
                                     </span>
                                   )}
                                   {canPlay && (
-                                    <span className="rounded-full bg-cyan-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-cyan-200 transition group-hover:bg-cyan-400 group-hover:text-slate-950">
+                                    <span className="rounded-full bg-cyan-500/20 px-2.5 py-0.5 font-mono text-xs font-bold text-cyan-200 transition group-hover:bg-cyan-400 group-hover:text-slate-950">
                                       Chơi ngay
                                     </span>
                                   )}
                                 </div>
                               </div>
-                              <div className="mt-2.5 text-sm font-bold text-white">{g.name}</div>
+                              <div className="mt-3 text-base font-bold leading-snug text-white">{g.name}</div>
                             </div>
-                            <div className="mt-1.5 font-mono text-[10px] text-slate-400">
+                            <div className="mt-2 font-mono text-xs text-slate-300">
                               {canPlay
                                 ? isWheel
                                   ? "Quay thưởng mỗi ngày"
@@ -1267,45 +1270,45 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
 
                     {/* Sponsored Partner Iframe Sandbox Games */}
                     {(partnerGamesQuery.data?.length ?? 0) > 0 && (
-                      <div className="mt-5 border-t border-white/10 pt-4">
-                        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-                          <h4 className="flex items-center gap-2 text-sm font-bold text-white">
-                            <ShieldCheck className="h-4 w-4 text-emerald-400" />
+                      <div className="mt-6 border-t border-white/10 pt-5">
+                        <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
+                          <h4 className="flex items-center gap-2 text-base font-bold text-white">
+                            <ShieldCheck className="h-5 w-5 text-emerald-400" />
                             Game Tài trợ Đối tác (Iframe Sandbox · Thưởng xác thực HMAC)
                           </h4>
-                          <span className="font-mono text-[10px] text-slate-400">
+                          <span className="font-mono text-xs text-slate-300">
                             {partnerGamesQuery.data!.length} sự kiện đang mở
                           </span>
                         </div>
-                        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+                        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
                           {partnerGamesQuery.data!.map((pg) => (
                             <button
                               key={String(pg.code)}
                               type="button"
                               disabled={previewMode || launchPartnerGameMutation.isPending}
                               onClick={() => launchPartnerGameMutation.mutate(pg)}
-                              className="group flex flex-col justify-between rounded-2xl border border-fuchsia-400/35 bg-gradient-to-br from-fuchsia-500/[0.09] via-slate-900/80 to-indigo-500/[0.08] p-4 text-left transition hover:-translate-y-0.5 hover:border-fuchsia-300/70 hover:shadow-lg cursor-pointer disabled:opacity-60"
+                              className="group flex flex-col justify-between rounded-2xl border border-fuchsia-400/35 bg-gradient-to-br from-fuchsia-500/[0.1] via-slate-900/80 to-indigo-500/[0.09] p-5 text-left transition hover:-translate-y-0.5 hover:border-fuchsia-300/70 hover:shadow-lg cursor-pointer disabled:opacity-60"
                             >
                               <div>
                                 <div className="flex items-center justify-between gap-2">
-                                  <span className="rounded-full bg-fuchsia-500/20 px-2 py-0.5 font-mono text-[10px] font-bold text-fuchsia-200">
+                                  <span className="rounded-full bg-fuchsia-500/20 px-2.5 py-0.5 font-mono text-xs font-bold text-fuchsia-200">
                                     {String(pg.partner_name ?? "PARTNER")}
                                   </span>
                                   {pg.reward_type !== "NONE" && Number(pg.reward_amount ?? 0) > 0 && (
-                                    <span className="font-mono text-[11px] font-bold text-amber-300">
+                                    <span className="font-mono text-xs font-bold text-amber-300">
                                       +{String(pg.reward_amount)} {String(pg.reward_type)}
                                     </span>
                                   )}
                                 </div>
-                                <div className="mt-2 text-sm font-bold text-white">
+                                <div className="mt-2.5 text-base font-bold text-white">
                                   {String(pg.campaign_name ?? pg.code)}
                                 </div>
                               </div>
-                              <div className="mt-3 flex items-center justify-between text-[11px] text-slate-400">
-                                <span className="font-mono">{String(pg.code)}</span>
-                                <span className="inline-flex items-center gap-1 font-semibold text-cyan-300 group-hover:text-white">
+                              <div className="mt-4 flex items-center justify-between text-xs text-slate-300">
+                                <span className="font-mono text-slate-400">{String(pg.code)}</span>
+                                <span className="inline-flex items-center gap-1.5 font-semibold text-cyan-300 group-hover:text-white">
                                   Chơi Sandbox
-                                  <ExternalLink className="h-3 w-3" />
+                                  <ExternalLink className="h-3.5 w-3.5" />
                                 </span>
                               </div>
                             </button>
@@ -1327,12 +1330,12 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
               <div className="space-y-5">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <div>
-                    <h2 className="font-display text-xl font-bold text-white">Kho Voucher của tôi</h2>
-                    <p className="text-xs text-slate-400">
+                    <h2 className="font-display text-2xl font-bold text-white">Kho Voucher của tôi</h2>
+                    <p className="mt-1 text-sm text-slate-300">
                       Đọc mã voucher cho nhân viên quầy để giảm giá đồ ăn, cộng giờ chơi hoặc cộng điểm.
                     </p>
                   </div>
-                  <div className="flex gap-1.5">
+                  <div className="flex gap-2">
                     {(
                       [
                         { id: "ACTIVE", label: `Còn hiệu lực (${vouchersData?.active ?? 0})` },
@@ -1344,10 +1347,10 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                         type="button"
                         onClick={() => setVoucherFilter(f.id)}
                         className={cn(
-                          "rounded-xl border px-3.5 py-1.5 text-xs font-semibold cursor-pointer",
+                          "rounded-xl border px-4 py-2 text-sm font-semibold cursor-pointer",
                           voucherFilter === f.id
                             ? "border-cyan-400/50 bg-cyan-500/15 text-cyan-200"
-                            : "border-white/10 bg-white/[0.04] text-slate-400 hover:text-white",
+                            : "border-white/10 bg-white/[0.04] text-slate-300 hover:text-white",
                         )}
                       >
                         {f.label}
@@ -1357,7 +1360,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                 </div>
 
                 {filteredVouchers.length === 0 ? (
-                  <div className="rounded-3xl border border-dashed border-white/15 py-14 text-center text-sm text-slate-400">
+                  <div className="rounded-3xl border border-dashed border-white/15 py-14 text-center text-sm text-slate-300">
                     Chưa có voucher nào — ghé tab <strong>Game &amp; Xu</strong> để quay thưởng đổi quà!
                   </div>
                 ) : (
@@ -1377,7 +1380,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                           <div className="flex items-start justify-between gap-2">
                             <span
                               className={cn(
-                                "rounded-full px-2.5 py-0.5 font-mono text-[10px] font-bold",
+                                "rounded-full px-2.5 py-0.5 font-mono text-xs font-bold",
                                 active
                                   ? "bg-emerald-500/20 text-emerald-300"
                                   : v.state === "USED"
@@ -1387,16 +1390,16 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                             >
                               {v.state}
                             </span>
-                            <span className="font-mono text-[11px] text-slate-400">{v.source}</span>
+                            <span className="font-mono text-xs text-slate-400">{v.source}</span>
                           </div>
-                          <h4 className="mt-3 font-display text-base font-bold text-white">{v.name}</h4>
-                          <div className="mt-1 text-xs text-slate-400">
+                          <h4 className="mt-3 font-display text-lg font-bold text-white">{v.name}</h4>
+                          <div className="mt-1.5 text-sm text-slate-300">
                             {v.min_order_amount > 0
                               ? `Áp dụng đơn từ ${formatVnd(v.min_order_amount)}`
                               : "Không yêu cầu giá trị đơn tối thiểu"}
                           </div>
-                          <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-dashed border-cyan-400/35 bg-slate-950/75 px-3 py-2">
-                            <span className="font-mono text-sm font-extrabold tracking-wider text-cyan-300">
+                          <div className="mt-4 flex items-center justify-between gap-2 rounded-xl border border-dashed border-cyan-400/35 bg-slate-950/75 px-3.5 py-2.5">
+                            <span className="font-mono text-base font-extrabold tracking-wider text-cyan-300">
                               {v.code}
                             </span>
                             <button

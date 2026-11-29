@@ -270,22 +270,22 @@ export function StoreLogisticsPage() {
     <div className="space-y-6">
       <div className="flex flex-wrap items-start justify-between gap-4">
         <div>
-          <div className="flex items-center gap-2 text-xs font-semibold text-cyan-600 dark:text-cyan-400">
+          <div className="flex items-center gap-2 text-sm font-semibold text-cyan-600 dark:text-cyan-400">
             <Briefcase className="h-4 w-4" />
             <span>{actor?.store_name} • Back-Office Operations Suite</span>
           </div>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-fg">Hậu cần &amp; Vận hành Back-Office</h1>
-          <p className="mt-1 text-sm text-fg-muted">
+          <p className="mt-1.5 text-[15px] text-fg-muted">
             Quản lý ca két tiền, sổ cái nguyên liệu &amp; kiểm kê, phiếu bảo trì phần cứng, mua hàng nhà cung cấp và đối tác thương mại.
           </p>
         </div>
-        <Button variant="secondary" size="sm" onClick={() => void qc.invalidateQueries({ queryKey: ["backoffice"] })}>
+        <Button variant="secondary" size="md" onClick={() => void qc.invalidateQueries({ queryKey: ["backoffice"] })}>
           <RefreshCw className="h-4 w-4" />
           Làm mới
         </Button>
       </div>
 
-      <div className="flex flex-wrap gap-1.5 rounded-2xl border border-border bg-surface p-1.5">
+      <div className="flex flex-wrap gap-2 rounded-2xl border border-border bg-surface p-2">
         {tabs.map((t) => {
           const Icon = t.icon;
           return (
@@ -294,13 +294,13 @@ export function StoreLogisticsPage() {
               type="button"
               onClick={() => setTab(t.id)}
               className={cn(
-                "flex items-center gap-2 rounded-xl px-4 py-2 text-sm font-semibold transition cursor-pointer",
+                "flex items-center gap-2 rounded-xl px-4 py-2.5 text-[15px] font-semibold transition cursor-pointer",
                 tab === t.id
                   ? "bg-cyan-500/14 text-cyan-700 dark:text-cyan-300 shadow-[inset_0_0_0_1px_rgba(34,211,238,0.28)]"
                   : "text-fg-muted hover:bg-surface-elevated hover:text-fg",
               )}
             >
-              <Icon className="h-4 w-4" />
+              <Icon className="h-4.5 w-4.5" />
               {t.label}
             </button>
           );
@@ -322,7 +322,7 @@ export function StoreLogisticsPage() {
                   <div className="mt-2 font-mono text-2xl font-bold text-fg tabular-nums">
                     Tiền đầu ca: {formatVnd(Number(activeShift.opening_cash ?? 0))}
                   </div>
-                  <div className="mt-0.5 text-xs text-fg-muted">
+                  <div className="mt-1 text-sm text-fg-muted">
                     Mở lúc {formatDateTime(String(activeShift.opened_at ?? ""))} • {shiftEntries.length} bút toán
                   </div>
                 </div>
@@ -345,9 +345,9 @@ export function StoreLogisticsPage() {
                 </div>
               </div>
               {shiftEntries.length > 0 && (
-                <div className="mt-4 space-y-1.5 border-t border-border pt-3">
+                <div className="mt-4 space-y-2 border-t border-border pt-3.5">
                   {shiftEntries.map((e) => (
-                    <div key={String(e.id)} className="flex items-center justify-between rounded-xl bg-surface-elevated/50 px-3.5 py-2 text-xs">
+                    <div key={String(e.id)} className="flex items-center justify-between rounded-xl bg-surface-elevated/55 px-4 py-2.5 text-sm">
                       <div>
                         <span className="font-mono font-bold text-cyan-600 dark:text-cyan-300">{String(e.kind)}</span>{" "}
                         <span className="text-fg">{String(e.note)}</span>
@@ -361,8 +361,8 @@ export function StoreLogisticsPage() {
           ) : (
             <div className="flex flex-wrap items-center justify-between gap-4 rounded-2xl border border-dashed border-border-strong bg-surface p-6">
               <div>
-                <h3 className="text-base font-bold text-fg">Bạn chưa mở ca thu ngân</h3>
-                <p className="mt-0.5 text-xs text-fg-muted">Nhập số tiền mặt bàn giao đầu ca để bắt đầu ghi sổ két.</p>
+                <h3 className="text-lg font-bold text-fg">Bạn chưa mở ca thu ngân</h3>
+                <p className="mt-1 text-sm text-fg-muted">Nhập số tiền mặt bàn giao đầu ca để bắt đầu ghi sổ két.</p>
               </div>
               {can("shift_operate") && (
                 <div className="flex items-center gap-2">
@@ -400,19 +400,19 @@ export function StoreLogisticsPage() {
                 <tbody className="divide-y divide-border">
                   {shiftList.map((s) => (
                     <tr key={String(s.id)} className="hover:bg-surface-elevated/40">
-                      <td className="py-2.5 pr-4 font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300">{String(s.code)}</td>
-                      <td className="py-2.5 pr-4 text-fg">{String(s.employee_name ?? `#${s.employee_id}`)}</td>
-                      <td className="py-2.5 pr-4 text-right font-mono tabular-nums">{formatVnd(Number(s.opening_cash ?? 0))}</td>
-                      <td className="py-2.5 pr-4 text-right font-mono tabular-nums">{formatVnd(Number(s.expected_cash ?? 0))}</td>
-                      <td className="py-2.5 pr-4 text-right font-mono tabular-nums">
+                      <td className="py-3 pr-4 font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300">{String(s.code)}</td>
+                      <td className="py-3 pr-4 text-fg">{String(s.employee_name ?? `#${s.employee_id}`)}</td>
+                      <td className="py-3 pr-4 text-right font-mono tabular-nums">{formatVnd(Number(s.opening_cash ?? 0))}</td>
+                      <td className="py-3 pr-4 text-right font-mono tabular-nums">{formatVnd(Number(s.expected_cash ?? 0))}</td>
+                      <td className="py-3 pr-4 text-right font-mono tabular-nums">
                         {s.counted_cash !== null && s.counted_cash !== undefined ? formatVnd(Number(s.counted_cash)) : "—"}
                       </td>
-                      <td className="py-2.5 pr-4">
-                        <span className="rounded-full bg-surface-elevated px-2.5 py-0.5 font-mono text-xs font-semibold text-fg">
+                      <td className="py-3 pr-4">
+                        <span className="rounded-full bg-surface-elevated px-2.5 py-1 font-mono text-xs font-semibold text-fg">
                           {String(s.status)}
                         </span>
                       </td>
-                      <td className="py-2.5 text-right">
+                      <td className="py-3 text-right">
                         {s.status === "PENDING_REVIEW" && can("shift_review") && s.employee_id !== actor?.employee_id && (
                           <Button size="sm" variant="primary" onClick={() => reviewShiftMut.mutate(Number(s.id))}>
                             Duyệt ca
@@ -432,7 +432,7 @@ export function StoreLogisticsPage() {
       {tab === "inventory" && canInv && (
         <div className="space-y-5">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <h2 className="text-lg font-bold text-fg">Tồn kho nguyên liệu ({ingredients.length})</h2>
+            <h2 className="text-xl font-bold text-fg">Tồn kho nguyên liệu ({ingredients.length})</h2>
             {can("inventory_configure") && (
               <Button variant="primary" size="sm" onClick={() => setAddIngOpen(true)}>
                 <Plus className="h-4 w-4" />
@@ -441,16 +441,16 @@ export function StoreLogisticsPage() {
             )}
           </div>
 
-          <div className="overflow-x-auto rounded-2xl border border-border bg-surface p-4">
+          <div className="overflow-x-auto rounded-2xl border border-border bg-surface p-5">
             <table className="w-full text-left text-sm">
               <thead className="border-b border-border text-xs uppercase text-fg-subtle">
                 <tr>
-                  <th className="py-2.5 pr-4">Nguyên liệu</th>
-                  <th className="py-2.5 pr-4 text-right">Tồn thực tế</th>
-                  <th className="py-2.5 pr-4 text-right">Đang giữ (POS)</th>
-                  <th className="py-2.5 pr-4 text-right">Khả dụng</th>
-                  <th className="py-2.5 pr-4 text-right">Ngưỡng đặt lại</th>
-                  <th className="py-2.5 text-right">Thao tác kho</th>
+                  <th className="py-3 pr-4">Nguyên liệu</th>
+                  <th className="py-3 pr-4 text-right">Tồn thực tế</th>
+                  <th className="py-3 pr-4 text-right">Đang giữ (POS)</th>
+                  <th className="py-3 pr-4 text-right">Khả dụng</th>
+                  <th className="py-3 pr-4 text-right">Ngưỡng đặt lại</th>
+                  <th className="py-3 text-right">Thao tác kho</th>
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -460,16 +460,16 @@ export function StoreLogisticsPage() {
                   const low = reorder > 0 && avail <= reorder;
                   return (
                     <tr key={String(ing.id)} className="hover:bg-surface-elevated/40">
-                      <td className="py-3 pr-4">
-                        <div className="flex items-center gap-2 font-semibold text-fg">
+                      <td className="py-3.5 pr-4">
+                        <div className="flex items-center gap-2 text-[15px] font-semibold text-fg">
                           {String(ing.name)}
                           {low && (
-                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2 py-0.5 text-[10px] font-bold text-amber-600 dark:text-amber-300">
-                              <AlertTriangle className="h-3 w-3" /> Sắp hết
+                            <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/15 px-2.5 py-0.5 text-xs font-bold text-amber-600 dark:text-amber-300">
+                              <AlertTriangle className="h-3.5 w-3.5" /> Sắp hết
                             </span>
                           )}
                         </div>
-                        <div className="font-mono text-[11px] text-fg-subtle">{String(ing.code)}</div>
+                        <div className="mt-0.5 font-mono text-xs text-fg-subtle">{String(ing.code)}</div>
                       </td>
                       <td className="py-3 pr-4 text-right font-mono tabular-nums">
                         {Number(ing.on_hand ?? 0).toLocaleString("vi-VN")} {String(ing.unit)}
@@ -544,18 +544,18 @@ export function StoreLogisticsPage() {
           )}
 
           {counts.length > 0 && (
-            <div className="rounded-2xl border border-border bg-surface p-5">
-              <h3 className="mb-3 text-base font-bold text-fg">Phiếu kiểm kê chờ duyệt (Maker-Checker)</h3>
-              <div className="space-y-2">
+            <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+              <h3 className="mb-3.5 text-base font-bold text-fg">Phiếu kiểm kê chờ duyệt (Maker-Checker)</h3>
+              <div className="space-y-2.5">
                 {counts.map((c) => (
-                  <div key={String(c.id)} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-elevated/50 p-3 text-xs">
+                  <div key={String(c.id)} className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-surface-elevated/55 p-4 text-sm">
                     <div>
                       <strong className="text-fg">Nguyên liệu #{String(c.ingredient_id)}</strong> • Đếm thực tế:{" "}
                       <span className="font-mono font-bold text-cyan-600 dark:text-cyan-300">{String(c.counted_on_hand)}</span> ({String(c.status)})
-                      <div className="text-fg-muted">{String(c.reason)}</div>
+                      <div className="mt-0.5 text-fg-muted">{String(c.reason)}</div>
                     </div>
                     {c.status === "PENDING" && can("inventory_approve") && c.proposed_by !== actor?.employee_id && (
-                      <div className="flex gap-1.5">
+                      <div className="flex gap-2">
                         <Button size="sm" variant="primary" onClick={() => decideCountMut.mutate({ id: Number(c.id), approve: true })}>
                           Duyệt
                         </Button>
@@ -571,19 +571,19 @@ export function StoreLogisticsPage() {
           )}
 
           {movements.length > 0 && (
-            <div className="rounded-2xl border border-border bg-surface p-5">
-              <h3 className="mb-3 text-sm font-bold uppercase tracking-wider text-fg-subtle">
+            <div className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
+              <h3 className="mb-3.5 text-base font-bold text-fg">
                 Sổ cái biến động kho gần nhất ({movements.length})
               </h3>
-              <div className="max-h-52 space-y-1.5 overflow-y-auto text-xs">
+              <div className="max-h-60 space-y-2 overflow-y-auto text-sm">
                 {movements.slice(0, 15).map((m) => (
-                  <div key={String(m.id)} className="flex items-center justify-between rounded-lg bg-surface-elevated/40 px-3 py-2">
+                  <div key={String(m.id)} className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-elevated/45 px-4 py-2.5">
                     <span>
                       <strong className="font-mono text-cyan-600 dark:text-cyan-300">{String(m.kind)}</strong> ·{" "}
                       <strong className="text-fg">{String(m.ingredient_name)}</strong> ({String(m.quantity)} {String(m.unit)}) —{" "}
                       <span className="text-fg-muted">{String(m.note ?? m.reference_code ?? "")}</span>
                     </span>
-                    <span className="font-mono text-[11px] text-fg-subtle">{formatDateTime(String(m.created_at ?? ""))}</span>
+                    <span className="font-mono text-xs text-fg-subtle">{formatDateTime(String(m.created_at ?? ""))}</span>
                   </div>
                 ))}
               </div>
@@ -594,35 +594,35 @@ export function StoreLogisticsPage() {
 
       {/* TAB 3: MAINTENANCE */}
       {tab === "maintenance" && canMaint && (
-        <div className="space-y-4">
+        <div className="space-y-5">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-bold text-fg">Phiếu sự cố &amp; Bảo trì dàn máy ({incidents.length})</h2>
+            <h2 className="text-xl font-bold text-fg">Phiếu sự cố &amp; Bảo trì dàn máy ({incidents.length})</h2>
             {can("maintenance_report") && (
-              <Button variant="primary" size="sm" onClick={() => setReportOpen(true)}>
+              <Button variant="primary" size="md" onClick={() => setReportOpen(true)}>
                 <Plus className="h-4 w-4" />
                 Báo cáo sự cố máy
               </Button>
             )}
           </div>
-          <div className="grid grid-cols-1 gap-4 md:grid-cols-2">
+          <div className="grid grid-cols-1 gap-5 md:grid-cols-2">
             {incidents.map((inc) => {
               const st = String(inc.status);
               const firstStaffId = Number(maintEmployees[0]?.id ?? actor?.employee_id ?? 1);
               return (
                 <div key={String(inc.id)} className="rounded-2xl border border-border bg-surface p-5 shadow-sm">
-                  <div className="flex items-start justify-between gap-2">
+                  <div className="flex items-start justify-between gap-3">
                     <div>
                       <div className="flex items-center gap-2">
-                        <span className="rounded bg-cyan-500/15 px-2 py-0.5 font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300">
+                        <span className="rounded-lg bg-cyan-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-cyan-600 dark:text-cyan-300">
                           {String(inc.machine_code)}
                         </span>
-                        <span className="font-mono text-xs text-fg-muted">{String(inc.code)}</span>
+                        <span className="font-mono text-sm text-fg-muted">{String(inc.code)}</span>
                       </div>
-                      <h3 className="mt-1.5 text-base font-bold text-fg">{String(inc.title)}</h3>
+                      <h3 className="mt-2 text-lg font-bold text-fg">{String(inc.title)}</h3>
                     </div>
                     <span
                       className={cn(
-                        "rounded-full px-2.5 py-0.5 font-mono text-xs font-bold",
+                        "rounded-full px-3 py-1 font-mono text-xs font-bold",
                         inc.severity === "HIGH" || inc.severity === "CRITICAL"
                           ? "bg-rose-500/15 text-rose-600 dark:text-rose-300"
                           : "bg-amber-500/15 text-amber-700 dark:text-amber-300",
@@ -631,8 +631,8 @@ export function StoreLogisticsPage() {
                       {String(inc.severity)} · {st}
                     </span>
                   </div>
-                  <p className="mt-2 text-xs leading-relaxed text-fg-muted">{String(inc.description)}</p>
-                  <div className="mt-3 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3 text-xs">
+                  <p className="mt-2.5 text-sm leading-relaxed text-fg-muted">{String(inc.description)}</p>
+                  <div className="mt-4 flex flex-wrap items-center justify-between gap-2 border-t border-border pt-3.5 text-sm">
                     <span className="text-fg-subtle">
                       Phụ trách: <strong className="text-fg">{String(inc.assigned_to_name ?? "Chưa phân công")}</strong>
                     </span>

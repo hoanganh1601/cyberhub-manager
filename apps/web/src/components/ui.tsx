@@ -21,9 +21,9 @@ export function Button({
         "inline-flex items-center justify-center gap-2 rounded-lg font-medium transition-all duration-150 cursor-pointer",
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-cyan-400/70 focus-visible:ring-offset-1 focus-visible:ring-offset-bg",
         "disabled:pointer-events-none disabled:opacity-45 active:scale-[0.985]",
-        size === "sm" && "h-8 px-3 text-xs",
-        size === "md" && "h-9 px-3.5 text-sm",
-        size === "lg" && "h-11 px-5 text-sm",
+        size === "sm" && "h-9 px-3.5 text-[13px]",
+        size === "md" && "h-10 px-4 text-sm",
+        size === "lg" && "h-11 px-5 text-[15px]",
         variant === "primary" &&
           "bg-gradient-to-b from-cyan-500 to-sky-600 text-white shadow-[0_1px_2px_rgba(0,0,0,0.25),inset_0_1px_0_rgba(255,255,255,0.2)] hover:brightness-110",
         variant === "secondary" &&

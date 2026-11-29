@@ -390,13 +390,13 @@ export function AppShell() {
           </div>
         </header>
 
-        <main className="min-w-0 flex-1 px-4 py-6 sm:px-5 sm:py-7 lg:px-8">
+        <main className="min-w-0 flex-1 px-4 py-6 sm:px-6 sm:py-7 lg:px-8 xl:px-10">
           <motion.div
             key={location.pathname}
             initial={{ opacity: 0, y: 6 }}
             animate={{ opacity: 1, y: 0 }}
             transition={{ duration: 0.18, ease: "easeOut" }}
-            className="mx-auto min-w-0 max-w-[1480px]"
+            className="mx-auto min-w-0 max-w-[1600px]"
           >
             <Outlet />
           </motion.div>

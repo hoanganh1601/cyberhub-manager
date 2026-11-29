@@ -318,250 +318,304 @@ export function RewardsMarketingAdminPanel() {
   });
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-      {/* Left column: Voucher catalog & event log */}
-      <div className="space-y-4 rounded-2xl border border-border bg-surface p-5 lg:col-span-7">
-        <div className="flex flex-wrap items-center justify-between gap-2">
-          <h3 className="flex items-center gap-2 text-base font-bold text-fg">
-            <Ticket className="h-4.5 w-4.5 text-fuchsia-400" />
-            Danh mục Voucher phần thưởng ({voucherCatalog.length})
-          </h3>
-          {canManageRewards && (
-            <div className="flex flex-wrap gap-2">
-              <Button size="sm" variant="secondary" onClick={() => openRewardModal(null)}>
-                <Plus className="h-3.5 w-3.5" />
-                Tạo phần thưởng
-              </Button>
-              <Button size="sm" variant="primary" onClick={() => setIssueOpen(true)}>
-                <Sparkles className="h-3.5 w-3.5" />
-                Phát voucher
-              </Button>
+    <div className="space-y-6">
+      {/* Executive KPI Summary Strip */}
+      <div className="grid grid-cols-2 gap-4 xl:grid-cols-4">
+        <div className="rounded-2xl border border-border bg-surface px-5 py-4">
+          <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Mẫu Voucher</div>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-fg tabular-nums">{voucherCatalog.length}</div>
+          <div className="mt-1 text-xs text-fg-muted">
+            {voucherCatalog.filter((c) => Boolean(c.is_active ?? true)).length} mẫu đang mở đổi
+          </div>
+        </div>
+        <div className="rounded-2xl border border-border bg-surface px-5 py-4">
+          <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Lượt quay hôm nay</div>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-cyan-500 tabular-nums">
+            {gameStats.sessions ?? 0}
+          </div>
+          <div className="mt-1 text-xs text-fg-muted">
+            Giới hạn {String(gameConfig.daily_limit ?? 3)} lượt/ngày • EV {String(gameConfig.expected_coins ?? 0)} xu
+          </div>
+        </div>
+        <div className="rounded-2xl border border-border bg-surface px-5 py-4">
+          <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Xu game đã phát</div>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-amber-500 tabular-nums">
+            {gameStats.coins_awarded ?? 0}
+          </div>
+          <div className="mt-1 text-xs text-fg-muted">
+            {lockedWallets.length} ví xu đang khóa chống gian lận
+          </div>
+        </div>
+        <div className="rounded-2xl border border-border bg-surface px-5 py-4">
+          <div className="text-xs font-semibold uppercase tracking-wider text-fg-subtle">Mẫu quảng cáo</div>
+          <div className="mt-1.5 font-mono text-2xl font-bold text-fuchsia-400 tabular-nums">
+            {adsCreatives.length}
+          </div>
+          <div className="mt-1 text-xs text-fg-muted">
+            Chế độ {String(adsSettings.mode ?? "HOUSE")} • {adsSettings.enabled ? "Đang bật" : "Tạm dừng"}
+          </div>
+        </div>
+      </div>
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
+        {/* Left column: Voucher catalog & event log */}
+        <div className="space-y-5 rounded-2xl border border-border bg-surface p-6 lg:col-span-7">
+          <div className="flex flex-wrap items-center justify-between gap-3 border-b border-border/80 pb-4">
+            <h3 className="flex items-center gap-2 text-lg font-bold text-fg">
+              <Ticket className="h-5 w-5 text-fuchsia-400" />
+              Danh mục Voucher phần thưởng ({voucherCatalog.length})
+            </h3>
+            {canManageRewards && (
+              <div className="flex flex-wrap gap-2">
+                <Button size="sm" variant="secondary" onClick={() => openRewardModal(null)}>
+                  <Plus className="h-4 w-4" />
+                  Tạo phần thưởng
+                </Button>
+                <Button size="sm" variant="primary" onClick={() => setIssueOpen(true)}>
+                  <Sparkles className="h-4 w-4" />
+                  Phát voucher
+                </Button>
+              </div>
+            )}
+          </div>
+
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
+            {voucherCatalog.map((c) => {
+              const isActive = Boolean(c.is_active ?? true);
+              const canEditItem = canManageRewards && (c.store_id != null || isChainRewardsAdmin);
+              const isPoints = c.reward_type === "MEMBER_POINTS";
+              return (
+                <div
+                  key={String(c.id)}
+                  className={cn(
+                    "flex flex-col justify-between rounded-xl border border-border bg-surface-elevated/55 p-4 text-sm",
+                    !isActive && "opacity-65",
+                  )}
+                >
+                  <div>
+                    <div className="flex items-center justify-between gap-2">
+                      <span className="font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300">
+                        {String(c.code)}
+                      </span>
+                      <div className="flex items-center gap-1.5">
+                        <span className="rounded-full bg-amber-500/12 px-2.5 py-0.5 font-mono text-xs font-semibold text-amber-600 dark:text-amber-300">
+                          {c.coin_cost ? `${String(c.coin_cost)} xu` : "Phát tay"}
+                        </span>
+                        {!isActive && (
+                          <span className="rounded-full bg-slate-500/20 px-2 py-0.5 text-xs text-fg-muted">
+                            Tạm dừng
+                          </span>
+                        )}
+                      </div>
+                    </div>
+                    <div className="mt-1.5 text-base font-bold text-fg">{String(c.name)}</div>
+                    <div className="mt-1.5 text-sm text-fg-muted">
+                      Giá trị:{" "}
+                      <strong className="font-mono text-fg">
+                        {isPoints ? `${String(c.value)} điểm` : formatVnd(Number(c.value ?? 0))}
+                      </strong>{" "}
+                      • HSD {String(c.valid_days)} ngày
+                    </div>
+                  </div>
+                  <div className="mt-3 flex items-center justify-between gap-2 border-t border-border/60 pt-2.5">
+                    <span className="text-xs text-fg-subtle">
+                      {c.store_id == null ? "Toàn chuỗi" : "Riêng cơ sở"} • {String(c.reward_type)}
+                    </span>
+                    {canEditItem && (
+                      <Button size="sm" variant="ghost" onClick={() => openRewardModal(c)}>
+                        <Pencil className="h-3.5 w-3.5" />
+                        Sửa
+                      </Button>
+                    )}
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+
+          {voucherEvents.length > 0 && (
+            <div className="border-t border-border/80 pt-4">
+              <h4 className="mb-3 text-xs font-bold uppercase tracking-wider text-fg-subtle">
+                Nhật ký phát hành &amp; sử dụng gần đây
+              </h4>
+              <div className="max-h-64 space-y-2 overflow-y-auto">
+                {voucherEvents.slice(0, 15).map((ev, idx) => {
+                  const voucherId = Number(ev.voucher_id ?? 0);
+                  const canRevoke = canManageRewards && ev.action === "ISSUE" && voucherId > 0;
+                  return (
+                    <div
+                      key={idx}
+                      className="flex flex-wrap items-center justify-between gap-2 rounded-xl bg-surface-elevated/45 px-3.5 py-2.5 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <strong className="font-mono text-fg">{String(ev.voucher_code ?? "—")}</strong> ·{" "}
+                        <span className="font-medium text-cyan-600 dark:text-cyan-300">{String(ev.action)}</span>
+                        {ev.reason ? <span className="ml-1.5 text-xs text-fg-subtle">({String(ev.reason)})</span> : null}
+                      </div>
+                      <div className="flex shrink-0 items-center gap-2.5">
+                        <span className="font-mono text-xs text-fg-subtle">
+                          {formatDateTime(String(ev.created_at ?? ""))}
+                        </span>
+                        {canRevoke && (
+                          <Button
+                            size="sm"
+                            variant="ghost"
+                            onClick={() =>
+                              setRevokeTarget({ voucherId, code: String(ev.voucher_code ?? `#${voucherId}`) })
+                            }
+                          >
+                            <Ban className="h-3.5 w-3.5 text-rose-400" />
+                            Thu hồi
+                          </Button>
+                        )}
+                      </div>
+                    </div>
+                  );
+                })}
+              </div>
             </div>
           )}
         </div>
 
-        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          {voucherCatalog.map((c) => {
-            const isActive = Boolean(c.is_active ?? true);
-            const canEditItem = canManageRewards && (c.store_id != null || isChainRewardsAdmin);
-            const isPoints = c.reward_type === "MEMBER_POINTS";
-            return (
-              <div
-                key={String(c.id)}
-                className={cn(
-                  "rounded-xl border border-border bg-surface-elevated/50 p-3.5 text-xs",
-                  !isActive && "opacity-65",
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <span className="font-mono font-bold text-cyan-600 dark:text-cyan-300">{String(c.code)}</span>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-amber-600 dark:text-amber-300">
-                      {c.coin_cost ? `${String(c.coin_cost)} xu` : "Phát tay"}
-                    </span>
-                    {!isActive && (
-                      <span className="rounded bg-slate-500/20 px-1.5 py-0.5 text-[10px] text-fg-muted">Tạm dừng</span>
-                    )}
-                  </div>
-                </div>
-                <div className="mt-1 text-sm font-semibold text-fg">{String(c.name)}</div>
-                <div className="mt-1 text-fg-muted">
-                  Giá trị: <strong className="font-mono text-fg">{isPoints ? `${String(c.value)} điểm` : formatVnd(Number(c.value ?? 0))}</strong> • HSD {String(c.valid_days)} ngày
-                </div>
-                <div className="mt-2 flex items-center justify-between">
-                  <span className="text-[11px] text-fg-subtle">
-                    {c.store_id == null ? "Toàn chuỗi" : "Riêng cơ sở"} • {String(c.reward_type)}
-                  </span>
-                  {canEditItem && (
-                    <Button size="sm" variant="ghost" onClick={() => openRewardModal(c)}>
-                      <Pencil className="h-3 w-3" />
-                      Sửa
-                    </Button>
-                  )}
+        {/* Right column: Lucky Wheel + Locked Wallets + Rewarded Ads */}
+        <div className="space-y-5 lg:col-span-5">
+          {/* Game Stats & Config */}
+          <div className="rounded-2xl border border-border bg-surface p-6">
+            <div className="flex items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-lg font-bold text-fg">
+                <Sparkles className="h-5 w-5 text-cyan-500" />
+                Vòng quay may mắn
+              </h3>
+              {canConfigGame && (
+                <Button size="sm" variant="secondary" onClick={openGameConfigModal}>
+                  <Settings2 className="h-4 w-4" />
+                  Cấu hình
+                </Button>
+              )}
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-fg-muted">
+              Trạng thái: <strong className="text-fg">{gameConfig.is_active ? "Đang mở" : "Tạm dừng"}</strong> • Giới hạn{" "}
+              <strong className="font-mono text-fg">{String(gameConfig.daily_limit ?? 3)}</strong> lượt/ngày • EV{" "}
+              <strong className="font-mono text-fg">{String(gameConfig.expected_coins ?? 0)} xu/lượt</strong>
+            </p>
+
+            <div className="mt-4 grid grid-cols-2 gap-3.5 text-sm">
+              <div className="rounded-xl bg-surface-elevated/60 p-4">
+                <div className="text-fg-muted">Lượt quay hôm nay</div>
+                <div className="mt-1.5 font-mono text-2xl font-bold text-fg tabular-nums">{gameStats.sessions ?? 0}</div>
+              </div>
+              <div className="rounded-xl bg-surface-elevated/60 p-4">
+                <div className="text-fg-muted">Xu đã phát</div>
+                <div className="mt-1.5 font-mono text-2xl font-bold text-amber-500 tabular-nums">
+                  {gameStats.coins_awarded ?? 0}
                 </div>
               </div>
-            );
-          })}
-        </div>
+            </div>
 
-        {voucherEvents.length > 0 && (
-          <div className="pt-2">
-            <h4 className="mb-2 text-xs font-semibold uppercase tracking-wider text-fg-subtle">
-              Nhật ký phát hành &amp; sử dụng gần đây
-            </h4>
-            <div className="max-h-60 space-y-1.5 overflow-y-auto">
-              {voucherEvents.slice(0, 15).map((ev, idx) => {
-                const voucherId = Number(ev.voucher_id ?? 0);
-                const canRevoke = canManageRewards && ev.action === "ISSUE" && voucherId > 0;
-                return (
-                  <div
-                    key={idx}
-                    className="flex items-center justify-between gap-2 rounded-lg bg-surface-elevated/40 px-3 py-2 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <strong className="font-mono text-fg">{String(ev.voucher_code ?? "—")}</strong> ·{" "}
-                      <span className="text-cyan-600 dark:text-cyan-300">{String(ev.action)}</span>
-                      {ev.reason ? <span className="ml-1.5 text-fg-subtle">({String(ev.reason)})</span> : null}
-                    </div>
-                    <div className="flex shrink-0 items-center gap-2">
-                      <span className="font-mono text-[11px] text-fg-subtle">
-                        {formatDateTime(String(ev.created_at ?? ""))}
-                      </span>
-                      {canRevoke && (
+            {/* Anti-fraud Coin Wallet Locks */}
+            <div className="mt-5 border-t border-border pt-4">
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-sm font-semibold text-fg">Ví xu đang bị khóa ({lockedWallets.length})</span>
+                {canManageRewards && (
+                  <Button size="sm" variant="ghost" onClick={() => setLockWalletOpen(true)}>
+                    <Lock className="h-3.5 w-3.5" />
+                    Khóa ví khách
+                  </Button>
+                )}
+              </div>
+              {lockedWallets.length > 0 && (
+                <div className="mt-3 space-y-2.5">
+                  {lockedWallets.map((w) => (
+                    <div
+                      key={String(w.account_id)}
+                      className="flex items-center justify-between gap-2 rounded-xl border border-rose-500/25 bg-rose-500/[0.06] px-3.5 py-2.5 text-sm"
+                    >
+                      <div className="min-w-0">
+                        <div className="truncate font-semibold text-fg">
+                          {String(w.full_name ?? `TK #${w.account_id}`)} (@{String(w.username ?? "—")})
+                        </div>
+                        <div className="mt-0.5 truncate text-xs text-rose-500 dark:text-rose-300">
+                          {String(w.locked_reason ?? "Bị khóa chống gian lận")}
+                        </div>
+                      </div>
+                      {canManageRewards && (
                         <Button
                           size="sm"
-                          variant="ghost"
+                          variant="secondary"
+                          disabled={walletLockMut.isPending}
                           onClick={() =>
-                            setRevokeTarget({ voucherId, code: String(ev.voucher_code ?? `#${voucherId}`) })
+                            walletLockMut.mutate({ accountId: Number(w.account_id), locked: false, reason: "" })
                           }
                         >
-                          <Ban className="h-3 w-3 text-rose-400" />
-                          Thu hồi
+                          <Unlock className="h-3.5 w-3.5" />
+                          Mở khóa
+                        </Button>
+                      )}
+                    </div>
+                  ))}
+                </div>
+              )}
+            </div>
+          </div>
+
+          {/* Rewarded Ads Settings & Creatives */}
+          <div className="rounded-2xl border border-border bg-surface p-6">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h3 className="flex items-center gap-2 text-lg font-bold text-fg">
+                <Tv className="h-5 w-5 text-fuchsia-400" />
+                Quảng cáo nhận thưởng ({String(adsSettings.mode ?? "HOUSE")})
+              </h3>
+              {canConfigAds && (
+                <div className="flex gap-2">
+                  <Button size="sm" variant="secondary" onClick={openAdSettingsModal}>
+                    <Settings2 className="h-4 w-4" />
+                    Cấu hình
+                  </Button>
+                  <Button size="sm" variant="primary" onClick={() => openCreativeModal(null)}>
+                    <Plus className="h-4 w-4" />
+                    Mẫu QC
+                  </Button>
+                </div>
+              )}
+            </div>
+            <p className="mt-2 text-sm leading-relaxed text-fg-muted">
+              Trạng thái: <strong className="text-fg">{adsSettings.enabled ? "Đang bật" : "Tạm dừng"}</strong> • Giới hạn{" "}
+              <strong className="font-mono text-fg">{String(adsSettings.daily_cap ?? 3)}</strong> lượt/ngày • Thưởng{" "}
+              <strong className="font-mono text-fg">
+                +{String(adsSettings.reward_amount ?? 1)} {String(adsSettings.reward_type ?? "EXTRA_SPIN")}
+              </strong>
+            </p>
+            <div className="mt-4 space-y-3">
+              {adsCreatives.map((cr) => (
+                <div
+                  key={String(cr.id)}
+                  className={cn(
+                    "rounded-xl border border-border bg-surface-elevated/50 p-4 text-sm",
+                    cr.is_active === false && "opacity-60",
+                  )}
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="rounded bg-fuchsia-500/12 px-2 py-0.5 font-mono text-xs font-bold text-fuchsia-500">
+                        {String(cr.code)}
+                      </span>
+                      <strong className="text-[15px] text-fg">{String(cr.title)}</strong>
+                    </div>
+                    <div className="flex items-center gap-2">
+                      <span className="font-mono text-xs font-semibold text-cyan-600 dark:text-cyan-300">
+                        {String(cr.duration_seconds)}s
+                      </span>
+                      {canConfigAds && (
+                        <Button size="sm" variant="ghost" onClick={() => openCreativeModal(cr)}>
+                          <Pencil className="h-3.5 w-3.5" />
                         </Button>
                       )}
                     </div>
                   </div>
-                );
-              })}
-            </div>
-          </div>
-        )}
-      </div>
-
-      {/* Right column: Lucky Wheel + Locked Wallets + Rewarded Ads */}
-      <div className="space-y-4 lg:col-span-5">
-        {/* Game Stats & Config */}
-        <div className="rounded-2xl border border-border bg-surface p-5">
-          <div className="flex items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-base font-bold text-fg">
-              <Sparkles className="h-4.5 w-4.5 text-cyan-500" />
-              Vòng quay may mắn
-            </h3>
-            {canConfigGame && (
-              <Button size="sm" variant="secondary" onClick={openGameConfigModal}>
-                <Settings2 className="h-3.5 w-3.5" />
-                Cấu hình
-              </Button>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-fg-muted">
-            Trạng thái: <strong>{gameConfig.is_active ? "Đang mở" : "Tạm dừng"}</strong> • Giới hạn{" "}
-            <strong className="font-mono">{String(gameConfig.daily_limit ?? 3)}</strong> lượt/ngày • EV{" "}
-            <strong className="font-mono">{String(gameConfig.expected_coins ?? 0)} xu/lượt</strong>
-          </p>
-
-          <div className="mt-3 grid grid-cols-2 gap-3 text-xs">
-            <div className="rounded-xl bg-surface-elevated/60 p-3">
-              <div className="text-fg-muted">Lượt quay hôm nay</div>
-              <div className="mt-1 font-mono text-xl font-bold text-fg tabular-nums">{gameStats.sessions ?? 0}</div>
-            </div>
-            <div className="rounded-xl bg-surface-elevated/60 p-3">
-              <div className="text-fg-muted">Xu đã phát</div>
-              <div className="mt-1 font-mono text-xl font-bold text-amber-500 tabular-nums">
-                {gameStats.coins_awarded ?? 0}
-              </div>
-            </div>
-          </div>
-
-          {/* Anti-fraud Coin Wallet Locks */}
-          <div className="mt-4 border-t border-border pt-3.5">
-            <div className="flex items-center justify-between gap-2">
-              <span className="text-xs font-semibold text-fg">Ví xu đang bị khóa ({lockedWallets.length})</span>
-              {canManageRewards && (
-                <Button size="sm" variant="ghost" onClick={() => setLockWalletOpen(true)}>
-                  <Lock className="h-3.5 w-3.5" />
-                  Khóa ví khách
-                </Button>
-              )}
-            </div>
-            {lockedWallets.length > 0 && (
-              <div className="mt-2 space-y-2">
-                {lockedWallets.map((w) => (
-                  <div
-                    key={String(w.account_id)}
-                    className="flex items-center justify-between gap-2 rounded-xl border border-rose-500/25 bg-rose-500/[0.06] px-3 py-2 text-xs"
-                  >
-                    <div className="min-w-0">
-                      <div className="truncate font-semibold text-fg">
-                        {String(w.full_name ?? `TK #${w.account_id}`)} (@{String(w.username ?? "—")})
-                      </div>
-                      <div className="truncate text-[11px] text-rose-500 dark:text-rose-300">
-                        {String(w.locked_reason ?? "Bị khóa chống gian lận")}
-                      </div>
-                    </div>
-                    {canManageRewards && (
-                      <Button
-                        size="sm"
-                        variant="secondary"
-                        disabled={walletLockMut.isPending}
-                        onClick={() =>
-                          walletLockMut.mutate({ accountId: Number(w.account_id), locked: false, reason: "" })
-                        }
-                      >
-                        <Unlock className="h-3 w-3" />
-                        Mở khóa
-                      </Button>
-                    )}
-                  </div>
-                ))}
-              </div>
-            )}
-          </div>
-        </div>
-
-        {/* Rewarded Ads Settings & Creatives */}
-        <div className="rounded-2xl border border-border bg-surface p-5">
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <h3 className="flex items-center gap-2 text-base font-bold text-fg">
-              <Tv className="h-4.5 w-4.5 text-fuchsia-400" />
-              Quảng cáo nhận thưởng ({String(adsSettings.mode ?? "HOUSE")})
-            </h3>
-            {canConfigAds && (
-              <div className="flex gap-1.5">
-                <Button size="sm" variant="secondary" onClick={openAdSettingsModal}>
-                  <Settings2 className="h-3.5 w-3.5" />
-                  Cấu hình
-                </Button>
-                <Button size="sm" variant="primary" onClick={() => openCreativeModal(null)}>
-                  <Plus className="h-3.5 w-3.5" />
-                  Mẫu QC
-                </Button>
-              </div>
-            )}
-          </div>
-          <p className="mt-1 text-xs text-fg-muted">
-            Trạng thái: <strong>{adsSettings.enabled ? "Đang bật" : "Tạm dừng"}</strong> • Giới hạn{" "}
-            <strong className="font-mono">{String(adsSettings.daily_cap ?? 3)}</strong> lượt/ngày • Thưởng{" "}
-            <strong className="font-mono">
-              +{String(adsSettings.reward_amount ?? 1)} {String(adsSettings.reward_type ?? "EXTRA_SPIN")}
-            </strong>
-          </p>
-          <div className="mt-3 space-y-2">
-            {adsCreatives.map((cr) => (
-              <div
-                key={String(cr.id)}
-                className={cn(
-                  "rounded-xl border border-border bg-surface-elevated/45 p-3 text-xs",
-                  cr.is_active === false && "opacity-60",
-                )}
-              >
-                <div className="flex items-center justify-between gap-2">
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-[10px] font-bold text-fuchsia-500">{String(cr.code)}</span>
-                    <strong className="text-fg">{String(cr.title)}</strong>
-                  </div>
-                  <div className="flex items-center gap-1.5">
-                    <span className="font-mono text-cyan-600 dark:text-cyan-300">{String(cr.duration_seconds)}s</span>
-                    {canConfigAds && (
-                      <Button size="sm" variant="ghost" onClick={() => openCreativeModal(cr)}>
-                        <Pencil className="h-3 w-3" />
-                      </Button>
-                    )}
-                  </div>
+                  <div className="mt-1.5 text-sm leading-relaxed text-fg-muted">{String(cr.body)}</div>
                 </div>
-                <div className="mt-0.5 text-fg-muted">{String(cr.body)}</div>
-              </div>
-            ))}
+              ))}
+            </div>
           </div>
         </div>
       </div>
