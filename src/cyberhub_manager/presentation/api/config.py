@@ -3,11 +3,41 @@
 from __future__ import annotations
 
 from dataclasses import dataclass
+import logging
 import os
 import secrets
 from typing import Any
 
 from dotenv import load_dotenv
+
+logger = logging.getLogger(__name__)
+
+_STRICT_SPA_CSP = (
+    "default-src 'self'; "
+    "script-src 'self'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob: https:; "
+    "font-src 'self' data:; "
+    "connect-src 'self'; "
+    "frame-src 'self' https:; "
+    "object-src 'none'; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'"
+)
+_DEMO_SPA_CSP = (
+    "default-src 'self'; "
+    "script-src 'self' 'unsafe-inline'; "
+    "style-src 'self' 'unsafe-inline'; "
+    "img-src 'self' data: blob: https:; "
+    "font-src 'self' data:; "
+    "connect-src 'self'; "
+    "frame-src 'self' https:; "
+    "object-src 'none'; "
+    "frame-ancestors 'none'; "
+    "base-uri 'self'; "
+    "form-action 'self'"
+)
 
 
 def _bool_env(name: str, default: bool) -> bool:
@@ -52,6 +82,10 @@ class ApiSettings:
     register_rate_limit_window_seconds: int
     sse_heartbeat_seconds: float
     email_verification_enabled: bool
+    docs_enabled: bool = True
+    hsts_enabled: bool = False
+    hsts_max_age: int = 31536000
+    spa_csp_policy: str = _STRICT_SPA_CSP
 
 
 def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
@@ -87,12 +121,27 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
     if redis_url is not None and not str(redis_url).strip():
         redis_url = None
 
+    # In production MySQL mode, default to Secure cookies, HSTS, and hidden OpenAPI docs
+    # unless explicitly overridden by environment variables (e.g. local HTTP Docker testing).
+    is_prod_mode = mode == "mysql"
+    cookie_secure = bool(ov.get("cookie_secure", _bool_env("CYBERHUB_COOKIE_SECURE", is_prod_mode)))
+    if is_prod_mode and not cookie_secure:
+        logger.warning(
+            "CyberHub API running in mysql mode with CYBERHUB_COOKIE_SECURE=false; "
+            "enable HTTPS and CYBERHUB_COOKIE_SECURE=true in production."
+        )
+    docs_enabled = bool(ov.get("docs_enabled", _bool_env("CYBERHUB_API_DOCS_ENABLED", not is_prod_mode)))
+    hsts_enabled = bool(ov.get("hsts_enabled", _bool_env("CYBERHUB_HSTS_ENABLED", cookie_secure)))
+    hsts_max_age = int(ov.get("hsts_max_age", _int_env("CYBERHUB_HSTS_MAX_AGE", 31536000, minimum=0)))
+    default_csp = _STRICT_SPA_CSP if is_prod_mode else _DEMO_SPA_CSP
+    spa_csp_policy = str(ov.get("spa_csp_policy") or os.getenv("CYBERHUB_CSP_POLICY") or default_csp).strip()
+
     return ApiSettings(
         mode=mode,
         jwt_secret=jwt_secret,
         access_ttl_minutes=int(ov.get("access_ttl_minutes", _int_env("CYBERHUB_JWT_ACCESS_MINUTES", 15))),
         refresh_ttl_days=int(ov.get("refresh_ttl_days", _int_env("CYBERHUB_JWT_REFRESH_DAYS", 14))),
-        cookie_secure=bool(ov.get("cookie_secure", _bool_env("CYBERHUB_COOKIE_SECURE", False))),
+        cookie_secure=cookie_secure,
         rbac_policy=rbac_policy,
         cors_origins=cors_origins,
         redis_url=redis_url,
@@ -127,4 +176,8 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
                 ),
             )
         ),
+        docs_enabled=docs_enabled,
+        hsts_enabled=hsts_enabled,
+        hsts_max_age=hsts_max_age,
+        spa_csp_policy=spa_csp_policy,
     )

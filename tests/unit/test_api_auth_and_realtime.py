@@ -3,10 +3,26 @@
 from __future__ import annotations
 
 import asyncio
+import json
 
 import httpx
+import pytest
 
+from cyberhub_manager.domain.enums import Role
+from cyberhub_manager.domain.policies import (
+    SEPARATED_ADMIN_PERMISSIONS,
+    permissions_for,
+    reset_rbac_policy_override,
+    set_rbac_policy_override,
+)
 from cyberhub_manager.presentation.api.app import create_api_app
+from cyberhub_manager.presentation.api.config import load_api_settings
+from cyberhub_manager.presentation.api.dependencies import AuthContext
+from cyberhub_manager.presentation.api.routers.realtime_events import (
+    event_stream,
+    staff_can_receive_event,
+    staff_has_realtime_scope,
+)
 
 TEST_SECRET = "cyberhub-v2-test-signing-secret-at-least-32-chars!"
 
@@ -250,3 +266,176 @@ def test_event_broker_replay_since_last_event_id() -> None:
     assert replayed is not None
     assert replayed.id == e2.id
     assert replayed.event == "session.opened"
+
+
+def test_sse_rbac_event_filtering_across_all_roles() -> None:
+    """Server-side SSE filtering blocks cross-role event leaks for ADMIN, INVENTORY, KITCHEN, and DIRECTOR."""
+    tok = set_rbac_policy_override("separated")
+    try:
+        admin_perms = permissions_for(Role.ADMIN)
+        inv_perms = permissions_for(Role.INVENTORY)
+        kitchen_perms = permissions_for(Role.KITCHEN)
+        staff_perms = permissions_for(Role.STAFF)
+        director_perms = permissions_for(Role.DIRECTOR)
+    finally:
+        reset_rbac_policy_override(tok)
+
+    assert admin_perms == SEPARATED_ADMIN_PERMISSIONS
+    assert staff_has_realtime_scope(admin_perms) is False
+    assert staff_can_receive_event(admin_perms, "session.opened", {"machine_code": "PC01"}) is False
+    assert staff_can_receive_event(admin_perms, "pos.order_created", {"order_code": "ORD-1"}) is False
+
+    # INVENTORY: only maintenance incidents & inventory events, zero floor/wallet/POS chatter
+    assert staff_has_realtime_scope(inv_perms) is True
+    assert staff_can_receive_event(inv_perms, "machine.updated", {"incident_id": 7}) is True
+    assert staff_can_receive_event(inv_perms, "machine.updated", {"incident_code": "BT-01"}) is True
+    assert staff_can_receive_event(inv_perms, "machine.updated", {"machine_code": "PC01"}) is False
+    assert staff_can_receive_event(inv_perms, "session.opened", {"machine_code": "PC01"}) is False
+    assert staff_can_receive_event(inv_perms, "wallet.topped_up", {"amount": 50000}) is False
+    assert staff_can_receive_event(inv_perms, "pos.order_created", {"order_code": "ORD-1"}) is False
+    assert staff_can_receive_event(inv_perms, "pos.order_paid", {"order_code": "ORD-1"}) is False
+
+    # KITCHEN: POS KDS + maintenance incidents, NO POS payment / floor / wallet / invoice events
+    assert staff_can_receive_event(kitchen_perms, "pos.order_created", {"order_code": "ORD-1"}) is True
+    assert staff_can_receive_event(kitchen_perms, "pos.order_updated", {"order_code": "ORD-1"}) is True
+    assert staff_can_receive_event(kitchen_perms, "pos.menu_updated", {"item_id": 1}) is True
+    assert staff_can_receive_event(kitchen_perms, "machine.updated", {"incident_id": 7}) is True
+    assert staff_can_receive_event(kitchen_perms, "pos.order_paid", {"order_code": "ORD-1"}) is False
+    assert staff_can_receive_event(kitchen_perms, "session.opened", {"machine_code": "PC01"}) is False
+    assert staff_can_receive_event(kitchen_perms, "wallet.topped_up", {"amount": 50000}) is False
+
+    # STAFF sees floor + POS + billing; DIRECTOR sees revenue/billing/wallet/POS paid but NOT kitchen bell orders
+    assert staff_can_receive_event(staff_perms, "session.opened", {"machine_code": "PC01"}) is True
+    assert staff_can_receive_event(staff_perms, "pos.order_created", {"order_code": "ORD-1"}) is True
+    assert staff_can_receive_event(director_perms, "pos.order_paid", {"order_code": "ORD-1"}) is True
+    assert staff_can_receive_event(director_perms, "pos.order_created", {"order_code": "ORD-1"}) is False
+    # Unknown event fails closed for every role
+    assert staff_can_receive_event(staff_perms, "internal.secret_debug", {}) is False
+
+    # Live SSE StreamingResponse generator replay verification per role
+    app = _make_app(sse_heartbeat_seconds=0.05)
+    broker = app.state.runtime.broker
+    anchor = broker.publish("store:1", "machine.updated", {"machine_code": "PC00"})
+    broker.publish("store:1", "session.opened", {"machine_code": "PC02", "customer_name": "Demo"})
+    broker.publish("store:1", "wallet.topped_up", {"amount": 100000})
+    broker.publish("store:1", "pos.order_created", {"order_code": "POS-99", "machine_code": "PC05"})
+    broker.publish("store:1", "pos.order_paid", {"order_code": "POS-99", "net_amount": 35000})
+    broker.publish("store:1", "machine.updated", {"incident_id": 42, "machine_code": "PC08"})
+
+    class _FakeRequest:
+        def __init__(self) -> None:
+            self.disconnected = False
+
+        async def is_disconnected(self) -> bool:
+            return self.disconnected
+
+    async def read_sse_events(username: str, max_events: int) -> tuple[dict, list[str]]:
+        actor = app.state.runtime.services.auth.login(username, "demo123")
+        req = _FakeRequest()
+        tok = set_rbac_policy_override("separated")
+        try:
+            resp = await event_stream(
+                request=req,  # type: ignore[arg-type]
+                last_event_id=anchor.id,
+                auth=AuthContext(actor=actor, customer=None, auth_scheme="bearer", client_type="MOBILE"),
+                runtime=app.state.runtime,
+            )
+        finally:
+            reset_rbac_policy_override(tok)
+
+        connected: dict = {}
+        received: list[str] = []
+        body_iter = resp.body_iterator
+        try:
+            async for raw_chunk in body_iter:
+                chunk = raw_chunk.decode("utf-8") if isinstance(raw_chunk, bytes) else str(raw_chunk)
+                if chunk.startswith(": ping"):
+                    req.disconnected = True
+                    break
+                current_event = ""
+                for line in chunk.splitlines():
+                    if line.startswith("event: "):
+                        current_event = line.removeprefix("event: ").strip()
+                    elif line.startswith("data: "):
+                        payload = json.loads(line.removeprefix("data: ").strip())
+                        if current_event == "stream.connected":
+                            connected = payload
+                            if max_events == 0:
+                                req.disconnected = True
+                                return connected, received
+                        else:
+                            received.append(current_event)
+                            if len(received) >= max_events:
+                                req.disconnected = True
+                                return connected, received
+        finally:
+            if hasattr(body_iter, "aclose"):
+                await body_iter.aclose()
+        return connected, received
+
+    async def scenario():
+        admin_conn, admin_evts = await read_sse_events("admin01", max_events=0)
+        assert admin_conn["channels"] == []
+        assert admin_conn["scoped"] is True
+        assert admin_evts == []
+
+        inv_conn, inv_evts = await read_sse_events("thukho01", max_events=5)
+        assert inv_conn["channels"] == ["store:1"]
+        assert inv_evts == ["machine.updated"]
+
+        kitchen_conn, kitchen_evts = await read_sse_events("bep01", max_events=5)
+        assert kitchen_conn["channels"] == ["store:1"]
+        assert kitchen_evts == ["pos.order_created", "machine.updated"]
+
+    _run(scenario())
+
+
+def test_http_security_headers_and_production_config_hardening(monkeypatch: pytest.MonkeyPatch) -> None:
+    """Verify CSP, Permissions-Policy, HSTS, hidden docs, and secure defaults in mysql mode."""
+    for env_key in (
+        "CYBERHUB_COOKIE_SECURE",
+        "CYBERHUB_API_DOCS_ENABLED",
+        "CYBERHUB_HSTS_ENABLED",
+        "CYBERHUB_CSP_POLICY",
+    ):
+        monkeypatch.delenv(env_key, raising=False)
+
+    # 1) Production MySQL mode defaults safely to Secure cookies, HSTS, hidden docs, and strict script-src 'self'
+    prod_settings = load_api_settings({"mode": "mysql", "jwt_secret": TEST_SECRET})
+    assert prod_settings.cookie_secure is True
+    assert prod_settings.docs_enabled is False
+    assert prod_settings.hsts_enabled is True
+    assert "script-src 'self';" in prod_settings.spa_csp_policy
+    assert "'unsafe-inline'" not in prod_settings.spa_csp_policy.split("script-src")[1].split(";")[0]
+
+    # 2) App with docs disabled + HSTS enabled
+    hardened_app = _make_app(docs_enabled=False, hsts_enabled=True, hsts_max_age=31536000)
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=hardened_app), base_url="http://testserver"
+        ) as client:
+            # OpenAPI / Swagger / ReDoc must return 404 when docs_enabled=False
+            for doc_path in ("/api/v1/openapi.json", "/api/v1/docs", "/api/v1/redoc"):
+                assert (await client.get(doc_path)).status_code == 404
+
+            # Plain HTTP response gets strict API CSP + Permissions-Policy, but NO HSTS
+            plain = await client.get("/healthz/live")
+            assert plain.status_code == 200
+            assert "default-src 'none'" in plain.headers["Content-Security-Policy"]
+            assert "frame-ancestors 'none'" in plain.headers["Content-Security-Policy"]
+            assert "camera=()" in plain.headers["Permissions-Policy"]
+            assert "Strict-Transport-Security" not in plain.headers
+
+            # HTTPS / X-Forwarded-Proto: https emits HSTS header
+            proxied_https = await client.get("/healthz/live", headers={"X-Forwarded-Proto": "https"})
+            assert proxied_https.status_code == 200
+            assert proxied_https.headers["Strict-Transport-Security"] == "max-age=31536000; includeSubDomains"
+
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=hardened_app), base_url="https://testserver"
+        ) as https_client:
+            direct_https = await https_client.get("/healthz/live")
+            assert direct_https.headers["Strict-Transport-Security"] == "max-age=31536000; includeSubDomains"
+
+    _run(scenario())

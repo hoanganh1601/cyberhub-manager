@@ -50,6 +50,20 @@ _ERROR_STATUS_MAP = {
 }
 
 
+_API_CSP_HEADER = b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+_DOCS_CSP_HEADER = (
+    b"default-src 'self'; "
+    b"script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    b"style-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
+    b"img-src 'self' data: https://fastapi.tiangolo.com https://cdn.jsdelivr.net; "
+    b"font-src 'self' data: https://cdn.jsdelivr.net; "
+    b"object-src 'none'; frame-ancestors 'none'; base-uri 'self'"
+)
+_PERMISSIONS_POLICY_HEADER = (
+    b"camera=(), microphone=(), geolocation=(), payment=(), usb=(), interest-cohort=()"
+)
+
+
 def _request_id(request: Request) -> str:
     return getattr(request.state, "request_id", "unknown")
 
@@ -57,20 +71,33 @@ def _request_id(request: Request) -> str:
 class _SecurityAndTracingMiddleware:
     """Pure ASGI middleware (zero buffering for SSE streams) adding request IDs, RBAC context and security headers."""
 
-    def __init__(self, app: Any, *, rbac_policy: str = "separated") -> None:
+    def __init__(
+        self,
+        app: Any,
+        *,
+        rbac_policy: str = "separated",
+        spa_csp_policy: str = "",
+        hsts_enabled: bool = False,
+        hsts_max_age: int = 31536000,
+    ) -> None:
         self.app = app
         self.rbac_policy = rbac_policy
+        self.spa_csp_bytes = spa_csp_policy.encode("latin-1") if spa_csp_policy else b""
+        self.hsts_enabled = hsts_enabled
+        self.hsts_header = f"max-age={hsts_max_age}; includeSubDomains".encode("latin-1")
 
     async def __call__(self, scope: dict[str, Any], receive: Any, send: Any) -> None:
         if scope["type"] != "http":
             await self.app(scope, receive, send)
             return
 
-        req_headers = dict(scope.get("headers") or ())
+        req_headers = {k.lower(): v for k, v in (scope.get("headers") or ())}
         raw_req_id = req_headers.get(b"x-request-id")
         req_id = raw_req_id.decode("latin-1") if raw_req_id else uuid4().hex[:16]
         scope.setdefault("state", {})["request_id"] = req_id
         path: str = scope.get("path", "")
+        forwarded_proto = (req_headers.get(b"x-forwarded-proto") or b"").decode("latin-1").split(",")[0].strip().lower()
+        is_https = scope.get("scheme") == "https" or forwarded_proto == "https"
 
         async def send_with_headers(message: dict[str, Any]) -> None:
             if message["type"] == "http.response.start":
@@ -80,6 +107,17 @@ class _SecurityAndTracingMiddleware:
                 headers.append((b"x-content-type-options", b"nosniff"))
                 headers.append((b"x-frame-options", b"DENY"))
                 headers.append((b"referrer-policy", b"same-origin"))
+                if b"permissions-policy" not in existing:
+                    headers.append((b"permissions-policy", _PERMISSIONS_POLICY_HEADER))
+                if b"content-security-policy" not in existing:
+                    if path in ("/api/v1/docs", "/api/v1/redoc"):
+                        headers.append((b"content-security-policy", _DOCS_CSP_HEADER))
+                    elif path.startswith("/api/") or path.startswith("/healthz/"):
+                        headers.append((b"content-security-policy", _API_CSP_HEADER))
+                    elif self.spa_csp_bytes:
+                        headers.append((b"content-security-policy", self.spa_csp_bytes))
+                if self.hsts_enabled and is_https and b"strict-transport-security" not in existing:
+                    headers.append((b"strict-transport-security", self.hsts_header))
                 if path.startswith("/api/") and b"cache-control" not in existing:
                     headers.append((b"cache-control", b"no-store"))
                 message = {**message, "headers": headers}
@@ -103,13 +141,19 @@ def create_api_app(settings_overrides: dict[str, Any] | None = None) -> FastAPI:
             "Production-grade REST + SSE API for CyberHub Manager (Web & Mobile-Ready). "
             "Supports Web HttpOnly Cookie + CSRF double-submit and Mobile Bearer JWT + Rotating Refresh Tokens."
         ),
-        openapi_url="/api/v1/openapi.json",
-        docs_url="/api/v1/docs",
-        redoc_url="/api/v1/redoc",
+        openapi_url="/api/v1/openapi.json" if settings.docs_enabled else None,
+        docs_url="/api/v1/docs" if settings.docs_enabled else None,
+        redoc_url="/api/v1/redoc" if settings.docs_enabled else None,
     )
     app.state.runtime = runtime
 
-    app.add_middleware(_SecurityAndTracingMiddleware, rbac_policy=settings.rbac_policy)
+    app.add_middleware(
+        _SecurityAndTracingMiddleware,
+        rbac_policy=settings.rbac_policy,
+        spa_csp_policy=settings.spa_csp_policy,
+        hsts_enabled=settings.hsts_enabled,
+        hsts_max_age=settings.hsts_max_age,
+    )
     if settings.cors_origins:
         app.add_middleware(
             CORSMiddleware,
