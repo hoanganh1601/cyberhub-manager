@@ -28,6 +28,12 @@ import { toast } from "sonner";
 import { Button, Modal } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import {
+  backofficeNavLabel,
+  canAccessStaffRoute,
+  isSeparatedAdminSession,
+  type StaffRoutePath,
+} from "@/lib/rbac";
 import { useSse } from "@/lib/sse";
 import { useTheme } from "@/lib/theme";
 import { cn, ROLE_LABELS } from "@/lib/utils";
@@ -35,11 +41,10 @@ import { BrandLogo } from "./BrandLogo";
 import { CommandPalette } from "./CommandPalette";
 
 interface NavItem {
-  to: string;
+  to: StaffRoutePath;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
   end?: boolean;
-  permission?: string;
   tag?: string;
 }
 
@@ -55,8 +60,8 @@ const NAV_GROUPS: { label: string; items: NavItem[] }[] = [
   {
     label: "Phân tích & Hậu cần",
     items: [
-      { to: "/pos", label: "POS & Bếp KDS", icon: UtensilsCrossed, permission: "pos_view_orders" },
-      { to: "/revenue", label: "Doanh thu & Dự báo", icon: BarChart3, permission: "view_revenue" },
+      { to: "/pos", label: "POS & Bếp KDS", icon: UtensilsCrossed },
+      { to: "/revenue", label: "Doanh thu & Dự báo", icon: BarChart3 },
       { to: "/backoffice", label: "Kho · Ca · Bảo trì", icon: Briefcase },
       { to: "/admin", label: "Quản trị & Nhân sự", icon: Shield },
       { to: "/assistant", label: "Trợ lý Gemini AI", icon: Bot, tag: "AI" },
@@ -159,8 +164,7 @@ export function AppShell() {
         ? "Đang kết nối lại..."
         : "Đang kết nối";
 
-  const isSeparatedAdmin =
-    session?.rbac_policy === "separated" && actor?.role === "ADMIN";
+  const isSeparatedAdmin = isSeparatedAdminSession(actor, session);
 
   const sidebarContent = (
     <div className="flex h-full flex-col">
@@ -223,12 +227,17 @@ export function AppShell() {
       {/* Navigation */}
       <nav className="flex-1 space-y-6 overflow-y-auto p-3.5">
         {NAV_GROUPS.map((group) => {
-          const visibleItems = group.items.filter((item) => {
-            if (isSeparatedAdmin) return item.to === "/admin";
-            return !item.permission || can(item.permission);
-          });
+          const visibleItems = group.items.filter((item) =>
+            canAccessStaffRoute(item.to, actor, session, can),
+          );
           if (!visibleItems.length) return null;
-          const groupLabel = isSeparatedAdmin ? "Bảo mật & Phân quyền" : group.label;
+          const groupLabel = isSeparatedAdmin
+            ? "Bảo mật & Phân quyền"
+            : actor?.role === "INVENTORY"
+              ? "Nghiệp vụ Thủ kho"
+              : actor?.role === "KITCHEN"
+                ? "Nghiệp vụ Bếp KDS"
+                : group.label;
           return (
             <div key={group.label}>
               {!collapsed && (
@@ -239,7 +248,12 @@ export function AppShell() {
               <div className="space-y-1">
                 {visibleItems.map((item) => {
                   const Icon = item.icon;
-                  const label = isSeparatedAdmin && item.to === "/admin" ? "Tài khoản & Phân quyền" : item.label;
+                  const label =
+                    isSeparatedAdmin && item.to === "/admin"
+                      ? "Tài khoản & Phân quyền"
+                      : item.to === "/backoffice"
+                        ? backofficeNavLabel(actor?.role)
+                        : item.label;
                   return (
                     <NavLink
                       key={item.to}
@@ -361,7 +375,15 @@ export function AppShell() {
             >
               <Command className="h-4 w-4 shrink-0 text-fg-subtle" />
               <span className="min-w-0 flex-1 truncate text-left">
-                {isSeparatedAdmin ? "Tìm nhanh chức năng quản trị..." : "Tìm máy, khách hoặc lệnh nhanh..."}
+                {isSeparatedAdmin
+                  ? "Tìm nhanh chức năng quản trị..."
+                  : canAccessStaffRoute("/", actor, session, can)
+                    ? "Tìm máy, khách hoặc lệnh nhanh..."
+                    : actor?.role === "KITCHEN"
+                      ? "Tìm nhanh Bếp KDS, kho hoặc lệnh..."
+                      : actor?.role === "INVENTORY"
+                        ? "Tìm nhanh kho, mua hàng hoặc lệnh..."
+                        : "Tìm nhanh chức năng hoặc lệnh..."}
               </span>
               <kbd className="hidden rounded border border-border bg-surface px-1.5 py-0.5 font-mono text-xs text-fg-subtle sm:inline">
                 Ctrl K

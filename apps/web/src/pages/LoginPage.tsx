@@ -39,6 +39,7 @@ const DEMO_ACCOUNTS = [
 
 function defaultRouteForRole(role?: string): string {
   if (role === "ADMIN") return "/admin";
+  if (role === "DIRECTOR") return "/revenue";
   if (role === "KITCHEN") return "/pos";
   if (role === "INVENTORY") return "/backoffice";
   return "/";

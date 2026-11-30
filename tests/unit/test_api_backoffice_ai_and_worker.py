@@ -761,6 +761,38 @@ def test_separated_admin_default_rbac_isolation_and_legacy_override() -> None:
                 resp = await client.request(method, url, json=payload, headers=admin_h)
                 assert resp.status_code == 403, f"Expected 403 for ADMIN on {method} {url}, got {resp.status_code}: {resp.text}"
 
+            # 3b) INVENTORY (thukho01) only accesses inventory/procurement/maintenance & is blocked on floor/customers/invoices/pos/revenue/employees
+            inv_h = await _bearer(client, "thukho01")
+            assert (await client.get("/api/v1/backoffice/inventory", headers=inv_h)).status_code == 200
+            assert (await client.get("/api/v1/backoffice/procurement", headers=inv_h)).status_code == 200
+            assert (await client.get("/api/v1/backoffice/maintenance", headers=inv_h)).status_code == 200
+            for blocked_url in (
+                "/api/v1/machines",
+                "/api/v1/customers",
+                "/api/v1/invoices",
+                "/api/v1/pos/orders",
+                "/api/v1/revenue",
+                "/api/v1/backoffice/employees",
+            ):
+                resp = await client.get(blocked_url, headers=inv_h)
+                assert resp.status_code == 403, f"Expected 403 for INVENTORY on GET {blocked_url}, got {resp.status_code}"
+
+            # 3c) KITCHEN (bep01) only accesses POS KDS + read-only inventory + maintenance & is blocked on floor/customers/invoices/revenue/procurement/employees
+            kitchen_h = await _bearer(client, "bep01")
+            assert (await client.get("/api/v1/pos/orders", headers=kitchen_h)).status_code == 200
+            assert (await client.get("/api/v1/backoffice/inventory", headers=kitchen_h)).status_code == 200
+            assert (await client.get("/api/v1/backoffice/maintenance", headers=kitchen_h)).status_code == 200
+            for blocked_url in (
+                "/api/v1/machines",
+                "/api/v1/customers",
+                "/api/v1/invoices",
+                "/api/v1/revenue",
+                "/api/v1/backoffice/procurement",
+                "/api/v1/backoffice/employees",
+            ):
+                resp = await client.get(blocked_url, headers=kitchen_h)
+                assert resp.status_code == 403, f"Expected 403 for KITCHEN on GET {blocked_url}, got {resp.status_code}"
+
     _run(scenario())
 
     # 4) Explicit legacy override still works for pre-cutover MySQL migration compatibility

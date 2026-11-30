@@ -19,6 +19,12 @@ import {
 } from "lucide-react";
 import type { MachineList } from "@cyberhub/api-contract";
 import { useAuth } from "@/lib/auth";
+import {
+  backofficeNavLabel,
+  canAccessStaffRoute,
+  isSeparatedAdminSession,
+  type StaffRoutePath,
+} from "@/lib/rbac";
 import { useTheme } from "@/lib/theme";
 import { cn, MACHINE_STATUS_META } from "@/lib/utils";
 
@@ -44,104 +50,99 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
   const { theme, toggleTheme } = useTheme();
   const [query, setQuery] = useState("");
   const [activeIndex, setActiveIndex] = useState(0);
-  const isSeparatedAdmin = session?.rbac_policy === "separated" && actor?.role === "ADMIN";
+  const isSeparatedAdmin = isSeparatedAdminSession(actor, session);
 
   const cachedMachines = queryClient.getQueryData<MachineList>(["machines"]);
 
   const items = useMemo<CommandItem[]>(() => {
-    const navItems: CommandItem[] = isSeparatedAdmin
-      ? [
-          {
-            id: "nav-admin",
-            group: "Bảo mật & Phân quyền",
-            title: "Tài khoản & Phân quyền nhân sự (ADMIN)",
-            subtitle: "Cấp tài khoản từ Hồ sơ HR, phân vai trò, gán cơ sở phụ & đặt lại mật khẩu",
-            icon: Shield,
-            onSelect: () => navigate("/admin"),
-          },
-        ]
-      : [
-          {
-            id: "nav-machines",
-            group: "Điều hướng",
-            title: "Tổng quan dàn máy",
-            subtitle: "Theo dõi phiên chơi thời gian thực, mở máy & thanh toán",
-            icon: Monitor,
-            onSelect: () => navigate("/"),
-          },
-          {
-            id: "nav-customers",
-            group: "Điều hướng",
-            title: "Khách hàng & Ví hội viên",
-            subtitle: "Tra cứu hội viên, nạp tiền ví, lịch sử giao dịch",
-            icon: Users,
-            onSelect: () => navigate("/customers"),
-          },
-          {
-            id: "nav-invoices",
-            group: "Điều hướng",
-            title: "Hóa đơn & Kiểm soát",
-            subtitle: "Danh sách hóa đơn đã thu và hủy hóa đơn",
-            icon: ReceiptText,
-            onSelect: () => navigate("/invoices"),
-          },
-          ...(can("view_revenue")
-            ? [
-                {
-                  id: "nav-revenue",
-                  group: "Điều hướng",
-                  title: "Báo cáo doanh thu",
-                  subtitle: "Tổng hợp doanh thu theo ngày & hiệu suất dàn máy",
-                  icon: BarChart3,
-                  onSelect: () => navigate("/revenue"),
-                },
-              ]
-            : []),
-          {
-            id: "nav-pos",
-            group: "Điều hướng",
-            title: "POS F&B & Bếp (KDS)",
-            subtitle: "Hàng đợi bếp Kanban realtime SSE, thu tiền & quản lý thực đơn",
-            icon: UtensilsCrossed,
-            onSelect: () => navigate("/pos"),
-          },
-          {
-            id: "nav-backoffice",
-            group: "Điều hướng",
-            title: "Hậu cần: Kho · Ca · Bảo trì · Mua hàng · Đối tác",
-            subtitle: "Quản lý két tiền, nguyên liệu, kiểm kê, sự cố và nhà cung cấp",
-            icon: Briefcase,
-            onSelect: () => navigate("/backoffice"),
-          },
-          {
-            id: "nav-admin",
-            group: "Điều hướng",
-            title: "Quản trị Chuỗi, Nhân sự & Khuyến mãi",
-            subtitle: "Cơ sở, tài khoản HR, hạng thành viên, voucher & quảng cáo",
-            icon: Shield,
-            onSelect: () => navigate("/admin"),
-          },
-          {
-            id: "nav-assistant",
-            group: "Điều hướng",
-            title: "Trợ lý Quản trị CyberHub AI (Gemini)",
-            subtitle: "Phân tích doanh thu, cảnh báo kho & bảo trì theo quyền RBAC",
-            icon: Bot,
-            onSelect: () => navigate("/assistant"),
-          },
-          {
-            id: "nav-customer-portal",
-            group: "Điều hướng",
-            title: "Cổng Khách hàng (Gaming UI)",
-            subtitle: "Xem giao diện Dual-Personality cho hội viên",
-            icon: Gamepad2,
-            onSelect: () => navigate("/customer-preview"),
-          },
-        ];
+    const allNavDefs: (Omit<CommandItem, "onSelect"> & { path: StaffRoutePath })[] = [
+      {
+        id: "nav-machines",
+        path: "/",
+        group: "Điều hướng",
+        title: "Tổng quan dàn máy",
+        subtitle: "Theo dõi phiên chơi thời gian thực, mở máy & thanh toán",
+        icon: Monitor,
+      },
+      {
+        id: "nav-customers",
+        path: "/customers",
+        group: "Điều hướng",
+        title: "Khách hàng & Ví hội viên",
+        subtitle: "Tra cứu hội viên, nạp tiền ví, lịch sử giao dịch",
+        icon: Users,
+      },
+      {
+        id: "nav-invoices",
+        path: "/invoices",
+        group: "Điều hướng",
+        title: "Hóa đơn & Kiểm soát",
+        subtitle: "Danh sách hóa đơn đã thu và hủy hóa đơn",
+        icon: ReceiptText,
+      },
+      {
+        id: "nav-revenue",
+        path: "/revenue",
+        group: "Điều hướng",
+        title: "Báo cáo doanh thu",
+        subtitle: "Tổng hợp doanh thu theo ngày & hiệu suất dàn máy",
+        icon: BarChart3,
+      },
+      {
+        id: "nav-pos",
+        path: "/pos",
+        group: "Điều hướng",
+        title: "POS F&B & Bếp (KDS)",
+        subtitle: "Hàng đợi bếp Kanban realtime SSE, thu tiền & quản lý thực đơn",
+        icon: UtensilsCrossed,
+      },
+      {
+        id: "nav-backoffice",
+        path: "/backoffice",
+        group: "Điều hướng",
+        title: backofficeNavLabel(actor?.role),
+        subtitle: "Quản lý kho nguyên liệu, kiểm kê, sự cố bảo trì và mua hàng NCC",
+        icon: Briefcase,
+      },
+      {
+        id: "nav-admin",
+        path: "/admin",
+        group: isSeparatedAdmin ? "Bảo mật & Phân quyền" : "Điều hướng",
+        title: isSeparatedAdmin
+          ? "Tài khoản & Phân quyền nhân sự (ADMIN)"
+          : "Quản trị Chuỗi, Nhân sự & Khuyến mãi",
+        subtitle: isSeparatedAdmin
+          ? "Cấp tài khoản từ Hồ sơ HR, phân vai trò, gán cơ sở phụ & đặt lại mật khẩu"
+          : "Cơ sở, tài khoản HR, hạng thành viên, voucher & quảng cáo",
+        icon: Shield,
+      },
+      {
+        id: "nav-assistant",
+        path: "/assistant",
+        group: "Điều hướng",
+        title: "Trợ lý Quản trị CyberHub AI (Gemini)",
+        subtitle: "Phân tích doanh thu, cảnh báo kho & bảo trì theo quyền RBAC",
+        icon: Bot,
+      },
+      {
+        id: "nav-customer-portal",
+        path: "/customer-preview",
+        group: "Điều hướng",
+        title: "Cổng Khách hàng (Gaming UI)",
+        subtitle: "Xem giao diện Dual-Personality cho hội viên",
+        icon: Gamepad2,
+      },
+    ];
 
-    const machineItems: CommandItem[] = isSeparatedAdmin
-      ? []
-      : (cachedMachines?.items ?? []).map((m) => ({
+    const navItems: CommandItem[] = allNavDefs
+      .filter((item) => canAccessStaffRoute(item.path, actor, session, can))
+      .map(({ path, ...rest }) => ({
+        ...rest,
+        onSelect: () => navigate(path),
+      }));
+
+    const machineItems: CommandItem[] = canAccessStaffRoute("/", actor, session, can)
+      ? (cachedMachines?.items ?? []).map((m) => ({
           id: `machine-${m.machine_id}`,
           group: "Dàn máy đang hoạt động",
           title: `${m.machine_code} — ${m.name}`,
@@ -151,7 +152,8 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           badge: MACHINE_STATUS_META[m.status]?.label ?? m.status,
           icon: Monitor,
           onSelect: () => navigate(`/?focus=${encodeURIComponent(m.machine_code)}`),
-        }));
+        }))
+      : [];
 
     const actionItems: CommandItem[] = [
       {
@@ -185,7 +187,7 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
           item.group.toLowerCase().includes(q),
       )
       .slice(0, 14);
-  }, [cachedMachines, query, navigate, can, theme, toggleTheme, logout, isSeparatedAdmin]);
+  }, [cachedMachines, query, navigate, can, actor, session, theme, toggleTheme, logout, isSeparatedAdmin]);
 
   useEffect(() => {
     setActiveIndex(0);
@@ -238,7 +240,11 @@ export function CommandPalette({ open, onClose }: CommandPaletteProps) {
                 autoFocus
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
-                placeholder="Tìm máy (PC01, VIP...), chuyển trang hoặc chạy lệnh nhanh..."
+                placeholder={
+                  canAccessStaffRoute("/", actor, session, can)
+                    ? "Tìm máy (PC01, VIP...), chuyển trang hoặc chạy lệnh nhanh..."
+                    : "Chuyển nhanh chức năng hoặc chạy lệnh..."
+                }
                 className="w-full bg-transparent text-sm text-fg placeholder:text-fg-subtle focus:outline-none"
               />
               <kbd className="rounded border border-border bg-surface-elevated px-1.5 py-0.5 font-mono text-xs text-fg-muted">

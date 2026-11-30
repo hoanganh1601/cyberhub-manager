@@ -13,7 +13,7 @@ from cyberhub_manager.application.services.invoice_export import invoice_csv, in
 from cyberhub_manager.domain.dtos import EmployeeSession, InvoiceFilters
 from cyberhub_manager.domain.enums import InvoiceStatus, RefundMethod, RefundStatus
 from cyberhub_manager.domain.exceptions import PermissionDeniedError, ValidationError
-from cyberhub_manager.domain.policies import Permission
+from cyberhub_manager.domain.policies import Permission, can
 from cyberhub_manager.presentation.api.dependencies import (
     get_runtime,
     require_employee,
@@ -32,6 +32,15 @@ from cyberhub_manager.presentation.api.schemas import (
 router = APIRouter(prefix="/api/v1", tags=["billing-refunds"])
 
 
+def _require_invoice_read(actor: EmployeeSession) -> None:
+    if not (
+        can(actor.role, Permission.OPERATE)
+        or can(actor.role, Permission.EXPORT_INVOICE)
+        or can(actor.role, Permission.VIEW_REVENUE)
+    ):
+        raise PermissionDeniedError()
+
+
 @router.get("/invoices", response_model=list[InvoiceSummaryDTO], summary="List store invoices")
 def list_invoices(
     date_from: date | None = Query(default=None),
@@ -41,6 +50,7 @@ def list_invoices(
     actor: EmployeeSession = Depends(require_employee),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> list[InvoiceSummaryDTO]:
+    _require_invoice_read(actor)
     status_enum = InvoiceStatus(status_filter) if status_filter in ("PAID", "VOID") else None
     filters = InvoiceFilters(
         date_from=date_from,
@@ -113,6 +123,7 @@ def get_invoice(
     actor: EmployeeSession = Depends(require_employee),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> InvoiceDetailDTO:
+    _require_invoice_read(actor)
     detail = runtime.services.reports.get_invoice(invoice_id)
     if detail.invoice.store_id != actor.store_id:
         raise PermissionDeniedError()

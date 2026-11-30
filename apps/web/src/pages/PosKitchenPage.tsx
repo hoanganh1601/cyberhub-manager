@@ -95,6 +95,8 @@ export function PosKitchenPage() {
   const canViewPos = can("pos_view_orders");
   const canManageMenu = can("manage_menu");
   const canOperate = can("operate");
+  const canCollectPayment = can("pos_collect_payment");
+  const canSeePosRevenue = canCollectPayment || can("view_revenue");
   const canRequestReversal = can("pos_request_reversal");
   const canApproveReversal = can("pos_approve_reversal");
 
@@ -453,7 +455,9 @@ export function PosKitchenPage() {
           </div>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-fg">POS F&amp;B &amp; Bếp KDS</h1>
           <p className="mt-1 text-sm text-fg-muted">
-            Nhận đơn đồ ăn từ Cổng Hội viên theo thời gian thực, điều phối chế biến, thu tiền và quản trị thực đơn.
+            {canCollectPayment || canManageMenu
+              ? "Nhận đơn đồ ăn từ Cổng Hội viên theo thời gian thực, điều phối chế biến, thu tiền và quản trị thực đơn."
+              : "Nhận đơn đồ ăn từ Cổng Hội viên theo thời gian thực, xác nhận chế biến, giao món tới máy và báo hết món."}
           </p>
         </div>
 
@@ -506,17 +510,24 @@ export function PosKitchenPage() {
             accent: "text-amber-600 dark:text-amber-300",
           },
           {
-            label: "Đã giao · Chờ thu",
+            label: canCollectPayment ? "Đã giao · Chờ thu" : "Đã giao tới máy",
             value: String(servedOrders.length),
-            sub: "Khóa checkout đến khi thu đủ",
+            sub: canCollectPayment ? "Khóa checkout đến khi thu đủ" : "Đã phục vụ khách · quầy thu tiền",
             accent: "text-emerald-600 dark:text-emerald-300",
           },
-          {
-            label: "Doanh thu POS đã thu",
-            value: formatVnd(paidTodayRevenue),
-            sub: `${allOrders.filter((o) => o.status === "PAID").length} đơn đã quyết toán`,
-            accent: "text-indigo-600 dark:text-indigo-300",
-          },
+          canSeePosRevenue
+            ? {
+                label: "Doanh thu POS đã thu",
+                value: formatVnd(paidTodayRevenue),
+                sub: `${allOrders.filter((o) => o.status === "PAID").length} đơn đã quyết toán`,
+                accent: "text-indigo-600 dark:text-indigo-300",
+              }
+            : {
+                label: "Đơn đã hoàn tất",
+                value: String(allOrders.filter((o) => o.status === "PAID").length),
+                sub: "Đơn bếp đã phục vụ xong",
+                accent: "text-indigo-600 dark:text-indigo-300",
+              },
         ].map((kpi) => (
           <div key={kpi.label} className="rounded-2xl border border-border bg-surface p-4 shadow-sm">
             <div className="text-xs font-medium text-fg-muted">{kpi.label}</div>
@@ -535,7 +546,7 @@ export function PosKitchenPage() {
             { id: "kds" as const, label: "Bếp KDS Kanban", icon: ChefHat, count: newOrders.length + preparingOrders.length + servedOrders.length },
             { id: "menu" as const, label: "Thực đơn & Hết món", icon: UtensilsCrossed, count: items.length },
             ...(canManageMenu ? [{ id: "promotions" as const, label: "Ưu đãi POS", icon: Percent }] : []),
-            { id: "history" as const, label: "Lịch sử & Hủy/Hoàn", icon: History },
+            { id: "history" as const, label: canRequestReversal ? "Lịch sử & Hủy/Hoàn" : "Lịch sử đơn bếp", icon: History },
           ].map((t) => {
             const Icon = t.icon;
             return (
@@ -953,9 +964,9 @@ export function PosKitchenPage() {
                       <th className="py-2.5 pr-4">Mã đơn</th>
                       <th className="py-2.5 pr-4">Máy / Khách</th>
                       <th className="py-2.5 pr-4">Món</th>
-                      <th className="py-2.5 pr-4 text-right">Thành tiền</th>
+                      {canSeePosRevenue && <th className="py-2.5 pr-4 text-right">Thành tiền</th>}
                       <th className="py-2.5 pr-4">Trạng thái</th>
-                      <th className="py-2.5 text-right">Thao tác</th>
+                      {canRequestReversal && <th className="py-2.5 text-right">Thao tác</th>}
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -973,26 +984,30 @@ export function PosKitchenPage() {
                           <td className="py-3 pr-4 text-xs text-fg-muted">
                             {o.lines.map((l) => `${l.item_name} x${l.quantity}`).join(", ")}
                           </td>
-                          <td className="py-3 pr-4 text-right font-mono font-bold text-fg tabular-nums">
-                            {formatVnd(o.net_amount)}
-                          </td>
+                          {canSeePosRevenue && (
+                            <td className="py-3 pr-4 text-right font-mono font-bold text-fg tabular-nums">
+                              {formatVnd(o.net_amount)}
+                            </td>
+                          )}
                           <td className="py-3 pr-4">
                             <span className={cn("rounded-full border px-2.5 py-0.5 text-xs font-semibold", badge.cls)}>
                               {badge.label}
                             </span>
                           </td>
-                          <td className="py-3 text-right">
-                            {o.status === "PAID" && canRequestReversal && (
-                              <Button
-                                size="sm"
-                                variant="ghost"
-                                onClick={() => setReversalRequestOrder(o)}
-                              >
-                                <RotateCcw className="h-3.5 w-3.5" />
-                                Đề xuất hoàn
-                              </Button>
-                            )}
-                          </td>
+                          {canRequestReversal && (
+                            <td className="py-3 text-right">
+                              {o.status === "PAID" && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  onClick={() => setReversalRequestOrder(o)}
+                                >
+                                  <RotateCcw className="h-3.5 w-3.5" />
+                                  Đề xuất hoàn
+                                </Button>
+                              )}
+                            </td>
+                          )}
                         </tr>
                       );
                     })}

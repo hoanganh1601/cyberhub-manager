@@ -9,7 +9,8 @@ from fastapi import APIRouter, Depends, Response
 from cyberhub_manager.application.events import publish_store_event
 from cyberhub_manager.domain.dtos import EmployeeSession
 from cyberhub_manager.domain.enums import MachineStatus, PaymentMethod
-from cyberhub_manager.domain.policies import Permission, permissions_for
+from cyberhub_manager.domain.exceptions import PermissionDeniedError
+from cyberhub_manager.domain.policies import Permission, can, permissions_for
 from cyberhub_manager.presentation.api.dependencies import (
     AuthContext,
     get_runtime,
@@ -106,6 +107,8 @@ def list_machines(
     actor: EmployeeSession = Depends(require_employee),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> MachineListResponse:
+    if not (can(actor.role, Permission.OPERATE) or can(actor.role, Permission.VIEW_REVENUE)):
+        raise PermissionDeniedError()
     machines = runtime.services.machines.list_machines(actor.store_id)
     room_map: dict[int, str] = {}
     if hasattr(runtime.services.management, "list_machine_rooms"):

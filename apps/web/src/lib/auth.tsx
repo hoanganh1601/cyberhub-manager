@@ -74,7 +74,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   });
 
   const logoutMutation = useMutation({
-    mutationFn: () => api.auth.logout(),
+    mutationFn: async () => {
+      await queryClient.cancelQueries();
+      await api.auth.logout();
+    },
     onSuccess: async () => {
       queryClient.clear();
       await queryClient.invalidateQueries({ queryKey: AUTH_SESSION_KEY });

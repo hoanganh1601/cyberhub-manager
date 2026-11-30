@@ -5,6 +5,7 @@ import { Toaster } from "sonner";
 import { AppShell } from "@/components/AppShell";
 import { BrandLogo } from "@/components/BrandLogo";
 import { AuthProvider, useAuth } from "@/lib/auth";
+import { canAccessStaffRoute, defaultStaffRoute, type StaffRoutePath } from "@/lib/rbac";
 import { SseProvider } from "@/lib/sse";
 import { ThemeProvider, useTheme } from "@/lib/theme";
 import { AiAssistantPage } from "@/pages/AiAssistantPage";
@@ -49,18 +50,24 @@ function RequireStaff({ children }: { children: ReactNode }) {
   return <>{children}</>;
 }
 
-function RequireOperationalStaff({ children }: { children: ReactNode }) {
-  const { actor, session } = useAuth();
-  if (session?.rbac_policy === "separated" && actor?.role === "ADMIN") {
-    return <Navigate to="/admin" replace />;
+function RequireRouteAccess({
+  path,
+  children,
+}: {
+  path: StaffRoutePath;
+  children: ReactNode;
+}) {
+  const { actor, session, can } = useAuth();
+  if (!canAccessStaffRoute(path, actor, session, can)) {
+    return <Navigate to={defaultStaffRoute(actor, session, can)} replace />;
   }
   return <>{children}</>;
 }
 
 function RequireCustomer({ children }: { children: ReactNode }) {
-  const { customer, actor, isLoading } = useAuth();
+  const { customer, actor, session, can, isLoading } = useAuth();
   if (isLoading) return <FullPageLoader />;
-  if (actor && !customer) return <Navigate to={actor.role === "ADMIN" ? "/admin" : "/"} replace />;
+  if (actor && !customer) return <Navigate to={defaultStaffRoute(actor, session, can)} replace />;
   if (!customer) return <Navigate to="/login" replace />;
   return <>{children}</>;
 }
@@ -99,66 +106,73 @@ export function App() {
                   <Route
                     index
                     element={
-                      <RequireOperationalStaff>
+                      <RequireRouteAccess path="/">
                         <FloorOperationsPage />
-                      </RequireOperationalStaff>
+                      </RequireRouteAccess>
                     }
                   />
                   <Route
                     path="/customers"
                     element={
-                      <RequireOperationalStaff>
+                      <RequireRouteAccess path="/customers">
                         <CustomersWalletPage />
-                      </RequireOperationalStaff>
+                      </RequireRouteAccess>
                     }
                   />
                   <Route
                     path="/invoices"
                     element={
-                      <RequireOperationalStaff>
+                      <RequireRouteAccess path="/invoices">
                         <BillingRefundsPage />
-                      </RequireOperationalStaff>
+                      </RequireRouteAccess>
                     }
                   />
                   <Route
                     path="/revenue"
                     element={
-                      <RequireOperationalStaff>
+                      <RequireRouteAccess path="/revenue">
                         <RevenueForecastPage />
-                      </RequireOperationalStaff>
+                      </RequireRouteAccess>
                     }
                   />
                   <Route
                     path="/pos"
                     element={
-                      <RequireOperationalStaff>
+                      <RequireRouteAccess path="/pos">
                         <PosKitchenPage />
-                      </RequireOperationalStaff>
+                      </RequireRouteAccess>
                     }
                   />
                   <Route
                     path="/backoffice"
                     element={
-                      <RequireOperationalStaff>
+                      <RequireRouteAccess path="/backoffice">
                         <StoreLogisticsPage />
-                      </RequireOperationalStaff>
+                      </RequireRouteAccess>
                     }
                   />
-                  <Route path="/admin" element={<OrganizationAdminPage />} />
+                  <Route
+                    path="/admin"
+                    element={
+                      <RequireRouteAccess path="/admin">
+                        <OrganizationAdminPage />
+                      </RequireRouteAccess>
+                    }
+                  />
                   <Route
                     path="/assistant"
                     element={
-                      <RequireOperationalStaff>
+                      <RequireRouteAccess path="/assistant">
                         <AiAssistantPage />
-                      </RequireOperationalStaff>
+                      </RequireRouteAccess>
                     }
                   />
                   <Route
                     path="/customer-preview"
                     element={
-                      <RequireOperationalStaff>
+                      <RequireRouteAccess path="/customer-preview">
                         <CustomerPortalPage previewMode />
-                      </RequireOperationalStaff>
+                      </RequireRouteAccess>
                     }
                   />
                 </Route>

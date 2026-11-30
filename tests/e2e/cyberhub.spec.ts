@@ -108,6 +108,40 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
       await expect(page).toHaveURL(/\/admin$/);
     }
 
+    // Unmount SPA cleanly, clear cookies, and verify INVENTORY (thukho01) ONLY sees warehouse/procurement/maintenance & redirects away from counter/customer/admin routes
+    await page.goto("about:blank");
+    await page.context().clearCookies();
+    await page.goto("/login");
+    await page.getByRole("button", { name: /Thủ kho/i }).click();
+    await page.getByRole("button", { name: /Đăng nhập ngay/i }).click();
+    await expect(page).toHaveURL(/\/backoffice$/);
+    await expect(page.getByRole("heading", { name: /Hậu cần & Vận hành Back-Office/i })).toBeVisible();
+    for (const forbiddenNav of [/^Dàn máy$/i, /^Khách hàng & Ví$/i, /^Hóa đơn$/i, /^Quản trị & Nhân sự$/i]) {
+      await expect(page.getByRole("link", { name: forbiddenNav })).toHaveCount(0);
+    }
+    for (const blockedInvPath of ["/", "/customers", "/invoices", "/admin", "/revenue"]) {
+      await page.goto(blockedInvPath);
+      await expect(page).toHaveURL(/\/backoffice$/);
+    }
+
+    // Unmount SPA cleanly, clear cookies, and verify KITCHEN (bep01) ONLY sees POS KDS + inventory/maintenance + AI, hides POS revenue KPI, and redirects away from counter/customer/admin routes
+    await page.goto("about:blank");
+    await page.context().clearCookies();
+    await page.goto("/login");
+    await page.getByRole("button", { name: /Bếp KDS/i }).click();
+    await page.getByRole("button", { name: /Đăng nhập ngay/i }).click();
+    await expect(page).toHaveURL(/\/pos$/);
+    await expect(page.getByRole("heading", { name: /POS F&B & Bếp KDS/i })).toBeVisible();
+    await expect(page.getByText(/Doanh thu POS đã thu/i)).toHaveCount(0);
+    await expect(page.getByText(/Đơn đã hoàn tất/i)).toBeVisible();
+    for (const forbiddenNav of [/^Dàn máy$/i, /^Khách hàng & Ví$/i, /^Hóa đơn$/i, /^Quản trị & Nhân sự$/i, /^Cổng Khách Gaming$/i]) {
+      await expect(page.getByRole("link", { name: forbiddenNav })).toHaveCount(0);
+    }
+    for (const blockedKitchenPath of ["/", "/customers", "/invoices", "/admin", "/revenue"]) {
+      await page.goto(blockedKitchenPath);
+      await expect(page).toHaveURL(/\/pos$/);
+    }
+
     expect(errors).toEqual([]);
   });
 

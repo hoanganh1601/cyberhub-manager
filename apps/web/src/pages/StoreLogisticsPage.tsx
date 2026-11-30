@@ -276,7 +276,13 @@ export function StoreLogisticsPage() {
           </div>
           <h1 className="mt-1 text-3xl font-bold tracking-tight text-fg">Hậu cần &amp; Vận hành Back-Office</h1>
           <p className="mt-1.5 text-[15px] text-fg-muted">
-            Quản lý ca két tiền, sổ cái nguyên liệu &amp; kiểm kê, phiếu bảo trì phần cứng, mua hàng nhà cung cấp và đối tác thương mại.
+            {actor?.role === "INVENTORY"
+              ? "Quản lý sổ cái tồn kho nguyên liệu, kiểm kê định kỳ, đề xuất mua hàng nhà cung cấp và báo cáo bảo trì thiết bị."
+              : actor?.role === "KITCHEN"
+                ? "Tra cứu tồn kho nguyên liệu phục vụ bếp và gửi phiếu báo cáo sự cố thiết bị khi cần bảo trì."
+                : actor?.role === "DIRECTOR"
+                  ? "Phê duyệt công nợ mua hàng nhà cung cấp và quản trị đối soát đối tác thương mại toàn chuỗi."
+                  : "Quản lý ca két tiền, sổ cái nguyên liệu & kiểm kê, phiếu bảo trì phần cứng, mua hàng nhà cung cấp và đối tác thương mại."}
           </p>
         </div>
         <Button variant="secondary" size="md" onClick={() => void qc.invalidateQueries({ queryKey: ["backoffice"] })}>
@@ -448,7 +454,9 @@ export function StoreLogisticsPage() {
                   <th className="py-3 pr-4 text-right">Đang giữ (POS)</th>
                   <th className="py-3 pr-4 text-right">Khả dụng</th>
                   <th className="py-3 pr-4 text-right">Ngưỡng đặt lại</th>
-                  <th className="py-3 text-right">Thao tác kho</th>
+                  {(can("inventory_receive") || can("inventory_issue") || can("inventory_count")) && (
+                    <th className="py-3 text-right">Thao tác kho</th>
+                  )}
                 </tr>
               </thead>
               <tbody className="divide-y divide-border">
@@ -456,6 +464,8 @@ export function StoreLogisticsPage() {
                   const avail = Number(ing.available ?? ing.on_hand ?? 0);
                   const reorder = Number(ing.reorder_point ?? 0);
                   const low = reorder > 0 && avail <= reorder;
+                  const canStockAction =
+                    can("inventory_receive") || can("inventory_issue") || can("inventory_count");
                   return (
                     <tr key={String(ing.id)} className="hover:bg-surface-elevated/40">
                       <td className="py-3.5 pr-4">
@@ -481,50 +491,52 @@ export function StoreLogisticsPage() {
                       <td className="py-3 pr-4 text-right font-mono text-fg-muted tabular-nums">
                         {reorder.toLocaleString("vi-VN")}
                       </td>
-                      <td className="py-3 text-right">
-                        <div className="inline-flex gap-1.5">
-                          {can("inventory_receive") && (
-                            <Button
-                              size="sm"
-                              variant="secondary"
-                              onClick={() => {
-                                setStockQty("24");
-                                setStockRef(`PN-${Date.now().toString().slice(-4)}`);
-                                setStockTarget({ mode: "RECEIVE", ing });
-                              }}
-                            >
-                              <ArrowDownToLine className="h-3.5 w-3.5 text-emerald-500" />
-                              Nhập
-                            </Button>
-                          )}
-                          {can("inventory_issue") && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => {
-                                setStockQty("1");
-                                setStockRef(`PX-${Date.now().toString().slice(-4)}`);
-                                setStockTarget({ mode: "ISSUE", ing });
-                              }}
-                            >
-                              <ArrowUpFromLine className="h-3.5 w-3.5 text-amber-500" />
-                              Xuất
-                            </Button>
-                          )}
-                          {can("inventory_count") && (
-                            <Button
-                              size="sm"
-                              variant="ghost"
-                              onClick={() => {
-                                setStockQty(String(ing.on_hand ?? 0));
-                                setStockTarget({ mode: "COUNT", ing });
-                              }}
-                            >
-                              Kiểm kê
-                            </Button>
-                          )}
-                        </div>
-                      </td>
+                      {canStockAction && (
+                        <td className="py-3 text-right">
+                          <div className="inline-flex gap-1.5">
+                            {can("inventory_receive") && (
+                              <Button
+                                size="sm"
+                                variant="secondary"
+                                onClick={() => {
+                                  setStockQty("24");
+                                  setStockRef(`PN-${Date.now().toString().slice(-4)}`);
+                                  setStockTarget({ mode: "RECEIVE", ing });
+                                }}
+                              >
+                                <ArrowDownToLine className="h-3.5 w-3.5 text-emerald-500" />
+                                Nhập
+                              </Button>
+                            )}
+                            {can("inventory_issue") && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setStockQty("1");
+                                  setStockRef(`PX-${Date.now().toString().slice(-4)}`);
+                                  setStockTarget({ mode: "ISSUE", ing });
+                                }}
+                              >
+                                <ArrowUpFromLine className="h-3.5 w-3.5 text-amber-500" />
+                                Xuất
+                              </Button>
+                            )}
+                            {can("inventory_count") && (
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                onClick={() => {
+                                  setStockQty(String(ing.on_hand ?? 0));
+                                  setStockTarget({ mode: "COUNT", ing });
+                                }}
+                              >
+                                Kiểm kê
+                              </Button>
+                            )}
+                          </div>
+                        </td>
+                      )}
                     </tr>
                   );
                 })}
