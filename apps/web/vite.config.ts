@@ -12,13 +12,31 @@ export default defineConfig({
       "@": fileURLToPath(new URL("./src", import.meta.url)),
     },
   },
+  optimizeDeps: {
+    entries: ["index.html", "src/pages/*.tsx"],
+    include: [
+      "echarts/core",
+      "echarts/charts",
+      "echarts/components",
+      "echarts/renderers",
+    ],
+  },
   build: {
     rollupOptions: {
       output: {
-        manualChunks: {
-          echarts: ["echarts"],
-          motion: ["framer-motion"],
-          react: ["react", "react-dom", "react-router-dom", "@tanstack/react-query"],
+        manualChunks(id) {
+          if (!id.includes("node_modules")) return undefined;
+          if (id.includes("echarts") || id.includes("zrender")) return "echarts-vendor";
+          if (id.includes("framer-motion")) return "motion";
+          if (
+            id.includes("react-dom") ||
+            id.includes("react-router") ||
+            id.includes("@tanstack/react-query") ||
+            /[\\/]node_modules[\\/]react[\\/]/.test(id)
+          ) {
+            return "react";
+          }
+          return undefined;
         },
       },
     },

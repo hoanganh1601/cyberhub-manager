@@ -1,23 +1,43 @@
 import { useEffect, useRef } from "react";
-import * as echarts from "echarts";
-import type { EChartsOption } from "echarts";
+import * as echarts from "echarts/core";
+import { BarChart, LineChart, PieChart } from "echarts/charts";
+import {
+  DataZoomComponent,
+  GridComponent,
+  LegendComponent,
+  TooltipComponent,
+} from "echarts/components";
+import { CanvasRenderer } from "echarts/renderers";
+import type { EChartsCoreOption } from "echarts/core";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { cn } from "@/lib/utils";
 
+echarts.use([
+  BarChart,
+  LineChart,
+  PieChart,
+  GridComponent,
+  TooltipComponent,
+  LegendComponent,
+  DataZoomComponent,
+  CanvasRenderer,
+]);
+
 interface EChartProps {
-  option: EChartsOption;
+  option: EChartsCoreOption;
   className?: string;
 }
 
-export function EChart({ option, className }: EChartProps) {
+function EChartCanvas({ option, className }: EChartProps) {
   const containerRef = useRef<HTMLDivElement | null>(null);
   const instanceRef = useRef<echarts.ECharts | null>(null);
-  const latestOptionRef = useRef<EChartsOption>(option);
+  const latestOptionRef = useRef<EChartsCoreOption>(option);
 
-  const buildOption = (raw: EChartsOption): EChartsOption => ({
+  const buildOption = (raw: EChartsCoreOption): EChartsCoreOption => ({
     ...raw,
     textStyle: {
       fontFamily: '"Inter Variable", "Inter", system-ui, sans-serif',
-      ...(raw.textStyle ?? {}),
+      ...(typeof raw.textStyle === "object" && raw.textStyle !== null ? raw.textStyle : {}),
     },
   });
 
@@ -59,4 +79,16 @@ export function EChart({ option, className }: EChartProps) {
   }, [option]);
 
   return <div ref={containerRef} className={cn("h-72 w-full", className)} />;
+}
+
+export function EChart(props: EChartProps) {
+  return (
+    <ErrorBoundary
+      compact
+      title="Không thể hiển thị biểu đồ"
+      description="Biểu đồ gặp dữ liệu bất thường. Nhấn Thử lại để dựng lại biểu đồ."
+    >
+      <EChartCanvas {...props} />
+    </ErrorBoundary>
+  );
 }

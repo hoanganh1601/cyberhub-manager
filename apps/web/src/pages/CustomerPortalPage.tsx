@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState, type FormEvent } from "react";
+import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent } from "react";
 import { useNavigate } from "react-router-dom";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { AnimatePresence, motion } from "framer-motion";
@@ -42,10 +42,18 @@ import { toast } from "sonner";
 import type { AdStartResult, PortalDashboard, PortalGame, PortalMenu, PortalVouchers } from "@cyberhub/api-contract";
 import { BrandLogo } from "@/components/BrandLogo";
 import { EChart } from "@/components/EChart";
+import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CustomerFoodOrderPanel } from "@/components/customer/CustomerFoodOrderPanel";
 import { LuckyWheelCard, MetallicTierCard, NumberTicker, RewardedAdModal } from "@/components/customer/CustomerLoyaltyWidgets";
-import { CustomerMiniGameModal, PLAYABLE_MINI_GAMES, type MiniGameCode } from "@/components/customer/CustomerMiniGameModal";
-import { PartnerGameIframeModal, type LaunchedPartnerGame } from "@/components/customer/PartnerGameIframeModal";
+import { PLAYABLE_MINI_GAMES, type MiniGameCode } from "@/components/customer/miniGameCatalog";
+import type { LaunchedPartnerGame } from "@/components/customer/PartnerGameIframeModal";
+
+const CustomerMiniGameModal = lazy(() =>
+  import("@/components/customer/CustomerMiniGameModal").then((m) => ({ default: m.CustomerMiniGameModal })),
+);
+const PartnerGameIframeModal = lazy(() =>
+  import("@/components/customer/PartnerGameIframeModal").then((m) => ({ default: m.PartnerGameIframeModal })),
+);
 import { Button, Skeleton, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { AUTH_SESSION_KEY, useAuth } from "@/lib/auth";
@@ -1719,19 +1727,41 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
       {/* Rewarded Ad Modal */}
       <RewardedAdModal adSession={adSession} onClose={() => setAdSession(null)} />
 
-      {/* Interactive Mini-Game Modal (Cyber 2048, Snake Arena, Memory Puzzle) */}
-      <CustomerMiniGameModal
-        code={activeMiniGame}
-        spinsLeft={gameData?.spins_left ?? 0}
-        previewMode={previewMode}
-        onClose={() => setActiveMiniGame(null)}
-      />
+      {/* Interactive Mini-Game Modal (lazy-loaded on demand + isolated ErrorBoundary) */}
+      {activeMiniGame && (
+        <ErrorBoundary
+          compact
+          resetKey={activeMiniGame}
+          title="Mini-game gặp sự cố tạm thời"
+          description="Nhấn Thử lại để mở lại trò chơi mà không mất dữ liệu phiên."
+        >
+          <Suspense fallback={null}>
+            <CustomerMiniGameModal
+              code={activeMiniGame}
+              spinsLeft={gameData?.spins_left ?? 0}
+              previewMode={previewMode}
+              onClose={() => setActiveMiniGame(null)}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
 
-      {/* Sandboxed Partner Game Iframe Modal */}
-      <PartnerGameIframeModal
-        game={activePartnerGame}
-        onClose={() => setActivePartnerGame(null)}
-      />
+      {/* Sandboxed Partner Game Iframe Modal (lazy-loaded on demand + isolated ErrorBoundary) */}
+      {activePartnerGame && (
+        <ErrorBoundary
+          compact
+          resetKey={activePartnerGame.session_id}
+          title="Không thể mở khung game đối tác"
+          description="Nhấn Thử lại hoặc đóng cửa sổ để tiếp tục sử dụng Cổng Hội viên."
+        >
+          <Suspense fallback={null}>
+            <PartnerGameIframeModal
+              game={activePartnerGame}
+              onClose={() => setActivePartnerGame(null)}
+            />
+          </Suspense>
+        </ErrorBoundary>
+      )}
     </div>
   );
 }

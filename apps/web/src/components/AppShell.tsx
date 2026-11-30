@@ -39,6 +39,7 @@ import { useTheme } from "@/lib/theme";
 import { cn, ROLE_LABELS } from "@/lib/utils";
 import { BrandLogo } from "./BrandLogo";
 import { CommandPalette } from "./CommandPalette";
+import { ErrorBoundary } from "./ErrorBoundary";
 
 interface NavItem {
   to: StaffRoutePath;
@@ -439,7 +440,9 @@ export function AppShell() {
             transition={{ duration: 0.18, ease: "easeOut" }}
             className="mx-auto min-w-0 max-w-[1600px]"
           >
-            <Outlet />
+            <ErrorBoundary resetKey={location.pathname}>
+              <Outlet />
+            </ErrorBoundary>
           </motion.div>
         </main>
       </div>
