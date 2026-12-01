@@ -48,10 +48,13 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
       await expect(page.getByRole("heading", { name: headingRegex })).toBeVisible();
       if (path === "/invoices") {
         await expect(page.getByRole("button", { name: /Xuất Excel CSV/i })).toBeVisible();
-        const printBtn = page.getByRole("button", { name: /In 80mm/i }).first();
+        const printBtn = page.getByRole("button", { name: /In hóa đơn/i }).first();
         if ((await printBtn.count()) > 0) {
           await printBtn.click();
           await expect(page.getByText(/PHIẾU TÍNH TIỀN/i).first()).toBeVisible();
+          await expect(page.getByRole("button", { name: /^Hóa đơn CyberHub/i })).toBeVisible();
+          await page.getByRole("button", { name: /^Phiếu nhiệt 80mm$/i }).click();
+          await expect(page.getByText(/CYBERHUB MANAGER/i).first()).toBeVisible();
           await page.getByRole("button", { name: /^Đóng$/i }).last().click();
         }
       }

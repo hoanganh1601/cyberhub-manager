@@ -51,6 +51,17 @@ _ERROR_STATUS_MAP = {
 
 
 _API_CSP_HEADER = b"default-src 'none'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+_RECEIPT_HTML_CSP_HEADER = (
+    b"default-src 'none'; "
+    b"style-src 'unsafe-inline'; "
+    b"img-src 'self' data:; "
+    b"font-src 'self' data:; "
+    b"script-src 'none'; "
+    b"object-src 'none'; "
+    b"frame-ancestors 'none'; "
+    b"base-uri 'none'; "
+    b"form-action 'none'"
+)
 _DOCS_CSP_HEADER = (
     b"default-src 'self'; "
     b"script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net; "
@@ -112,6 +123,8 @@ class _SecurityAndTracingMiddleware:
                 if b"content-security-policy" not in existing:
                     if path in ("/api/v1/docs", "/api/v1/redoc"):
                         headers.append((b"content-security-policy", _DOCS_CSP_HEADER))
+                    elif path.startswith("/api/") and path.endswith("/export"):
+                        headers.append((b"content-security-policy", _RECEIPT_HTML_CSP_HEADER))
                     elif path.startswith("/api/") or path.startswith("/healthz/"):
                         headers.append((b"content-security-policy", _API_CSP_HEADER))
                     elif self.spa_csp_bytes:

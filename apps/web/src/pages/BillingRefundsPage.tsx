@@ -4,6 +4,7 @@ import {
   Ban,
   CheckCircle2,
   Download,
+  ExternalLink,
   Eye,
   Printer,
   ReceiptText,
@@ -273,11 +274,11 @@ export function BillingRefundsPage() {
                             <Button
                               variant="ghost"
                               size="sm"
-                              title="In phiếu tính tiền khổ 80mm"
+                              title="Xem trước & in hóa đơn CyberHub (A5 / phiếu nhiệt 80mm)"
                               onClick={() => setPrintTicket(buildInvoiceThermalTicket(inv))}
                             >
                               <Printer className="h-3.5 w-3.5 text-cyan-500" />
-                              In 80mm
+                              In hóa đơn
                             </Button>
                             <Button
                               variant="ghost"
@@ -563,8 +564,17 @@ function InvoiceDetailModal({
                 onClick={() => onPrintThermal(buildInvoiceThermalTicket(detail.invoice, detail))}
               >
                 <Printer className="h-3.5 w-3.5 text-cyan-500" />
-                In nhiệt 80mm
+                In hóa đơn
               </Button>
+              <a
+                href={api.invoices.exportUrl(detail.invoice.invoice_id, "html")}
+                target="_blank"
+                rel="noopener noreferrer"
+                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-3 text-xs font-semibold text-cyan-600 transition hover:bg-cyan-500/20 dark:text-cyan-300"
+              >
+                <ExternalLink className="h-3.5 w-3.5" />
+                Bản HTML / PDF
+              </a>
               <a
                 href={api.invoices.exportUrl(detail.invoice.invoice_id, "csv")}
                 download={`${detail.invoice.invoice_code}.csv`}

@@ -115,7 +115,14 @@ def test_invoice_html_and_csv_exports() -> None:
             )
             assert html_resp.status_code == 200
             assert "text/html" in html_resp.headers["content-type"]
+            csp = html_resp.headers.get("content-security-policy", "")
+            assert "style-src 'unsafe-inline'" in csp
+            assert "script-src 'none'" in csp
             assert inv["invoice_code"] in html_resp.text
+            assert "CYBER" in html_resp.text
+            assert "<svg" in html_resp.text
+            assert "Barcode" in html_resp.text
+            assert "<script" not in html_resp.text.lower()
 
             csv_resp = await client.get(
                 f"/api/v1/invoices/{inv['invoice_id']}/export?format=csv",

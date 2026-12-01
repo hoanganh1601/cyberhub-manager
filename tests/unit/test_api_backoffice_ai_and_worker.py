@@ -581,6 +581,9 @@ def test_group2_portal_export_email_sandbox_games_webhooks_and_deploy_configs(mo
             exp_html = await client.get(f"/api/v1/portal/invoices/{inv_id}/export?format=html", headers=cust_h)
             assert exp_html.status_code == 200, exp_html.text
             assert "text/html" in exp_html.headers["content-type"]
+            assert "style-src 'unsafe-inline'" in exp_html.headers.get("content-security-policy", "")
+            assert "script-src 'none'" in exp_html.headers.get("content-security-policy", "")
+            assert "<svg" in exp_html.text and "Barcode" in exp_html.text
             exp_csv = await client.get(f"/api/v1/portal/invoices/{inv_id}/export?format=csv", headers=cust_h)
             assert exp_csv.status_code == 200, exp_csv.text
             assert "text/csv" in exp_csv.headers["content-type"]

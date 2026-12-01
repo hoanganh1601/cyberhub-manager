@@ -187,11 +187,16 @@
   color: #175240 !important;
 }
 
-/* 80mm Thermal Receipt / Kitchen Ticket Print Styles */
+/* CyberHub Branded A5 & 80mm Thermal Receipt / Kitchen Ticket Print Styles */
 @media print {
-  @page {
+  @page cyberhub-80mm {
     size: 80mm auto;
     margin: 2mm;
+  }
+
+  @page cyberhub-a5 {
+    size: A5 portrait;
+    margin: 7mm;
   }
 
   body.ch-printing-receipt {
@@ -199,6 +204,8 @@
     color: #000000 !important;
     margin: 0 !important;
     padding: 0 !important;
+    -webkit-print-color-adjust: exact !important;
+    print-color-adjust: exact !important;
   }
 
   body.ch-printing-receipt > *:not(#cyberhub-thermal-print-root) {
@@ -207,16 +214,30 @@
 
   body.ch-printing-receipt > #cyberhub-thermal-print-root {
     display: block !important;
+    page: cyberhub-80mm;
     width: 76mm !important;
     margin: 0 auto !important;
   }
 
-  body.ch-printing-receipt > #cyberhub-thermal-print-root > div {
+  body.ch-printing-receipt:not(.ch-print-a5) > #cyberhub-thermal-print-root > div {
     width: 100% !important;
     border: none !important;
     border-radius: 0 !important;
     box-shadow: none !important;
     padding: 2mm 1mm !important;
+  }
+
+  body.ch-printing-receipt.ch-print-a5 > #cyberhub-thermal-print-root {
+    page: cyberhub-a5;
+    width: 100% !important;
+    max-width: 680px !important;
+    margin: 0 auto !important;
+  }
+
+  body.ch-printing-receipt.ch-print-a5 > #cyberhub-thermal-print-root > div {
+    width: 100% !important;
+    max-width: 100% !important;
+    box-shadow: none !important;
   }
 }
 
