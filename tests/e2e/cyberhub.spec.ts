@@ -228,6 +228,16 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     await page.locator("button:visible", { hasText: /Voucher/i }).first().click();
     await expect(page.getByText(/Kho Voucher của tôi/i)).toBeVisible();
 
+    // Verify top-right Gamer Account dropdown menu & redesigned Profile/Security center
+    await page.getByRole("button", { name: /Menu tài khoản hội viên/i }).click();
+    await expect(page.getByRole("menuitem", { name: /Hồ sơ & Ảnh đại diện/i })).toBeVisible();
+    await expect(page.getByRole("menuitem", { name: /Đăng xuất tài khoản/i })).toBeVisible();
+    await page.getByRole("menuitem", { name: /Hồ sơ & Ảnh đại diện/i }).click();
+    await expect(page.getByText(/Trung tâm Tài khoản & Bảo mật/i)).toBeVisible();
+    await page.getByRole("button", { name: /Bảo mật & Mật khẩu/i }).click();
+    await expect(page.getByText(/Độ mạnh mật khẩu/i)).toBeVisible();
+    await expect(page.getByText(/auth_version/i)).toHaveCount(0);
+
     expect(errors).toEqual([]);
   });
 });

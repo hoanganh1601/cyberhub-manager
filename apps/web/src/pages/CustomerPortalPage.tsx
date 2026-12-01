@@ -5,7 +5,6 @@ import { AnimatePresence, motion } from "framer-motion";
 import type { EChartsOption } from "echarts";
 import {
   Activity,
-  ArrowLeft,
   Bell,
   Calculator,
   Check,
@@ -18,19 +17,14 @@ import {
   Gamepad2,
   Gift,
   History,
-  ImagePlus,
   LayoutDashboard,
-  Lock,
-  LogOut,
   Monitor,
   Printer,
   Radio,
   ShieldCheck,
   Sparkles,
   Ticket,
-  Trash2,
   Tv,
-  User,
   UtensilsCrossed,
   Volume2,
   VolumeX,
@@ -43,8 +37,10 @@ import type { AdStartResult, PortalDashboard, PortalGame, PortalMenu, PortalVouc
 import { BrandLogo } from "@/components/BrandLogo";
 import { EChart } from "@/components/EChart";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { CustomerAccountMenu, type ProfileSection } from "@/components/customer/CustomerAccountMenu";
 import { CustomerFoodOrderPanel } from "@/components/customer/CustomerFoodOrderPanel";
 import { LuckyWheelCard, MetallicTierCard, NumberTicker, RewardedAdModal } from "@/components/customer/CustomerLoyaltyWidgets";
+import { CustomerProfileCenter } from "@/components/customer/CustomerProfileCenter";
 import { GameLeaderboardCard } from "@/components/customer/GameLeaderboardCard";
 import { PLAYABLE_MINI_GAMES, type MiniGameCode } from "@/components/customer/miniGameCatalog";
 import type { LaunchedPartnerGame } from "@/components/customer/PartnerGameIframeModal";
@@ -249,6 +245,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
   const qc = useQueryClient();
 
   const [tab, setTab] = useState<CustomerTab>("overview");
+  const [profileSection, setProfileSection] = useState<ProfileSection>("general");
   const [selectedStoreId, setSelectedStoreId] = useState<number | undefined>(undefined);
   const [historyKind, setHistoryKind] = useState<"transactions" | "invoices" | "sessions">("transactions");
   const [voucherFilter, setVoucherFilter] = useState<"ACTIVE" | "ALL">("ACTIVE");
@@ -547,17 +544,18 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
     window.setTimeout(() => setCopiedCode(null), 2000);
   }
 
-  const NAV_TABS: { id: CustomerTab; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
+  const NAV_TABS: { id: Exclude<CustomerTab, "profile">; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: "overview", label: "Tổng quan", icon: LayoutDashboard },
     { id: "menu", label: "Đặt đồ ăn", icon: UtensilsCrossed },
     { id: "game", label: "Game & Xu", icon: Gamepad2 },
     { id: "vouchers", label: "Voucher", icon: Ticket },
-    { id: "profile", label: "Hồ sơ", icon: User },
   ];
 
   const containerWidthClass = previewMode
     ? "w-full px-5 lg:px-7"
     : "mx-auto max-w-7xl px-4 lg:px-8";
+
+  const activeSessionBanner = dash?.active_sessions?.[0];
 
   return (
     <div
@@ -568,14 +566,19 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
           : "min-h-screen pb-20 lg:pb-10",
       )}
     >
-      {/* Top Glass Header (2-tier balanced layout: brand/actions + full-width desktop nav strip) */}
-      <header className="sticky top-0 z-30 border-b border-white/10 bg-slate-950/80 backdrop-blur-xl">
-        {/* Tier 1: Brand, Status & Right Controls */}
-        <div className={cn(containerWidthClass, "flex items-center justify-between gap-4 py-3.5")}>
+      {/* Top Glass Header (World-class SaaS/Esports layout: brand left, avatar account menu top-right, 4-tab nav strip) */}
+      <header className="sticky top-0 z-30 border-b border-white/10 bg-slate-950/85 backdrop-blur-xl">
+        {/* Tier 1: Brand, Status & Right Account Controls */}
+        <div className={cn(containerWidthClass, "flex items-center justify-between gap-4 py-3")}>
           <div className="flex min-w-0 items-center gap-3.5">
-            <div className="shrink-0">
+            <button
+              type="button"
+              onClick={() => setTab("overview")}
+              className="shrink-0 cursor-pointer"
+              title="Về trang Tổng quan"
+            >
               <BrandLogo size="sm" />
-            </div>
+            </button>
             <div className="hidden min-w-0 sm:block">
               <div className="flex flex-wrap items-center gap-2">
                 <span className="rounded-full border border-fuchsia-400/35 bg-fuchsia-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-fuchsia-300">
@@ -595,16 +598,18 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                   </span>
                 )}
               </div>
-              <p className="mt-1 truncate text-sm text-slate-300">
+              <p className="mt-1 truncate text-xs text-slate-400">
                 {previewMode
                   ? "Xem trước giao diện Dual-Personality (đăng nhập @hoangvanem để thao tác thật)"
-                  : `Xin chào chiến binh ${dash?.profile.full_name ?? customer?.full_name ?? ""}`}
+                  : activeSessionBanner
+                    ? `Trạm ${activeSessionBanner.machine_code} trực tuyến • ${activeSessionBanner.store_name}`
+                    : `${dash?.stores?.[0]?.name ?? "CyberHub Gaming Center"} • Hệ thống phòng máy Esports`}
               </p>
             </div>
           </div>
 
-          {/* Right Controls */}
-          <div className="flex shrink-0 items-center gap-2.5">
+          {/* Right Controls: Sound, Bell & Top-Right Gamer Account Dropdown */}
+          <div className="flex shrink-0 items-center gap-2">
             <button
               type="button"
               onClick={() => {
@@ -612,7 +617,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                 setMuted(next);
                 setSoundMuted(next);
               }}
-              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-white/[0.06] text-slate-300 transition hover:bg-white/12 hover:text-white cursor-pointer"
+              className="flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-white/[0.05] text-slate-300 transition hover:bg-white/12 hover:text-white cursor-pointer"
               title={muted ? "Bật âm thanh thông báo" : "Tắt âm thanh thông báo"}
             >
               {muted ? <VolumeX className="h-4.5 w-4.5 text-rose-400" /> : <Volume2 className="h-4.5 w-4.5 text-cyan-300" />}
@@ -622,65 +627,83 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
               <button
                 type="button"
                 onClick={() => setNotifOpen(true)}
-                className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-white/[0.06] text-slate-200 transition hover:bg-white/12 cursor-pointer"
+                className="relative flex h-10 w-10 items-center justify-center rounded-xl border border-white/12 bg-white/[0.05] text-slate-200 transition hover:bg-white/12 cursor-pointer"
                 title="Thông báo trực tiếp"
               >
                 <Bell className="h-4.5 w-4.5" />
                 {unreadCount > 0 && (
-                  <span className="absolute -right-1 -top-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-fuchsia-500 px-1 font-mono text-[11px] font-bold text-white">
+                  <span className="absolute -right-1 -top-1 flex h-4.5 min-w-[18px] items-center justify-center rounded-full bg-fuchsia-500 px-1 font-mono text-[11px] font-bold text-white shadow">
                     {unreadCount}
                   </span>
                 )}
               </button>
             )}
 
-            {previewMode && actor ? (
-              <Button
-                variant="secondary"
-                size="md"
-                className="shrink-0 whitespace-nowrap border-white/15 bg-white/[0.08] text-white hover:border-white/25 hover:bg-white/15"
-                onClick={() => navigate("/")}
-              >
-                <ArrowLeft className="h-4 w-4" />
-                Staff Portal
-              </Button>
-            ) : (
-              <Button
-                variant="danger"
-                size="md"
-                className="shrink-0 whitespace-nowrap"
-                onClick={() => void logout().then(() => navigate("/login"))}
-              >
-                <LogOut className="h-4 w-4" />
-                <span className="hidden sm:inline">Đăng xuất</span>
-              </Button>
-            )}
+            <div className="mx-0.5 hidden h-6 w-px bg-white/12 sm:block" />
+
+            <CustomerAccountMenu
+              dash={dash}
+              fallbackName={customer?.full_name}
+              fallbackUsername={customer?.username}
+              isLive={isLive}
+              previewMode={previewMode}
+              hasStaffActor={Boolean(actor)}
+              isProfileActive={tab === "profile"}
+              onOpenProfile={(sec) => {
+                setProfileSection(sec);
+                setTab("profile");
+              }}
+              onOpenInvoices={() => {
+                setHistoryKind("invoices");
+                setTab("overview");
+              }}
+              onOpenVouchers={() => setTab("vouchers")}
+              onReturnStaff={() => navigate("/")}
+              onLogout={() => void logout().then(() => navigate("/login"))}
+            />
           </div>
         </div>
 
-        {/* Tier 2: Full-Width Desktop Tab Switcher (never wraps onto 2 lines) */}
+        {/* Tier 2: Full-Width Desktop Tab Switcher + Live Wallet Pill */}
         <div className="hidden border-t border-white/8 bg-slate-950/45 lg:block">
-          <nav className={cn(containerWidthClass, "flex items-center gap-2 py-2.5")}>
-            {NAV_TABS.map((t) => {
-              const Icon = t.icon;
-              return (
-                <button
-                  key={t.id}
-                  type="button"
-                  onClick={() => setTab(t.id)}
-                  className={cn(
-                    "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-[15px] font-semibold transition cursor-pointer",
-                    tab === t.id
-                      ? "bg-gradient-to-r from-cyan-500/25 to-fuchsia-500/25 text-white shadow-[inset_0_0_0_1px_rgba(34,211,238,0.4)]"
-                      : "text-slate-300 hover:bg-white/[0.07] hover:text-white",
-                  )}
-                >
-                  <Icon className="h-4 w-4 shrink-0" />
-                  {t.label}
-                </button>
-              );
-            })}
-          </nav>
+          <div className={cn(containerWidthClass, "flex items-center justify-between gap-4 py-2.5")}>
+            <nav className="flex items-center gap-2">
+              {NAV_TABS.map((t) => {
+                const Icon = t.icon;
+                return (
+                  <button
+                    key={t.id}
+                    type="button"
+                    onClick={() => setTab(t.id)}
+                    className={cn(
+                      "inline-flex shrink-0 items-center gap-2 whitespace-nowrap rounded-xl px-4 py-2 text-[15px] font-semibold transition cursor-pointer",
+                      tab === t.id
+                        ? "bg-gradient-to-r from-cyan-500/25 to-fuchsia-500/25 text-white shadow-[inset_0_0_0_1px_rgba(34,211,238,0.4)]"
+                        : "text-slate-300 hover:bg-white/[0.07] hover:text-white",
+                    )}
+                  >
+                    <Icon className="h-4 w-4 shrink-0" />
+                    {t.label}
+                  </button>
+                );
+              })}
+            </nav>
+
+            {dash && (
+              <button
+                type="button"
+                onClick={() => setTab("overview")}
+                className="inline-flex items-center gap-2 rounded-xl border border-cyan-400/25 bg-cyan-500/10 px-3.5 py-1.5 text-xs transition hover:border-cyan-400/45 hover:bg-cyan-500/15 cursor-pointer"
+                title="Xem chi tiết ví trả trước"
+              >
+                <Wallet className="h-3.5 w-3.5 text-cyan-300" />
+                <span className="text-slate-300">Số dư ví:</span>
+                <span className="font-mono text-sm font-black text-white tabular-nums">
+                  {formatVnd(dash.wallet.balance)}
+                </span>
+              </button>
+            )}
+          </div>
         </div>
       </header>
 
@@ -1453,170 +1476,43 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
             )}
 
             {/* ============================================================ */}
-            {/* TAB 5: PROFILE, AVATAR & PASSWORD                            */}
+            {/* ACCOUNT SETTINGS & SECURITY CENTER (opened via top-right menu) */}
             {/* ============================================================ */}
             {tab === "profile" && (
-              <div className="grid grid-cols-1 gap-6 lg:grid-cols-12">
-                {/* Avatar & Info */}
-                <div className="rounded-3xl border border-white/12 bg-slate-900/75 p-6 backdrop-blur-xl lg:col-span-6">
-                  <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
-                    <User className="h-5 w-5 text-cyan-400" />
-                    Thông tin hội viên &amp; Ảnh đại diện
-                  </h3>
-
-                  <div className="mt-5 flex items-center gap-4">
-                    {dash?.avatar_version && isLive ? (
-                      <img
-                        src={api.portal.avatarUrl(dash.avatar_version)}
-                        alt="Avatar"
-                        className="h-16 w-16 rounded-2xl object-cover ring-2 ring-cyan-400/40"
-                      />
-                    ) : (
-                      <div className="flex h-16 w-16 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-500/30 to-fuchsia-500/30 font-mono text-xl font-bold text-white ring-1 ring-white/20">
-                        {(dash?.profile.full_name ?? "CH").slice(0, 2).toUpperCase()}
-                      </div>
-                    )}
-                    <div className="flex flex-wrap gap-2">
-                      <label className="inline-flex h-9 items-center gap-1.5 rounded-xl border border-cyan-400/35 bg-cyan-500/15 px-3.5 text-xs font-semibold text-cyan-200 hover:bg-cyan-500/25 cursor-pointer">
-                        <ImagePlus className="h-3.5 w-3.5" />
-                        Đổi ảnh đại diện
-                        <input
-                          type="file"
-                          disabled={!isLive}
-                          accept="image/png,image/jpeg,image/webp"
-                          className="hidden"
-                          onChange={(e) => {
-                            const f = e.target.files?.[0];
-                            if (f) uploadAvatarMutation.mutate(f);
-                          }}
-                        />
-                      </label>
-                      {dash?.avatar_version && isLive && (
-                        <Button
-                          size="sm"
-                          variant="danger"
-                          onClick={() => deleteAvatarMutation.mutate()}
-                        >
-                          <Trash2 className="h-3.5 w-3.5" />
-                          Xóa ảnh
-                        </Button>
-                      )}
-                    </div>
-                  </div>
-
-                  <form
-                    onSubmit={(e: FormEvent) => {
-                      e.preventDefault();
-                      if (isLive) updateProfileMutation.mutate();
-                    }}
-                    className="mt-6 space-y-4"
-                  >
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium text-slate-300">Họ và tên</label>
-                      <input
-                        required
-                        disabled={!isLive}
-                        value={fullName || dash?.profile.full_name || ""}
-                        onChange={(e) => setFullName(e.target.value)}
-                        className="h-10 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm text-white focus:border-cyan-400 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium text-slate-300">Số điện thoại (10 số)</label>
-                      <input
-                        required
-                        disabled={!isLive}
-                        value={phone}
-                        onChange={(e) => setPhone(e.target.value)}
-                        placeholder="0901000005"
-                        className="h-10 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 font-mono text-sm text-white focus:border-cyan-400 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium text-slate-300">
-                        Nhập mật khẩu hiện tại để xác nhận
-                      </label>
-                      <input
-                        type="password"
-                        required
-                        disabled={!isLive}
-                        value={profilePassword}
-                        onChange={(e) => setProfilePassword(e.target.value)}
-                        className="h-10 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm text-white focus:border-cyan-400 focus:outline-none"
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      disabled={!isLive || updateProfileMutation.isPending}
-                    >
-                      {updateProfileMutation.isPending ? "Đang lưu..." : "Lưu thông tin"}
-                    </Button>
-                  </form>
-                </div>
-
-                {/* Change Password */}
-                <div className="rounded-3xl border border-white/12 bg-slate-900/75 p-6 backdrop-blur-xl lg:col-span-6">
-                  <h3 className="flex items-center gap-2 font-display text-lg font-bold text-white">
-                    <ShieldCheck className="h-5 w-5 text-emerald-400" />
-                    Đổi mật khẩu &amp; Bảo mật phiên
-                  </h3>
-                  <p className="mt-1 text-xs text-slate-400">
-                    Đổi mật khẩu sẽ tự động tăng `auth_version` và đăng xuất toàn bộ thiết bị cũ ngay lập tức.
-                  </p>
-                  <form
-                    onSubmit={(e: FormEvent) => {
-                      e.preventDefault();
-                      if (isLive) changePasswordMutation.mutate();
-                    }}
-                    className="mt-5 space-y-4"
-                  >
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium text-slate-300">Mật khẩu hiện tại</label>
-                      <input
-                        type="password"
-                        required
-                        disabled={!isLive}
-                        value={curPw}
-                        onChange={(e) => setCurPw(e.target.value)}
-                        className="h-10 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm text-white focus:border-cyan-400 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium text-slate-300">Mật khẩu mới (≥ 6 ký tự)</label>
-                      <input
-                        type="password"
-                        required
-                        minLength={6}
-                        disabled={!isLive}
-                        value={newPw}
-                        onChange={(e) => setNewPw(e.target.value)}
-                        className="h-10 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm text-white focus:border-cyan-400 focus:outline-none"
-                      />
-                    </div>
-                    <div>
-                      <label className="mb-1.5 block text-xs font-medium text-slate-300">Xác nhận mật khẩu mới</label>
-                      <input
-                        type="password"
-                        required
-                        minLength={6}
-                        disabled={!isLive}
-                        value={confirmPw}
-                        onChange={(e) => setConfirmPw(e.target.value)}
-                        className="h-10 w-full rounded-xl border border-white/15 bg-slate-950 px-3.5 text-sm text-white focus:border-cyan-400 focus:outline-none"
-                      />
-                    </div>
-                    <Button
-                      type="submit"
-                      variant="primary"
-                      disabled={!isLive || changePasswordMutation.isPending}
-                    >
-                      <Lock className="h-4 w-4" />
-                      {changePasswordMutation.isPending ? "Đang cập nhật..." : "Đổi mật khẩu ngay"}
-                    </Button>
-                  </form>
-                </div>
-              </div>
+              <CustomerProfileCenter
+                dash={dash}
+                profile={profileQuery.data}
+                isLive={isLive}
+                section={profileSection}
+                onSectionChange={setProfileSection}
+                onBackToOverview={() => setTab("overview")}
+                fullName={fullName}
+                onFullNameChange={setFullName}
+                phone={phone}
+                onPhoneChange={setPhone}
+                profilePassword={profilePassword}
+                onProfilePasswordChange={setProfilePassword}
+                savingProfile={updateProfileMutation.isPending}
+                onSubmitProfile={(e: FormEvent) => {
+                  e.preventDefault();
+                  if (isLive) updateProfileMutation.mutate();
+                }}
+                uploadingAvatar={uploadAvatarMutation.isPending}
+                deletingAvatar={deleteAvatarMutation.isPending}
+                onUploadAvatar={(file) => uploadAvatarMutation.mutate(file)}
+                onDeleteAvatar={() => deleteAvatarMutation.mutate()}
+                curPw={curPw}
+                onCurPwChange={setCurPw}
+                newPw={newPw}
+                onNewPwChange={setNewPw}
+                confirmPw={confirmPw}
+                onConfirmPwChange={setConfirmPw}
+                savingPassword={changePasswordMutation.isPending}
+                onSubmitPassword={(e: FormEvent) => {
+                  e.preventDefault();
+                  if (isLive) changePasswordMutation.mutate();
+                }}
+              />
             )}
           </>
         )}
@@ -1624,7 +1520,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
 
       {/* Mobile Bottom Navigation Bar */}
       <nav className="fixed inset-x-0 bottom-0 z-30 border-t border-white/12 bg-slate-950/92 px-2 py-2 backdrop-blur-xl lg:hidden">
-        <div className="mx-auto grid max-w-md grid-cols-5 gap-1">
+        <div className="mx-auto grid max-w-md grid-cols-4 gap-1">
           {NAV_TABS.map((t) => {
             const Icon = t.icon;
             const active = tab === t.id;
