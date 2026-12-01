@@ -150,9 +150,9 @@ export function VietQrPaymentModal({
     const pad = 4;
     const vb = current.qr_size + pad * 2;
     const svg = [
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-pad} ${-pad} ${vb} ${vb}" width="512" height="512">`,
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${-pad} ${-pad} ${vb} ${vb}" width="512" height="512" shape-rendering="crispEdges">`,
       `<rect x="${-pad}" y="${-pad}" width="${vb}" height="${vb}" fill="#ffffff"/>`,
-      `<path d="${current.qr_path}" fill="#0b132b"/>`,
+      `<path d="${current.qr_path}" fill="#000000"/>`,
       `</svg>`,
     ].join("");
     const blob = new Blob([svg], { type: "image/svg+xml;charset=utf-8" });
@@ -175,7 +175,7 @@ export function VietQrPaymentModal({
     <Modal
       open={Boolean(initialIntent)}
       onClose={onClose}
-      maxWidthClass="max-w-xl"
+      maxWidthClass="max-w-2xl"
       title={
         current
           ? current.purpose === "POS_ORDER"
@@ -183,12 +183,12 @@ export function VietQrPaymentModal({
             : `VietQR Nạp ví — ${current.customer_name}`
           : "Thanh toán VietQR"
       }
-      subtitle="Quét mã bằng mọi ứng dụng ngân hàng Việt Nam (NAPAS 24/7). Tự động đối soát & cộng tiền qua Realtime SSE."
+      subtitle="Quét mã chuẩn NAPAS 24/7 trên mọi ứng dụng ngân hàng VN · Tự động đối soát qua Realtime SSE."
     >
       {current && (
-        <div className="space-y-4">
+        <div className="space-y-3">
           {/* Status Header Pill */}
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-border bg-surface-elevated/70 px-4 py-2.5 text-xs">
+          <div className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-border bg-surface-elevated/70 px-3.5 py-2 text-xs">
             <div className="flex items-center gap-2">
               {isPaid ? (
                 <span className="inline-flex items-center gap-1.5 font-bold text-emerald-600 dark:text-emerald-300">
@@ -267,13 +267,13 @@ export function VietQrPaymentModal({
             </div>
           ) : (
             /* CyberHub Branded VietQR Ticket Card */
-            <div className="overflow-hidden rounded-3xl border border-cyan-500/30 bg-gradient-to-br from-[#071124] via-[#0d1c39] to-[#132247] text-white shadow-xl">
-              <div className="h-1.5 bg-gradient-to-r from-cyan-400 via-sky-500 to-fuchsia-500" />
-              <div className="p-5">
-                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-3.5">
+            <div className="overflow-hidden rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-[#071124] via-[#0d1c39] to-[#132247] text-white shadow-xl">
+              <div className="h-1 bg-gradient-to-r from-cyan-400 via-sky-500 to-fuchsia-500" />
+              <div className="p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
                   <div className="flex items-center gap-2">
-                    <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-cyan-400/15 text-cyan-300 ring-1 ring-cyan-400/35">
-                      <QrCode className="h-4.5 w-4.5" />
+                    <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-cyan-400/15 text-cyan-300 ring-1 ring-cyan-400/35">
+                      <QrCode className="h-4 w-4" />
                     </span>
                     <div>
                       <div className="text-xs font-black tracking-wide">
@@ -284,14 +284,14 @@ export function VietQrPaymentModal({
                       </div>
                     </div>
                   </div>
-                  <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-3 py-1 font-mono text-xs font-bold text-cyan-200">
+                  <span className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/35 bg-cyan-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-cyan-200">
                     <Building2 className="h-3.5 w-3.5" />
                     {current.bank_short_name} · {current.bank_bin}
                   </span>
                 </div>
 
                 {isUnderpaid && (
-                  <div className="mt-3.5 flex items-start gap-2.5 rounded-2xl border border-amber-400/50 bg-amber-500/15 px-3.5 py-2.5 text-xs text-amber-100">
+                  <div className="mt-3 flex items-start gap-2 rounded-xl border border-amber-400/50 bg-amber-500/15 px-3 py-2 text-xs text-amber-100">
                     <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0 text-amber-300" />
                     <div>
                       <strong>Phát hiện chuyển thiếu tiền:</strong> Ngân hàng báo nhận{" "}
@@ -307,30 +307,31 @@ export function VietQrPaymentModal({
                   </div>
                 )}
 
-                <div className="mt-4 grid grid-cols-1 items-center gap-5 sm:grid-cols-12">
-                  {/* Genuine Scannable NAPAS VietQR SVG */}
+                <div className="mt-3.5 grid grid-cols-1 items-center gap-4 sm:grid-cols-12">
+                  {/* Genuine Scannable NAPAS VietQR SVG (4-module ISO quiet zone + crispEdges) */}
                   <div className="flex flex-col items-center sm:col-span-5">
-                    <div className="relative rounded-2xl bg-white p-3 shadow-[0_12px_32px_-8px_rgba(34,211,238,0.45)]">
+                    <div className="relative rounded-2xl bg-white p-2.5 shadow-[0_12px_32px_-8px_rgba(34,211,238,0.45)]">
                       <svg
-                        viewBox={`-3 -3 ${current.qr_size + 6} ${current.qr_size + 6}`}
-                        className="h-48 w-48 sm:h-44 sm:w-44"
+                        viewBox={`-4 -4 ${current.qr_size + 8} ${current.qr_size + 8}`}
+                        className="h-48 w-48"
+                        shapeRendering="crispEdges"
                         role="img"
                         aria-label={`Mã VietQR ${current.code}`}
                       >
                         <rect
-                          x={-3}
-                          y={-3}
-                          width={current.qr_size + 6}
-                          height={current.qr_size + 6}
+                          x={-4}
+                          y={-4}
+                          width={current.qr_size + 8}
+                          height={current.qr_size + 8}
                           fill="#ffffff"
                         />
-                        <path d={current.qr_path} fill="#0b132b" />
+                        <path d={current.qr_path} fill="#000000" />
                       </svg>
                     </div>
                     <button
                       type="button"
                       onClick={downloadQrSvg}
-                      className="mt-2.5 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-slate-200 transition hover:border-cyan-400/40 hover:text-cyan-200 cursor-pointer"
+                      className="mt-2 inline-flex items-center gap-1.5 rounded-lg border border-white/15 bg-white/[0.06] px-2.5 py-1 text-[11px] font-semibold text-slate-200 transition hover:border-cyan-400/40 hover:text-cyan-200 cursor-pointer"
                     >
                       <Download className="h-3 w-3" />
                       Tải ảnh mã QR
@@ -338,30 +339,34 @@ export function VietQrPaymentModal({
                   </div>
 
                   {/* Copyable Bank Transfer Details */}
-                  <div className="space-y-2.5 text-xs sm:col-span-7">
-                    <div className="rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2.5">
+                  <div className="space-y-2 text-xs sm:col-span-7">
+                    <div className="rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2">
                       <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                         Ngân hàng nhận
                       </div>
-                      <div className="mt-0.5 font-semibold text-white">{current.bank_name}</div>
+                      <div className="mt-0.5 truncate font-semibold text-white">
+                        {current.bank_name}
+                      </div>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2">
                       <div className="min-w-0">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                           Số tài khoản · Chủ TK
                         </div>
-                        <div className="mt-0.5 font-mono text-sm font-black tracking-wide text-white">
-                          {current.account_number}
-                        </div>
-                        <div className="truncate text-[11px] font-semibold text-slate-300">
-                          {current.account_holder}
+                        <div className="mt-0.5 flex flex-wrap items-baseline gap-x-2">
+                          <span className="font-mono text-sm font-black tracking-wide text-white">
+                            {current.account_number}
+                          </span>
+                          <span className="truncate text-[11px] font-semibold text-slate-300">
+                            {current.account_holder}
+                          </span>
                         </div>
                       </div>
                       <button
                         type="button"
                         onClick={() => copyField("acc", current.account_number, "số tài khoản")}
-                        className="shrink-0 rounded-lg border border-white/15 bg-white/[0.08] p-2 text-slate-200 transition hover:border-cyan-400/50 hover:text-cyan-300 cursor-pointer"
+                        className="shrink-0 rounded-lg border border-white/15 bg-white/[0.08] p-1.5 text-slate-200 transition hover:border-cyan-400/50 hover:text-cyan-300 cursor-pointer"
                         title="Sao chép số tài khoản"
                       >
                         {copiedKey === "acc" ? (
@@ -372,12 +377,12 @@ export function VietQrPaymentModal({
                       </button>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/60 px-3 py-2">
                       <div>
                         <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
                           Số tiền chính xác
                         </div>
-                        <div className="mt-0.5 font-mono text-lg font-black text-cyan-300 tabular-nums">
+                        <div className="mt-0.5 font-mono text-lg font-black leading-tight text-cyan-300 tabular-nums">
                           {formatVnd(current.expected_amount)}
                         </div>
                       </div>
@@ -386,7 +391,7 @@ export function VietQrPaymentModal({
                         onClick={() =>
                           copyField("amt", String(current.expected_amount), "số tiền chuyển khoản")
                         }
-                        className="shrink-0 rounded-lg border border-white/15 bg-white/[0.08] p-2 text-slate-200 transition hover:border-cyan-400/50 hover:text-cyan-300 cursor-pointer"
+                        className="shrink-0 rounded-lg border border-white/15 bg-white/[0.08] p-1.5 text-slate-200 transition hover:border-cyan-400/50 hover:text-cyan-300 cursor-pointer"
                         title="Sao chép số tiền"
                       >
                         {copiedKey === "amt" ? (
@@ -397,10 +402,10 @@ export function VietQrPaymentModal({
                       </button>
                     </div>
 
-                    <div className="flex items-center justify-between gap-2 rounded-xl border border-cyan-400/45 bg-cyan-500/15 px-3.5 py-2.5">
+                    <div className="flex items-center justify-between gap-2 rounded-xl border border-cyan-400/45 bg-cyan-500/15 px-3 py-2">
                       <div className="min-w-0">
                         <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-200">
-                          Nội dung chuyển khoản (bắt buộc giữ nguyên)
+                          Nội dung CK (bắt buộc giữ nguyên)
                         </div>
                         <div className="mt-0.5 truncate font-mono text-sm font-black tracking-wider text-white">
                           {current.transfer_content}
@@ -411,7 +416,7 @@ export function VietQrPaymentModal({
                         onClick={() =>
                           copyField("memo", current.transfer_content, "nội dung chuyển khoản")
                         }
-                        className="shrink-0 rounded-lg border border-cyan-300/40 bg-cyan-400/20 p-2 text-cyan-100 transition hover:bg-cyan-400/35 cursor-pointer"
+                        className="shrink-0 rounded-lg border border-cyan-300/40 bg-cyan-400/20 p-1.5 text-cyan-100 transition hover:bg-cyan-400/35 cursor-pointer"
                         title="Sao chép nội dung chuyển khoản"
                       >
                         {copiedKey === "memo" ? (
@@ -429,13 +434,18 @@ export function VietQrPaymentModal({
 
           {/* Demo Bank Webhook Simulator (strictly shown only in Demo mode while not yet settled) */}
           {current.demo_mode && (isPending || isUnderpaid) && (
-            <div className="rounded-2xl border border-fuchsia-500/30 bg-fuchsia-500/[0.07] p-3.5">
+            <div className="rounded-xl border border-fuchsia-500/30 bg-fuchsia-500/[0.07] px-3.5 py-2.5">
               <div className="flex flex-wrap items-center justify-between gap-2">
-                <div className="flex items-center gap-2 text-xs">
-                  <Sparkles className="h-4 w-4 text-fuchsia-400" />
-                  <span className="font-bold text-fg">
-                    Mô phỏng Webhook Ngân hàng (Chế độ DEMO)
-                  </span>
+                <div className="min-w-0">
+                  <div className="flex items-center gap-1.5 text-xs">
+                    <Sparkles className="h-3.5 w-3.5 shrink-0 text-fuchsia-400" />
+                    <span className="font-bold text-fg">
+                      Mô phỏng Webhook Ngân hàng (DEMO)
+                    </span>
+                  </div>
+                  <p className="mt-0.5 text-[11px] text-fg-muted">
+                    Tách mã <code className="font-mono text-fg">{current.code}</code> → ACID transaction → SSE Realtime.
+                  </p>
                 </div>
                 <div className="flex flex-wrap items-center gap-2">
                   <Button
@@ -460,21 +470,16 @@ export function VietQrPaymentModal({
                   >
                     <Zap className="h-3.5 w-3.5" />
                     {simulateWebhookMutation.isPending
-                      ? "Đang gửi Webhook..."
+                      ? "Đang gửi..."
                       : "Giả lập NH báo có"}
                   </Button>
                 </div>
               </div>
-              <p className="mt-1.5 text-[11px] text-fg-muted">
-                Bấm nút trên sẽ kích hoạt đúng luồng Webhook tự động (tách mã{" "}
-                <code className="font-mono">{current.code}</code> → ACID transaction → bắn Realtime
-                SSE cập nhật tức thì).
-              </p>
             </div>
           )}
 
           {/* Action Footer */}
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+          <div className="flex flex-wrap items-center justify-between gap-2 border-t border-border/70 pt-3">
             <div>
               {(isPending || isUnderpaid) && (
                 <Button
@@ -502,7 +507,7 @@ export function VietQrPaymentModal({
                     : "Thu ngân xác nhận đã nhận"}
                 </Button>
               )}
-              <Button variant={isPaid ? "primary" : "secondary"} onClick={onClose}>
+              <Button size="sm" variant={isPaid ? "primary" : "secondary"} onClick={onClose}>
                 {isPaid ? "Hoàn tất" : "Đóng"}
               </Button>
             </div>

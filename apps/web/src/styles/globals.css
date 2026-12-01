@@ -187,13 +187,6 @@
   color: #175240 !important;
 }
 
-/* Keep bottom Sonner toasts cleanly above the mobile bottom navigation bar */
-@media (max-width: 1023px) {
-  [data-sonner-toaster][data-y-position="bottom"] {
-    bottom: 84px !important;
-  }
-}
-
 /* CyberHub Branded A5 & 80mm Thermal Receipt / Kitchen Ticket Print Styles */
 @media print {
   @page cyberhub-80mm {

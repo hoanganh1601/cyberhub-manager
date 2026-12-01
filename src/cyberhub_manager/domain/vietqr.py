@@ -443,11 +443,14 @@ def encode_qr_matrix(payload: str) -> list[list[bool]]:
         set_func(6, i, val)
         set_func(i, 6, val)
 
-    # Alignment patterns
+    # Alignment patterns (skip only the 3 corners overlapping the finder patterns;
+    # NEVER skip `(6, mid)` / `(mid, 6)` that intersect the timing lines on Version >= 7!)
     coords = _ALIGNMENT_COORDS[version]
     for ar in coords:
         for ac in coords:
-            if is_func[ar][ac]:
+            if (ar == coords[0] and ac in (coords[0], coords[-1])) or (
+                ar == coords[-1] and ac == coords[0]
+            ):
                 continue
             for dr in range(-2, 3):
                 for dc in range(-2, 3):

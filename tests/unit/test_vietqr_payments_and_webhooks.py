@@ -16,6 +16,11 @@ from cyberhub_manager.domain.policies import (
     set_rbac_policy_override,
 )
 from cyberhub_manager.domain.vietqr import (
+    _ALIGNMENT_COORDS,
+    _GF_EXP,
+    _QR_M_SPECS,
+    _gf_mul,
+    _mask_condition,
     build_vietqr_payload,
     build_vietqr_svg_data,
     crc16_ccitt_false,
@@ -73,13 +78,114 @@ def test_napas_emvco_vietqr_payload_crc16_and_qr_matrix() -> None:
     expected_crc = f"{crc16_ccitt_false(payload[:-4].encode('ascii')):04X}"
     assert payload.endswith(f"6304{expected_crc}")
 
-    # Verify QR matrix geometry (ISO/IEC 18004)
+    # Verify QR matrix geometry & full ISO/IEC 18004 round-trip decoding (incl. Version 7+ alignments!)
     matrix = encode_qr_matrix(payload)
     assert size == len(matrix)
     assert (size - 17) % 4 == 0 and size >= 25
     assert matrix[0][0] is True and matrix[0][6] is True and matrix[6][0] is True
     assert matrix[size - 8][8] is True  # mandatory dark module
     assert path_d.startswith("M") and "h" in path_d and "v1" in path_d
+
+    def _decode_qr_matrix(mat: list[list[bool]]) -> str:
+        n = len(mat)
+        ver = (n - 17) // 4
+        coords1 = [
+            (8, 0), (8, 1), (8, 2), (8, 3), (8, 4), (8, 5), (8, 7), (8, 8),
+            (7, 8), (5, 8), (4, 8), (3, 8), (2, 8), (1, 8), (0, 8),
+        ]
+        coords2 = [
+            (n - 1, 8), (n - 2, 8), (n - 3, 8), (n - 4, 8), (n - 5, 8), (n - 6, 8), (n - 7, 8),
+            (8, n - 8), (8, n - 7), (8, n - 6), (8, n - 5), (8, n - 4), (8, n - 3), (8, n - 2), (8, n - 1),
+        ]
+        f1 = sum((1 if mat[r][c] else 0) << (14 - i) for i, (r, c) in enumerate(coords1))
+        f2 = sum((1 if mat[r][c] else 0) << (14 - i) for i, (r, c) in enumerate(coords2))
+        assert f1 == f2
+        fmt = f1 ^ 0x5412
+        mask = (fmt >> 10) & 7
+        assert ((fmt >> 13) & 3) == 0  # ECC-M
+
+        is_func = [[False] * n for _ in range(n)]
+        for fr, fc in ((0, 0), (0, n - 7), (n - 7, 0)):
+            for dr in range(-1, 8):
+                for dc in range(-1, 8):
+                    if 0 <= fr + dr < n and 0 <= fc + dc < n:
+                        is_func[fr + dr][fc + dc] = True
+        for i in range(8, n - 8):
+            assert mat[6][i] == (i % 2 == 0) and mat[i][6] == (i % 2 == 0)
+            is_func[6][i] = is_func[i][6] = True
+        acoords = _ALIGNMENT_COORDS[ver]
+        for ar in acoords:
+            for ac in acoords:
+                if (ar == acoords[0] and ac in (acoords[0], acoords[-1])) or (
+                    ar == acoords[-1] and ac == acoords[0]
+                ):
+                    continue
+                for dr in range(-2, 3):
+                    for dc in range(-2, 3):
+                        assert mat[ar + dr][ac + dc] is (max(abs(dr), abs(dc)) in (0, 2))
+                        is_func[ar + dr][ac + dc] = True
+        for i in range(9):
+            is_func[8][i] = is_func[i][8] = True
+        for i in range(n - 8, n):
+            is_func[8][i] = is_func[i][8] = True
+        is_func[n - 8][8] = True
+        if ver >= 7:
+            for i in range(18):
+                r, c = i // 3, n - 11 + (i % 3)
+                is_func[r][c] = is_func[c][r] = True
+
+        bits: list[int] = []
+        up, col = True, n - 1
+        while col > 0:
+            if col == 6:
+                col -= 1
+            for r in (range(n - 1, -1, -1) if up else range(n)):
+                for dc in (0, -1):
+                    c = col + dc
+                    if not is_func[r][c]:
+                        v = not mat[r][c] if _mask_condition(mask, r, c) else mat[r][c]
+                        bits.append(1 if v else 0)
+            up = not up
+            col -= 2
+
+        _, total_cw, ec_len, g1_n, g1_k, g2_n, g2_k, rem_bits = _QR_M_SPECS[ver - 1]
+        assert len(bits) == total_cw * 8 + rem_bits
+        cws = [sum(bits[i + k] << (7 - k) for k in range(8)) for i in range(0, total_cw * 8, 8)]
+        ks = [g1_k] * g1_n + [g2_k] * g2_n
+        dblocks: list[list[int]] = [[] for _ in ks]
+        idx = 0
+        for i in range(max(ks)):
+            for b, k in enumerate(ks):
+                if i < k:
+                    dblocks[b].append(cws[idx])
+                    idx += 1
+        ecblocks: list[list[int]] = [[] for _ in ks]
+        for _ in range(ec_len):
+            for b in range(len(ks)):
+                ecblocks[b].append(cws[idx])
+                idx += 1
+        for db, eb in zip(dblocks, ecblocks):
+            full = db + eb
+            for root in range(ec_len):
+                syn = 0
+                alpha = _GF_EXP[root]
+                for coeff in full:
+                    syn = _gf_mul(syn, alpha) ^ coeff
+                assert syn == 0
+        raw_bytes = [x for blk in dblocks for x in blk]
+        dbits = [(byte >> s) & 1 for byte in raw_bytes for s in range(7, -1, -1)]
+        cbits = 8 if ver <= 9 else 16
+        plen = sum(b << (cbits - 1 - i) for i, b in enumerate(dbits[4 : 4 + cbits]))
+        start = 4 + cbits
+        decoded = bytes(
+            sum(dbits[start + j * 8 + k] << (7 - k) for k in range(8)) for j in range(plen)
+        )
+        return decoded.decode("utf-8")
+
+    # Decode both Version 8 dynamic VietQR & shorter/longer QR versions bit-for-bit
+    assert _decode_qr_matrix(matrix) == payload
+    for sample in ("HELLO WORLD", "A" * 60, "A" * 120, "A" * 190):
+        assert _decode_qr_matrix(encode_qr_matrix(sample)) == sample
 
     # Memo extraction handles noisy Vietnamese banking strings
     assert extract_intent_code("MBVCB.889911.CYBERHUB VQ8K2M9A.CT 247") == "VQ8K2M9A"
