@@ -45,6 +45,7 @@ const TRACKED_EVENTS = [
   "pos.reversal_requested",
   "pos.reversal_decided",
   "voucher.redeemed",
+  "payment.intent_updated",
 ] as const;
 
 const POS_STATUS_LABELS: Record<string, string> = {
@@ -134,6 +135,13 @@ export function SseProvider({ children }: { children: ReactNode }) {
           if (isStaff && hasPerm("view_revenue")) void queryClient.invalidateQueries({ queryKey: ["revenue"] });
           if (!isStaff) void queryClient.invalidateQueries({ queryKey: ["portal"] });
         }
+        if (parsed.event === "payment.intent_updated") {
+          void queryClient.invalidateQueries({ queryKey: ["payment-intent"] });
+          if (isStaff && canCustomers) void queryClient.invalidateQueries({ queryKey: ["customers"] });
+          if (isStaff && canPosPay) void queryClient.invalidateQueries({ queryKey: ["pos"] });
+          if (isStaff && hasPerm("view_revenue")) void queryClient.invalidateQueries({ queryKey: ["revenue"] });
+          if (!isStaff) void queryClient.invalidateQueries({ queryKey: ["portal"] });
+        }
 
         if (parsed.event === "session.opened") {
           if (!isStaff || hasPerm("operate")) {
@@ -158,6 +166,15 @@ export function SseProvider({ children }: { children: ReactNode }) {
             toast.success("Ví hội viên vừa được cập nhật số dư");
           } else if (canCustomers) {
             toast.success("Ví hội viên vừa được cập nhật số dư");
+          }
+        } else if (parsed.event === "payment.intent_updated") {
+          const st = String(parsed.payload.status ?? "");
+          const code = String(parsed.payload.code ?? "");
+          if (st === "PAID" && (!isStaff || canCustomers || canPosPay)) {
+            playCustomerChime();
+            toast.success(`Thanh toán VietQR ${code} thành công!`);
+          } else if (st === "UNDERPAID" && (!isStaff || canCustomers || canPosPay)) {
+            toast.warning(`VietQR ${code}: chuyển khoản thiếu số tiền yêu cầu — cần đối soát!`);
           }
         } else if (parsed.event === "refund.requested") {
           if (canBilling) {

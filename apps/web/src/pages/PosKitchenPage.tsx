@@ -8,12 +8,12 @@ import {
   ChefHat,
   Clock,
   Coffee,
-  CreditCard,
   Flame,
   History,
   Percent,
   Plus,
   Printer,
+  QrCode,
   RefreshCw,
   RotateCcw,
   Search,
@@ -26,7 +26,14 @@ import {
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { MenuCategory, MenuItem, MenuOrder, PosPromotion, PosReversal } from "@cyberhub/api-contract";
+import type {
+  MenuCategory,
+  MenuItem,
+  MenuOrder,
+  PaymentIntentDTO,
+  PosPromotion,
+  PosReversal,
+} from "@cyberhub/api-contract";
 import {
   CancelOrderModal,
   CounterVoucherModal,
@@ -37,6 +44,7 @@ import {
   RequestPosReversalModal,
 } from "@/components/PosKitchenModals";
 import { ThermalReceiptModal } from "@/components/ThermalReceiptModal";
+import { VietQrPaymentModal } from "@/components/VietQrPaymentModal";
 import { Button, Skeleton } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -90,6 +98,7 @@ export function PosKitchenPage() {
   const [reversalDecideItem, setReversalDecideItem] = useState<PosReversal | null>(null);
   const [voucherModalOpen, setVoucherModalOpen] = useState(false);
   const [printTicket, setPrintTicket] = useState<ThermalTicketData | null>(null);
+  const [activeVietQr, setActiveVietQr] = useState<PaymentIntentDTO | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -157,6 +166,17 @@ export function PosKitchenPage() {
     },
     onError: (err) => {
       toast.error(err instanceof CyberHubApiError ? err.message : "Không thể thu tiền đơn POS");
+    },
+  });
+
+  const posVietQrMutation = useMutation({
+    mutationFn: (orderId: number) =>
+      api.payments.createIntent({ purpose: "POS_ORDER", pos_order_id: orderId }),
+    onSuccess: (intent) => {
+      setActiveVietQr(intent);
+    },
+    onError: (err) => {
+      toast.error(err instanceof CyberHubApiError ? err.message : "Không thể tạo mã VietQR đơn POS");
     },
   });
 
@@ -423,11 +443,11 @@ export function PosKitchenPage() {
                     size="sm"
                     variant="secondary"
                     className="flex-1"
-                    disabled={payMutation.isPending}
-                    onClick={() => payMutation.mutate({ orderId: order.id, method: "TRANSFER" })}
+                    disabled={payMutation.isPending || posVietQrMutation.isPending}
+                    onClick={() => posVietQrMutation.mutate(order.id)}
                   >
-                    <CreditCard className="h-3.5 w-3.5 text-cyan-500" />
-                    Chuyển khoản
+                    <QrCode className="h-3.5 w-3.5 text-cyan-500" />
+                    VietQR / CK
                   </Button>
                 </>
               )}
@@ -1087,6 +1107,11 @@ export function PosKitchenPage() {
       />
       <CounterVoucherModal open={voucherModalOpen} onClose={() => setVoucherModalOpen(false)} />
       <ThermalReceiptModal ticket={printTicket} onClose={() => setPrintTicket(null)} />
+      <VietQrPaymentModal
+        intent={activeVietQr}
+        allowManualConfirm
+        onClose={() => setActiveVietQr(null)}
+      />
     </div>
   );
 }

@@ -15,6 +15,7 @@ from cyberhub_manager.application.events import (
 )
 from cyberhub_manager.application.services.auth_session_service import AuthSessionService
 from cyberhub_manager.application.services.bootstrap import create_service_bundle
+from cyberhub_manager.application.services.vietqr_payment_service import VietQrPaymentService
 from cyberhub_manager.domain.dtos import EmployeeSession
 from cyberhub_manager.domain.policies import CustomerSession
 from cyberhub_manager.presentation.api.config import ApiSettings
@@ -81,6 +82,14 @@ class ApiRuntime:
             self._services = create_service_bundle(
                 mock=False, actor_provider=get_current_actor
             )
+        self.vietqr = VietQrPaymentService(
+            services=self._services,
+            webhook_secret=settings.vietqr_webhook_secret,
+            memory=self.demo,
+            lock=self._demo_lock,
+            actor_setter=set_current_actor,
+            actor_resetter=reset_current_actor,
+        )
 
     @property
     def services(self) -> Any:

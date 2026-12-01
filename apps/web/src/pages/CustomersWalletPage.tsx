@@ -5,6 +5,7 @@ import {
   Lock,
   Pencil,
   PlusCircle,
+  QrCode,
   Search,
   Sparkles,
   Unlock,
@@ -13,7 +14,8 @@ import {
   Wallet,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { Customer } from "@cyberhub/api-contract";
+import type { Customer, PaymentIntentDTO } from "@cyberhub/api-contract";
+import { VietQrPaymentModal } from "@/components/VietQrPaymentModal";
 import { Button, Modal, Skeleton, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -33,6 +35,7 @@ export function CustomersWalletPage() {
   const [editTarget, setEditTarget] = useState<Customer | null>(null);
   const [topUpTarget, setTopUpTarget] = useState<Customer | null>(null);
   const [historyTarget, setHistoryTarget] = useState<Customer | null>(null);
+  const [activeVietQr, setActiveVietQr] = useState<PaymentIntentDTO | null>(null);
 
   // Smooth 220ms search debounce
   useEffect(() => {
@@ -296,7 +299,19 @@ export function CustomersWalletPage() {
 
       <CreateCustomerModal open={createOpen} onClose={() => setCreateOpen(false)} />
       <EditCustomerModal customer={editTarget} onClose={() => setEditTarget(null)} />
-      <TopUpModal customer={topUpTarget} onClose={() => setTopUpTarget(null)} />
+      <TopUpModal
+        customer={topUpTarget}
+        onOpenVietQr={(intent) => {
+          setTopUpTarget(null);
+          setActiveVietQr(intent);
+        }}
+        onClose={() => setTopUpTarget(null)}
+      />
+      <VietQrPaymentModal
+        intent={activeVietQr}
+        allowManualConfirm
+        onClose={() => setActiveVietQr(null)}
+      />
       <TransactionHistoryModal customer={historyTarget} onClose={() => setHistoryTarget(null)} />
     </div>
   );
@@ -488,7 +503,15 @@ function EditCustomerModal({ customer, onClose }: { customer: Customer | null; o
   );
 }
 
-function TopUpModal({ customer, onClose }: { customer: Customer | null; onClose: () => void }) {
+function TopUpModal({
+  customer,
+  onOpenVietQr,
+  onClose,
+}: {
+  customer: Customer | null;
+  onOpenVietQr: (intent: PaymentIntentDTO) => void;
+  onClose: () => void;
+}) {
   const queryClient = useQueryClient();
   const [amount, setAmount] = useState(100_000);
   const [method, setMethod] = useState<"CASH" | "TRANSFER">("CASH");
@@ -510,6 +533,20 @@ function TopUpModal({ customer, onClose }: { customer: Customer | null; onClose:
     },
     onError: (err) =>
       toast.error(err instanceof CyberHubApiError ? err.message : "Không thể nạp tiền"),
+  });
+
+  const createVietQrMutation = useMutation({
+    mutationFn: () =>
+      api.payments.createIntent({
+        purpose: "TOP_UP",
+        customer_id: customer!.customer_id,
+        amount,
+      }),
+    onSuccess: (intent) => {
+      onOpenVietQr(intent);
+    },
+    onError: (err) =>
+      toast.error(err instanceof CyberHubApiError ? err.message : "Không thể tạo mã VietQR"),
   });
 
   const quote = quoteQuery.data;
@@ -598,18 +635,40 @@ function TopUpModal({ customer, onClose }: { customer: Customer | null; onClose:
           </div>
         )}
 
-        <div className="flex justify-end gap-2 pt-2">
+        <div className="flex flex-wrap items-center justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onClose}>
             Đóng
           </Button>
-          <Button
-            variant="primary"
-            disabled={amount < 10_000 || topUpMutation.isPending}
-            onClick={() => topUpMutation.mutate()}
-          >
-            <Wallet className="h-4 w-4" />
-            {topUpMutation.isPending ? "Đang nạp..." : "Xác nhận nạp tiền"}
-          </Button>
+          {method === "TRANSFER" ? (
+            <>
+              <Button
+                variant="secondary"
+                disabled={amount < 10_000 || topUpMutation.isPending || createVietQrMutation.isPending}
+                onClick={() => topUpMutation.mutate()}
+                title="Xác nhận trực tiếp khi khách đã chuyển khoản xong"
+              >
+                <Wallet className="h-4 w-4" />
+                Thu nhanh không QR
+              </Button>
+              <Button
+                variant="primary"
+                disabled={amount < 10_000 || createVietQrMutation.isPending}
+                onClick={() => createVietQrMutation.mutate()}
+              >
+                <QrCode className="h-4 w-4" />
+                {createVietQrMutation.isPending ? "Đang tạo QR..." : "Tạo mã VietQR động"}
+              </Button>
+            </>
+          ) : (
+            <Button
+              variant="primary"
+              disabled={amount < 10_000 || topUpMutation.isPending}
+              onClick={() => topUpMutation.mutate()}
+            >
+              <Wallet className="h-4 w-4" />
+              {topUpMutation.isPending ? "Đang nạp..." : "Xác nhận nạp tiền"}
+            </Button>
+          )}
         </div>
       </div>
     </Modal>

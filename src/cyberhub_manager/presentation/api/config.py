@@ -86,6 +86,7 @@ class ApiSettings:
     hsts_enabled: bool = False
     hsts_max_age: int = 31536000
     spa_csp_policy: str = _STRICT_SPA_CSP
+    vietqr_webhook_secret: str = ""
 
 
 def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
@@ -135,6 +136,12 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
     hsts_max_age = int(ov.get("hsts_max_age", _int_env("CYBERHUB_HSTS_MAX_AGE", 31536000, minimum=0)))
     default_csp = _STRICT_SPA_CSP if is_prod_mode else _DEMO_SPA_CSP
     spa_csp_policy = str(ov.get("spa_csp_policy") or os.getenv("CYBERHUB_CSP_POLICY") or default_csp).strip()
+    default_vietqr_secret = "" if is_prod_mode else "demo-vietqr-webhook-secret"
+    vietqr_webhook_secret = str(
+        ov.get("vietqr_webhook_secret")
+        if "vietqr_webhook_secret" in ov
+        else os.getenv("CYBERHUB_VIETQR_WEBHOOK_SECRET", default_vietqr_secret)
+    ).strip()
 
     return ApiSettings(
         mode=mode,
@@ -180,4 +187,5 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
         hsts_enabled=hsts_enabled,
         hsts_max_age=hsts_max_age,
         spa_csp_policy=spa_csp_policy,
+        vietqr_webhook_secret=vietqr_webhook_secret,
     )

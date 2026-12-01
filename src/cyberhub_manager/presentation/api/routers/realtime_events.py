@@ -59,6 +59,7 @@ _EXACT_EVENT_PERMS: dict[str, frozenset[Permission]] = {
     "pos.reversal_requested": _POS_REVERSAL_PERMS,
     "pos.reversal_decided": _POS_REVERSAL_PERMS,
     "voucher.redeemed": _VOUCHER_PERMS,
+    "payment.intent_updated": _CUSTOMER_WALLET_PERMS | _POS_PAYMENT_PERMS,
 }
 
 

@@ -10,6 +10,7 @@ import {
   Percent,
   Plus,
   Power,
+  QrCode,
   RefreshCw,
   Shield,
   UserCheck,
@@ -18,13 +19,14 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { EmployeeItem, Store, TopUpPromotion } from "@cyberhub/api-contract";
+import { StoreVietQrSettingsPanel } from "@/components/StoreVietQrSettingsPanel";
 import { RewardsMarketingAdminPanel } from "@/components/admin/RewardsMarketingAdminPanel";
 import { Button, Modal, Skeleton, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatDateTime, formatVnd, ROLE_LABELS } from "@/lib/utils";
 
-type AdminTab = "stores" | "employees" | "promotions" | "rewards";
+type AdminTab = "stores" | "employees" | "promotions" | "rewards" | "vietqr";
 
 interface EmployeeProfileItem {
   id: number;
@@ -49,6 +51,7 @@ export function OrganizationAdminPage() {
   const canDirectProvision = canCreds && !isSeparated;
   const canPromos = can("manage_promotions");
   const canRewards = can("manage_rewards") || can("operate");
+  const canVietQr = (canStores || canPromos) && !isSeparatedAdmin;
 
   const defaultTab: AdminTab = canEmployees
     ? "employees"
@@ -421,6 +424,7 @@ export function OrganizationAdminPage() {
     ...(canEmployees ? [{ id: "employees" as const, label: "Nhân sự HR & Tài khoản", icon: Users }] : []),
     ...(canPromos ? [{ id: "promotions" as const, label: "Khuyến mãi & Hạng TV", icon: Percent }] : []),
     ...(canRewards ? [{ id: "rewards" as const, label: "Voucher · Game · Quảng cáo", icon: Gift }] : []),
+    ...(canVietQr ? [{ id: "vietqr" as const, label: "Thanh toán VietQR", icon: QrCode }] : []),
   ];
 
   return (
@@ -953,6 +957,15 @@ export function OrganizationAdminPage() {
 
       {/* TAB 4: REWARDS, VOUCHERS, GAME & ADS */}
       {tab === "rewards" && canRewards && <RewardsMarketingAdminPanel />}
+
+      {/* TAB 5: STORE VIETQR PAYMENT CONFIG & WEBHOOKS */}
+      {tab === "vietqr" && canVietQr && (
+        <StoreVietQrSettingsPanel
+          stores={storesQuery.data ?? []}
+          defaultStoreId={actor?.store_id ?? storesQuery.data?.[0]?.id ?? 1}
+          canChooseAnyStore={canStores || isChainDirector}
+        />
+      )}
 
       {/* MODALS */}
       <Modal

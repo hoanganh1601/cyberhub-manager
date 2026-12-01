@@ -72,13 +72,15 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     await page.getByRole("button", { name: /Đối tác thương mại/i }).click();
     await expect(page.getByText(/Bảng quyết toán đối tác/i)).toBeVisible();
 
-    // Verify Admin Hub HR, Promotions & Rewards panels
+    // Verify Admin Hub HR, Promotions, Rewards & VietQR Bank Settings panels
     await page.goto("/admin");
     await expect(page.getByText(/Bước 1 · Hồ sơ nhân sự HR/i)).toBeVisible();
     await page.getByRole("button", { name: /Khuyến mãi & Hạng TV/i }).click();
     await expect(page.getByText(/Chính sách thưởng nạp ví/i)).toBeVisible();
     await page.getByRole("button", { name: /Voucher · Game · Quảng cáo/i }).click();
     await expect(page.getByText(/Vòng quay may mắn/i)).toBeVisible();
+    await page.getByRole("button", { name: /Thanh toán VietQR/i }).click();
+    await expect(page.getByText(/Tài khoản nhận chuyển khoản VietQR NAPAS/i)).toBeVisible();
 
     // Trigger AI Assistant live analysis & verify rich Markdown renders cleanly (zero raw ** markers)
     await page.goto("/assistant");
@@ -188,6 +190,13 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     await expect(quoteInput).toHaveValue("1.000");
     await quoteInput.fill("100000");
     await expect(quoteInput).toHaveValue("100.000");
+
+    // Verify dynamic NAPAS VietQR modal + Demo Bank Webhook auto-settlement via Realtime SSE
+    await page.getByRole("button", { name: /Nạp ví VietQR 24\/7/i }).click();
+    await expect(page.getByText(/CYBERHUB · VIETQR 24\/7/i)).toBeVisible();
+    await page.getByRole("button", { name: /Giả lập NH báo có/i }).click();
+    await expect(page.getByText(/Thanh toán VietQR thành công!/i)).toBeVisible();
+    await page.getByRole("button", { name: /^Hoàn tất$/i }).click();
 
     // Switch to Food & Drink Menu tab and verify PC05 ordering ready
     await page.locator("button:visible", { hasText: /Đặt đồ ăn/i }).first().click();

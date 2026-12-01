@@ -124,6 +124,85 @@ export interface PortalGameLeaderboard {
   me: GameLeaderboardEntry;
   as_of: string;
 }
+
+export interface VietQrBank {
+  bin: string;
+  short_name: string;
+  name: string;
+}
+
+export interface StorePaymentAccountDTO {
+  configured: boolean;
+  store_id: number;
+  bank_bin: string;
+  bank_short_name: string;
+  bank_name: string;
+  account_number: string;
+  account_holder: string;
+  transfer_prefix: string;
+  is_active: boolean;
+  updated_by?: number | null;
+  updated_at?: string | null;
+  demo_mode: boolean;
+}
+
+export interface SaveStorePaymentAccountPayload {
+  store_id: number;
+  bank_bin: string;
+  account_number: string;
+  account_holder: string;
+  transfer_prefix?: string;
+  is_active?: boolean;
+}
+
+export interface PaymentIntentDTO {
+  id: number;
+  code: string;
+  store_id: number;
+  purpose: "TOP_UP" | "POS_ORDER";
+  customer_id: number | null;
+  account_id: number | null;
+  customer_name: string;
+  pos_order_id: number | null;
+  pos_order_code: string | null;
+  expected_amount: number;
+  received_amount: number;
+  status: "PENDING" | "PAID" | "UNDERPAID" | "EXPIRED" | "CANCELLED";
+  bank_bin: string;
+  bank_short_name: string;
+  bank_name: string;
+  account_number: string;
+  account_holder: string;
+  transfer_content: string;
+  qr_payload: string;
+  qr_size: number;
+  qr_path: string;
+  settled_via: string | null;
+  external_tx_id: string | null;
+  expires_at: string;
+  paid_at: string | null;
+  created_at: string;
+  updated_at: string;
+  demo_mode: boolean;
+}
+
+export interface CreatePaymentIntentPayload {
+  purpose: "TOP_UP" | "POS_ORDER";
+  amount?: number;
+  customer_id?: number;
+  pos_order_id?: number;
+  store_id?: number;
+  ttl_minutes?: number;
+}
+
+export interface VietQrSettlementResponse {
+  ok?: boolean;
+  outcome?: string;
+  external_tx_id?: string;
+  matched_code?: string | null;
+  intent: PaymentIntentDTO | null;
+  settlement: Record<string, unknown>;
+}
 export type PortalAdsStatus = ApiSchemas["PortalAdsStatusResponse"];
 export type AdStartResult = ApiSchemas["AdStartResultDTO"];
 export type AdCompleteResult = ApiSchemas["AdCompleteResultDTO"];
@@ -899,6 +978,30 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         request<Record<string, unknown>>("GET", "/api/v1/backoffice/assistant/context", { query: { days } }),
       assistantChat: (payload: AssistantChatPayload) =>
         request<AssistantChatResponse>("POST", "/api/v1/backoffice/assistant/chat", { body: payload }),
+    },
+
+    payments: {
+      banks: () => request<VietQrBank[]>("GET", "/api/v1/payments/banks"),
+      getStoreAccount: (storeId?: number) =>
+        request<StorePaymentAccountDTO>("GET", "/api/v1/payments/store-account", {
+          query: storeId ? { store_id: storeId } : undefined,
+        }),
+      saveStoreAccount: (payload: SaveStorePaymentAccountPayload) =>
+        request<StorePaymentAccountDTO>("PUT", "/api/v1/payments/store-account", { body: payload }),
+      createIntent: (payload: CreatePaymentIntentPayload) =>
+        request<PaymentIntentDTO>("POST", "/api/v1/payments/intents", { body: payload }),
+      listIntents: (limit = 25) =>
+        request<PaymentIntentDTO[]>("GET", "/api/v1/payments/intents", { query: { limit } }),
+      getIntent: (intentId: number) =>
+        request<PaymentIntentDTO>("GET", `/api/v1/payments/intents/${intentId}`),
+      confirmManual: (intentId: number) =>
+        request<VietQrSettlementResponse>("POST", `/api/v1/payments/intents/${intentId}/confirm-manual`),
+      cancelIntent: (intentId: number) =>
+        request<PaymentIntentDTO>("POST", `/api/v1/payments/intents/${intentId}/cancel`),
+      simulateWebhook: (intentId: number, payload: { amount?: number; external_tx_id?: string } = {}) =>
+        request<VietQrSettlementResponse>("POST", `/api/v1/payments/intents/${intentId}/simulate-webhook`, {
+          body: payload,
+        }),
     },
   };
 }

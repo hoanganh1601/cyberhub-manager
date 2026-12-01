@@ -20,6 +20,7 @@ import {
   LayoutDashboard,
   Monitor,
   Printer,
+  QrCode,
   Radio,
   ShieldCheck,
   Sparkles,
@@ -33,10 +34,18 @@ import {
   Zap,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { AdStartResult, PortalDashboard, PortalGame, PortalMenu, PortalVouchers } from "@cyberhub/api-contract";
+import type {
+  AdStartResult,
+  PaymentIntentDTO,
+  PortalDashboard,
+  PortalGame,
+  PortalMenu,
+  PortalVouchers,
+} from "@cyberhub/api-contract";
 import { BrandLogo } from "@/components/BrandLogo";
 import { EChart } from "@/components/EChart";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
+import { VietQrPaymentModal } from "@/components/VietQrPaymentModal";
 import { CustomerAccountMenu, type ProfileSection } from "@/components/customer/CustomerAccountMenu";
 import { CustomerFoodOrderPanel } from "@/components/customer/CustomerFoodOrderPanel";
 import { LuckyWheelCard, MetallicTierCard, NumberTicker, RewardedAdModal } from "@/components/customer/CustomerLoyaltyWidgets";
@@ -255,6 +264,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
   const [adSession, setAdSession] = useState<AdStartResult | null>(null);
   const [activeMiniGame, setActiveMiniGame] = useState<MiniGameCode | null>(null);
   const [activePartnerGame, setActivePartnerGame] = useState<LaunchedPartnerGame | null>(null);
+  const [activeVietQr, setActiveVietQr] = useState<PaymentIntentDTO | null>(null);
   const [copiedCode, setCopiedCode] = useState<string | null>(null);
   const [tickSec, setTickSec] = useState(0);
 
@@ -387,6 +397,23 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
     mutationFn: () => api.portal.promotionQuote(activeStoreId!, Number(quoteAmount)),
     onError: (err) => {
       toast.error(err instanceof CyberHubApiError ? err.message : "Số tiền không hợp lệ");
+    },
+  });
+
+  const vietQrTopUpMutation = useMutation({
+    mutationFn: (amount: number) =>
+      api.payments.createIntent({
+        purpose: "TOP_UP",
+        amount,
+        store_id: activeStoreId ?? 1,
+      }),
+    onSuccess: (intent) => setActiveVietQr(intent),
+    onError: (err) => {
+      toast.error(
+        err instanceof CyberHubApiError
+          ? err.message
+          : "Không thể tạo mã VietQR lúc này",
+      );
     },
   });
 
@@ -777,9 +804,24 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                     className="relative overflow-hidden rounded-3xl border border-white/12 bg-gradient-to-br from-slate-900/95 via-indigo-950/50 to-slate-900/95 p-6 shadow-2xl lg:col-span-7"
                   >
                     <div className="pointer-events-none absolute -right-16 -top-16 h-48 w-48 rounded-full bg-cyan-500/15 blur-3xl" />
-                    <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-xs font-semibold text-cyan-300">
-                      <Sparkles className="h-3.5 w-3.5" />
-                      Ví Gaming Realtime
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="inline-flex items-center gap-1.5 rounded-full border border-cyan-400/30 bg-cyan-400/10 px-3 py-1 text-xs font-semibold text-cyan-300">
+                        <Sparkles className="h-3.5 w-3.5" />
+                        Ví Gaming Realtime
+                      </div>
+                      <button
+                        type="button"
+                        disabled={!isLive || vietQrTopUpMutation.isPending}
+                        onClick={() =>
+                          vietQrTopUpMutation.mutate(
+                            Math.max(10_000, Number(quoteAmount) || 100_000),
+                          )
+                        }
+                        className="inline-flex items-center gap-1.5 rounded-xl border border-cyan-400/45 bg-gradient-to-r from-cyan-500/25 to-fuchsia-500/20 px-3.5 py-1.5 text-xs font-bold text-cyan-100 shadow-sm transition hover:border-cyan-300 hover:brightness-110 disabled:opacity-50 cursor-pointer"
+                      >
+                        <QrCode className="h-3.5 w-3.5 text-cyan-300" />
+                        {vietQrTopUpMutation.isPending ? "Đang tạo QR..." : "Nạp ví VietQR 24/7"}
+                      </button>
                     </div>
                     <div className="mt-4 text-4xl font-extrabold tracking-tight text-white sm:text-5xl">
                       <NumberTicker value={dash.wallet.balance} />
@@ -938,6 +980,25 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                         </button>
                       ))}
                     </div>
+                    <Button
+                      variant="primary"
+                      className="mt-3.5 w-full"
+                      disabled={
+                        !isLive ||
+                        (Number(quoteAmount) || 0) < 10_000 ||
+                        vietQrTopUpMutation.isPending
+                      }
+                      onClick={() =>
+                        vietQrTopUpMutation.mutate(
+                          Math.max(10_000, Number(quoteAmount) || 100_000),
+                        )
+                      }
+                    >
+                      <QrCode className="h-4 w-4" />
+                      {vietQrTopUpMutation.isPending
+                        ? "Đang tạo mã VietQR..."
+                        : `Nạp ngay ${formatVnd(Math.max(10_000, Number(quoteAmount) || 100_000))} qua VietQR`}
+                    </Button>
                     {quoteMutation.data && (
                       <div className="mt-4 rounded-2xl border border-cyan-400/30 bg-cyan-500/10 p-3.5 text-xs">
                         <div className="flex justify-between text-slate-300">
@@ -1628,6 +1689,9 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
 
       {/* Rewarded Ad Modal */}
       <RewardedAdModal adSession={adSession} onClose={() => setAdSession(null)} />
+
+      {/* Dynamic VietQR Self-Service Top-Up Modal */}
+      <VietQrPaymentModal intent={activeVietQr} onClose={() => setActiveVietQr(null)} />
 
       {/* Interactive Mini-Game Modal (lazy-loaded on demand + isolated ErrorBoundary) */}
       {activeMiniGame && (
