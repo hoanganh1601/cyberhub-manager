@@ -78,7 +78,11 @@ class InMemoryEventBroker:
             targets = list(self._subscribers.get(channel, ()))
         for loop, queue in targets:
             if not loop.is_closed():
-                loop.call_soon_threadsafe(self._safe_put, queue, item)
+                try:
+                    loop.call_soon_threadsafe(self._safe_put, queue, item)
+                except RuntimeError:
+                    # Event loop closed concurrently while client disconnected.
+                    pass
         return item
 
     @staticmethod

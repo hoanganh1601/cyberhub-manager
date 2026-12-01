@@ -4,7 +4,7 @@ from __future__ import annotations
 
 from typing import Any, Literal
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Body, Depends, Query
 from pydantic import BaseModel, Field
 
 from cyberhub_manager.application.events import publish_customer_event, publish_store_event
@@ -349,7 +349,7 @@ def cancel_payment_intent(
 )
 def simulate_vietqr_webhook(
     intent_id: int,
-    payload: SimulateWebhookRequest,
+    payload: SimulateWebhookRequest = Body(default_factory=SimulateWebhookRequest),
     auth: AuthContext = Depends(require_any_authenticated),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> dict[str, Any]:

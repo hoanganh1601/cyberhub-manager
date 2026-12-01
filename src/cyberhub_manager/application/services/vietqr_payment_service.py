@@ -43,6 +43,13 @@ def _as_utc(value: datetime | None) -> datetime | None:
     return value.astimezone(timezone.utc)
 
 
+def _field(obj: Any, name: str, default: Any = None) -> Any:
+    """Read a field cleanly from either a dataclass/model object or a dict."""
+    if isinstance(obj, dict):
+        return obj.get(name, default)
+    return getattr(obj, name, default)
+
+
 @dataclass(slots=True)
 class StorePaymentAccount:
     store_id: int
@@ -213,10 +220,11 @@ class VietQrPaymentService:
         if len(clean_prefix) < 2:
             clean_prefix = "CYBERHUB"
 
-        # Validate store exists
-        stores = self._services.management.list_stores(actor) if self._services.management else []
-        if stores and not any(int(s.id) == int(store_id) for s in stores):
-            raise NotFoundError("Không tìm thấy cơ sở được chọn")
+        # Validate store exists when actor holds chain store listing permission
+        if can_any_store and self._services.management is not None:
+            stores = self._services.management.list_stores(actor)
+            if stores and not any(int(s.id) == int(store_id) for s in stores):
+                raise NotFoundError("Không tìm thấy cơ sở được chọn")
 
         now = _utc_now()
         record = StorePaymentAccount(
@@ -335,26 +343,31 @@ class VietQrPaymentService:
         ttl_minutes: int = 15,
     ) -> PaymentIntentRecord:
         orders = self._services.menu.list_orders(actor, status="ALL")
-        order = next((o for o in orders if int(o["id"]) == int(order_id)), None)
+        order = next((o for o in orders if int(_field(o, "id", 0)) == int(order_id)), None)
         if order is None:
             raise NotFoundError("Không tìm thấy đơn hàng POS thuộc cơ sở hiện tại")
-        status = str(order.get("status") or "").upper()
+        status = str(_field(order, "status", "") or "").upper()
         if status not in ("NEW", "PREPARING", "SERVED"):
             raise ConflictError("Đơn hàng POS đã thanh toán hoặc đã hủy, không thể tạo mã VietQR")
 
-        amount = int(order.get("net_amount") or order.get("total_amount") or 0)
+        total_amt = int(_field(order, "total_amount", 0) or 0)
+        discount_amt = int(_field(order, "discount_amount", 0) or 0)
+        explicit_net = _field(order, "net_amount", None)
+        amount = int(explicit_net) if explicit_net is not None else max(0, total_amt - discount_amt)
         if amount <= 0:
             raise ValidationError("Đơn hàng 0 đồng không cần thanh toán chuyển khoản")
 
-        store_id = int(order.get("store_id") or actor.store_id)
+        store_id = int(_field(order, "store_id", None) or actor.store_id)
         bank = self._require_active_bank(store_id)
         now = _utc_now()
         expires_at = now + timedelta(minutes=max(5, min(60, ttl_minutes)))
 
-        account_id = int(order["account_id"]) if order.get("account_id") else None
-        customer_id = int(order["customer_id"]) if order.get("customer_id") else None
-        customer_name = str(order.get("customer_name") or "Khách POS")
-        order_code = str(order.get("code") or f"POS{order_id}")
+        raw_account_id = _field(order, "account_id", None)
+        raw_customer_id = _field(order, "customer_id", None)
+        account_id = int(raw_account_id) if raw_account_id else None
+        customer_id = int(raw_customer_id) if raw_customer_id else None
+        customer_name = str(_field(order, "customer_name", None) or "Khách POS")
+        order_code = str(_field(order, "code", None) or f"POS{order_id}")
 
         if self._memory:
             with self._lock:
@@ -525,19 +538,30 @@ class VietQrPaymentService:
                     "amount": intent.expected_amount,
                     "bonus_amount": res.bonus_amount,
                     "balance_after": res.balance_after,
-                    "transaction_code": getattr(res.transaction, "code", None),
+                    "transaction_code": (
+                        getattr(res.transaction, "transaction_code", None)
+                        or getattr(res.transaction, "code", None)
+                    ),
                 }
             if intent.purpose == "POS_ORDER":
                 if intent.pos_order_id is None:
                     raise ValidationError("Thiếu mã đơn hàng POS")
                 paid_order = self._services.menu.pay_order(cashier, intent.pos_order_id, "TRANSFER")
+                paid_total = int(_field(paid_order, "total_amount", 0) or 0)
+                paid_discount = int(_field(paid_order, "discount_amount", 0) or 0)
+                paid_net = _field(paid_order, "net_amount", None)
+                paid_acc = _field(paid_order, "account_id", None)
                 return {
                     "kind": "POS_ORDER",
-                    "order_id": int(paid_order["id"]),
-                    "order_code": str(paid_order.get("code") or intent.pos_order_code or ""),
-                    "machine_code": str(paid_order.get("machine_code") or ""),
-                    "account_id": int(paid_order["account_id"]) if paid_order.get("account_id") else intent.account_id,
-                    "amount": int(paid_order.get("net_amount") or intent.expected_amount),
+                    "order_id": int(_field(paid_order, "id", intent.pos_order_id)),
+                    "order_code": str(_field(paid_order, "code", None) or intent.pos_order_code or ""),
+                    "machine_code": str(_field(paid_order, "machine_code", None) or ""),
+                    "account_id": int(paid_acc) if paid_acc else intent.account_id,
+                    "amount": (
+                        int(paid_net)
+                        if paid_net is not None
+                        else max(0, paid_total - paid_discount) or intent.expected_amount
+                    ),
                 }
             raise ValidationError(f"Mục đích thanh toán không hợp lệ: {intent.purpose}")
         finally:

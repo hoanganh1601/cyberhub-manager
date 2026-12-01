@@ -286,4 +286,45 @@ def test_vietqr_signed_sepay_payos_webhooks_idempotency_and_underpaid_guard() ->
             assert sim.json()["outcome"] == "SETTLED"
             assert sim.json()["intent"]["status"] == "PAID"
 
+            # 7. POS_ORDER VietQR flow (create intent from MenuOrder dataclass -> settle via webhook)
+            cust_pc05 = await _login_bearer(client, "hoangvanem", kind="customer")
+            menu = (await client.get("/api/v1/portal/menu?store_id=1", headers=cust_pc05)).json()
+            first_item_id = menu["pages"][0]["categories"][0]["items"][0]["id"]
+            placed = await client.post(
+                "/api/v1/portal/orders",
+                json={"lines": [{"item_id": first_item_id, "quantity": 1}], "note": "VietQR POS"},
+                headers=cust_pc05,
+            )
+            assert placed.status_code == 201, placed.text
+            order_id = placed.json()["id"]
+            assert (
+                await client.post(f"/api/v1/pos/orders/{order_id}/status", json={"status": "PREPARING"}, headers=mgr)
+            ).status_code == 200
+            assert (
+                await client.post(f"/api/v1/pos/orders/{order_id}/status", json={"status": "SERVED"}, headers=mgr)
+            ).status_code == 200
+
+            pos_intent_resp = await client.post(
+                "/api/v1/payments/intents",
+                json={"purpose": "POS_ORDER", "pos_order_id": order_id},
+                headers=mgr,
+            )
+            assert pos_intent_resp.status_code == 201, pos_intent_resp.text
+            pos_intent = pos_intent_resp.json()
+            assert pos_intent["purpose"] == "POS_ORDER"
+            assert pos_intent["pos_order_id"] == order_id
+
+            pos_settled = await client.post(
+                f"/api/v1/payments/intents/{pos_intent['id']}/simulate-webhook",
+                headers=mgr,
+            )
+            assert pos_settled.status_code == 200, pos_settled.text
+            assert pos_settled.json()["outcome"] == "SETTLED"
+            assert pos_settled.json()["intent"]["status"] == "PAID"
+
+            orders_after = (await client.get("/api/v1/pos/orders?status=ALL", headers=mgr)).json()
+            settled_order = next(o for o in orders_after if o["id"] == order_id)
+            assert settled_order["status"] == "PAID"
+            assert settled_order["payment_method"] == "TRANSFER"
+
     _run(scenario())
