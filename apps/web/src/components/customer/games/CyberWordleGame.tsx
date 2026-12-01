@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { Delete, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui";
-import { playCustomerChime } from "@/lib/sound";
+import { playComboChime, playErrorBuzz, playTileFlip } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
 interface WordEntry {
@@ -77,6 +77,7 @@ export function CyberWordleGame({
   const [current, setCurrent] = useState("");
   const [status, setStatus] = useState<"playing" | "won" | "lost">("playing");
   const [shakeMsg, setShakeMsg] = useState<string | null>(null);
+  const [shakeRow, setShakeRow] = useState<number | null>(null);
 
   const reset = useCallback(() => {
     setEntry(randomEntry());
@@ -84,6 +85,7 @@ export function CyberWordleGame({
     setCurrent("");
     setStatus("playing");
     setShakeMsg(null);
+    setShakeRow(null);
     onScore(0);
   }, [onScore]);
 
@@ -91,6 +93,9 @@ export function CyberWordleGame({
     if (status !== "playing") return;
     if (current.length !== 5) {
       setShakeMsg("Nhập đủ 5 chữ cái tiếng Anh không dấu!");
+      setShakeRow(guesses.length);
+      playErrorBuzz();
+      window.setTimeout(() => setShakeRow(null), 340);
       return;
     }
     setShakeMsg(null);
@@ -102,11 +107,13 @@ export function CyberWordleGame({
       setStatus("won");
       const pts = Math.max(100, 700 - nextGuesses.length * 100);
       onScore(pts);
-      playCustomerChime();
+      playComboChime(3);
       onWin();
     } else if (nextGuesses.length >= 6) {
       setStatus("lost");
+      playErrorBuzz();
     } else {
+      playComboChime(1);
       onScore(nextGuesses.length * 15);
     }
   }, [current, entry.word, guesses, onScore, onWin, status]);
@@ -118,8 +125,10 @@ export function CyberWordleGame({
         submitGuess();
       } else if (key === "DEL" || key === "BACKSPACE") {
         setCurrent((c) => c.slice(0, -1));
+        playTileFlip();
       } else if (/^[A-Z]$/.test(key) && current.length < 5) {
         setCurrent((c) => c + key);
+        playTileFlip();
       }
     },
     [current.length, status, submitGuess],
@@ -171,15 +180,21 @@ export function CyberWordleGame({
           const word = committed ? guesses[row] : row === guesses.length ? current : "";
           const evals = committed ? evaluateGuess(word, entry.word) : Array<LetterState>(5).fill("empty");
           return (
-            <div key={row} className="grid grid-cols-5 gap-1.5">
+            <div
+              key={row}
+              className={cn("grid grid-cols-5 gap-1.5", shakeRow === row && "ch-animate-shake")}
+            >
               {Array.from({ length: 5 }, (_, col) => {
                 const ch = word[col] ?? "";
                 const st = evals[col];
                 return (
                   <div
-                    key={col}
+                    key={`${col}-${committed ? "c" : ch}`}
+                    style={committed ? { animationDelay: `${col * 95}ms` } : undefined}
                     className={cn(
-                      "flex h-11 w-11 items-center justify-center rounded-xl border font-mono text-lg font-extrabold transition-all",
+                      "flex h-11 w-11 items-center justify-center rounded-xl border font-mono text-lg font-extrabold transition-colors",
+                      committed && "ch-animate-wordle-flip",
+                      !committed && ch && "ch-animate-tile-pop",
                       st === "correct"
                         ? "border-emerald-300 bg-emerald-500 text-slate-950 shadow-md shadow-emerald-500/30"
                         : st === "present"

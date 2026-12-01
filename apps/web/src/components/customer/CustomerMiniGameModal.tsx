@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { motion } from "framer-motion";
 import {
   ArrowDown,
   ArrowLeft,
@@ -22,7 +23,14 @@ import { NeonMinesGame } from "@/components/customer/games/NeonMinesGame";
 import { SuikaMergeGame } from "@/components/customer/games/SuikaMergeGame";
 import { Button } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
-import { playCustomerChime } from "@/lib/sound";
+import {
+  playComboChime,
+  playCustomerChime,
+  playErrorBuzz,
+  playExplosion,
+  playTileFlip,
+  playVictoryFanfare,
+} from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { PLAYABLE_MINI_GAMES, type MiniGameCode } from "./miniGameCatalog";
 
@@ -130,11 +138,14 @@ function Cyber2048Game({
         if (next.join(",") === prev.join(",")) return prev;
         const spawned = spawn2048Tile(next);
         if (gainedTotal > 0) {
+          playComboChime(gainedTotal >= 32 ? 3 : gainedTotal >= 16 ? 2 : 1);
           setScore((s) => {
             const updated = s + gainedTotal;
             onScore(updated);
             return updated;
           });
+        } else {
+          playTileFlip();
         }
         if (!won && spawned.some((v) => v >= 128)) {
           setWon(true);
@@ -142,6 +153,7 @@ function Cyber2048Game({
         }
         if (!canMove2048(spawned)) {
           setOver(true);
+          playErrorBuzz();
         }
         return spawned;
       });
@@ -196,9 +208,10 @@ function Cyber2048Game({
       >
         {board.map((val, idx) => (
           <div
-            key={idx}
+            key={`${idx}-${val}`}
             className={cn(
-              "flex aspect-square items-center justify-center rounded-xl border font-mono text-xl font-extrabold tabular-nums transition-all duration-100",
+              "flex aspect-square items-center justify-center rounded-xl border font-mono text-xl font-extrabold tabular-nums transition-all duration-150",
+              val > 0 && "ch-animate-tile-pop",
               TILE_STYLES[Math.min(val, 256)] ?? TILE_STYLES[256],
             )}
           >
@@ -392,11 +405,19 @@ function SnakeArenaGame({
     ];
     let food: GridPoint = { x: 14, y: 7 };
     let score = 0;
+    const sparks: { x: number; y: number; vx: number; vy: number; color: string; life: number }[] = [];
+    const pops: { x: number; y: number; text: string; life: number }[] = [];
+    let shake = 0;
 
-    const draw = () => {
+    const draw = (ts: number) => {
       const size = SNAKE_GRID * SNAKE_CELL;
+      ctx.save();
+      if (shake > 0.2) {
+        ctx.translate((Math.random() - 0.5) * shake, (Math.random() - 0.5) * shake);
+        shake *= 0.82;
+      }
       ctx.fillStyle = "#060d1a";
-      ctx.fillRect(0, 0, size, size);
+      ctx.fillRect(-12, -12, size + 24, size + 24);
 
       // Subtle cyber grid
       ctx.strokeStyle = "rgba(34, 211, 238, 0.06)";
@@ -413,37 +434,85 @@ function SnakeArenaGame({
         ctx.stroke();
       }
 
-      // Target energy orb
+      // Pulsing energy orb
+      const pulse = 1 + Math.sin(ts / 190) * 0.16;
+      const fx = food.x * SNAKE_CELL + SNAKE_CELL / 2;
+      const fy = food.y * SNAKE_CELL + SNAKE_CELL / 2;
       ctx.save();
-      ctx.shadowColor = "rgba(251, 191, 36, 0.65)";
-      ctx.shadowBlur = 10;
+      ctx.shadowColor = "rgba(251, 191, 36, 0.8)";
+      ctx.shadowBlur = 14;
       ctx.fillStyle = "#fbbf24";
       ctx.beginPath();
-      ctx.arc(
-        food.x * SNAKE_CELL + SNAKE_CELL / 2,
-        food.y * SNAKE_CELL + SNAKE_CELL / 2,
-        SNAKE_CELL / 2 - 3,
-        0,
-        Math.PI * 2,
-      );
+      ctx.arc(fx, fy, (SNAKE_CELL / 2 - 3) * pulse, 0, Math.PI * 2);
       ctx.fill();
       ctx.restore();
 
-      // Snake segments
+      // Glowing rounded snake segments with head eyes
       snake.forEach((seg, i) => {
-        ctx.fillStyle = i === 0 ? "#22d3ee" : "#10b981";
-        ctx.fillRect(
-          seg.x * SNAKE_CELL + 2,
-          seg.y * SNAKE_CELL + 2,
-          SNAKE_CELL - 4,
-          SNAKE_CELL - 4,
-        );
+        const sx = seg.x * SNAKE_CELL + 2;
+        const sy = seg.y * SNAKE_CELL + 2;
+        const sw = SNAKE_CELL - 4;
+        ctx.save();
+        if (i === 0) {
+          ctx.shadowColor = "rgba(34, 211, 238, 0.75)";
+          ctx.shadowBlur = 10;
+          ctx.fillStyle = "#22d3ee";
+        } else {
+          const alpha = Math.max(0.45, 1 - i * 0.035);
+          ctx.fillStyle = `rgba(16, 185, 129, ${alpha})`;
+        }
+        ctx.beginPath();
+        ctx.roundRect(sx, sy, sw, sw, i === 0 ? 6 : 4);
+        ctx.fill();
+        if (i === 0) {
+          ctx.fillStyle = "#060d1a";
+          ctx.beginPath();
+          ctx.arc(sx + sw * 0.35, sy + sw * 0.38, 1.8, 0, Math.PI * 2);
+          ctx.arc(sx + sw * 0.68, sy + sw * 0.38, 1.8, 0, Math.PI * 2);
+          ctx.fill();
+        }
+        ctx.restore();
       });
 
+      // Eat & crash sparks
+      for (let i = sparks.length - 1; i >= 0; i--) {
+        const p = sparks[i];
+        p.x += p.vx;
+        p.y += p.vy;
+        p.life -= 0.045;
+        if (p.life <= 0) {
+          sparks.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, Math.max(1.2, 3.6 * p.life), 0, Math.PI * 2);
+        ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // Floating +1 popups
+      for (let i = pops.length - 1; i >= 0; i--) {
+        const pop = pops[i];
+        pop.y -= 1.0;
+        pop.life -= 0.03;
+        if (pop.life <= 0) {
+          pops.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = pop.life;
+        ctx.fillStyle = "#fde047";
+        ctx.font = "bold 14px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(pop.text, pop.x, pop.y);
+        ctx.globalAlpha = 1;
+      }
+
       if (statusRef.current === "ready") {
-        ctx.fillStyle = "rgba(2, 6, 23, 0.68)";
+        ctx.fillStyle = "rgba(2, 6, 23, 0.72)";
         ctx.fillRect(24, size - 78, size - 48, 48);
-        ctx.strokeStyle = "rgba(34, 211, 238, 0.4)";
+        ctx.strokeStyle = "rgba(34, 211, 238, 0.45)";
         ctx.lineWidth = 1;
         ctx.strokeRect(24, size - 78, size - 48, 48);
         ctx.fillStyle = "#e2e8f0";
@@ -451,14 +520,18 @@ function SnakeArenaGame({
         ctx.textAlign = "center";
         ctx.fillText("Bấm mũi tên / WASD hoặc nút để chạy!", size / 2, size - 50);
       }
+      ctx.restore();
     };
 
-    draw();
+    let rafId = 0;
+    const renderLoop = (ts: number) => {
+      draw(ts);
+      rafId = window.requestAnimationFrame(renderLoop);
+    };
+    rafId = window.requestAnimationFrame(renderLoop);
+
     const timer = window.setInterval(() => {
-      if (statusRef.current !== "playing") {
-        draw();
-        return;
-      }
+      if (statusRef.current !== "playing") return;
 
       if (queueRef.current.length > 0) {
         dirRef.current = queueRef.current.shift()!;
@@ -469,7 +542,6 @@ function SnakeArenaGame({
         y: snake[0].y + dirRef.current.y,
       };
       const willEat = head.x === food.x && head.y === food.y;
-      // Exclude tail cell from self-collision check when snake is not growing this tick
       const bodyToCheck = willEat ? snake : snake.slice(0, -1);
 
       if (
@@ -480,17 +552,47 @@ function SnakeArenaGame({
         bodyToCheck.some((p) => p.x === head.x && p.y === head.y)
       ) {
         statusRef.current = "lost";
+        shake = 11;
+        playExplosion();
+        const cx = snake[0].x * SNAKE_CELL + SNAKE_CELL / 2;
+        const cy = snake[0].y * SNAKE_CELL + SNAKE_CELL / 2;
+        for (let k = 0; k < 16; k++) {
+          const ang = (Math.PI * 2 * k) / 16;
+          const spd = 1.6 + Math.random() * 3.0;
+          sparks.push({
+            x: cx,
+            y: cy,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            color: k % 2 === 0 ? "#fb7185" : "#22d3ee",
+            life: 1,
+          });
+        }
         window.clearInterval(timer);
         setStatus("lost");
-        draw();
         return;
       }
 
       snake.unshift(head);
       if (willEat) {
         score += 1;
+        const ex = head.x * SNAKE_CELL + SNAKE_CELL / 2;
+        const ey = head.y * SNAKE_CELL + SNAKE_CELL / 2;
+        for (let k = 0; k < 12; k++) {
+          const ang = (Math.PI * 2 * k) / 12;
+          const spd = 1.5 + Math.random() * 2.4;
+          sparks.push({
+            x: ex,
+            y: ey,
+            vx: Math.cos(ang) * spd,
+            vy: Math.sin(ang) * spd,
+            color: k % 2 === 0 ? "#fbbf24" : "#34d399",
+            life: 1,
+          });
+        }
+        pops.push({ x: ex, y: ey - 8, text: "+1", life: 1 });
         onScoreRef.current(score);
-        playCustomerChime();
+        playComboChime(score);
         if (score >= SNAKE_GOAL) {
           statusRef.current = "won";
           window.clearInterval(timer);
@@ -502,10 +604,12 @@ function SnakeArenaGame({
       } else {
         snake.pop();
       }
-      draw();
     }, 140);
 
-    return () => window.clearInterval(timer);
+    return () => {
+      window.clearInterval(timer);
+      window.cancelAnimationFrame(rafId);
+    };
   }, [runId]);
 
   return (
@@ -598,6 +702,7 @@ function MemoryPuzzleGame({
   const [matched, setMatched] = useState<number[]>([]);
   const [moves, setMoves] = useState(0);
   const [locked, setLocked] = useState(false);
+  const [mismatchPair, setMismatchPair] = useState<number[]>([]);
 
   const restart = useCallback(() => {
     setDeck(shuffledMemoryDeck());
@@ -605,11 +710,13 @@ function MemoryPuzzleGame({
     setMatched([]);
     setMoves(0);
     setLocked(false);
+    setMismatchPair([]);
     onScore(0);
   }, [onScore]);
 
   function handleFlip(index: number) {
     if (locked || flipped.includes(index) || matched.includes(index)) return;
+    playTileFlip();
     const nextFlipped = [...flipped, index];
     setFlipped(nextFlipped);
 
@@ -623,14 +730,17 @@ function MemoryPuzzleGame({
         setFlipped([]);
         const pairCount = nextMatched.length / 2;
         onScore(pairCount);
-        playCustomerChime();
+        playComboChime(pairCount);
         if (pairCount === MEMORY_ICONS.length) {
           onWin();
         }
       } else {
         setLocked(true);
+        setMismatchPair([first, second]);
+        playErrorBuzz();
         window.setTimeout(() => {
           setFlipped([]);
+          setMismatchPair([]);
           setLocked(false);
         }, 620);
       }
@@ -643,23 +753,31 @@ function MemoryPuzzleGame({
         {deck.map((emoji, idx) => {
           const isMatched = matched.includes(idx);
           const isOpen = isMatched || flipped.includes(idx);
+          const isMismatch = mismatchPair.includes(idx);
           return (
-            <button
+            <motion.button
               key={idx}
               type="button"
               onClick={() => handleFlip(idx)}
+              animate={{
+                rotateY: isOpen ? 0 : 180,
+                scale: isMatched ? [1, 1.12, 0.96] : 1,
+              }}
+              transition={{ duration: 0.28, ease: "easeOut" }}
               aria-label={`Thẻ ${idx + 1}`}
               className={cn(
-                "flex aspect-square items-center justify-center rounded-xl border text-2xl transition-all duration-150 cursor-pointer",
-                isMatched
-                  ? "border-emerald-400/50 bg-emerald-500/20 scale-95"
-                  : isOpen
-                    ? "border-cyan-400/60 bg-cyan-500/20"
-                    : "border-white/12 bg-slate-900/80 hover:border-cyan-400/40 hover:bg-slate-800/90",
+                "flex aspect-square items-center justify-center rounded-xl border text-2xl transition-colors duration-150 cursor-pointer",
+                isMismatch && "ch-animate-shake border-rose-400/70 bg-rose-500/20",
+                !isMismatch && isMatched
+                  ? "border-emerald-400/60 bg-emerald-500/20 shadow-[0_0_16px_-4px_rgba(16,185,129,0.65)]"
+                  : !isMismatch && isOpen
+                    ? "border-cyan-400/65 bg-cyan-500/20"
+                    : !isMismatch &&
+                      "border-white/12 bg-slate-900/80 hover:border-cyan-400/40 hover:bg-slate-800/90",
               )}
             >
               {isOpen ? emoji : <Gamepad2 className="h-5 w-5 text-slate-600" />}
-            </button>
+            </motion.button>
           );
         })}
       </div>
@@ -702,7 +820,10 @@ export function CustomerMiniGameModal({
   const [score, setScore] = useState(0);
   const [won, setWon] = useState(false);
   const [claimed, setClaimed] = useState(false);
-  const handleWin = useCallback(() => setWon(true), []);
+  const handleWin = useCallback(() => {
+    setWon(true);
+    playVictoryFanfare();
+  }, []);
 
   useEffect(() => {
     setScore(0);

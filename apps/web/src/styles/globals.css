@@ -219,3 +219,85 @@
     padding: 2mm 1mm !important;
   }
 }
+
+/* Arcade Mini-Game Juice Animations (GPU transform/opacity only) */
+@keyframes ch-particle-burst {
+  0% {
+    transform: translate(-50%, -50%) scale(1.1);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(calc(-50% + var(--dx, 0px)), calc(-50% + var(--dy, 0px))) scale(0.15);
+    opacity: 0;
+  }
+}
+
+@keyframes ch-ring-expand {
+  0% {
+    transform: translate(-50%, -50%) scale(0.35);
+    opacity: 0.95;
+  }
+  100% {
+    transform: translate(-50%, -50%) scale(1.9);
+    opacity: 0;
+  }
+}
+
+@keyframes ch-float-score {
+  0% {
+    transform: translate(-50%, -40%) scale(0.72);
+    opacity: 0;
+  }
+  20% {
+    transform: translate(-50%, -75%) scale(1.08);
+    opacity: 1;
+  }
+  100% {
+    transform: translate(-50%, -175%) scale(0.95);
+    opacity: 0;
+  }
+}
+
+@keyframes ch-shake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-6px); }
+  40% { transform: translateX(6px); }
+  60% { transform: translateX(-4px); }
+  80% { transform: translateX(4px); }
+}
+
+@keyframes ch-tile-pop {
+  0% { transform: scale(0.65); }
+  65% { transform: scale(1.12); }
+  100% { transform: scale(1); }
+}
+
+@keyframes ch-wordle-flip {
+  0% { transform: rotateX(0deg); }
+  48% { transform: rotateX(90deg); }
+  100% { transform: rotateX(0deg); }
+}
+
+.ch-animate-particle {
+  animation: ch-particle-burst 420ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ch-animate-ring {
+  animation: ch-ring-expand 360ms ease-out forwards;
+}
+
+.ch-animate-float-score {
+  animation: ch-float-score 780ms cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+.ch-animate-shake {
+  animation: ch-shake 320ms ease-in-out;
+}
+
+.ch-animate-tile-pop {
+  animation: ch-tile-pop 220ms cubic-bezier(0.34, 1.56, 0.64, 1);
+}
+
+.ch-animate-wordle-flip {
+  animation: ch-wordle-flip 480ms ease-in-out both;
+}

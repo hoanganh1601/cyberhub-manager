@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui";
-import { playCustomerChime } from "@/lib/sound";
+import { playComboChime, playExplosion, playTileFlip } from "@/lib/sound";
 
 interface Gate {
   x: number;
@@ -29,7 +29,9 @@ export function FlappyCyberGame({
   const droneYRef = useRef(HEIGHT / 2);
   const droneVyRef = useRef(0);
   const gatesRef = useRef<Gate[]>([]);
-  const trailRef = useRef<{ x: number; y: number; life: number }[]>([]);
+  const trailRef = useRef<{ x: number; y: number; vx: number; vy: number; color: string; life: number }[]>([]);
+  const popsRef = useRef<{ x: number; y: number; text: string; life: number }[]>([]);
+  const shakeRef = useRef(0);
   const scoreRef = useRef(0);
   const wonRef = useRef(false);
   const onScoreRef = useRef(onScore);
@@ -45,6 +47,8 @@ export function FlappyCyberGame({
     droneVyRef.current = 0;
     gatesRef.current = [];
     trailRef.current = [];
+    popsRef.current = [];
+    shakeRef.current = 0;
     scoreRef.current = 0;
     wonRef.current = false;
     setUiStatus("ready");
@@ -65,7 +69,17 @@ export function FlappyCyberGame({
       ];
     }
     droneVyRef.current = -6.2;
-    trailRef.current.push({ x: DRONE_X - 12, y: droneYRef.current + 4, life: 1 });
+    playTileFlip();
+    for (let i = 0; i < 5; i++) {
+      trailRef.current.push({
+        x: DRONE_X - 10,
+        y: droneYRef.current + (Math.random() - 0.5) * 8,
+        vx: -1.8 - Math.random() * 2.1,
+        vy: 1.2 + Math.random() * 2.2,
+        color: i % 2 === 0 ? "#38bdf8" : "#e879f9",
+        life: 1,
+      });
+    }
   }, [reset]);
 
   useEffect(() => {
@@ -101,6 +115,25 @@ export function FlappyCyberGame({
         droneVyRef.current += 0.34 * dt;
         droneYRef.current += droneVyRef.current * dt;
 
+        const triggerCrash = () => {
+          stateRef.current = "lost";
+          setUiStatus("lost");
+          shakeRef.current = 12;
+          playExplosion();
+          for (let k = 0; k < 18; k++) {
+            const ang = (Math.PI * 2 * k) / 18;
+            const spd = 2.0 + Math.random() * 3.8;
+            trailRef.current.push({
+              x: DRONE_X,
+              y: droneYRef.current,
+              vx: Math.cos(ang) * spd,
+              vy: Math.sin(ang) * spd,
+              color: k % 2 === 0 ? "#fb7185" : "#fbbf24",
+              life: 1,
+            });
+          }
+        };
+
         // Move & recycle laser gates
         for (const g of gatesRef.current) {
           g.x -= 2.4 * dt;
@@ -108,7 +141,19 @@ export function FlappyCyberGame({
             g.passed = true;
             scoreRef.current += 1;
             onScoreRef.current(scoreRef.current);
-            playCustomerChime();
+            playComboChime(Math.min(4, scoreRef.current));
+            popsRef.current.push({ x: DRONE_X + 16, y: droneYRef.current - 16, text: "+1", life: 1 });
+            for (let k = 0; k < 8; k++) {
+              const ang = (Math.PI * 2 * k) / 8;
+              trailRef.current.push({
+                x: DRONE_X,
+                y: droneYRef.current,
+                vx: Math.cos(ang) * 2.2,
+                vy: Math.sin(ang) * 2.2,
+                color: "#34d399",
+                life: 0.9,
+              });
+            }
             if (!wonRef.current && scoreRef.current >= GOAL_GATES) {
               wonRef.current = true;
               onWinRef.current();
@@ -119,8 +164,7 @@ export function FlappyCyberGame({
           const hitTop = droneYRef.current - DRONE_R + 2 < g.gapY - GATE_GAP / 2;
           const hitBot = droneYRef.current + DRONE_R - 2 > g.gapY + GATE_GAP / 2;
           if (inX && (hitTop || hitBot)) {
-            stateRef.current = "lost";
-            setUiStatus("lost");
+            triggerCrash();
           }
         }
 
@@ -135,14 +179,21 @@ export function FlappyCyberGame({
         }
 
         if (droneYRef.current - DRONE_R < 0 || droneYRef.current + DRONE_R > HEIGHT) {
-          stateRef.current = "lost";
-          setUiStatus("lost");
+          triggerCrash();
         }
       }
 
-      // Draw backdrop
+      // Draw backdrop with subtle impact shake
+      ctx.save();
+      if (shakeRef.current > 0.2) {
+        ctx.translate(
+          (Math.random() - 0.5) * shakeRef.current,
+          (Math.random() - 0.5) * shakeRef.current,
+        );
+        shakeRef.current *= 0.86;
+      }
       ctx.fillStyle = "#060e1f";
-      ctx.fillRect(0, 0, WIDTH, HEIGHT);
+      ctx.fillRect(-16, -16, WIDTH + 32, HEIGHT + 32);
 
       // Parallax cyber grid
       ctx.strokeStyle = "rgba(34,211,238,0.07)";
@@ -179,20 +230,38 @@ export function FlappyCyberGame({
         ctx.fillRect(g.x - 3, botY, GATE_W + 6, 7);
       }
 
-      // Thruster particles
+      // Thruster & explosion particles
       for (let i = trailRef.current.length - 1; i >= 0; i--) {
         const t = trailRef.current[i];
-        t.x -= 2.2 * dt;
-        t.life -= 0.05 * dt;
+        t.x += t.vx * dt;
+        t.y += t.vy * dt;
+        t.life -= 0.042 * dt;
         if (t.life <= 0) {
           trailRef.current.splice(i, 1);
           continue;
         }
         ctx.globalAlpha = t.life;
-        ctx.fillStyle = "#38bdf8";
+        ctx.fillStyle = t.color;
         ctx.beginPath();
-        ctx.arc(t.x, t.y, 4 * t.life, 0, Math.PI * 2);
+        ctx.arc(t.x, t.y, Math.max(1.5, 4.5 * t.life), 0, Math.PI * 2);
         ctx.fill();
+        ctx.globalAlpha = 1;
+      }
+
+      // Floating gate-clear +1 popups
+      for (let i = popsRef.current.length - 1; i >= 0; i--) {
+        const p = popsRef.current[i];
+        p.y -= 1.1 * dt;
+        p.life -= 0.03 * dt;
+        if (p.life <= 0) {
+          popsRef.current.splice(i, 1);
+          continue;
+        }
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = "#34d399";
+        ctx.font = "bold 16px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(p.text, p.x, p.y);
         ctx.globalAlpha = 1;
       }
 
@@ -224,6 +293,7 @@ export function FlappyCyberGame({
         ctx.fillText("Chạm màn hình hoặc bấm SPACE để bay!", WIDTH / 2, HEIGHT / 2 + 56);
       }
 
+      ctx.restore();
       rafId = window.requestAnimationFrame(frame);
     };
 

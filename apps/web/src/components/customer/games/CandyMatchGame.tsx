@@ -1,7 +1,8 @@
-import { useCallback, useRef, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import { RotateCcw, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui";
-import { playCustomerChime } from "@/lib/sound";
+import { playComboChime, playErrorBuzz, playTileFlip } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
 const SIZE = 6;
@@ -9,50 +10,117 @@ const MAX_MOVES = 15;
 const GOAL_SCORE = 180;
 
 const CANDIES = [
-  { icon: "🍬", cls: "border-pink-400/40 bg-pink-500/18" },
-  { icon: "🍭", cls: "border-cyan-400/40 bg-cyan-500/18" },
-  { icon: "🍩", cls: "border-amber-400/40 bg-amber-500/18" },
-  { icon: "🧁", cls: "border-fuchsia-400/40 bg-fuchsia-500/18" },
-  { icon: "🍓", cls: "border-rose-400/40 bg-rose-500/18" },
-  { icon: "⭐", cls: "border-yellow-300/45 bg-yellow-400/18" },
+  { icon: "🍬", cls: "border-pink-400/45 bg-pink-500/20", hex: "#f472b6" },
+  { icon: "🍭", cls: "border-cyan-400/45 bg-cyan-500/20", hex: "#22d3ee" },
+  { icon: "🍩", cls: "border-amber-400/45 bg-amber-500/20", hex: "#fbbf24" },
+  { icon: "🧁", cls: "border-fuchsia-400/45 bg-fuchsia-500/20", hex: "#e879f9" },
+  { icon: "🍓", cls: "border-rose-400/45 bg-rose-500/20", hex: "#fb7185" },
+  { icon: "⭐", cls: "border-yellow-300/50 bg-yellow-400/20", hex: "#fde047" },
 ] as const;
 
-function randomCandy(): number {
+const SPARK_ANGLES = [0, 72, 144, 216, 288];
+
+interface CandyEntity {
+  id: number;
+  kind: number;
+  row: number;
+  col: number;
+  spawnRow: number;
+}
+
+interface CandyBurst {
+  id: number;
+  xPct: number;
+  yPct: number;
+  hex: string;
+}
+
+interface CandyFloat {
+  id: number;
+  xPct: number;
+  yPct: number;
+  text: string;
+  chain: number;
+}
+
+function randomKind(): number {
   return Math.floor(Math.random() * CANDIES.length);
 }
 
-function findMatches(board: number[][]): Set<string> {
-  const matched = new Set<string>();
-  // Horizontal
+function toGrid(items: CandyEntity[]): (CandyEntity | null)[][] {
+  const g: (CandyEntity | null)[][] = Array.from({ length: SIZE }, () =>
+    Array<CandyEntity | null>(SIZE).fill(null),
+  );
+  for (const item of items) {
+    if (item.row >= 0 && item.row < SIZE && item.col >= 0 && item.col < SIZE) {
+      g[item.row][item.col] = item;
+    }
+  }
+  return g;
+}
+
+function findMatchedEntities(items: CandyEntity[]): CandyEntity[] {
+  const g = toGrid(items);
+  const matchedIds = new Set<number>();
+
   for (let r = 0; r < SIZE; r++) {
     let c = 0;
     while (c < SIZE) {
-      const val = board[r][c];
+      const cell = g[r][c];
+      if (!cell) {
+        c++;
+        continue;
+      }
       let end = c + 1;
-      while (end < SIZE && board[r][end] === val) end++;
+      while (end < SIZE && g[r][end]?.kind === cell.kind) end++;
       if (end - c >= 3) {
-        for (let k = c; k < end; k++) matched.add(`${r},${k}`);
+        for (let k = c; k < end; k++) matchedIds.add(g[r][k]!.id);
       }
       c = end;
     }
   }
-  // Vertical
+
   for (let c = 0; c < SIZE; c++) {
     let r = 0;
     while (r < SIZE) {
-      const val = board[r][c];
+      const cell = g[r][c];
+      if (!cell) {
+        r++;
+        continue;
+      }
       let end = r + 1;
-      while (end < SIZE && board[end][c] === val) end++;
+      while (end < SIZE && g[end][c]?.kind === cell.kind) end++;
       if (end - r >= 3) {
-        for (let k = r; k < end; k++) matched.add(`${k},${c}`);
+        for (let k = r; k < end; k++) matchedIds.add(g[k][c]!.id);
       }
       r = end;
     }
   }
-  return matched;
+
+  return items.filter((item) => matchedIds.has(item.id));
 }
 
-function hasAnyValidMove(board: number[][]): boolean {
+function hasAnyValidMove(items: CandyEntity[]): boolean {
+  const g = toGrid(items);
+  const kinds = g.map((row) => row.map((c) => c?.kind ?? -1));
+  const checkMatches = (board: number[][]): boolean => {
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE - 2; c++) {
+        if (board[r][c] >= 0 && board[r][c] === board[r][c + 1] && board[r][c] === board[r][c + 2]) {
+          return true;
+        }
+      }
+    }
+    for (let c = 0; c < SIZE; c++) {
+      for (let r = 0; r < SIZE - 2; r++) {
+        if (board[r][c] >= 0 && board[r][c] === board[r + 1][c] && board[r][c] === board[r + 2][c]) {
+          return true;
+        }
+      }
+    }
+    return false;
+  };
+
   for (let r = 0; r < SIZE; r++) {
     for (let c = 0; c < SIZE; c++) {
       for (const [dr, dc] of [
@@ -62,73 +130,106 @@ function hasAnyValidMove(board: number[][]): boolean {
         const nr = r + dr;
         const nc = c + dc;
         if (nr >= SIZE || nc >= SIZE) continue;
-        const copy = board.map((row) => [...row]);
-        [copy[r][c], copy[nr][nc]] = [copy[nr][nc], copy[r][c]];
-        if (findMatches(copy).size > 0) return true;
+        [kinds[r][c], kinds[nr][nc]] = [kinds[nr][nc], kinds[r][c]];
+        const ok = checkMatches(kinds);
+        [kinds[r][c], kinds[nr][nc]] = [kinds[nr][nc], kinds[r][c]];
+        if (ok) return true;
       }
     }
   }
   return false;
 }
 
-function createCleanBoard(): number[][] {
+function createCleanBoard(nextId: () => number): CandyEntity[] {
   for (let attempt = 0; attempt < 30; attempt++) {
-    const board = Array.from({ length: SIZE }, () =>
-      Array.from({ length: SIZE }, () => randomCandy()),
+    const kinds = Array.from({ length: SIZE }, () =>
+      Array.from({ length: SIZE }, () => randomKind()),
     );
-    // Break any initial 3-in-a-row
     for (let r = 0; r < SIZE; r++) {
       for (let c = 0; c < SIZE; c++) {
         while (
-          (c >= 2 && board[r][c] === board[r][c - 1] && board[r][c] === board[r][c - 2]) ||
-          (r >= 2 && board[r][c] === board[r - 1][c] && board[r][c] === board[r - 2][c])
+          (c >= 2 && kinds[r][c] === kinds[r][c - 1] && kinds[r][c] === kinds[r][c - 2]) ||
+          (r >= 2 && kinds[r][c] === kinds[r - 1][c] && kinds[r][c] === kinds[r - 2][c])
         ) {
-          board[r][c] = (board[r][c] + 1) % CANDIES.length;
+          kinds[r][c] = (kinds[r][c] + 1) % CANDIES.length;
         }
       }
     }
-    if (findMatches(board).size === 0 && hasAnyValidMove(board)) {
-      return board;
+    const items: CandyEntity[] = [];
+    for (let r = 0; r < SIZE; r++) {
+      for (let c = 0; c < SIZE; c++) {
+        items.push({
+          id: nextId(),
+          kind: kinds[r][c],
+          row: r,
+          col: c,
+          spawnRow: r - SIZE * 0.45,
+        });
+      }
+    }
+    if (findMatchedEntities(items).length === 0 && hasAnyValidMove(items)) {
+      return items;
     }
   }
-  return Array.from({ length: SIZE }, (_, r) =>
-    Array.from({ length: SIZE }, (_, c) => (r * 2 + c) % CANDIES.length),
-  );
+  const fallback: CandyEntity[] = [];
+  for (let r = 0; r < SIZE; r++) {
+    for (let c = 0; c < SIZE; c++) {
+      fallback.push({
+        id: nextId(),
+        kind: (r * 2 + c) % CANDIES.length,
+        row: r,
+        col: c,
+        spawnRow: r - 2,
+      });
+    }
+  }
+  return fallback;
 }
 
-function resolveCascades(initial: number[][]): {
-  board: number[][];
-  gained: number;
-  chains: number;
-} {
-  let current = initial.map((row) => [...row]);
-  let totalGained = 0;
-  let chains = 0;
+function swapTwo(items: CandyEntity[], aId: number, bId: number): CandyEntity[] {
+  const a = items.find((x) => x.id === aId);
+  const b = items.find((x) => x.id === bId);
+  if (!a || !b) return items;
+  return items.map((item) => {
+    if (item.id === aId) return { ...item, row: b.row, col: b.col, spawnRow: a.row };
+    if (item.id === bId) return { ...item, row: a.row, col: a.col, spawnRow: b.row };
+    return item;
+  });
+}
 
-  while (true) {
-    const matches = findMatches(current);
-    if (matches.size === 0) break;
-    chains += 1;
-    totalGained += matches.size * 10 * chains;
-
-    // Drop remaining candies down and refill top with new candies
-    for (let c = 0; c < SIZE; c++) {
-      const kept: number[] = [];
-      for (let r = SIZE - 1; r >= 0; r--) {
-        if (!matches.has(`${r},${c}`)) kept.push(current[r][c]);
-      }
-      while (kept.length < SIZE) kept.push(randomCandy());
-      for (let i = 0; i < SIZE; i++) {
-        current[SIZE - 1 - i][c] = kept[i];
-      }
+function dropAndRefill(
+  items: CandyEntity[],
+  removedIds: Set<number>,
+  nextId: () => number,
+): CandyEntity[] {
+  const g = toGrid(items);
+  const next: CandyEntity[] = [];
+  for (let c = 0; c < SIZE; c++) {
+    const survivors: CandyEntity[] = [];
+    for (let r = SIZE - 1; r >= 0; r--) {
+      const cell = g[r][c];
+      if (cell && !removedIds.has(cell.id)) survivors.push(cell);
+    }
+    const missing = SIZE - survivors.length;
+    survivors.forEach((cell, idx) => {
+      next.push({
+        ...cell,
+        row: SIZE - 1 - idx,
+        col: c,
+        spawnRow: cell.row,
+      });
+    });
+    for (let k = 0; k < missing; k++) {
+      next.push({
+        id: nextId(),
+        kind: randomKind(),
+        row: missing - 1 - k,
+        col: c,
+        spawnRow: -1.1 - k * 0.9,
+      });
     }
   }
-
-  if (!hasAnyValidMove(current)) {
-    current = createCleanBoard();
-  }
-
-  return { board: current, gained: totalGained, chains };
+  return next;
 }
 
 export function CandyMatchGame({
@@ -138,74 +239,203 @@ export function CandyMatchGame({
   onScore: (score: number) => void;
   onWin: () => void;
 }) {
-  const [board, setBoard] = useState<number[][]>(createCleanBoard);
-  const [selected, setSelected] = useState<[number, number] | null>(null);
+  const idCounterRef = useRef(1);
+  const nextId = useCallback(() => idCounterRef.current++, []);
+
+  const [candies, setCandies] = useState<CandyEntity[]>(() => createCleanBoard(nextId));
+  const [selectedId, setSelectedId] = useState<number | null>(null);
+  const [poppingIds, setPoppingIds] = useState<Set<number>>(() => new Set());
+  const [bursts, setBursts] = useState<CandyBurst[]>([]);
+  const [floats, setFloats] = useState<CandyFloat[]>([]);
+  const [shaking, setShaking] = useState(false);
+  const [busy, setBusy] = useState(false);
   const [score, setScore] = useState(0);
   const [movesLeft, setMovesLeft] = useState(MAX_MOVES);
   const [comboText, setComboText] = useState<string | null>(null);
   const [won, setWon] = useState(false);
 
+  const timersRef = useRef<number[]>([]);
+  const runEpochRef = useRef(0);
+  const scoreRef = useRef(0);
+  const wonRef = useRef(false);
   const onScoreRef = useRef(onScore);
   const onWinRef = useRef(onWin);
   onScoreRef.current = onScore;
   onWinRef.current = onWin;
 
+  const clearTimers = useCallback(() => {
+    timersRef.current.forEach((id) => window.clearTimeout(id));
+    timersRef.current = [];
+  }, []);
+
+  useEffect(() => clearTimers, [clearTimers]);
+
+  const wait = useCallback(
+    (ms: number) =>
+      new Promise<void>((resolve) => {
+        const id = window.setTimeout(() => {
+          timersRef.current = timersRef.current.filter((t) => t !== id);
+          resolve();
+        }, ms);
+        timersRef.current.push(id);
+      }),
+    [],
+  );
+
   const reset = useCallback(() => {
-    setBoard(createCleanBoard());
-    setSelected(null);
+    runEpochRef.current += 1;
+    clearTimers();
+    setCandies(createCleanBoard(nextId));
+    setSelectedId(null);
+    setPoppingIds(new Set());
+    setBursts([]);
+    setFloats([]);
+    setShaking(false);
+    setBusy(false);
+    scoreRef.current = 0;
+    wonRef.current = false;
     setScore(0);
     setMovesLeft(MAX_MOVES);
     setComboText(null);
     setWon(false);
     onScoreRef.current(0);
-  }, []);
+  }, [clearTimers, nextId]);
 
-  function handleSelect(r: number, c: number) {
-    if (movesLeft <= 0) return;
-    if (!selected) {
-      setSelected([r, c]);
+  async function runSwapAndCascade(first: CandyEntity, second: CandyEntity) {
+    const epoch = runEpochRef.current;
+    setBusy(true);
+    setSelectedId(null);
+    playTileFlip();
+
+    // 1. Visually glide the two candies across each other
+    let current = swapTwo(candies, first.id, second.id);
+    setCandies(current);
+    await wait(185);
+    if (runEpochRef.current !== epoch) return;
+
+    let matched = findMatchedEntities(current);
+    if (matched.length === 0) {
+      // Invalid swap: smoothly glide back + buzz + shake
+      playErrorBuzz();
+      setShaking(true);
+      setComboText("Chưa ghép được hàng 3!");
+      current = swapTwo(current, first.id, second.id);
+      setCandies(current);
+      await wait(240);
+      if (runEpochRef.current !== epoch) return;
+      setShaking(false);
+      setBusy(false);
       return;
     }
-    const [sr, sc] = selected;
-    if (sr === r && sc === c) {
-      setSelected(null);
+
+    setMovesLeft((m) => Math.max(0, m - 1));
+
+    // 2. Step-by-step cascade waves: Pop → Sparkle Burst → Gravity Fall → Re-check!
+    let chain = 0;
+    while (matched.length > 0) {
+      chain += 1;
+      const gained = matched.length * 10 * chain;
+      const removedIds = new Set(matched.map((m) => m.id));
+
+      setPoppingIds(removedIds);
+      playComboChime(chain);
+
+      const waveBursts: CandyBurst[] = matched.map((m) => ({
+        id: nextId(),
+        xPct: ((m.col + 0.5) / SIZE) * 100,
+        yPct: ((m.row + 0.5) / SIZE) * 100,
+        hex: CANDIES[m.kind].hex,
+      }));
+      const avgCol = matched.reduce((s, m) => s + m.col, 0) / matched.length;
+      const avgRow = matched.reduce((s, m) => s + m.row, 0) / matched.length;
+      const waveFloat: CandyFloat = {
+        id: nextId(),
+        xPct: Math.min(84, Math.max(16, ((avgCol + 0.5) / SIZE) * 100)),
+        yPct: Math.min(84, Math.max(16, ((avgRow + 0.5) / SIZE) * 100)),
+        text: chain > 1 ? `COMBO ×${chain}! +${gained}` : `+${gained}`,
+        chain,
+      };
+
+      setBursts((prev) => [...prev, ...waveBursts]);
+      setFloats((prev) => [...prev, waveFloat]);
+
+      scoreRef.current += gained;
+      setScore(scoreRef.current);
+      setComboText(chain > 1 ? `COMBO ×${chain}! +${gained}` : `+${gained} điểm`);
+      onScoreRef.current(scoreRef.current);
+      if (!wonRef.current && scoreRef.current >= GOAL_SCORE) {
+        wonRef.current = true;
+        setWon(true);
+        onWinRef.current();
+      }
+
+      if (chain >= 2) {
+        setShaking(true);
+      }
+
+      // Let matched candies shatter visibly
+      await wait(230);
+      if (runEpochRef.current !== epoch) return;
+      setShaking(false);
+
+      // Drop surviving candies smoothly under gravity & refill from top
+      current = dropAndRefill(current, removedIds, nextId);
+      setPoppingIds(new Set());
+      setCandies(current);
+
+      // Clean up wave particles slightly later
+      const bIds = new Set(waveBursts.map((b) => b.id));
+      void wait(520).then(() => {
+        if (runEpochRef.current !== epoch) return;
+        setBursts((prev) => prev.filter((b) => !bIds.has(b.id)));
+        setFloats((prev) => prev.filter((f) => f.id !== waveFloat.id));
+      });
+
+      // Let falling candies land before checking the next chain cascade!
+      await wait(310);
+      if (runEpochRef.current !== epoch) return;
+      matched = findMatchedEntities(current);
+    }
+
+    if (!hasAnyValidMove(current)) {
+      setComboText("Tự trộn bảng mới!");
+      setCandies(createCleanBoard(nextId));
+      await wait(240);
+    }
+
+    if (runEpochRef.current === epoch) {
+      setBusy(false);
+    }
+  }
+
+  function handleSelect(candy: CandyEntity) {
+    if (movesLeft <= 0 || busy) return;
+    if (selectedId === null) {
+      setSelectedId(candy.id);
+      playTileFlip();
       return;
     }
-    const isAdjacent = Math.abs(sr - r) + Math.abs(sc - c) === 1;
+    if (selectedId === candy.id) {
+      setSelectedId(null);
+      return;
+    }
+    const first = candies.find((c) => c.id === selectedId);
+    if (!first) {
+      setSelectedId(candy.id);
+      return;
+    }
+    const isAdjacent = Math.abs(first.row - candy.row) + Math.abs(first.col - candy.col) === 1;
     if (!isAdjacent) {
-      setSelected([r, c]);
+      setSelectedId(candy.id);
+      playTileFlip();
       return;
     }
-
-    // Attempt swap
-    const swapped = board.map((row) => [...row]);
-    [swapped[sr][sc], swapped[r][c]] = [swapped[r][c], swapped[sr][sc]];
-    const { board: resolved, gained, chains } = resolveCascades(swapped);
-
-    setSelected(null);
-    if (gained === 0) {
-      setComboText("Không tạo hàng 3 — chọn cặp khác!");
-      return;
-    }
-
-    const nextScore = score + gained;
-    const nextMoves = movesLeft - 1;
-    setBoard(resolved);
-    setScore(nextScore);
-    setMovesLeft(nextMoves);
-    setComboText(chains > 1 ? `COMBO ×${chains}! +${gained} điểm` : `+${gained} điểm`);
-    onScoreRef.current(nextScore);
-    playCustomerChime();
-
-    if (!won && nextScore >= GOAL_SCORE) {
-      setWon(true);
-      onWinRef.current();
-    }
+    void runSwapAndCascade(first, candy);
   }
 
   return (
     <div className="flex flex-col items-center gap-3.5">
-      <div className="flex w-full max-w-[360px] flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/75 px-3.5 py-2 text-xs">
+      <div className="flex w-full max-w-[368px] flex-wrap items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/75 px-3.5 py-2 text-xs">
         <span className="text-slate-300">
           Lượt còn: <strong className="font-mono text-pink-300">{movesLeft}</strong>
         </span>
@@ -222,40 +452,156 @@ export function CandyMatchGame({
         )}
       </div>
 
-      {/* 6x6 Cyber Candy Board */}
-      <div className="grid w-full max-w-[360px] grid-cols-6 gap-1.5 rounded-2xl border border-fuchsia-400/25 bg-slate-950/85 p-2.5 select-none">
-        {board.map((row, r) =>
-          row.map((candyIdx, c) => {
-            const candy = CANDIES[candyIdx];
-            const isSel = selected?.[0] === r && selected?.[1] === c;
+      {/* 6x6 Animated Cyber Candy Arena */}
+      <div
+        className={cn(
+          "relative aspect-square w-full max-w-[368px] overflow-hidden rounded-2xl border border-fuchsia-400/25 bg-slate-950/90 p-2.5 shadow-inner select-none",
+          shaking && "ch-animate-shake",
+        )}
+      >
+        <div className="relative h-full w-full">
+          {candies.map((c) => {
+            const style = CANDIES[c.kind];
+            const isSel = selectedId === c.id;
+            const isPopping = poppingIds.has(c.id);
+            const targetTop = `${(c.row / SIZE) * 100}%`;
+            const targetLeft = `${(c.col / SIZE) * 100}%`;
+            const startTop = `${(c.spawnRow / SIZE) * 100}%`;
+            const fallDist = Math.max(0, c.row - c.spawnRow);
+
             return (
-              <button
-                key={`${r}-${c}`}
+              <motion.button
+                key={c.id}
                 type="button"
-                disabled={movesLeft <= 0}
-                onClick={() => handleSelect(r, c)}
-                aria-label={`Kẹo hàng ${r + 1} cột ${c + 1}`}
+                disabled={movesLeft <= 0 || busy}
+                initial={{
+                  top: startTop,
+                  left: targetLeft,
+                  scale: c.spawnRow < 0 ? 0.7 : 0.9,
+                  opacity: c.spawnRow < 0 ? 0.3 : 1,
+                }}
+                animate={
+                  isPopping
+                    ? {
+                        top: targetTop,
+                        left: targetLeft,
+                        scale: [1, 1.32, 0],
+                        rotate: [0, 14, -18],
+                        opacity: [1, 0.95, 0],
+                      }
+                    : {
+                        top: targetTop,
+                        left: targetLeft,
+                        scale: isSel ? 1.1 : 1,
+                        rotate: 0,
+                        opacity: 1,
+                      }
+                }
+                transition={
+                  isPopping
+                    ? { duration: 0.22, ease: "easeOut" }
+                    : {
+                        top: {
+                          type: "spring",
+                          stiffness: 250,
+                          damping: 20,
+                          mass: 0.8 + Math.min(0.35, fallDist * 0.06),
+                        },
+                        left: { type: "spring", stiffness: 320, damping: 24 },
+                        scale: { duration: 0.14 },
+                        opacity: { duration: 0.18 },
+                      }
+                }
+                onClick={() => handleSelect(c)}
+                aria-label={`Kẹo hàng ${c.row + 1} cột ${c.col + 1}`}
+                style={{
+                  position: "absolute",
+                  width: `${100 / SIZE}%`,
+                  height: `${100 / SIZE}%`,
+                  padding: "3px",
+                }}
                 className={cn(
-                  "flex aspect-square items-center justify-center rounded-xl border text-2xl transition-all duration-150 cursor-pointer",
-                  candy.cls,
-                  isSel
-                    ? "scale-105 border-cyan-300 ring-2 ring-cyan-300/80 shadow-lg shadow-cyan-500/35"
-                    : "hover:scale-105 hover:brightness-115",
-                  movesLeft <= 0 && "opacity-60 cursor-not-allowed",
+                  "cursor-pointer focus:outline-none",
+                  (movesLeft <= 0 || busy) && "cursor-default",
                 )}
               >
-                <span aria-hidden="true">{candy.icon}</span>
-              </button>
+                <span
+                  className={cn(
+                    "flex h-full w-full items-center justify-center rounded-xl border text-2xl transition-shadow",
+                    style.cls,
+                    isSel
+                      ? "border-cyan-300 ring-2 ring-cyan-300/85 shadow-lg shadow-cyan-500/40"
+                      : "hover:brightness-115",
+                    isPopping && "brightness-150",
+                  )}
+                >
+                  <span aria-hidden="true">{style.icon}</span>
+                </span>
+              </motion.button>
             );
-          }),
-        )}
+          })}
+
+          {/* Match Sparkle Bursts */}
+          {bursts.map((burst) => (
+            <div key={burst.id} className="pointer-events-none absolute inset-0" aria-hidden="true">
+              <span
+                className="ch-animate-ring absolute rounded-full border-2"
+                style={{
+                  left: `${burst.xPct}%`,
+                  top: `${burst.yPct}%`,
+                  width: "36px",
+                  height: "36px",
+                  borderColor: burst.hex,
+                  boxShadow: `0 0 12px ${burst.hex}`,
+                }}
+              />
+              {SPARK_ANGLES.map((deg, idx) => {
+                const rad = ((deg + (burst.id % 36)) * Math.PI) / 180;
+                const dist = 22 + (idx % 2) * 12;
+                return (
+                  <span
+                    key={deg}
+                    className="ch-animate-particle absolute rounded-full"
+                    style={
+                      {
+                        left: `${burst.xPct}%`,
+                        top: `${burst.yPct}%`,
+                        width: "7px",
+                        height: "7px",
+                        backgroundColor: burst.hex,
+                        boxShadow: `0 0 8px ${burst.hex}`,
+                        "--dx": `${Math.round(Math.cos(rad) * dist)}px`,
+                        "--dy": `${Math.round(Math.sin(rad) * dist)}px`,
+                      } as React.CSSProperties
+                    }
+                  />
+                );
+              })}
+            </div>
+          ))}
+
+          {/* Floating Cascade Score Popups */}
+          {floats.map((f) => (
+            <div
+              key={f.id}
+              aria-hidden="true"
+              style={{ left: `${f.xPct}%`, top: `${f.yPct}%` }}
+              className={cn(
+                "ch-animate-float-score pointer-events-none absolute z-20 whitespace-nowrap font-mono font-black drop-shadow-[0_2px_10px_rgba(0,0,0,0.9)]",
+                f.chain >= 2 ? "text-lg text-amber-300" : "text-sm text-pink-200",
+              )}
+            >
+              {f.text}
+            </div>
+          ))}
+        </div>
       </div>
 
-      <div className="flex w-full max-w-[360px] items-center justify-between gap-2 text-xs text-slate-300">
+      <div className="flex w-full max-w-[368px] items-center justify-between gap-2 text-xs text-slate-300">
         <span>
           {movesLeft === 0 && !won
             ? `Hết lượt (${score}/${GOAL_SCORE} điểm) — bấm Chơi lại!`
-            : "Chọn 2 viên kẹo liền kề để ghép hàng 3+ tạo chuỗi combo!"}
+            : "Chọn 2 viên kẹo liền kề để ghép hàng 3+ tạo chuỗi combo rơi liên hoàn!"}
         </span>
         <Button size="sm" variant="secondary" onClick={reset}>
           <RotateCcw className="h-3.5 w-3.5" />

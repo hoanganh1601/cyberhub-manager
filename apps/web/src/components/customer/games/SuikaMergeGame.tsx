@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui";
-import { playCustomerChime } from "@/lib/sound";
+import { playBubblePop, playTileFlip } from "@/lib/sound";
 
 interface FruitTier {
   label: string;
@@ -43,6 +43,23 @@ interface Spark {
   life: number;
 }
 
+interface MergeRing {
+  x: number;
+  y: number;
+  r: number;
+  maxR: number;
+  color: string;
+  life: number;
+}
+
+interface ScorePop {
+  x: number;
+  y: number;
+  text: string;
+  color: string;
+  life: number;
+}
+
 const WIDTH = 340;
 const HEIGHT = 370;
 const DANGER_Y = 58;
@@ -66,6 +83,8 @@ export function SuikaMergeGame({
   const canvasRef = useRef<HTMLCanvasElement | null>(null);
   const ballsRef = useRef<Ball[]>([]);
   const sparksRef = useRef<Spark[]>([]);
+  const ringsRef = useRef<MergeRing[]>([]);
+  const popsRef = useRef<ScorePop[]>([]);
   const nextIdRef = useRef(1);
   const aimXRef = useRef(WIDTH / 2);
   const curTierRef = useRef(pickSpawnTier());
@@ -85,6 +104,8 @@ export function SuikaMergeGame({
   const reset = useCallback(() => {
     ballsRef.current = [];
     sparksRef.current = [];
+    ringsRef.current = [];
+    popsRef.current = [];
     scoreRef.current = 0;
     wonRef.current = false;
     overRef.current = false;
@@ -115,6 +136,7 @@ export function SuikaMergeGame({
       r: f.radius,
       bornAt: now,
     });
+    playTileFlip();
     curTierRef.current = nextTierRef.current;
     nextTierRef.current = pickSpawnTier();
     setNextTier(nextTierRef.current);
@@ -206,9 +228,9 @@ export function SuikaMergeGame({
                     r: meta.radius,
                     bornAt: now,
                   });
-                  for (let k = 0; k < 10; k++) {
-                    const ang = (Math.PI * 2 * k) / 10;
-                    const spd = 1.6 + Math.random() * 2.2;
+                  for (let k = 0; k < 14; k++) {
+                    const ang = (Math.PI * 2 * k) / 14;
+                    const spd = 1.8 + Math.random() * 2.8;
                     sparks.push({
                       x: mx,
                       y: my,
@@ -218,9 +240,24 @@ export function SuikaMergeGame({
                       life: 1,
                     });
                   }
+                  ringsRef.current.push({
+                    x: mx,
+                    y: my,
+                    r: meta.radius * 0.6,
+                    maxR: meta.radius * 1.9,
+                    color: meta.color,
+                    life: 1,
+                  });
+                  popsRef.current.push({
+                    x: mx,
+                    y: my - meta.radius * 0.5,
+                    text: `+${meta.points}`,
+                    color: "#fde047",
+                    life: 1,
+                  });
                   scoreRef.current += meta.points;
                   onScoreRef.current(scoreRef.current);
-                  playCustomerChime();
+                  playBubblePop(nextT + 2);
                   if (!wonRef.current && scoreRef.current >= GOAL_SCORE) {
                     wonRef.current = true;
                     onWinRef.current();
@@ -308,28 +345,50 @@ export function SuikaMergeGame({
         ctx.fillText(cur.emoji, ax, 31);
       }
 
-      // Balls
+      // Balls (with elastic pop-in scale on freshly merged fruit)
       for (const b of ballsRef.current) {
         const f = FRUITS[b.tier];
+        const age = now - b.bornAt;
+        const popScale = age < 190 ? 0.72 + Math.sin((age / 190) * Math.PI * 0.7) * 0.36 : 1;
+        const drawR = b.r * popScale;
         ctx.save();
         ctx.shadowColor = f.glow;
         ctx.shadowBlur = 12;
         ctx.fillStyle = f.color;
         ctx.beginPath();
-        ctx.arc(b.x, b.y, b.r, 0, Math.PI * 2);
+        ctx.arc(b.x, b.y, drawR, 0, Math.PI * 2);
         ctx.fill();
         ctx.restore();
 
         ctx.strokeStyle = "rgba(255,255,255,0.35)";
         ctx.lineWidth = 1.5;
         ctx.beginPath();
-        ctx.arc(b.x, b.y, b.r - 1, 0, Math.PI * 2);
+        ctx.arc(b.x, b.y, Math.max(2, drawR - 1), 0, Math.PI * 2);
         ctx.stroke();
 
-        ctx.font = `${Math.max(14, Math.round(b.r * 1.12))}px sans-serif`;
+        ctx.font = `${Math.max(14, Math.round(drawR * 1.12))}px sans-serif`;
         ctx.textAlign = "center";
         ctx.textBaseline = "middle";
         ctx.fillText(f.emoji, b.x, b.y + 1);
+      }
+
+      // Expanding merge shockwave rings
+      for (let i = ringsRef.current.length - 1; i >= 0; i--) {
+        const rg = ringsRef.current[i];
+        rg.r += (rg.maxR - rg.r) * 0.22;
+        rg.life -= 0.06;
+        if (rg.life <= 0) {
+          ringsRef.current.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = rg.life * 0.85;
+        ctx.strokeStyle = rg.color;
+        ctx.lineWidth = 2.5;
+        ctx.beginPath();
+        ctx.arc(rg.x, rg.y, rg.r, 0, Math.PI * 2);
+        ctx.stroke();
+        ctx.restore();
       }
 
       // Sparks
@@ -337,7 +396,8 @@ export function SuikaMergeGame({
         const s = sparks[i];
         s.x += s.vx;
         s.y += s.vy;
-        s.life -= 0.045;
+        s.vy += 0.08;
+        s.life -= 0.04;
         if (s.life <= 0) {
           sparks.splice(i, 1);
           continue;
@@ -345,9 +405,27 @@ export function SuikaMergeGame({
         ctx.globalAlpha = s.life;
         ctx.fillStyle = s.color;
         ctx.beginPath();
-        ctx.arc(s.x, s.y, 3.5, 0, Math.PI * 2);
+        ctx.arc(s.x, s.y, 3.8 * s.life, 0, Math.PI * 2);
         ctx.fill();
         ctx.globalAlpha = 1;
+      }
+
+      // Floating +points popups
+      for (let i = popsRef.current.length - 1; i >= 0; i--) {
+        const p = popsRef.current[i];
+        p.y -= 1.05;
+        p.life -= 0.028;
+        if (p.life <= 0) {
+          popsRef.current.splice(i, 1);
+          continue;
+        }
+        ctx.save();
+        ctx.globalAlpha = p.life;
+        ctx.fillStyle = p.color;
+        ctx.font = "bold 15px monospace";
+        ctx.textAlign = "center";
+        ctx.fillText(p.text, p.x, p.y);
+        ctx.restore();
       }
 
       rafId = window.requestAnimationFrame(tick);

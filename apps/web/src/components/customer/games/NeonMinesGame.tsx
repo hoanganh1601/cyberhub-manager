@@ -1,13 +1,22 @@
-import { useCallback, useState } from "react";
+import { useCallback, useRef, useState } from "react";
+import { motion } from "framer-motion";
 import { Bomb, Gem, RotateCcw } from "lucide-react";
 import { Button } from "@/components/ui";
-import { playCustomerChime } from "@/lib/sound";
+import { playComboChime, playExplosion } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 
 const GRID_SIZE = 25; // 5x5
 const MINE_COUNT = 4;
 const GOAL_SAFE = 8;
 const MULTIPLIERS = [1.0, 1.2, 1.45, 1.8, 2.25, 2.8, 3.5, 4.4, 5.6, 7.2, 9.5];
+const SPARK_ANGLES = [0, 45, 90, 135, 180, 225, 270, 315];
+
+interface TileBurst {
+  id: number;
+  idx: number;
+  danger: boolean;
+  label?: string;
+}
 
 function generateMines(): Set<number> {
   const mines = new Set<number>();
@@ -28,27 +37,44 @@ export function NeonMinesGame({
   const [revealed, setRevealed] = useState<Set<number>>(() => new Set());
   const [explodedAt, setExplodedAt] = useState<number | null>(null);
   const [won, setWon] = useState(false);
+  const [bursts, setBursts] = useState<TileBurst[]>([]);
+  const [shaking, setShaking] = useState(false);
+  const burstIdRef = useRef(1);
 
   const reset = useCallback(() => {
     setMines(generateMines());
     setRevealed(new Set());
     setExplodedAt(null);
     setWon(false);
+    setBursts([]);
+    setShaking(false);
     onScore(0);
   }, [onScore]);
 
   function openTile(idx: number) {
     if (explodedAt !== null || revealed.has(idx)) return;
+    const bid = burstIdRef.current++;
     if (mines.has(idx)) {
       setExplodedAt(idx);
+      setShaking(true);
+      playExplosion();
+      setBursts((prev) => [...prev, { id: bid, idx, danger: true, label: "BOOM!" }]);
+      window.setTimeout(() => setShaking(false), 360);
+      window.setTimeout(() => setBursts((prev) => prev.filter((b) => b.id !== bid)), 760);
       return;
     }
     const next = new Set(revealed);
     next.add(idx);
     setRevealed(next);
     const safeCount = next.size;
+    const nextMult = MULTIPLIERS[Math.min(safeCount, MULTIPLIERS.length - 1)];
+    setBursts((prev) => [
+      ...prev,
+      { id: bid, idx, danger: false, label: `×${nextMult.toFixed(2)}` },
+    ]);
+    window.setTimeout(() => setBursts((prev) => prev.filter((b) => b.id !== bid)), 720);
     onScore(safeCount);
-    playCustomerChime();
+    playComboChime(Math.min(5, Math.ceil(safeCount / 2)));
     if (!won && safeCount >= GOAL_SAFE) {
       setWon(true);
       onWin();
@@ -73,21 +99,33 @@ export function NeonMinesGame({
       </div>
 
       {/* 5x5 Neon Vault */}
-      <div className="grid w-full max-w-[330px] grid-cols-5 gap-2 select-none">
+      <div
+        className={cn(
+          "grid w-full max-w-[330px] grid-cols-5 gap-2 select-none",
+          shaking && "ch-animate-shake",
+        )}
+      >
         {Array.from({ length: GRID_SIZE }, (_, idx) => {
           const isMine = mines.has(idx);
           const isOpen = revealed.has(idx);
           const showMine = explodedAt !== null && isMine;
           const isHitMine = explodedAt === idx;
+          const tileBursts = bursts.filter((b) => b.idx === idx);
           return (
-            <button
+            <motion.button
               key={idx}
               type="button"
               disabled={explodedAt !== null || isOpen}
               onClick={() => openTile(idx)}
+              animate={
+                isOpen || showMine
+                  ? { rotateY: [90, 0], scale: isHitMine ? [1, 1.18, 1] : [0.85, 1.08, 1] }
+                  : { rotateY: 0, scale: 1 }
+              }
+              transition={{ duration: 0.24, ease: "easeOut" }}
               aria-label={`Ô két ${idx + 1}`}
               className={cn(
-                "flex aspect-square items-center justify-center rounded-xl border text-lg transition-all duration-150 cursor-pointer",
+                "relative flex aspect-square items-center justify-center rounded-xl border text-lg transition-colors duration-150 cursor-pointer",
                 isOpen
                   ? "border-emerald-400/60 bg-gradient-to-br from-emerald-500/25 to-cyan-500/20 text-emerald-300 shadow-[0_0_14px_rgba(16,185,129,0.35)]"
                   : isHitMine
@@ -98,13 +136,53 @@ export function NeonMinesGame({
               )}
             >
               {isOpen ? (
-                <Gem className="h-5 w-5" />
+                <Gem className="h-5 w-5 drop-shadow-[0_0_8px_rgba(52,211,153,0.85)]" />
               ) : showMine ? (
                 <Bomb className="h-5 w-5" />
               ) : (
                 <span className="h-2 w-2 rounded-full bg-white/15" />
               )}
-            </button>
+
+              {tileBursts.map((b) => (
+                <div key={b.id} className="pointer-events-none absolute inset-0 z-20" aria-hidden="true">
+                  <span
+                    className="ch-animate-ring absolute left-1/2 top-1/2 h-10 w-10 rounded-full border-2"
+                    style={{
+                      borderColor: b.danger ? "#fb7185" : "#34d399",
+                      boxShadow: `0 0 12px ${b.danger ? "#f43f5e" : "#10b981"}`,
+                    }}
+                  />
+                  {SPARK_ANGLES.slice(0, b.danger ? 8 : 6).map((deg) => {
+                    const rad = (deg * Math.PI) / 180;
+                    const dist = b.danger ? 34 : 24;
+                    return (
+                      <span
+                        key={deg}
+                        className="ch-animate-particle absolute left-1/2 top-1/2 h-2 w-2 rounded-full"
+                        style={
+                          {
+                            backgroundColor: b.danger ? "#fb7185" : "#34d399",
+                            boxShadow: `0 0 8px ${b.danger ? "#f43f5e" : "#10b981"}`,
+                            "--dx": `${Math.round(Math.cos(rad) * dist)}px`,
+                            "--dy": `${Math.round(Math.sin(rad) * dist)}px`,
+                          } as React.CSSProperties
+                        }
+                      />
+                    );
+                  })}
+                  {b.label && (
+                    <span
+                      className={cn(
+                        "ch-animate-float-score absolute left-1/2 top-1/2 font-mono text-xs font-black drop-shadow",
+                        b.danger ? "text-rose-300" : "text-amber-300",
+                      )}
+                    >
+                      {b.label}
+                    </span>
+                  )}
+                </div>
+              ))}
+            </motion.button>
           );
         })}
       </div>
