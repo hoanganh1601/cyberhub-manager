@@ -46,6 +46,18 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     ] as const) {
       await page.goto(path);
       await expect(page.getByRole("heading", { name: headingRegex })).toBeVisible();
+      if (path === "/invoices") {
+        await expect(page.getByRole("button", { name: /Xuất Excel CSV/i })).toBeVisible();
+        const printBtn = page.getByRole("button", { name: /In 80mm/i }).first();
+        if ((await printBtn.count()) > 0) {
+          await printBtn.click();
+          await expect(page.getByText(/PHIẾU TÍNH TIỀN/i).first()).toBeVisible();
+          await page.getByRole("button", { name: /^Đóng$/i }).last().click();
+        }
+      }
+      if (path === "/revenue") {
+        await expect(page.getByRole("button", { name: /Xuất Excel CSV/i })).toBeVisible();
+      }
     }
 
     // Verify Inventory Recipe BOM, Procurement & Commercial tabs in Back-Office
@@ -178,12 +190,27 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     await page.locator("button:visible", { hasText: /Đặt đồ ăn/i }).first().click();
     await expect(page.getByText(/Đang ngồi máy/i)).toBeVisible();
 
-    // Switch to Game & Xu tab, open Snake Arena, Aim Lab Pro & Neon Mines, and launch Sandboxed Partner Game
+    // Switch to Game & Xu tab, verify all mini-games (including Bubble Blast & Candy Match), Leaderboard, and Partner Game
     await page.locator("button:visible", { hasText: /Game & Xu/i }).first().click();
     await expect(page.getByText(/Vòng quay CyberHub/i)).toBeVisible();
-    for (const gameRegex of [/Suika Merge/i, /Aim Lab Pro/i, /Cyber Wordle/i, /Flappy Cyber/i, /Neon Mines/i]) {
+    await expect(page.getByText(/Bảng xếp hạng Game Center/i)).toBeVisible();
+    for (const gameRegex of [
+      /Suika Merge/i,
+      /Aim Lab Pro/i,
+      /Cyber Wordle/i,
+      /Flappy Cyber/i,
+      /Neon Mines/i,
+      /Bubble Blast/i,
+      /Candy Match/i,
+    ]) {
       await expect(page.getByRole("button", { name: gameRegex })).toBeVisible();
     }
+    await page.getByRole("button", { name: /Bubble Blast/i }).click();
+    await expect(page.getByRole("dialog", { name: /Bubble Blast/i })).toBeVisible();
+    await page.getByRole("button", { name: /Đóng mini-game/i }).click();
+    await page.getByRole("button", { name: /Candy Match/i }).click();
+    await expect(page.getByRole("dialog", { name: /Candy Match/i })).toBeVisible();
+    await page.getByRole("button", { name: /Đóng mini-game/i }).click();
     await page.getByRole("button", { name: /Aim Lab Pro/i }).click();
     await expect(page.getByRole("dialog", { name: /Aim Lab Pro/i })).toBeVisible();
     await page.getByRole("button", { name: /Đóng mini-game/i }).click();

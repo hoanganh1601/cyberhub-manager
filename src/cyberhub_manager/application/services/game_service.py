@@ -15,7 +15,7 @@ from __future__ import annotations
 
 import re
 import secrets
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 
 from cyberhub_manager.domain.business_time import local_day
 from cyberhub_manager.domain.enums import Role
@@ -52,6 +52,13 @@ AUTO_LOCKED = "Phát hiện thao tác bất thường; tài khoản trò chơi �
 
 def _positive_id(value: object) -> bool:
     return type(value) is int and value > 0
+
+
+def _mask_gamer_name(full_name: str, username: str) -> str:
+    parts = [p for p in (full_name or "").strip().split() if p]
+    if len(parts) >= 2:
+        return f"{' '.join(parts[:-1])} {parts[-1][0]}."
+    return parts[0] if parts else f"@{username}"
 
 
 class GameService:
@@ -129,6 +136,53 @@ class GameService:
                          valid_days=c.valid_days, store_name=stores.get(c.store_id) if c.store_id else None)
                     for c in self._vouchers._repo.coin_catalog(conn)
                 ],
+                as_of=now,
+            )
+
+    def leaderboard(self, principal, *, period: str = "week", limit: int = 10):
+        """Bảng xếp hạng xu Game Center (7 ngày gần nhất hoặc toàn thời gian)."""
+        if period not in ("week", "all"):
+            raise ValidationError(field_errors={"period": "Kỳ xếp hạng chỉ hỗ trợ week hoặc all"})
+        if not isinstance(limit, int) or not 1 <= limit <= 50:
+            raise ValidationError(field_errors={"limit": "Giới hạn xếp hạng từ 1 đến 50"})
+        with self._errors(), self._transaction() as conn:
+            customer = self._vouchers._customer(conn, principal)
+            now = self._now()
+            since = now - timedelta(days=7) if period == "week" else None
+            rows = self._repo.leaderboard(conn, since=since, limit=limit)
+            items = []
+            my_entry = None
+            for idx, row in enumerate(rows, start=1):
+                is_me = row["account_id"] == customer.account_id
+                entry = dict(
+                    rank=idx,
+                    display_name=_mask_gamer_name(row["customer_name"], row["username"]),
+                    username=row["username"],
+                    coins_earned=int(row["coins_earned"]),
+                    sessions=int(row["sessions"]),
+                    best_prize=int(row["best_prize"]),
+                    current_balance=int(row["current_balance"]),
+                    is_me=is_me,
+                )
+                items.append(entry)
+                if is_me:
+                    my_entry = entry
+            if my_entry is None:
+                stats = self._repo.account_rank_stats(conn, customer.account_id, since=since)
+                my_entry = dict(
+                    rank=None,
+                    display_name=_mask_gamer_name(customer.full_name, customer.username),
+                    username=customer.username,
+                    coins_earned=int(stats["coins_earned"]),
+                    sessions=int(stats["sessions"]),
+                    best_prize=int(stats["best_prize"]),
+                    current_balance=int(stats["current_balance"]),
+                    is_me=True,
+                )
+            return dict(
+                period=period,
+                items=items,
+                me=my_entry,
                 as_of=now,
             )
 

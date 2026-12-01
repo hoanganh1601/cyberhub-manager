@@ -13,6 +13,7 @@ import {
   History,
   Percent,
   Plus,
+  Printer,
   RefreshCw,
   RotateCcw,
   Search,
@@ -35,9 +36,11 @@ import {
   PosPromotionModal,
   RequestPosReversalModal,
 } from "@/components/PosKitchenModals";
+import { ThermalReceiptModal } from "@/components/ThermalReceiptModal";
 import { Button, Skeleton } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import { buildPosThermalTicket, type ThermalTicketData } from "@/lib/printExport";
 import { isSoundMuted, playKitchenBell, setSoundMuted } from "@/lib/sound";
 import { cn, formatDateTime, formatDuration, formatVnd } from "@/lib/utils";
 
@@ -86,6 +89,7 @@ export function PosKitchenPage() {
   const [reversalRequestOrder, setReversalRequestOrder] = useState<MenuOrder | null>(null);
   const [reversalDecideItem, setReversalDecideItem] = useState<PosReversal | null>(null);
   const [voucherModalOpen, setVoucherModalOpen] = useState(false);
+  const [printTicket, setPrintTicket] = useState<ThermalTicketData | null>(null);
 
   useEffect(() => {
     const id = window.setInterval(() => setNowMs(Date.now()), 1000);
@@ -439,6 +443,23 @@ export function PosKitchenPage() {
               )}
             </>
           )}
+
+          <Button
+            size="sm"
+            variant="ghost"
+            title={canSeePosRevenue ? "In phiếu POS 80mm" : "In phiếu bếp 80mm"}
+            onClick={() =>
+              setPrintTicket(
+                buildPosThermalTicket(order, {
+                  storeName: actor?.store_name ?? "CyberHub Gaming Center",
+                  kitchenOnly: !canSeePosRevenue,
+                }),
+              )
+            }
+          >
+            <Printer className="h-3.5 w-3.5 text-cyan-500" />
+            In 80mm
+          </Button>
         </div>
       </motion.div>
     );
@@ -966,7 +987,7 @@ export function PosKitchenPage() {
                       <th className="py-2.5 pr-4">Món</th>
                       {canSeePosRevenue && <th className="py-2.5 pr-4 text-right">Thành tiền</th>}
                       <th className="py-2.5 pr-4">Trạng thái</th>
-                      {canRequestReversal && <th className="py-2.5 text-right">Thao tác</th>}
+                      <th className="py-2.5 text-right">Thao tác</th>
                     </tr>
                   </thead>
                   <tbody className="divide-y divide-border">
@@ -994,9 +1015,25 @@ export function PosKitchenPage() {
                               {badge.label}
                             </span>
                           </td>
-                          {canRequestReversal && (
-                            <td className="py-3 text-right">
-                              {o.status === "PAID" && (
+                          <td className="py-3 text-right">
+                            <div className="inline-flex items-center justify-end gap-1">
+                              <Button
+                                size="sm"
+                                variant="ghost"
+                                title={canSeePosRevenue ? "In phiếu POS 80mm" : "In phiếu bếp 80mm"}
+                                onClick={() =>
+                                  setPrintTicket(
+                                    buildPosThermalTicket(o, {
+                                      storeName: actor?.store_name ?? "CyberHub Gaming Center",
+                                      kitchenOnly: !canSeePosRevenue,
+                                    }),
+                                  )
+                                }
+                              >
+                                <Printer className="h-3.5 w-3.5 text-cyan-500" />
+                                In 80mm
+                              </Button>
+                              {canRequestReversal && o.status === "PAID" && (
                                 <Button
                                   size="sm"
                                   variant="ghost"
@@ -1006,8 +1043,8 @@ export function PosKitchenPage() {
                                   Đề xuất hoàn
                                 </Button>
                               )}
-                            </td>
-                          )}
+                            </div>
+                          </td>
                         </tr>
                       );
                     })}
@@ -1049,6 +1086,7 @@ export function PosKitchenPage() {
         onClose={() => setReversalDecideItem(null)}
       />
       <CounterVoucherModal open={voucherModalOpen} onClose={() => setVoucherModalOpen(false)} />
+      <ThermalReceiptModal ticket={printTicket} onClose={() => setPrintTicket(null)} />
     </div>
   );
 }

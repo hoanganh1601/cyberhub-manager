@@ -333,15 +333,29 @@ def test_portal_game_ads_vouchers_counter_redeem_and_password_rotation() -> None
             assert quote.status_code == 200
             assert quote.json()["amount"] == 100000
 
-            # Lucky Wheel spin (CSPRNG)
+            # Lucky Wheel spin (CSPRNG) + active Bubble Blast / Candy Match catalog + Leaderboard
             game = await client.get("/api/v1/portal/game", headers=an_headers)
             assert game.status_code == 200
+            by_code = {entry["code"]: entry for entry in game.json()["catalog"]}
+            assert by_code["bubble"]["active"] is True
+            assert by_code["candy"]["active"] is True
             spins_before = game.json()["spins_left"]
             assert spins_before >= 1
 
             spin = await client.post("/api/v1/portal/game/spin", headers=an_headers)
             assert spin.status_code == 200, spin.text
             assert spin.json()["spins_left"] == spins_before - 1
+
+            lb_week = await client.get("/api/v1/portal/game/leaderboard?period=week", headers=an_headers)
+            assert lb_week.status_code == 200, lb_week.text
+            lb_body = lb_week.json()
+            assert lb_body["period"] == "week"
+            assert len(lb_body["items"]) >= 3
+            assert lb_body["me"]["username"] == "nguyenvanan"
+            assert lb_body["me"]["sessions"] >= 1
+            lb_all = await client.get("/api/v1/portal/game/leaderboard?period=all", headers=an_headers)
+            assert lb_all.status_code == 200
+            assert lb_all.json()["period"] == "all"
 
             # Rewarded Ads anti-cheat: start works, immediate complete rejected (TOO_EARLY)
             ads_status = await client.get("/api/v1/portal/ads", headers=an_headers)

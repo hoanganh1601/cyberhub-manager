@@ -148,3 +148,51 @@ class MemoryGameRepository:
     def account_ledger(self, conn, account_id, limit=10):
         found = [e for e in self.ledger if e.account_id == account_id]
         return sorted(found, key=lambda e: (e.created_at, e.id), reverse=True)[:limit]
+
+    # ----- Bảng xếp hạng Game Center ---------------------------------------------------
+    def _username(self, account_id):
+        customer = next((c for c in self.data.customers.values() if c.account.id == account_id), None)
+        return customer.account.username if customer else f"gamer{account_id}"
+
+    def leaderboard(self, conn, *, since=None, limit=10):
+        grouped: dict[int, dict] = {}
+        for s in self.sessions:
+            if since is not None and s["created_at"] < since:
+                continue
+            acc_id = s["account_id"]
+            w = self.wallets.get(acc_id)
+            if w is not None and w.is_locked:
+                continue
+            entry = grouped.get(acc_id)
+            if entry is None:
+                entry = dict(
+                    account_id=acc_id,
+                    customer_name=self._name(acc_id),
+                    username=self._username(acc_id),
+                    coins_earned=0,
+                    sessions=0,
+                    best_prize=0,
+                    current_balance=w.balance if w is not None else 0,
+                )
+                grouped[acc_id] = entry
+            entry["coins_earned"] += int(s["coins"])
+            entry["sessions"] += 1
+            entry["best_prize"] = max(entry["best_prize"], int(s["coins"]))
+        ranked = sorted(
+            grouped.values(),
+            key=lambda r: (-r["coins_earned"], -r["sessions"], -r["current_balance"], r["account_id"]),
+        )
+        return ranked[:limit]
+
+    def account_rank_stats(self, conn, account_id, *, since=None):
+        matched = [
+            s for s in self.sessions
+            if s["account_id"] == account_id and (since is None or s["created_at"] >= since)
+        ]
+        wallet = self.wallet(conn, account_id)
+        return dict(
+            coins_earned=sum(int(s["coins"]) for s in matched),
+            sessions=len(matched),
+            best_prize=max((int(s["coins"]) for s in matched), default=0),
+            current_balance=wallet.balance,
+        )

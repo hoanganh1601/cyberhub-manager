@@ -268,3 +268,53 @@ class GameRepository:
                 (account_id, limit),
             )
         ]
+
+    # ----- Bảng xếp hạng Game Center --------------------------------------------------
+    def leaderboard(self, conn: Any, *, since=None, limit: int = 10) -> list[dict]:
+        where_since = " AND g.created_at >= %s" if since is not None else ""
+        params: tuple[Any, ...] = (_naive(since), limit) if since is not None else (limit,)
+        result = rows(
+            conn,
+            "SELECT g.account_id, c.full_name AS customer_name, a.username,"
+            " COALESCE(SUM(g.coins), 0) AS coins_earned, COUNT(*) AS sessions,"
+            " COALESCE(MAX(g.coins), 0) AS best_prize, COALESCE(w.balance, 0) AS current_balance"
+            " FROM game_sessions AS g"
+            " JOIN accounts AS a ON a.id = g.account_id"
+            " JOIN customers AS c ON c.id = a.customer_id"
+            " LEFT JOIN game_wallets AS w ON w.account_id = g.account_id"
+            f" WHERE (w.is_locked IS NULL OR w.is_locked = FALSE){where_since}"
+            " GROUP BY g.account_id, c.full_name, a.username, w.balance"
+            " ORDER BY coins_earned DESC, sessions DESC, current_balance DESC, g.account_id ASC"
+            " LIMIT %s",
+            params,
+        )
+        return [
+            dict(
+                account_id=int(r["account_id"]),
+                customer_name=str(r["customer_name"]),
+                username=str(r["username"]),
+                coins_earned=int(r["coins_earned"]),
+                sessions=int(r["sessions"]),
+                best_prize=int(r["best_prize"]),
+                current_balance=int(r["current_balance"]),
+            )
+            for r in result
+        ]
+
+    def account_rank_stats(self, conn: Any, account_id: int, *, since=None) -> dict:
+        where_since = " AND created_at >= %s" if since is not None else ""
+        params: tuple[Any, ...] = (account_id, _naive(since)) if since is not None else (account_id,)
+        row = rows(
+            conn,
+            "SELECT COALESCE(SUM(coins), 0) AS coins_earned, COUNT(*) AS sessions,"
+            " COALESCE(MAX(coins), 0) AS best_prize"
+            f" FROM game_sessions WHERE account_id = %s{where_since}",
+            params,
+        )[0]
+        wallet = self.wallet(conn, account_id)
+        return dict(
+            coins_earned=int(row["coins_earned"]),
+            sessions=int(row["sessions"]),
+            best_prize=int(row["best_prize"]),
+            current_balance=wallet.balance,
+        )

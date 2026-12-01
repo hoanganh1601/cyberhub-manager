@@ -8,6 +8,7 @@ import {
   BrainCircuit,
   CalendarDays,
   Cpu,
+  Download,
   Monitor,
   Receipt,
   Sparkles,
@@ -15,9 +16,11 @@ import {
   Users,
   UtensilsCrossed,
 } from "lucide-react";
+import { toast } from "sonner";
 import { EChart } from "@/components/EChart";
-import { Skeleton } from "@/components/ui";
+import { Button, Skeleton } from "@/components/ui";
 import { api } from "@/lib/api";
+import { downloadExcelCsv } from "@/lib/printExport";
 import { useTheme } from "@/lib/theme";
 import { cn, formatVnd, ROOM_META } from "@/lib/utils";
 
@@ -444,6 +447,43 @@ export function RevenueForecastPage() {
                 }}
                 className="h-9 rounded-xl border border-border bg-surface-elevated px-3 font-mono text-xs text-fg focus:border-cyan-500 focus:outline-none"
               />
+              <Button
+                variant="secondary"
+                size="sm"
+                disabled={revDays.length === 0}
+                onClick={() => {
+                  downloadExcelCsv(
+                    `cyberhub-doanh-thu-${dateFrom}-den-${dateTo}.csv`,
+                    [
+                      "Ngày",
+                      "Tiền giờ máy (VND)",
+                      "Doanh thu POS F&B (VND)",
+                      "Tổng doanh thu (VND)",
+                      "Số hóa đơn",
+                    ],
+                    [
+                      ...revDays.map((d) => [
+                        d.date,
+                        d.machine_revenue,
+                        d.menu_revenue,
+                        d.revenue,
+                        d.invoice_count,
+                      ]),
+                      [
+                        "TỔNG CỘNG",
+                        rev?.machine_revenue ?? 0,
+                        rev?.menu_revenue ?? 0,
+                        rev?.total_revenue ?? 0,
+                        rev?.total_invoices ?? 0,
+                      ],
+                    ],
+                  );
+                  toast.success(`Đã xuất báo cáo doanh thu ${revDays.length} ngày (CSV chuẩn Excel)`);
+                }}
+              >
+                <Download className="h-4 w-4 text-cyan-500" />
+                Xuất Excel CSV
+              </Button>
             </div>
           </div>
 
@@ -617,6 +657,26 @@ export function RevenueForecastPage() {
                 <span className="font-mono text-fg-subtle">
                   {fc.forecast_from} → {fc.forecast_to}
                 </span>
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={(fc.predictions?.length ?? 0) === 0}
+                  onClick={() => {
+                    downloadExcelCsv(
+                      `cyberhub-du-bao-ml-${fc.horizon_days}ngay.csv`,
+                      ["Ngày dự báo", "Doanh thu dự báo (VND)", "Số phiên dự kiến"],
+                      (fc.predictions ?? []).map((p) => [
+                        p.day,
+                        Math.round(p.predicted_revenue),
+                        p.predicted_sessions,
+                      ]),
+                    );
+                    toast.success(`Đã xuất bảng dự báo ML ${fc.horizon_days} ngày (CSV chuẩn Excel)`);
+                  }}
+                >
+                  <Download className="h-3.5 w-3.5 text-fuchsia-400" />
+                  Xuất CSV
+                </Button>
               </div>
             )}
           </div>

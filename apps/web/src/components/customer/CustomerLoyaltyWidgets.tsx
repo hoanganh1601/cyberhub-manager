@@ -283,6 +283,7 @@ export function LuckyWheelCard({
           toast.info(`Kết quả: ${res.label} — thử lại nhé!`);
         }
         void qc.invalidateQueries({ queryKey: ["portal", "game"] });
+        void qc.invalidateQueries({ queryKey: ["portal", "game-leaderboard"] });
         onSpun?.(res);
       }, 3300);
     },

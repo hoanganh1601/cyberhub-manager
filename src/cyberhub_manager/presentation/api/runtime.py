@@ -3,7 +3,7 @@
 from __future__ import annotations
 
 from contextvars import ContextVar
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from threading import RLock
 from typing import Any
 
@@ -73,6 +73,7 @@ class ApiRuntime:
         self._services: Any = None
         if self.demo:
             self._services = create_service_bundle(mock=True)
+            self._seed_demo_game_leaderboard()
         else:
             from cyberhub_manager.application.runtime import load_settings
 
@@ -84,6 +85,39 @@ class ApiRuntime:
     @property
     def services(self) -> Any:
         return self._services
+
+    def _seed_demo_game_leaderboard(self) -> None:
+        """Seed lively demo leaderboard entries for non-test demo accounts without affecting nguyenvanan or hoangvanem."""
+        games_svc = getattr(self._services, "games", None)
+        repo = getattr(games_svc, "_repo", None)
+        if repo is None or not hasattr(repo, "data") or repo.sessions:
+            return
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        # Keep nguyenvanan (0 coins) and hoangvanem (3 spins left) untouched for tests & interactive demo.
+        seed_tiers = (
+            [(100, "100 xu", 5, 36), (50, "50 xu", 4, 18), (20, "20 xu", 3, 5)],
+            [(50, "50 xu", 4, 40), (20, "20 xu", 3, 12), (20, "20 xu", 3, 3)],
+            [(50, "50 xu", 4, 52), (10, "10 xu", 2, 10)],
+        )
+        candidates = [
+            c.account.id
+            for c in sorted(repo.data.customers.values(), key=lambda x: x.account.id)
+            if c.account.username not in ("nguyenvanan", "hoangvanem")
+        ]
+        for account_id, draws in zip(candidates, seed_tiers):
+            total = 0
+            for coins, label, prize_index, hours_ago in draws:
+                repo.insert_session(
+                    None,
+                    account_id=account_id,
+                    game_id=repo.game.id,
+                    prize_index=prize_index,
+                    prize_label=label,
+                    coins=coins,
+                    created_at=now - timedelta(hours=hours_ago),
+                )
+                total += coins
+            repo.set_balance(None, account_id, total)
 
     def demo_lock(self) -> RLock:
         return self._demo_lock

@@ -106,6 +106,24 @@ export type PortalVouchers = ApiSchemas["PortalVouchersResponse"];
 export type PortalGame = ApiSchemas["PortalGameResponse"];
 export type GameSpinResult = ApiSchemas["GameSpinResultDTO"];
 export type RedeemCoinRewardResult = ApiSchemas["RedeemCoinRewardResultDTO"];
+
+export interface GameLeaderboardEntry {
+  rank: number | null;
+  display_name: string;
+  username: string;
+  coins_earned: number;
+  sessions: number;
+  best_prize: number;
+  current_balance: number;
+  is_me: boolean;
+}
+
+export interface PortalGameLeaderboard {
+  period: "week" | "all";
+  items: GameLeaderboardEntry[];
+  me: GameLeaderboardEntry;
+  as_of: string;
+}
 export type PortalAdsStatus = ApiSchemas["PortalAdsStatusResponse"];
 export type AdStartResult = ApiSchemas["AdStartResultDTO"];
 export type AdCompleteResult = ApiSchemas["AdCompleteResultDTO"];
@@ -611,6 +629,10 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         request<MenuOrder>("POST", "/api/v1/portal/orders", { body: payload }),
       vouchers: () => request<PortalVouchers>("GET", "/api/v1/portal/vouchers"),
       game: () => request<PortalGame>("GET", "/api/v1/portal/game"),
+      gameLeaderboard: (period: "week" | "all" = "week", limit = 10) =>
+        request<PortalGameLeaderboard>("GET", "/api/v1/portal/game/leaderboard", {
+          query: { period, limit },
+        }),
       spin: () => request<GameSpinResult>("POST", "/api/v1/portal/game/spin"),
       redeemCoinReward: (catalogId: number, requestKey: string) =>
         request<RedeemCoinRewardResult>("POST", "/api/v1/portal/game/redeem", {

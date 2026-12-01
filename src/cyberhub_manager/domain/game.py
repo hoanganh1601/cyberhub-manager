@@ -36,9 +36,9 @@ GAME_CENTER_CATALOG = (
          sponsored=False, reward_mode="SERVER_DRAW"),
     dict(code="memory", name="Puzzle ký ức", active=True, featured=False,
          sponsored=False, reward_mode="SERVER_DRAW"),
-    dict(code="bubble", name="Bubble Blast", active=False, featured=False,
+    dict(code="bubble", name="Bubble Blast", active=True, featured=True,
          sponsored=True, reward_mode="SERVER_DRAW"),
-    dict(code="candy", name="Candy Match", active=False, featured=False,
+    dict(code="candy", name="Candy Match", active=True, featured=True,
          sponsored=True, reward_mode="SERVER_DRAW"),
 )
 

@@ -14,6 +14,8 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import { AimLabProGame } from "@/components/customer/games/AimLabProGame";
+import { BubbleBlastGame } from "@/components/customer/games/BubbleBlastGame";
+import { CandyMatchGame } from "@/components/customer/games/CandyMatchGame";
 import { CyberWordleGame } from "@/components/customer/games/CyberWordleGame";
 import { FlappyCyberGame } from "@/components/customer/games/FlappyCyberGame";
 import { NeonMinesGame } from "@/components/customer/games/NeonMinesGame";
@@ -728,6 +730,7 @@ export function CustomerMiniGameModal({
           : "Chúc bạn may mắn lần sau!",
       );
       void qc.invalidateQueries({ queryKey: ["portal", "game"] });
+      void qc.invalidateQueries({ queryKey: ["portal", "game-leaderboard"] });
       void qc.invalidateQueries({ queryKey: ["portal", "dashboard"] });
     },
     onError: (err) => {
@@ -796,6 +799,8 @@ export function CustomerMiniGameModal({
           {code === "2048" && <Cyber2048Game onScore={setScore} onWin={handleWin} />}
           {code === "snake" && <SnakeArenaGame onScore={setScore} onWin={handleWin} />}
           {code === "memory" && <MemoryPuzzleGame onScore={setScore} onWin={handleWin} />}
+          {code === "bubble" && <BubbleBlastGame onScore={setScore} onWin={handleWin} />}
+          {code === "candy" && <CandyMatchGame onScore={setScore} onWin={handleWin} />}
 
           {won && (
             <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/12 p-5 text-center">

@@ -1041,6 +1041,24 @@ class PortalGameResponse(ApiModel):
     as_of: datetime
 
 
+class GameLeaderboardEntryDTO(ApiModel):
+    rank: int | None = None
+    display_name: str
+    username: str
+    coins_earned: int
+    sessions: int
+    best_prize: int
+    current_balance: int
+    is_me: bool = False
+
+
+class PortalGameLeaderboardResponse(ApiModel):
+    period: Literal["week", "all"]
+    items: list[GameLeaderboardEntryDTO]
+    me: GameLeaderboardEntryDTO
+    as_of: datetime
+
+
 class GameSpinResultDTO(ApiModel):
     session_id: int
     prize_index: int

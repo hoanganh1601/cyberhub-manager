@@ -6,7 +6,9 @@ export type MiniGameCode =
   | "aim"
   | "wordle"
   | "flappy"
-  | "mines";
+  | "mines"
+  | "bubble"
+  | "candy";
 
 export interface MiniGameMeta {
   code: MiniGameCode;
@@ -87,5 +89,23 @@ export const PLAYABLE_MINI_GAMES: Record<MiniGameCode, MiniGameMeta> = {
     help: "Lật và ghép đủ 6 cặp biểu tượng CyberHub trong số lượt ít nhất.",
     goalLabel: "Mục tiêu: 6/6 cặp",
     accentClass: "from-amber-500/20 to-orange-500/20 border-amber-400/35",
+  },
+  bubble: {
+    code: "bubble",
+    name: "Bubble Blast",
+    icon: "🫧",
+    help: "Chạm nổ cụm ≥ 2 bong bóng plasma cùng màu để ghi combo lớn. Đạt 200 điểm trong 15 lượt!",
+    goalLabel: "Mục tiêu: 200 điểm / 15 lượt",
+    accentClass: "from-cyan-500/20 to-violet-500/20 border-cyan-400/35",
+    badge: "NEW",
+  },
+  candy: {
+    code: "candy",
+    name: "Candy Match",
+    icon: "🍬",
+    help: "Hoán đổi 2 viên kẹo liền kề ghép hàng 3+ tạo chuỗi combo. Đạt 180 điểm trong 15 lượt!",
+    goalLabel: "Mục tiêu: 180 điểm / 15 lượt",
+    accentClass: "from-pink-500/20 to-amber-500/20 border-pink-400/35",
+    badge: "NEW",
   },
 };

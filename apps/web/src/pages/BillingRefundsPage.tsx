@@ -14,9 +14,15 @@ import {
 } from "lucide-react";
 import { toast } from "sonner";
 import type { InvoiceRefund, InvoiceSummary } from "@cyberhub/api-contract";
+import { ThermalReceiptModal } from "@/components/ThermalReceiptModal";
 import { Button, Modal, Skeleton, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
+import {
+  buildInvoiceThermalTicket,
+  downloadExcelCsv,
+  type ThermalTicketData,
+} from "@/lib/printExport";
 import { cn, formatDateTime, formatVnd } from "@/lib/utils";
 
 export function BillingRefundsPage() {
@@ -27,6 +33,7 @@ export function BillingRefundsPage() {
   const [dateFrom, setDateFrom] = useState("");
   const [dateTo, setDateTo] = useState("");
   const [selectedInvoice, setSelectedInvoice] = useState<InvoiceSummary | null>(null);
+  const [printTicket, setPrintTicket] = useState<ThermalTicketData | null>(null);
   const [refundInvoice, setRefundInvoice] = useState<InvoiceSummary | null>(null);
   const [decideTarget, setDecideTarget] = useState<{
     refund: InvoiceRefund;
@@ -147,19 +154,46 @@ export function BillingRefundsPage() {
             </div>
 
             {can("export_invoice") && (
-              <a
-                href={api.invoices.bulkCsvUrl({
-                  keyword: keyword.trim() || undefined,
-                  status: statusFilter || undefined,
-                  date_from: dateFrom || undefined,
-                  date_to: dateTo || undefined,
-                })}
-                download="cyberhub_invoices.csv"
-                className="inline-flex h-10 items-center gap-2 rounded-xl border border-border bg-surface-elevated px-4 text-sm font-semibold text-fg transition hover:border-cyan-500/50 hover:text-cyan-500"
-              >
-                <Download className="h-4 w-4" />
-                Xuất CSV ({items.length})
-              </a>
+              <div className="flex items-center gap-2">
+                <Button
+                  variant="secondary"
+                  size="sm"
+                  disabled={items.length === 0}
+                  onClick={() => {
+                    downloadExcelCsv(
+                      `cyberhub-hoa-don-${dateFrom || "all"}-${dateTo || "now"}.csv`,
+                      [
+                        "Mã hóa đơn",
+                        "Cơ sở",
+                        "Khách hàng",
+                        "Thu ngân",
+                        "Thời gian",
+                        "Tiền giờ (VND)",
+                        "Thu bổ sung (VND)",
+                        "Khuyến mãi (VND)",
+                        "Tổng thanh toán (VND)",
+                        "Trạng thái",
+                      ],
+                      items.map((inv) => [
+                        inv.invoice_code,
+                        inv.store_name,
+                        inv.customer_name,
+                        inv.employee_name,
+                        formatDateTime(inv.created_at),
+                        inv.usage_cost,
+                        inv.settlement_amount,
+                        inv.bonus_used,
+                        inv.total_amount,
+                        inv.status,
+                      ]),
+                    );
+                    toast.success(`Đã xuất ${items.length} hóa đơn sang CSV (chuẩn Excel UTF-8)`);
+                  }}
+                >
+                  <Download className="h-4 w-4 text-cyan-500" />
+                  Xuất Excel CSV ({items.length})
+                </Button>
+              </div>
             )}
           </div>
 
@@ -236,6 +270,15 @@ export function BillingRefundsPage() {
                                 Hoàn tiền
                               </Button>
                             )}
+                            <Button
+                              variant="ghost"
+                              size="sm"
+                              title="In phiếu tính tiền khổ 80mm"
+                              onClick={() => setPrintTicket(buildInvoiceThermalTicket(inv))}
+                            >
+                              <Printer className="h-3.5 w-3.5 text-cyan-500" />
+                              In 80mm
+                            </Button>
                             <Button
                               variant="ghost"
                               size="sm"
@@ -397,8 +440,13 @@ export function BillingRefundsPage() {
       <InvoiceDetailModal
         summary={selectedInvoice}
         canVoid={can("view_revenue")}
+        onPrintThermal={(ticket) => {
+          setSelectedInvoice(null);
+          setPrintTicket(ticket);
+        }}
         onClose={() => setSelectedInvoice(null)}
       />
+      <ThermalReceiptModal ticket={printTicket} onClose={() => setPrintTicket(null)} />
       <RequestRefundModal
         invoice={refundInvoice}
         onClose={() => setRefundInvoice(null)}
@@ -412,10 +460,12 @@ export function BillingRefundsPage() {
 function InvoiceDetailModal({
   summary,
   canVoid,
+  onPrintThermal,
   onClose,
 }: {
   summary: InvoiceSummary | null;
   canVoid: boolean;
+  onPrintThermal: (ticket: ThermalTicketData) => void;
   onClose: () => void;
 }) {
   const queryClient = useQueryClient();
@@ -507,15 +557,14 @@ function InvoiceDetailModal({
                   {voidMutation.isPending ? "Đang hủy..." : "Hủy nhanh (VOID)"}
                 </Button>
               )}
-              <a
-                href={api.invoices.exportUrl(detail.invoice.invoice_id, "html")}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 text-xs font-semibold text-fg transition hover:border-cyan-500/50 hover:text-cyan-500"
+              <Button
+                variant="secondary"
+                size="sm"
+                onClick={() => onPrintThermal(buildInvoiceThermalTicket(detail.invoice, detail))}
               >
-                <Printer className="h-3.5 w-3.5" />
-                In biên lai
-              </a>
+                <Printer className="h-3.5 w-3.5 text-cyan-500" />
+                In nhiệt 80mm
+              </Button>
               <a
                 href={api.invoices.exportUrl(detail.invoice.invoice_id, "csv")}
                 download={`${detail.invoice.invoice_code}.csv`}

@@ -45,6 +45,7 @@ import { EChart } from "@/components/EChart";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { CustomerFoodOrderPanel } from "@/components/customer/CustomerFoodOrderPanel";
 import { LuckyWheelCard, MetallicTierCard, NumberTicker, RewardedAdModal } from "@/components/customer/CustomerLoyaltyWidgets";
+import { GameLeaderboardCard } from "@/components/customer/GameLeaderboardCard";
 import { PLAYABLE_MINI_GAMES, type MiniGameCode } from "@/components/customer/miniGameCatalog";
 import type { LaunchedPartnerGame } from "@/components/customer/PartnerGameIframeModal";
 
@@ -129,6 +130,8 @@ const MOCK_PREVIEW_GAME: PortalGame = {
     { code: "2048", name: "Cyber 2048", active: true, featured: false, sponsored: false, reward_mode: "SERVER_DRAW" },
     { code: "snake", name: "Snake Arena", active: true, featured: false, sponsored: false, reward_mode: "SERVER_DRAW" },
     { code: "memory", name: "Puzzle ký ức", active: true, featured: false, sponsored: false, reward_mode: "SERVER_DRAW" },
+    { code: "bubble", name: "Bubble Blast", active: true, featured: true, sponsored: true, reward_mode: "SERVER_DRAW" },
+    { code: "candy", name: "Candy Match", active: true, featured: true, sponsored: true, reward_mode: "SERVER_DRAW" },
   ],
   game: {
     name: "Vòng quay CyberHub",
@@ -1341,6 +1344,9 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                       </div>
                     )}
                   </div>
+
+                  {/* Game Center Weekly & All-Time Leaderboard */}
+                  <GameLeaderboardCard previewMode={previewMode} />
                 </div>
               ) : (
                 <Skeleton className="h-96 rounded-3xl" />

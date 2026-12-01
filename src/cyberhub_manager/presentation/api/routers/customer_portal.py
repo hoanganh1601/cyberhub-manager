@@ -34,6 +34,7 @@ from cyberhub_manager.presentation.api.schemas import (
     CustomerSessionDTO,
     GameCatalogEntryDTO,
     GameConfigDTO,
+    GameLeaderboardEntryDTO,
     GamePrizeDTO,
     GameSessionDTO,
     GameSpinResultDTO,
@@ -51,6 +52,7 @@ from cyberhub_manager.presentation.api.schemas import (
     PortalAvailabilityResponse,
     PortalChartPointDTO,
     PortalDashboardResponse,
+    PortalGameLeaderboardResponse,
     PortalGameResponse,
     PortalHistoryResponse,
     PortalLoyaltySummaryDTO,
@@ -573,6 +575,26 @@ def spin_lucky_wheel(
 ) -> GameSpinResultDTO:
     res = runtime.services.games.spin(customer)
     return GameSpinResultDTO(**res)
+
+
+@router.get(
+    "/game/leaderboard",
+    response_model=PortalGameLeaderboardResponse,
+    summary="Game Center weekly & all-time coin leaderboard",
+)
+def portal_game_leaderboard(
+    period: str = Query(default="week", pattern="^(week|all)$"),
+    limit: int = Query(default=10, ge=1, le=50),
+    customer: CustomerSession = Depends(require_customer),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> PortalGameLeaderboardResponse:
+    raw = runtime.services.games.leaderboard(customer, period=period, limit=limit)
+    return PortalGameLeaderboardResponse(
+        period=raw["period"],
+        items=[GameLeaderboardEntryDTO(**item) for item in raw["items"]],
+        me=GameLeaderboardEntryDTO(**raw["me"]),
+        as_of=raw["as_of"],
+    )
 
 
 @router.post("/game/redeem", response_model=RedeemCoinRewardResultDTO, summary="Redeem game coins for a voucher (idempotent)")

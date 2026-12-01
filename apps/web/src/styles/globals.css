@@ -186,3 +186,36 @@
   border-color: #bfe3d5 !important;
   color: #175240 !important;
 }
+
+/* 80mm Thermal Receipt / Kitchen Ticket Print Styles */
+@media print {
+  @page {
+    size: 80mm auto;
+    margin: 2mm;
+  }
+
+  body.ch-printing-receipt {
+    background: #ffffff !important;
+    color: #000000 !important;
+    margin: 0 !important;
+    padding: 0 !important;
+  }
+
+  body.ch-printing-receipt > *:not(#cyberhub-thermal-print-root) {
+    display: none !important;
+  }
+
+  body.ch-printing-receipt > #cyberhub-thermal-print-root {
+    display: block !important;
+    width: 76mm !important;
+    margin: 0 auto !important;
+  }
+
+  body.ch-printing-receipt > #cyberhub-thermal-print-root > div {
+    width: 100% !important;
+    border: none !important;
+    border-radius: 0 !important;
+    box-shadow: none !important;
+    padding: 2mm 1mm !important;
+  }
+}

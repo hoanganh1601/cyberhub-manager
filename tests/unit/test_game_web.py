@@ -47,7 +47,8 @@ def test_portal_publishes_server_controlled_game_center_catalog(app):
     assert {"wheel", "2048", "snake", "memory", "bubble", "candy"} <= set(by_code)
     assert by_code["2048"]["active"] is True
     assert by_code["bubble"]["sponsored"] is True
-    assert by_code["bubble"]["active"] is False
+    assert by_code["bubble"]["active"] is True
+    assert by_code["candy"]["active"] is True
 
 
 def test_second_spin_too_fast_conflicts(app):
