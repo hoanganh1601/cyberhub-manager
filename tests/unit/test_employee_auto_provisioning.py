@@ -1,0 +1,182 @@
+"""Unit & API tests for Vietnamese auto-username generation & CSPRNG one-time temp passwords."""
+
+from __future__ import annotations
+
+import asyncio
+import re
+
+import httpx
+
+from cyberhub_manager.domain.identity_provisioning import (
+    generate_temporary_password,
+    normalize_vietnamese_slug,
+    suggest_employee_username,
+)
+from cyberhub_manager.presentation.api.app import create_api_app
+
+TEST_SECRET = "cyberhub-employee-auto-provisioning-secret-32chars!"
+
+
+def _make_app():
+    return create_api_app(
+        {
+            "mode": "demo",
+            "jwt_secret": TEST_SECRET,
+            "rate_limit_enabled": False,
+        }
+    )
+
+
+async def _login(client: httpx.AsyncClient, username: str, password: str = "demo123") -> dict[str, str]:
+    res = await client.post(
+        "/api/v1/auth/login",
+        json={"username": username, "password": password, "kind": "staff", "client_type": "MOBILE"},
+    )
+    assert res.status_code == 200, res.text
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+def test_vietnamese_slug_collision_resolution_and_csprng_password() -> None:
+    assert normalize_vietnamese_slug("Lê Minh Anh") == "leminhanh"
+    assert normalize_vietnamese_slug("Đỗ Thị Mai Linh") == "dothimailinh"
+    assert normalize_vietnamese_slug("Đặng Quang Huy") == "dangquanghuy"
+    assert normalize_vietnamese_slug("Nguyễn Hoàng Nam") == "nguyenhoangnam"
+
+    # First occurrence uses clean slug
+    assert suggest_employee_username("Lê Minh Anh", [], profile_code="NV011") == "leminhanh"
+    # Collision uses HR profile digits first
+    assert suggest_employee_username("Lê Minh Anh", ["leminhanh"], profile_code="NV011") == "leminhanh011"
+    # Secondary collision increments cleanly
+    assert (
+        suggest_employee_username("Lê Minh Anh", ["leminhanh", "leminhanh011"], profile_code="NV011")
+        == "leminhanh2"
+    )
+    # Very short name padded to >= 4 characters
+    short_user = suggest_employee_username("An", [], profile_code="NV019")
+    assert len(short_user) >= 4 and short_user == "an019"
+
+    # CSPRNG temp password format: CH-XXXX-XXXX, unambiguous characters, high entropy
+    pw_set = {generate_temporary_password() for _ in range(25)}
+    assert len(pw_set) == 25
+    for pw in pw_set:
+        assert re.fullmatch(r"CH-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}", pw), pw
+        assert not any(ch in pw for ch in "0O1IL")
+
+
+def test_auto_provisioning_endpoint_collision_and_first_login_password_rotation() -> None:
+    app = _make_app()
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            admin_h = await _login(client, "admin01")
+            dir_h = await _login(client, "giamdoc01")
+
+            # 1. Find seeded unassigned HR profile "Lê Minh Anh"
+            profiles = (await client.get("/api/v1/backoffice/employee-profiles", headers=admin_h)).json()
+            minh_anh = next(p for p in profiles if p["full_name"] == "Lê Minh Anh" and p["employee_id"] is None)
+
+            # 2. Suggestion endpoint returns clean Vietnamese slug + CSPRNG temp password
+            sug = await client.get(
+                f"/api/v1/backoffice/employees/suggest-credentials?profile_id={minh_anh['id']}",
+                headers=admin_h,
+            )
+            assert sug.status_code == 200, sug.text
+            sdata = sug.json()
+            assert sdata["username"] == "leminhanh"
+            assert re.fullmatch(r"CH-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}", sdata["temporary_password"])
+
+            # 3. Provision with empty username & password -> server auto-generates both & returns temp pw ONCE
+            created = await client.post(
+                "/api/v1/backoffice/employees",
+                json={
+                    "store_id": minh_anh["home_store_id"],
+                    "full_name": minh_anh["full_name"],
+                    "username": "",
+                    "role": "STAFF",
+                    "status": "ACTIVE",
+                    "password": "",
+                    "profile_id": minh_anh["id"],
+                },
+                headers=admin_h,
+            )
+            assert created.status_code == 201, created.text
+            emp = created.json()
+            assert emp["username"] == "leminhanh"
+            assert emp["credential_update_required"] is True
+            temp_pw = emp["issued_temporary_password"]
+            assert temp_pw and re.fullmatch(r"CH-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}", temp_pw)
+
+            # 4. Subsequent GET /employees NEVER exposes issued_temporary_password
+            listed = (await client.get("/api/v1/backoffice/employees", headers=admin_h)).json()
+            fetched = next(e for e in listed if e["id"] == emp["id"])
+            assert fetched.get("issued_temporary_password") is None
+
+            # 5. Second HR profile with identical Vietnamese name auto-resolves username collision
+            dup_prof = (
+                await client.post(
+                    "/api/v1/backoffice/employee-profiles",
+                    json={"store_id": 1, "full_name": "Lê Minh Anh", "employment_status": "ACTIVE"},
+                    headers=dir_h,
+                )
+            ).json()
+            dup_emp = (
+                await client.post(
+                    "/api/v1/backoffice/employees",
+                    json={
+                        "store_id": 1,
+                        "full_name": "Lê Minh Anh",
+                        "username": "",
+                        "role": "STAFF",
+                        "status": "ACTIVE",
+                        "password": "",
+                        "profile_id": dup_prof["id"],
+                    },
+                    headers=admin_h,
+                )
+            )
+            assert dup_emp.status_code == 201, dup_emp.text
+            assert dup_emp.json()["username"] != "leminhanh"
+            assert dup_emp.json()["username"].startswith("leminhanh")
+
+            # 6. First login with auto-generated temp password enforces password change
+            first_login = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "leminhanh", "password": temp_pw, "kind": "staff", "client_type": "MOBILE"},
+            )
+            assert first_login.status_code == 200, first_login.text
+            assert first_login.json()["actor"]["credential_update_required"] is True
+
+            emp_h = {"Authorization": f"Bearer {first_login.json()['access_token']}"}
+            rotated = await client.post(
+                "/api/v1/auth/password",
+                json={
+                    "current_password": temp_pw,
+                    "new_password": "MinhAnhSecure2026!",
+                    "confirm_password": "MinhAnhSecure2026!",
+                },
+                headers=emp_h,
+            )
+            assert rotated.status_code == 200, rotated.text
+            assert rotated.json()["actor"]["credential_update_required"] is False
+
+            # 7. Reset password with blank body auto-generates fresh CSPRNG one-time password
+            reset_res = await client.post(
+                f"/api/v1/backoffice/employees/{emp['id']}/reset-password",
+                json={"temporary_password": ""},
+                headers=admin_h,
+            )
+            assert reset_res.status_code == 200, reset_res.text
+            reset_pw = reset_res.json()["issued_temporary_password"]
+            assert reset_pw and reset_pw != temp_pw
+            assert re.fullmatch(r"CH-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}", reset_pw)
+
+            relogin = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "leminhanh", "password": reset_pw, "kind": "staff", "client_type": "MOBILE"},
+            )
+            assert relogin.status_code == 200, relogin.text
+            assert relogin.json()["actor"]["credential_update_required"] is True
+
+    asyncio.run(scenario())

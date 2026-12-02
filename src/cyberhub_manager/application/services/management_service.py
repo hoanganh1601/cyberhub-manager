@@ -6,6 +6,10 @@ import re
 from uuid import uuid4
 
 from cyberhub_manager.domain.enums import Role
+from cyberhub_manager.domain.identity_provisioning import (
+    generate_temporary_password,
+    suggest_employee_username,
+)
 from cyberhub_manager.domain.exceptions import (
     ConflictError,
     NotFoundError,
@@ -326,6 +330,43 @@ class ManagementService:
                 raise NotFoundError()
             return sorted(self._repo.assigned_store_ids(conn, employee_id))
 
+    def suggest_employee_credentials(self, actor, *, full_name="", profile_id=None):
+        """Suggest a collision-free Vietnamese slug username + CSPRNG one-time temp password."""
+        with self._errors(), self._transaction() as conn:
+            permission = (
+                Permission.MANAGE_EMPLOYEE_CREDENTIALS
+                if actor.role == Role.ADMIN
+                else Permission.MANAGE_EMPLOYEES
+            )
+            current = self._actor(conn, actor, permission)
+            target_name = (full_name or "").strip()
+            profile_code = None
+            if profile_id is not None:
+                if type(profile_id) is not int or profile_id <= 0:
+                    raise ValidationError(field_errors={"profile_id": "Hồ sơ nhân sự không hợp lệ"})
+                profile = self._repo.employee_profile(conn, profile_id)
+                if profile is None:
+                    raise NotFoundError()
+                if (
+                    current.role == Role.MANAGER
+                    and profile["home_store_id"] != current.store_id
+                ):
+                    raise PermissionDeniedError()
+                target_name = profile["full_name"]
+                profile_code = profile.get("code")
+            employees = self._repo.list_employees(conn)
+            username = suggest_employee_username(
+                target_name,
+                (e.username for e in employees),
+                profile_code=profile_code,
+            )
+            return {
+                "username": username,
+                "temporary_password": generate_temporary_password(),
+                "full_name": target_name,
+                "profile_code": profile_code,
+            }
+
     @retry_on_transient
     def save_employee(
         self,
@@ -333,19 +374,22 @@ class ManagementService:
         employee_id,
         store_id,
         full_name,
-        username,
+        username="",
         role="STAFF",
         status="ACTIVE",
         password="",
         profile_id=None,
     ):
-        name, username = text(full_name, "full_name", 2), text(
-            username, "username", 4, 30
-        )
-        if not re.fullmatch(r"[A-Za-z0-9_.]{4,30}", username):
-            raise ValidationError(
-                field_errors={"username": "Tên đăng nhập không hợp lệ"}
-            )
+        name = text(full_name, "full_name", 2)
+        raw_username = (username or "").strip() if isinstance(username, str) else ""
+        if employee_id is not None or raw_username:
+            username = text(raw_username, "username", 4, 30)
+            if not re.fullmatch(r"[A-Za-z0-9_.]{4,30}", username):
+                raise ValidationError(
+                    field_errors={"username": "Tên đăng nhập không hợp lệ"}
+                )
+        else:
+            username = ""
         choice(role, "role", tuple(str(value) for value in Role))
         choice(status, "status", ("ACTIVE", "INACTIVE", "LOCKED"))
         if employee_id is not None and password:
@@ -382,6 +426,12 @@ class ManagementService:
                     raise ConflictError("Hồ sơ đã có tài khoản hoặc không tồn tại")
                 if (profile["home_store_id"], profile["full_name"], profile["employment_status"]) != (store_id, name, "ACTIVE"):
                     raise ValidationError(field_errors={"profile_id": "Thông tin phải khớp hồ sơ nhân sự đang làm việc"})
+            if not username and old is None:
+                username = suggest_employee_username(
+                    name,
+                    (e.username for e in employees),
+                    profile_code=profile.get("code") if profile else None,
+                )
             if separated_rbac() and credential_change and old is None and profile is None:
                 raise ValidationError(field_errors={"profile_id": "Chọn hồ sơ nhân sự trước khi cấp tài khoản"})
             if employee_id is not None and old is None:

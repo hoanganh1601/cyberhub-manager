@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends
+from fastapi import APIRouter, Depends, Query
 
 from cyberhub_manager.domain.dtos import EmployeeSession
+from cyberhub_manager.domain.identity_provisioning import generate_temporary_password
 from cyberhub_manager.domain.loyalty import LoyaltySettings
 from cyberhub_manager.domain.policies import Permission, Promotion
 from cyberhub_manager.presentation.api.dependencies import (
@@ -15,6 +16,7 @@ from cyberhub_manager.presentation.api.dependencies import (
 from cyberhub_manager.presentation.api.routers._serializers import json_safe
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 from cyberhub_manager.presentation.api.schemas import (
+    EmployeeCredentialSuggestionDTO,
     EmployeeDTO,
     LoyaltySettingsDTO,
     ResetEmployeePasswordRequest,
@@ -64,12 +66,30 @@ def list_employees(
     return [EmployeeDTO.model_validate(e) for e in items]
 
 
+@router.get(
+    "/employees/suggest-credentials",
+    response_model=EmployeeCredentialSuggestionDTO,
+    summary="Suggest collision-free Vietnamese slug username & CSPRNG temporary password",
+)
+def suggest_employee_credentials(
+    profile_id: int | None = Query(default=None, ge=1),
+    full_name: str = Query(default="", max_length=100),
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> EmployeeCredentialSuggestionDTO:
+    res = runtime.services.management.suggest_employee_credentials(
+        actor, full_name=full_name, profile_id=profile_id
+    )
+    return EmployeeCredentialSuggestionDTO.model_validate(res)
+
+
 @router.post("/employees", response_model=EmployeeDTO, status_code=201, summary="Create employee account")
 def create_employee(
     payload: SaveEmployeeRequest,
     actor: EmployeeSession = Depends(require_employee),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> EmployeeDTO:
+    issued_pw = payload.password if payload.password.strip() else generate_temporary_password()
     created = runtime.services.management.save_employee(
         actor,
         None,
@@ -78,10 +98,11 @@ def create_employee(
         payload.username,
         payload.role,
         payload.status,
-        payload.password,
+        issued_pw,
         payload.profile_id,
     )
-    return EmployeeDTO.model_validate(created)
+    dto = EmployeeDTO.model_validate(created)
+    return dto.model_copy(update={"issued_temporary_password": issued_pw})
 
 
 @router.patch("/employees/{employee_id}", response_model=EmployeeDTO, summary="Update employee profile or status")
@@ -113,11 +134,17 @@ def reset_employee_password(
     actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_EMPLOYEE_CREDENTIALS)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> EmployeeDTO:
+    issued_pw = (
+        payload.temporary_password
+        if payload.temporary_password.strip()
+        else generate_temporary_password()
+    )
     updated = runtime.services.management.reset_employee_password(
-        actor, employee_id, payload.temporary_password
+        actor, employee_id, issued_pw
     )
     runtime.auth_sessions.revoke_all("EMPLOYEE", employee_id)
-    return EmployeeDTO.model_validate(updated)
+    dto = EmployeeDTO.model_validate(updated)
+    return dto.model_copy(update={"issued_temporary_password": issued_pw})
 
 
 @router.get("/employees/{employee_id}/store-assignments", response_model=list[int], summary="List extra stores assigned to a MANAGER (ADMIN)")

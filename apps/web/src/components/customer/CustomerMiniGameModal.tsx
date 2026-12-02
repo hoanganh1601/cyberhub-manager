@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { motion } from "framer-motion";
 import {
@@ -14,13 +14,6 @@ import {
   X,
 } from "lucide-react";
 import { toast } from "sonner";
-import { AimLabProGame } from "@/components/customer/games/AimLabProGame";
-import { BubbleBlastGame } from "@/components/customer/games/BubbleBlastGame";
-import { CandyMatchGame } from "@/components/customer/games/CandyMatchGame";
-import { CyberWordleGame } from "@/components/customer/games/CyberWordleGame";
-import { FlappyCyberGame } from "@/components/customer/games/FlappyCyberGame";
-import { NeonMinesGame } from "@/components/customer/games/NeonMinesGame";
-import { SuikaMergeGame } from "@/components/customer/games/SuikaMergeGame";
 import { Button } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import {
@@ -33,6 +26,28 @@ import {
 } from "@/lib/sound";
 import { cn } from "@/lib/utils";
 import { PLAYABLE_MINI_GAMES, type MiniGameCode } from "./miniGameCatalog";
+
+const AimLabProGame = lazy(() =>
+  import("@/components/customer/games/AimLabProGame").then((m) => ({ default: m.AimLabProGame })),
+);
+const BubbleBlastGame = lazy(() =>
+  import("@/components/customer/games/BubbleBlastGame").then((m) => ({ default: m.BubbleBlastGame })),
+);
+const CandyMatchGame = lazy(() =>
+  import("@/components/customer/games/CandyMatchGame").then((m) => ({ default: m.CandyMatchGame })),
+);
+const CyberWordleGame = lazy(() =>
+  import("@/components/customer/games/CyberWordleGame").then((m) => ({ default: m.CyberWordleGame })),
+);
+const FlappyCyberGame = lazy(() =>
+  import("@/components/customer/games/FlappyCyberGame").then((m) => ({ default: m.FlappyCyberGame })),
+);
+const NeonMinesGame = lazy(() =>
+  import("@/components/customer/games/NeonMinesGame").then((m) => ({ default: m.NeonMinesGame })),
+);
+const SuikaMergeGame = lazy(() =>
+  import("@/components/customer/games/SuikaMergeGame").then((m) => ({ default: m.SuikaMergeGame })),
+);
 
 export { PLAYABLE_MINI_GAMES, type MiniGameCode };
 
@@ -912,16 +927,24 @@ export function CustomerMiniGameModal({
             <span className="font-mono font-semibold text-amber-300">Lượt thưởng: {spinsLeft}</span>
           </div>
 
-          {code === "suika" && <SuikaMergeGame onScore={setScore} onWin={handleWin} />}
-          {code === "aim" && <AimLabProGame onScore={setScore} onWin={handleWin} />}
-          {code === "wordle" && <CyberWordleGame onScore={setScore} onWin={handleWin} />}
-          {code === "flappy" && <FlappyCyberGame onScore={setScore} onWin={handleWin} />}
-          {code === "mines" && <NeonMinesGame onScore={setScore} onWin={handleWin} />}
-          {code === "2048" && <Cyber2048Game onScore={setScore} onWin={handleWin} />}
-          {code === "snake" && <SnakeArenaGame onScore={setScore} onWin={handleWin} />}
-          {code === "memory" && <MemoryPuzzleGame onScore={setScore} onWin={handleWin} />}
-          {code === "bubble" && <BubbleBlastGame onScore={setScore} onWin={handleWin} />}
-          {code === "candy" && <CandyMatchGame onScore={setScore} onWin={handleWin} />}
+          <Suspense
+            fallback={
+              <div className="flex min-h-[260px] items-center justify-center rounded-2xl border border-white/10 bg-slate-950/60 text-sm text-slate-300">
+                Đang tải trò chơi...
+              </div>
+            }
+          >
+            {code === "suika" && <SuikaMergeGame onScore={setScore} onWin={handleWin} />}
+            {code === "aim" && <AimLabProGame onScore={setScore} onWin={handleWin} />}
+            {code === "wordle" && <CyberWordleGame onScore={setScore} onWin={handleWin} />}
+            {code === "flappy" && <FlappyCyberGame onScore={setScore} onWin={handleWin} />}
+            {code === "mines" && <NeonMinesGame onScore={setScore} onWin={handleWin} />}
+            {code === "2048" && <Cyber2048Game onScore={setScore} onWin={handleWin} />}
+            {code === "snake" && <SnakeArenaGame onScore={setScore} onWin={handleWin} />}
+            {code === "memory" && <MemoryPuzzleGame onScore={setScore} onWin={handleWin} />}
+            {code === "bubble" && <BubbleBlastGame onScore={setScore} onWin={handleWin} />}
+            {code === "candy" && <CandyMatchGame onScore={setScore} onWin={handleWin} />}
+          </Suspense>
 
           {won && (
             <div className="rounded-2xl border border-emerald-400/35 bg-emerald-500/12 p-5 text-center">

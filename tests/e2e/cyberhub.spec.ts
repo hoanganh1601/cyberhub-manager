@@ -119,6 +119,17 @@ test.describe("CyberHub Manager v2 E2E (Desktop 1440px & Mobile 390px)", () => {
     await expect(page.getByRole("button", { name: /Cơ sở & Chi nhánh/i })).toHaveCount(0);
     await expect(page.getByRole("button", { name: /Khuyến mãi & Hạng TV/i })).toHaveCount(0);
 
+    // Clicking "Cấp tài khoản" on an unassigned HR profile auto-populates Vietnamese slug username & CSPRNG temp password
+    const provisionBtn = page.getByRole("button", { name: /^Cấp tài khoản$/i }).first();
+    await expect(provisionBtn).toBeVisible();
+    await provisionBtn.click();
+    await expect(page.getByText(/Tự động từ HR/i)).toBeVisible();
+    await expect(page.locator('input[placeholder="leminhanh"]')).toHaveValue(/^[a-z0-9]{4,}$/);
+    await expect(page.locator('input[placeholder="CH-XXXX-XXXX"]')).toHaveValue(
+      /^CH-[2-9A-HJ-NP-Z]{4}-[2-9A-HJ-NP-Z]{4}$/,
+    );
+    await page.getByRole("button", { name: /^Hủy$/i }).click();
+
     // Direct URL access to operational routes must redirect back to /admin with 0 errors
     for (const blockedPath of ["/", "/pos", "/revenue", "/assistant"]) {
       await page.goto(blockedPath);

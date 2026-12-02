@@ -213,8 +213,19 @@ export type AvatarUpdateResult = ApiSchemas["AvatarUpdateResponse"];
 
 // Stage 5: Full Back-Office Administration & Gemini AI Assistant
 export type SaveStorePayload = ApiSchemas["SaveStoreRequest"];
-export type EmployeeItem = ApiSchemas["EmployeeDTO"];
-export type SaveEmployeePayload = ApiSchemas["SaveEmployeeRequest"];
+export type EmployeeItem = ApiSchemas["EmployeeDTO"] & {
+  issued_temporary_password?: string | null;
+};
+export type SaveEmployeePayload = Omit<ApiSchemas["SaveEmployeeRequest"], "username" | "password"> & {
+  username?: string;
+  password?: string;
+};
+export interface EmployeeCredentialSuggestion {
+  username: string;
+  temporary_password: string;
+  full_name: string;
+  profile_code?: string | null;
+}
 export type TopUpPromotion = ApiSchemas["TopUpPromotionDTO"];
 export type SaveTopUpPromotionPayload = ApiSchemas["SaveTopUpPromotionRequest"];
 export type LoyaltySettings = ApiSchemas["LoyaltySettingsDTO"];
@@ -761,11 +772,15 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
       updateStore: (storeId: number, payload: SaveStorePayload) =>
         request<Store>("PATCH", `/api/v1/backoffice/stores/${storeId}`, { body: payload }),
       employees: () => request<EmployeeItem[]>("GET", "/api/v1/backoffice/employees"),
+      suggestEmployeeCredentials: (params: { profile_id?: number; full_name?: string } = {}) =>
+        request<EmployeeCredentialSuggestion>("GET", "/api/v1/backoffice/employees/suggest-credentials", {
+          query: params,
+        }),
       createEmployee: (payload: SaveEmployeePayload) =>
         request<EmployeeItem>("POST", "/api/v1/backoffice/employees", { body: payload }),
       updateEmployee: (employeeId: number, payload: SaveEmployeePayload) =>
         request<EmployeeItem>("PATCH", `/api/v1/backoffice/employees/${employeeId}`, { body: payload }),
-      resetEmployeePassword: (employeeId: number, temporaryPassword: string) =>
+      resetEmployeePassword: (employeeId: number, temporaryPassword = "") =>
         request<EmployeeItem>("POST", `/api/v1/backoffice/employees/${employeeId}/reset-password`, {
           body: { temporary_password: temporaryPassword },
         }),

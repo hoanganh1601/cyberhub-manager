@@ -2,7 +2,11 @@ import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Building2,
+  Check,
+  Copy,
   Crown,
+  Eye,
+  EyeOff,
   FileBadge2,
   Gift,
   KeyRound,
@@ -13,6 +17,8 @@ import {
   QrCode,
   RefreshCw,
   Shield,
+  ShieldAlert,
+  Sparkles,
   UserCheck,
   UserPlus,
   Users,
@@ -35,6 +41,52 @@ interface EmployeeProfileItem {
   home_store_id: number;
   full_name: string;
   employment_status: "ACTIVE" | "INACTIVE";
+}
+
+interface CredentialHandoverCard {
+  mode: "PROVISION" | "RESET";
+  full_name: string;
+  employee_code: string;
+  profile_code?: string | null;
+  store_name: string;
+  role: string;
+  username: string;
+  temporary_password: string;
+}
+
+function buildLocalUsernameSuggestion(
+  fullName: string,
+  existingUsernames: string[],
+  profileCode?: string | null,
+): string {
+  const taken = new Set(existingUsernames.map((u) => u.trim().toLowerCase()).filter(Boolean));
+  const codeMatch = (profileCode ?? "").trim().match(/(\d+)$/);
+  const codeDigits = (codeMatch ? codeMatch[1] : (profileCode ?? "").replace(/\D+/g, "")).slice(0, 6);
+  const rawSlug = fullName
+    .replace(/đ/g, "d")
+    .replace(/Đ/g, "D")
+    .normalize("NFKD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "");
+
+  let base = (rawSlug || (codeDigits ? `nv${codeDigits}` : "nhanvien")).slice(0, 30);
+  if (base.length < 4) {
+    if (codeDigits) base = `${base}${codeDigits}`.slice(0, 30);
+    if (base.length < 4) base = `${base}nv01`.slice(0, 4);
+  }
+  if (!taken.has(base)) return base;
+
+  if (codeDigits) {
+    const withCode = `${base.slice(0, 30 - codeDigits.length)}${codeDigits}`;
+    if (!taken.has(withCode)) return withCode;
+  }
+  for (let n = 2; n < 9999; n += 1) {
+    const suffix = String(n);
+    const candidate = `${base.slice(0, 30 - suffix.length)}${suffix}`;
+    if (!taken.has(candidate)) return candidate;
+  }
+  return base;
 }
 
 export function OrganizationAdminPage() {
@@ -90,10 +142,19 @@ export function OrganizationAdminPage() {
   >("STAFF");
   const [empStatus, setEmpStatus] = useState<"ACTIVE" | "INACTIVE" | "LOCKED">("ACTIVE");
   const [empStoreId, setEmpStoreId] = useState<number>(actor?.store_id ?? 1);
+  const [empUserEdited, setEmpUserEdited] = useState(false);
+  const [showEmpPass, setShowEmpPass] = useState(true);
+  const [suggestLoading, setSuggestLoading] = useState(false);
 
   // Password reset modal
   const [resetTarget, setResetTarget] = useState<EmployeeItem | null>(null);
   const [tempPw, setTempPw] = useState("");
+  const [showResetPass, setShowResetPass] = useState(true);
+  const [resetSuggestLoading, setResetSuggestLoading] = useState(false);
+
+  // One-time Credential Handover modal (shown once after provisioning or password reset)
+  const [handoverCard, setHandoverCard] = useState<CredentialHandoverCard | null>(null);
+  const [copiedHandoverKey, setCopiedHandoverKey] = useState<string | null>(null);
 
   // Manager multi-store assignment modal (ADMIN -> MANAGER)
   const [assignTarget, setAssignTarget] = useState<EmployeeItem | null>(null);
@@ -218,17 +279,23 @@ export function OrganizationAdminPage() {
         username: empUser.trim(),
         role: empRole,
         status: "ACTIVE",
-        password: empPass,
+        password: empPass.trim(),
         profile_id: provisionProfile ? provisionProfile.id : null,
       });
     },
-    onSuccess: () => {
+    onSuccess: (saved) => {
+      const wasEdit = Boolean(editingEmp);
+      const profileRef = provisionProfile;
+      const storeName =
+        (storesQuery.data ?? []).find((s) => s.id === saved.store_id)?.name ??
+        `Cơ sở #${saved.store_id}`;
+
       toast.success(
-        editingEmp
-          ? `Đã cập nhật tài khoản @${editingEmp.username}`
-          : provisionProfile
-            ? `Đã cấp tài khoản @${empUser.trim()} cho hồ sơ ${provisionProfile.code}`
-            : "Đã tạo tài khoản nhân sự",
+        wasEdit
+          ? `Đã cập nhật tài khoản @${saved.username}`
+          : profileRef
+            ? `Đã cấp tài khoản @${saved.username} cho hồ sơ ${profileRef.code}`
+            : `Đã tạo tài khoản nhân sự @${saved.username}`,
       );
       void qc.invalidateQueries({ queryKey: ["backoffice", "employees"] });
       void qc.invalidateQueries({ queryKey: ["backoffice", "employee-profiles"] });
@@ -238,9 +305,49 @@ export function OrganizationAdminPage() {
       setEmpName("");
       setEmpUser("");
       setEmpPass("");
+      setEmpUserEdited(false);
+
+      if (!wasEdit && saved.issued_temporary_password) {
+        setHandoverCard({
+          mode: "PROVISION",
+          full_name: saved.full_name,
+          employee_code: saved.code,
+          profile_code: profileRef?.code ?? null,
+          store_name: storeName,
+          role: saved.role,
+          username: saved.username,
+          temporary_password: saved.issued_temporary_password,
+        });
+      }
     },
     onError: (err) => toast.error(err instanceof CyberHubApiError ? err.message : "Không thể lưu tài khoản"),
   });
+
+  async function refreshSuggestedCredentials(opts: {
+    profileId?: number;
+    fullName?: string;
+    updateUsername?: boolean;
+    updatePassword?: boolean;
+  }) {
+    setSuggestLoading(true);
+    try {
+      const res = await api.backoffice.suggestEmployeeCredentials({
+        profile_id: opts.profileId,
+        full_name: opts.fullName,
+      });
+      if (opts.updateUsername !== false) {
+        setEmpUser(res.username);
+        setEmpUserEdited(false);
+      }
+      if (opts.updatePassword !== false) {
+        setEmpPass(res.temporary_password);
+      }
+    } catch {
+      // Fallback already populated locally for username; backend will still auto-generate password if blank.
+    } finally {
+      setSuggestLoading(false);
+    }
+  }
 
   function openProfileModal(item: EmployeeProfileItem | null) {
     if (item) {
@@ -256,15 +363,23 @@ export function OrganizationAdminPage() {
   }
 
   function openProvisionFromProfile(profile: EmployeeProfileItem) {
+    const existing = (employeesQuery.data ?? []).map((e) => e.username);
     setEditingEmp(null);
     setProvisionProfile(profile);
     setEmpName(profile.full_name);
     setEmpStoreId(profile.home_store_id);
-    setEmpUser("");
+    setEmpUser(buildLocalUsernameSuggestion(profile.full_name, existing, profile.code));
+    setEmpUserEdited(false);
     setEmpPass("");
+    setShowEmpPass(true);
     setEmpRole("STAFF");
     setEmpStatus("ACTIVE");
     setEmpModalOpen(true);
+    void refreshSuggestedCredentials({
+      profileId: profile.id,
+      updateUsername: true,
+      updatePassword: true,
+    });
   }
 
   function openDirectCreateEmployee() {
@@ -273,10 +388,17 @@ export function OrganizationAdminPage() {
     setEmpName("");
     setEmpStoreId(actor?.store_id ?? storesQuery.data?.[0]?.id ?? 1);
     setEmpUser("");
+    setEmpUserEdited(false);
     setEmpPass("");
+    setShowEmpPass(true);
     setEmpRole("STAFF");
     setEmpStatus("ACTIVE");
     setEmpModalOpen(true);
+    void refreshSuggestedCredentials({
+      fullName: "",
+      updateUsername: false,
+      updatePassword: true,
+    });
   }
 
   function openEditEmployee(emp: EmployeeItem) {
@@ -285,18 +407,75 @@ export function OrganizationAdminPage() {
     setEmpName(emp.full_name);
     setEmpStoreId(emp.store_id);
     setEmpUser(emp.username);
+    setEmpUserEdited(true);
     setEmpPass("");
     setEmpRole(emp.role as typeof empRole);
     setEmpStatus((emp.status as "ACTIVE" | "INACTIVE" | "LOCKED") || "ACTIVE");
     setEmpModalOpen(true);
   }
 
+  async function refreshResetTempPassword(fullName?: string) {
+    setResetSuggestLoading(true);
+    try {
+      const res = await api.backoffice.suggestEmployeeCredentials({ full_name: fullName ?? "" });
+      setTempPw(res.temporary_password);
+    } catch {
+      // Admin can still type manually or submit blank for server-generated CSPRNG password.
+    } finally {
+      setResetSuggestLoading(false);
+    }
+  }
+
+  function openResetPasswordModal(emp: EmployeeItem) {
+    setResetTarget(emp);
+    setTempPw("");
+    setShowResetPass(true);
+    void refreshResetTempPassword(emp.full_name);
+  }
+
+  function copyHandoverField(key: string, value: string, label: string) {
+    void navigator.clipboard?.writeText(value);
+    setCopiedHandoverKey(key);
+    toast.success(`Đã sao chép ${label}`);
+    window.setTimeout(() => setCopiedHandoverKey(null), 1800);
+  }
+
+  function copyFullHandoverSlip(card: CredentialHandoverCard) {
+    const loginUrl = typeof window !== "undefined" ? `${window.location.origin}/login` : "/login";
+    const lines = [
+      "=== PHIẾU BÀN GIAO TÀI KHOẢN CYBERHUB ===",
+      `Nhân sự: ${card.full_name} (${card.profile_code || card.employee_code})`,
+      `Cơ sở: ${card.store_name} · Vai trò: ${ROLE_LABELS[card.role] ?? card.role}`,
+      `Đường dẫn đăng nhập: ${loginUrl}`,
+      `Tên đăng nhập: ${card.username}`,
+      `Mật khẩu tạm (dùng 1 lần): ${card.temporary_password}`,
+      "Lưu ý bảo mật: Vui lòng đăng nhập và đổi mật khẩu cá nhân ngay ở lần truy cập đầu tiên.",
+    ].join("\n");
+    copyHandoverField("full", lines, "toàn bộ phiếu bàn giao tài khoản");
+  }
+
   const resetPwMut = useMutation({
-    mutationFn: () => api.backoffice.resetEmployeePassword(resetTarget!.id, tempPw),
-    onSuccess: () => {
-      toast.success(`Đã đặt mật khẩu tạm và thu hồi phiên cho @${resetTarget?.username}`);
+    mutationFn: () => api.backoffice.resetEmployeePassword(resetTarget!.id, tempPw.trim()),
+    onSuccess: (updated) => {
+      const target = resetTarget;
+      const storeName =
+        (storesQuery.data ?? []).find((s) => s.id === updated.store_id)?.name ??
+        `Cơ sở #${updated.store_id}`;
+      toast.success(`Đã đặt mật khẩu tạm và thu hồi phiên cho @${updated.username}`);
       setResetTarget(null);
       setTempPw("");
+      if (updated.issued_temporary_password) {
+        setHandoverCard({
+          mode: "RESET",
+          full_name: updated.full_name,
+          employee_code: updated.code,
+          profile_code: target?.code ?? null,
+          store_name: storeName,
+          role: updated.role,
+          username: updated.username,
+          temporary_password: updated.issued_temporary_password,
+        });
+      }
     },
     onError: (err) => toast.error(err instanceof CyberHubApiError ? err.message : "Không thể đặt lại mật khẩu"),
   });
@@ -776,7 +955,7 @@ export function OrganizationAdminPage() {
                               </Button>
                             )}
                             {canCreds && emp.id !== actor?.employee_id && (
-                              <Button size="sm" variant="ghost" onClick={() => setResetTarget(emp)}>
+                              <Button size="sm" variant="ghost" onClick={() => openResetPasswordModal(emp)}>
                                 <KeyRound className="h-3.5 w-3.5" />
                                 Đặt lại MK
                               </Button>
@@ -1132,20 +1311,63 @@ export function OrganizationAdminPage() {
               required
               value={empName}
               disabled={Boolean(provisionProfile) || (Boolean(editingEmp) && isSeparated)}
-              onChange={(e) => setEmpName(e.target.value)}
+              onChange={(e) => {
+                const nextName = e.target.value;
+                setEmpName(nextName);
+                if (!editingEmp && !provisionProfile && !empUserEdited) {
+                  const existing = (employeesQuery.data ?? []).map((emp) => emp.username);
+                  setEmpUser(
+                    nextName.trim().length >= 2
+                      ? buildLocalUsernameSuggestion(nextName, existing)
+                      : "",
+                  );
+                }
+              }}
               className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg disabled:opacity-65"
             />
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
-              <label className="mb-1 block text-xs font-medium text-fg-muted">Tên đăng nhập</label>
-              <input
-                required
-                minLength={4}
-                value={empUser}
-                onChange={(e) => setEmpUser(e.target.value)}
-                className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 font-mono text-sm text-fg"
-              />
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label className="text-xs font-medium text-fg-muted">Tên đăng nhập</label>
+                {!editingEmp && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-cyan-500/12 px-2 py-0.5 text-[10px] font-semibold text-cyan-600 dark:text-cyan-300">
+                    <Sparkles className="h-2.5 w-2.5" />
+                    Tự động từ HR
+                  </span>
+                )}
+              </div>
+              <div className="relative flex items-center">
+                <input
+                  required
+                  minLength={4}
+                  value={empUser}
+                  onChange={(e) => {
+                    setEmpUser(e.target.value);
+                    setEmpUserEdited(true);
+                  }}
+                  placeholder="leminhanh"
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated pl-3 pr-9 font-mono text-sm text-fg"
+                />
+                {!editingEmp && (
+                  <button
+                    type="button"
+                    disabled={suggestLoading}
+                    onClick={() =>
+                      void refreshSuggestedCredentials({
+                        profileId: provisionProfile?.id,
+                        fullName: empName,
+                        updateUsername: true,
+                        updatePassword: false,
+                      })
+                    }
+                    title="Tự tạo lại tên đăng nhập từ họ tên & mã hồ sơ"
+                    className="absolute right-1.5 rounded-lg p-1.5 text-fg-muted transition hover:bg-surface hover:text-cyan-500 disabled:opacity-40 cursor-pointer"
+                  >
+                    <RefreshCw className={cn("h-3.5 w-3.5", suggestLoading && "animate-spin")} />
+                  </button>
+                )}
+              </div>
             </div>
             <div>
               <label className="mb-1 block text-xs font-medium text-fg-muted">Vai trò</label>
@@ -1163,7 +1385,7 @@ export function OrganizationAdminPage() {
               </select>
             </div>
           </div>
-          <div className="grid grid-cols-2 gap-3">
+          <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
             <div>
               <label className="mb-1 block text-xs font-medium text-fg-muted">Cơ sở</label>
               <select
@@ -1194,18 +1416,60 @@ export function OrganizationAdminPage() {
               </div>
             ) : (
               <div>
-                <label className="mb-1 block text-xs font-medium text-fg-muted">Mật khẩu tạm (≥ 8 ký tự)</label>
-                <input
-                  type="password"
-                  required
-                  minLength={8}
-                  value={empPass}
-                  onChange={(e) => setEmpPass(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
-                />
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-fg-muted">Mật khẩu tạm (1 lần)</label>
+                  <span className="text-[10px] font-semibold text-emerald-600 dark:text-emerald-300">
+                    CSPRNG tự sinh
+                  </span>
+                </div>
+                <div className="relative flex items-center">
+                  <input
+                    type={showEmpPass ? "text" : "password"}
+                    required
+                    minLength={8}
+                    value={empPass}
+                    onChange={(e) => setEmpPass(e.target.value)}
+                    placeholder="CH-XXXX-XXXX"
+                    className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated pl-3 pr-16 font-mono text-sm font-semibold tracking-wider text-fg"
+                  />
+                  <div className="absolute right-1.5 flex items-center gap-0.5">
+                    <button
+                      type="button"
+                      onClick={() => setShowEmpPass((v) => !v)}
+                      title={showEmpPass ? "Ẩn mật khẩu tạm" : "Hiện mật khẩu tạm"}
+                      className="rounded-lg p-1.5 text-fg-muted transition hover:bg-surface hover:text-fg cursor-pointer"
+                    >
+                      {showEmpPass ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                    </button>
+                    <button
+                      type="button"
+                      disabled={suggestLoading}
+                      onClick={() =>
+                        void refreshSuggestedCredentials({
+                          profileId: provisionProfile?.id,
+                          fullName: empName,
+                          updateUsername: false,
+                          updatePassword: true,
+                        })
+                      }
+                      title="Sinh mật khẩu tạm ngẫu nhiên mới"
+                      className="rounded-lg p-1.5 text-fg-muted transition hover:bg-surface hover:text-cyan-500 disabled:opacity-40 cursor-pointer"
+                    >
+                      <RefreshCw className={cn("h-3.5 w-3.5", suggestLoading && "animate-spin")} />
+                    </button>
+                  </div>
+                </div>
               </div>
             )}
           </div>
+          {!editingEmp && (
+            <div className="flex items-start gap-2 rounded-xl border border-cyan-500/25 bg-cyan-500/[0.06] px-3 py-2 text-[11px] text-fg-muted">
+              <Shield className="mt-0.5 h-3.5 w-3.5 shrink-0 text-cyan-500" />
+              <span>
+                Sau khi bấm <strong>Cấp tài khoản</strong>, hệ thống hiển thị <strong>Phiếu bàn giao 1 lần</strong> để sao chép gửi nhân viên. Nhân viên buộc phải đổi mật khẩu cá nhân ngay lần đăng nhập đầu tiên.
+              </span>
+            </div>
+          )}
           <div className="flex justify-end gap-2 pt-2">
             <Button
               type="button"
@@ -1229,7 +1493,7 @@ export function OrganizationAdminPage() {
         open={Boolean(resetTarget)}
         onClose={() => setResetTarget(null)}
         title={`Đặt lại mật khẩu @${resetTarget?.username ?? ""}`}
-        subtitle="Nhân viên sẽ phải đổi mật khẩu ngay ở lần đăng nhập kế tiếp."
+        subtitle="Mật khẩu tạm CSPRNG sẽ thu hồi toàn bộ phiên cũ và buộc nhân viên đổi mật khẩu ngay ở lần đăng nhập kế tiếp."
       >
         <form
           onSubmit={(e) => {
@@ -1238,15 +1502,44 @@ export function OrganizationAdminPage() {
           }}
           className="space-y-4"
         >
-          <input
-            type="password"
-            required
-            minLength={8}
-            value={tempPw}
-            onChange={(e) => setTempPw(e.target.value)}
-            placeholder="Nhập mật khẩu tạm (≥ 8 ký tự)"
-            className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
-          />
+          <div>
+            <div className="mb-1 flex items-center justify-between gap-2">
+              <label className="text-xs font-medium text-fg-muted">Mật khẩu tạm (≥ 8 ký tự)</label>
+              <span className="text-[11px] font-semibold text-emerald-600 dark:text-emerald-300">
+                Tự sinh CSPRNG · Dùng 1 lần
+              </span>
+            </div>
+            <div className="relative flex items-center">
+              <input
+                type={showResetPass ? "text" : "password"}
+                required
+                minLength={8}
+                value={tempPw}
+                onChange={(e) => setTempPw(e.target.value)}
+                placeholder="CH-XXXX-XXXX"
+                className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated pl-3 pr-16 font-mono text-sm font-semibold tracking-wider text-fg"
+              />
+              <div className="absolute right-1.5 flex items-center gap-0.5">
+                <button
+                  type="button"
+                  onClick={() => setShowResetPass((v) => !v)}
+                  title={showResetPass ? "Ẩn mật khẩu tạm" : "Hiện mật khẩu tạm"}
+                  className="rounded-lg p-1.5 text-fg-muted transition hover:bg-surface hover:text-fg cursor-pointer"
+                >
+                  {showResetPass ? <EyeOff className="h-3.5 w-3.5" /> : <Eye className="h-3.5 w-3.5" />}
+                </button>
+                <button
+                  type="button"
+                  disabled={resetSuggestLoading}
+                  onClick={() => void refreshResetTempPassword(resetTarget?.full_name)}
+                  title="Sinh mật khẩu tạm ngẫu nhiên mới"
+                  className="rounded-lg p-1.5 text-fg-muted transition hover:bg-surface hover:text-cyan-500 disabled:opacity-40 cursor-pointer"
+                >
+                  <RefreshCw className={cn("h-3.5 w-3.5", resetSuggestLoading && "animate-spin")} />
+                </button>
+              </div>
+            </div>
+          </div>
           <div className="flex justify-end gap-2">
             <Button type="button" variant="secondary" onClick={() => setResetTarget(null)}>
               Hủy
@@ -1256,6 +1549,119 @@ export function OrganizationAdminPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* ONE-TIME CREDENTIAL HANDOVER CARD MODAL */}
+      <Modal
+        open={Boolean(handoverCard)}
+        onClose={() => setHandoverCard(null)}
+        maxWidthClass="max-w-lg"
+        title={
+          handoverCard?.mode === "RESET"
+            ? "Phiếu bàn giao mật khẩu tạm"
+            : "Phiếu bàn giao tài khoản mới"
+        }
+        subtitle="Thông tin mật khẩu tạm chỉ hiển thị duy nhất 1 lần này — hãy sao chép bàn giao cho nhân sự trước khi đóng."
+      >
+        {handoverCard && (
+          <div className="space-y-4">
+            <div className="overflow-hidden rounded-2xl border border-cyan-500/35 bg-gradient-to-br from-[#071124] via-[#0d1c39] to-[#132247] text-white shadow-xl">
+              <div className="h-1 bg-gradient-to-r from-cyan-400 via-sky-500 to-emerald-400" />
+              <div className="space-y-3 p-4">
+                <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 pb-2.5">
+                  <div>
+                    <div className="text-sm font-bold text-white">{handoverCard.full_name}</div>
+                    <div className="text-xs text-slate-300">
+                      {handoverCard.store_name} · {ROLE_LABELS[handoverCard.role] ?? handoverCard.role}
+                    </div>
+                  </div>
+                  <span className="rounded-full border border-cyan-400/35 bg-cyan-500/15 px-2.5 py-0.5 font-mono text-xs font-bold text-cyan-200">
+                    {handoverCard.profile_code || handoverCard.employee_code}
+                  </span>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-white/10 bg-slate-950/60 px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-slate-400">
+                      Tên đăng nhập
+                    </div>
+                    <div className="mt-0.5 truncate font-mono text-base font-black text-white">
+                      {handoverCard.username}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyHandoverField("username", handoverCard.username, "tên đăng nhập")
+                    }
+                    className="shrink-0 rounded-lg border border-white/15 bg-white/[0.08] p-2 text-slate-200 transition hover:border-cyan-400/50 hover:text-cyan-300 cursor-pointer"
+                    title="Sao chép tên đăng nhập"
+                  >
+                    {copiedHandoverKey === "username" ? (
+                      <Check className="h-4 w-4 text-emerald-400" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+
+                <div className="flex items-center justify-between gap-2 rounded-xl border border-cyan-400/45 bg-cyan-500/15 px-3.5 py-2.5">
+                  <div className="min-w-0">
+                    <div className="text-[10px] font-bold uppercase tracking-wider text-cyan-200">
+                      Mật khẩu tạm (chỉ dùng 1 lần)
+                    </div>
+                    <div className="mt-0.5 font-mono text-lg font-black tracking-widest text-amber-200">
+                      {handoverCard.temporary_password}
+                    </div>
+                  </div>
+                  <button
+                    type="button"
+                    onClick={() =>
+                      copyHandoverField(
+                        "password",
+                        handoverCard.temporary_password,
+                        "mật khẩu tạm",
+                      )
+                    }
+                    className="shrink-0 rounded-lg border border-cyan-300/40 bg-cyan-400/20 p-2 text-cyan-100 transition hover:bg-cyan-400/35 cursor-pointer"
+                    title="Sao chép mật khẩu tạm"
+                  >
+                    {copiedHandoverKey === "password" ? (
+                      <Check className="h-4 w-4 text-emerald-300" />
+                    ) : (
+                      <Copy className="h-4 w-4" />
+                    )}
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 px-3.5 py-2.5 text-xs text-amber-700 dark:text-amber-200">
+              <ShieldAlert className="mt-0.5 h-4 w-4 shrink-0 text-amber-500" />
+              <div>
+                <strong>Chính sách đổi mật khẩu lần đầu đang bật:</strong> Ngay khi nhân sự đăng nhập bằng mật khẩu tạm này, hệ thống sẽ tự khóa màn hình vận hành và yêu cầu tạo mật khẩu cá nhân mới.
+              </div>
+            </div>
+
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
+              <Button
+                type="button"
+                variant="primary"
+                onClick={() => copyFullHandoverSlip(handoverCard)}
+              >
+                {copiedHandoverKey === "full" ? (
+                  <Check className="h-4 w-4" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
+                {copiedHandoverKey === "full" ? "Đã sao chép phiếu!" : "Sao chép phiếu bàn giao"}
+              </Button>
+              <Button type="button" variant="secondary" onClick={() => setHandoverCard(null)}>
+                Đã bàn giao · Đóng
+              </Button>
+            </div>
+          </div>
+        )}
       </Modal>
 
       {/* Manager Multi-Store Assignment Modal (ADMIN -> MANAGER) */}

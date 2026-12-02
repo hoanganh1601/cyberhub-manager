@@ -1159,12 +1159,20 @@ class EmployeeDTO(ApiModel):
     role: str
     status: str
     credential_update_required: bool = False
+    issued_temporary_password: str | None = None
+
+
+class EmployeeCredentialSuggestionDTO(ApiModel):
+    username: str
+    temporary_password: str
+    full_name: str
+    profile_code: str | None = None
 
 
 class SaveEmployeeRequest(ApiModel):
     store_id: int = Field(ge=1)
     full_name: str = Field(min_length=2, max_length=100)
-    username: str = Field(min_length=4, max_length=30)
+    username: str = Field(default="", max_length=30)
     role: Literal["STAFF", "KITCHEN", "INVENTORY", "MANAGER", "DIRECTOR", "ADMIN"] = "STAFF"
     status: Literal["ACTIVE", "INACTIVE", "LOCKED"] = "ACTIVE"
     password: str = Field(default="", max_length=72)
@@ -1172,7 +1180,7 @@ class SaveEmployeeRequest(ApiModel):
 
 
 class ResetEmployeePasswordRequest(ApiModel):
-    temporary_password: str = Field(min_length=8, max_length=72)
+    temporary_password: str = Field(default="", max_length=72)
 
 
 class SetStoreAssignmentRequest(ApiModel):
