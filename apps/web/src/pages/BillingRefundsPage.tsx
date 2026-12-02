@@ -2,15 +2,19 @@ import { useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   Ban,
+  Building2,
   CheckCircle2,
+  Clock,
   Download,
   ExternalLink,
   Eye,
+  Monitor,
   Printer,
   ReceiptText,
   RotateCcw,
   Search,
   ShieldAlert,
+  User,
   XCircle,
 } from "lucide-react";
 import { toast } from "sonner";
@@ -490,64 +494,190 @@ function InvoiceDetailModal({
   });
 
   const detail = detailQuery.data;
+  const isPaid = detail?.invoice.status === "PAID";
 
   return (
     <Modal
       open={Boolean(summary)}
       onClose={onClose}
+      maxWidthClass="max-w-xl"
       title={summary ? `Hóa đơn ${summary.invoice_code}` : "Chi tiết hóa đơn"}
       subtitle={summary ? `${summary.customer_name} • ${summary.store_name}` : undefined}
     >
       {detailQuery.isLoading || !detail ? (
-        <Skeleton className="h-44" />
+        <Skeleton className="h-64 rounded-2xl" />
       ) : (
         <div className="space-y-4 text-sm">
-          <div className="space-y-2 rounded-2xl border border-border bg-surface-elevated/60 p-4">
-            <div className="flex justify-between">
-              <span className="text-fg-muted">Cơ sở</span>
-              <span className="font-medium text-fg">{detail.invoice.store_name}</span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-fg-muted">Máy / Mã phiên</span>
-              <span className="font-mono text-fg">
-                {detail.session.machine_code} • {detail.session.session_code}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-fg-muted">Bắt đầu — Kết thúc</span>
-              <span className="font-mono text-xs text-fg tabular-nums">
-                {formatDateTime(detail.session.started_at)} → {formatDateTime(detail.ended_at)}
-              </span>
-            </div>
-            <div className="flex justify-between border-t border-border pt-2">
-              <span className="text-fg-muted">Tiền giờ</span>
-              <span className="font-mono font-semibold text-fg tabular-nums">
-                {formatVnd(detail.invoice.usage_cost)}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-fg-muted">Thu bổ sung tại quầy</span>
-              <span className="font-mono font-semibold text-fg tabular-nums">
-                {formatVnd(detail.invoice.settlement_amount)}
-              </span>
-            </div>
-            <div className="flex justify-between">
-              <span className="text-fg-muted">Khuyến mãi áp dụng</span>
-              <span className="font-mono font-semibold text-emerald-600 dark:text-emerald-400 tabular-nums">
-                {formatVnd(detail.invoice.bonus_used)}
-              </span>
-            </div>
-            <div className="flex justify-between border-t border-border pt-2 text-base font-bold">
-              <span className="text-fg">Tổng cộng</span>
-              <span className="font-mono text-cyan-600 dark:text-cyan-300 tabular-nums">
-                {formatVnd(detail.invoice.total_amount)}
-              </span>
+          {/* CyberHub Branded Digital Receipt Card */}
+          <div className="overflow-hidden rounded-2xl border border-cyan-500/25 bg-gradient-to-br from-surface-elevated/95 via-surface to-surface-elevated/80 shadow-lg dark:from-[#091326] dark:via-[#0d1a33] dark:to-[#112242]">
+            <div className="h-1 bg-gradient-to-r from-cyan-400 via-sky-500 to-fuchsia-500" />
+            <div className="space-y-4 p-4 sm:p-5">
+              {/* Hero Header: Receipt ID, Status Badge & Total Amount */}
+              <div className="flex flex-wrap items-start justify-between gap-3 border-b border-border/70 pb-3.5 dark:border-white/10">
+                <div className="space-y-1.5">
+                  <div className="flex flex-wrap items-center gap-2">
+                    <span className="inline-flex items-center gap-1 rounded-md border border-cyan-500/30 bg-cyan-500/12 px-2 py-0.5 font-mono text-[10px] font-bold uppercase tracking-wider text-cyan-700 dark:text-cyan-300">
+                      <ReceiptText className="h-3 w-3" />
+                      CyberHub Receipt
+                    </span>
+                    <span
+                      className={cn(
+                        "inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-[11px] font-bold ring-1 ring-inset",
+                        isPaid
+                          ? "bg-emerald-500/12 text-emerald-700 ring-emerald-500/25 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/30"
+                          : "bg-rose-500/12 text-rose-700 ring-rose-500/25 dark:bg-rose-500/15 dark:text-rose-300 dark:ring-rose-400/30",
+                      )}
+                    >
+                      <span
+                        className={cn(
+                          "h-1.5 w-1.5 rounded-full",
+                          isPaid ? "bg-emerald-500" : "bg-rose-500",
+                        )}
+                      />
+                      {isPaid ? "ĐÃ THANH TOÁN" : "ĐÃ HỦY (VOID)"}
+                    </span>
+                  </div>
+                  <div className="font-mono text-xs text-fg-muted">
+                    Lập lúc {formatDateTime(detail.invoice.created_at)}
+                  </div>
+                </div>
+
+                <div className="text-left sm:text-right">
+                  <div className="text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
+                    Tổng thanh toán
+                  </div>
+                  <div className="font-mono text-2xl font-black leading-tight text-cyan-600 tabular-nums dark:text-cyan-300">
+                    {formatVnd(detail.invoice.total_amount)}
+                  </div>
+                  <div className="mt-0.5 font-mono text-[11px] text-fg-muted tabular-nums">
+                    {detail.billed_minutes} phút · {formatVnd(detail.session.hourly_rate)}/giờ
+                  </div>
+                </div>
+              </div>
+
+              {/* 2x2 Structured Metadata Grid */}
+              <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                <div className="rounded-xl border border-border/70 bg-surface/70 px-3 py-2.5 dark:border-white/10 dark:bg-slate-950/50">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
+                    <User className="h-3 w-3 text-cyan-500" />
+                    Khách hàng
+                  </div>
+                  <div className="mt-0.5 truncate font-semibold text-fg">
+                    {detail.invoice.customer_name}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border/70 bg-surface/70 px-3 py-2.5 dark:border-white/10 dark:bg-slate-950/50">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
+                    <Building2 className="h-3 w-3 text-sky-500" />
+                    Cơ sở · Thu ngân
+                  </div>
+                  <div className="mt-0.5 truncate font-semibold text-fg">
+                    {detail.invoice.store_name}
+                  </div>
+                  <div className="truncate text-[11px] text-fg-muted">
+                    Thu ngân: {detail.invoice.employee_name}
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border/70 bg-surface/70 px-3 py-2.5 dark:border-white/10 dark:bg-slate-950/50">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
+                    <Monitor className="h-3 w-3 text-fuchsia-500" />
+                    Máy trạm · Mã phiên
+                  </div>
+                  <div className="mt-0.5 font-mono font-bold text-fg">
+                    {detail.session.machine_code}{" "}
+                    <span className="font-normal text-fg-subtle">•</span>{" "}
+                    <span className="text-cyan-600 dark:text-cyan-300">
+                      {detail.session.session_code}
+                    </span>
+                  </div>
+                </div>
+
+                <div className="rounded-xl border border-border/70 bg-surface/70 px-3 py-2.5 dark:border-white/10 dark:bg-slate-950/50">
+                  <div className="flex items-center gap-1.5 text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
+                    <Clock className="h-3 w-3 text-amber-500" />
+                    Khung giờ sử dụng
+                  </div>
+                  <div className="mt-0.5 font-mono text-xs font-semibold text-fg tabular-nums">
+                    {formatDateTime(detail.session.started_at)} → {formatDateTime(detail.ended_at)}
+                  </div>
+                </div>
+              </div>
+
+              {/* Financial Breakdown with Receipt-Style Dashed Divider */}
+              <div className="space-y-2 border-t border-dashed border-border-strong/80 pt-3.5 dark:border-white/15">
+                <div className="flex items-center justify-between text-xs sm:text-sm">
+                  <span className="text-fg-muted">Tiền giờ sử dụng ({detail.billed_minutes} phút)</span>
+                  <span className="font-mono font-semibold text-fg tabular-nums">
+                    {formatVnd(detail.invoice.usage_cost)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs sm:text-sm">
+                  <span className="text-fg-muted">Khuyến mãi đã áp dụng</span>
+                  <span
+                    className={cn(
+                      "font-mono font-semibold tabular-nums",
+                      detail.invoice.bonus_used > 0
+                        ? "text-emerald-600 dark:text-emerald-400"
+                        : "text-fg-muted",
+                    )}
+                  >
+                    {detail.invoice.bonus_used > 0
+                      ? `-${formatVnd(detail.invoice.bonus_used)}`
+                      : formatVnd(0)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between text-xs sm:text-sm">
+                  <span className="text-fg-muted">Thu bổ sung tại quầy</span>
+                  <span className="font-mono font-semibold text-fg tabular-nums">
+                    {formatVnd(detail.invoice.settlement_amount)}
+                  </span>
+                </div>
+                <div className="flex items-center justify-between border-t border-border/70 pt-2.5 text-sm font-bold sm:text-base dark:border-white/10">
+                  <span className="text-fg">Tổng cộng hóa đơn</span>
+                  <span className="font-mono text-lg font-black text-cyan-600 tabular-nums dark:text-cyan-300">
+                    {formatVnd(detail.invoice.total_amount)}
+                  </span>
+                </div>
+              </div>
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center justify-between gap-2 pt-1">
-            <div className="flex items-center gap-2">
-              {canVoid && detail.invoice.status === "PAID" && (
+          {/* Tier 1: Document Print & Export Bar (3 symmetrical, single-line controls) */}
+          <div className="grid grid-cols-1 gap-2 sm:grid-cols-3">
+            <Button
+              variant="primary"
+              size="sm"
+              className="w-full"
+              onClick={() => onPrintThermal(buildInvoiceThermalTicket(detail.invoice, detail))}
+            >
+              <Printer className="h-4 w-4" />
+              In hóa đơn
+            </Button>
+            <a
+              href={api.invoices.exportUrl(detail.invoice.invoice_id, "html")}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex h-9 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-3.5 text-[13px] font-medium text-cyan-700 transition hover:border-cyan-400/60 hover:bg-cyan-500/20 dark:text-cyan-300"
+            >
+              <ExternalLink className="h-4 w-4 shrink-0" />
+              Bản HTML / PDF
+            </a>
+            <a
+              href={api.invoices.exportUrl(detail.invoice.invoice_id, "csv")}
+              download={`${detail.invoice.invoice_code}.csv`}
+              className="inline-flex h-9 w-full items-center justify-center gap-2 whitespace-nowrap rounded-lg border border-border bg-surface-elevated px-3.5 text-[13px] font-medium text-fg transition hover:border-border-strong hover:bg-surface hover:text-cyan-500"
+            >
+              <Download className="h-4 w-4 shrink-0" />
+              Tải CSV
+            </a>
+          </div>
+
+          {/* Tier 2: Footer Controls (Destructive Void cleanly isolated on left, Close on right) */}
+          <div className="flex items-center justify-between gap-3 border-t border-border/70 pt-3">
+            <div>
+              {canVoid && isPaid && (
                 <Button
                   variant="danger"
                   size="sm"
@@ -558,33 +688,8 @@ function InvoiceDetailModal({
                   {voidMutation.isPending ? "Đang hủy..." : "Hủy nhanh (VOID)"}
                 </Button>
               )}
-              <Button
-                variant="secondary"
-                size="sm"
-                onClick={() => onPrintThermal(buildInvoiceThermalTicket(detail.invoice, detail))}
-              >
-                <Printer className="h-3.5 w-3.5 text-cyan-500" />
-                In hóa đơn
-              </Button>
-              <a
-                href={api.invoices.exportUrl(detail.invoice.invoice_id, "html")}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-cyan-500/35 bg-cyan-500/10 px-3 text-xs font-semibold text-cyan-600 transition hover:bg-cyan-500/20 dark:text-cyan-300"
-              >
-                <ExternalLink className="h-3.5 w-3.5" />
-                Bản HTML / PDF
-              </a>
-              <a
-                href={api.invoices.exportUrl(detail.invoice.invoice_id, "csv")}
-                download={`${detail.invoice.invoice_code}.csv`}
-                className="inline-flex h-8 items-center gap-1.5 rounded-lg border border-border bg-surface-elevated px-3 text-xs font-semibold text-fg transition hover:border-cyan-500/50 hover:text-cyan-500"
-              >
-                <Download className="h-3.5 w-3.5" />
-                CSV
-              </a>
             </div>
-            <Button variant="secondary" onClick={onClose}>
+            <Button variant="secondary" size="sm" onClick={onClose}>
               Đóng
             </Button>
           </div>
