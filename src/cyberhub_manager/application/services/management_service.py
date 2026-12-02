@@ -410,6 +410,101 @@ class ManagementService:
             "hr_notes": opt_str("hr_notes", 500),
         }
 
+    @classmethod
+    def _present_self_employee_profile(cls, profile: dict, actor, home_store) -> dict:
+        """Present an employee's own HR profile (self-service view, NEVER exposing hr_notes or raw CCCD)."""
+        raw_nid = profile.get("national_id")
+        return {
+            "id": profile["id"],
+            "employee_id": actor.employee_id,
+            "code": profile["code"],
+            "username": actor.username,
+            "role": str(actor.role),
+            "home_store_id": profile["home_store_id"],
+            "home_store_code": home_store.code if home_store else actor.store_code,
+            "home_store_name": home_store.name if home_store else actor.store_name,
+            "full_name": profile["full_name"],
+            "employment_status": profile.get("employment_status", "ACTIVE"),
+            "job_title": profile.get("job_title"),
+            "employment_type": profile.get("employment_type") or "FULL_TIME",
+            "primary_shift": profile.get("primary_shift") or "ROTATING",
+            "hire_date": cls._iso_date_str(profile.get("hire_date")),
+            "date_of_birth": cls._iso_date_str(profile.get("date_of_birth")),
+            "gender": profile.get("gender"),
+            "national_id_masked": cls._mask_national_id(raw_nid),
+            "has_national_id": bool(raw_nid),
+            "phone": profile.get("phone"),
+            "email": profile.get("email"),
+            "address": profile.get("address"),
+            "emergency_contact_name": profile.get("emergency_contact_name"),
+            "emergency_contact_phone": profile.get("emergency_contact_phone"),
+            "credential_update_required": bool(actor.credential_update_required),
+        }
+
+    @staticmethod
+    def _validate_self_profile_contact(details: dict | None) -> dict:
+        raw = details or {}
+
+        def opt_str(key: str, max_len: int) -> str | None:
+            val = raw.get(key)
+            if val is None:
+                return None
+            if not isinstance(val, str):
+                raise ValidationError(field_errors={key: "Giá trị không hợp lệ"})
+            trimmed = val.strip()
+            if not trimmed:
+                return None
+            if len(trimmed) > max_len:
+                raise ValidationError(field_errors={key: f"Tối đa {max_len} ký tự"})
+            return trimmed
+
+        def opt_phone(key: str) -> str | None:
+            val = opt_str(key, 20)
+            if val is None:
+                return None
+            digits = re.sub(r"[\s.\-+()]+", "", val)
+            if not re.fullmatch(r"\d{9,15}", digits):
+                raise ValidationError(field_errors={key: "Số điện thoại phải gồm 9-15 chữ số"})
+            return digits
+
+        phone = opt_phone("phone")
+        email = opt_str("email", 120)
+        if email is not None and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            raise ValidationError(field_errors={"email": "Địa chỉ email không hợp lệ"})
+
+        return {
+            "phone": phone,
+            "email": email,
+            "address": opt_str("address", 255),
+            "emergency_contact_name": opt_str("emergency_contact_name", 100),
+            "emergency_contact_phone": opt_phone("emergency_contact_phone"),
+        }
+
+    def get_own_profile(self, actor):
+        with self._errors(), self._transaction() as conn:
+            current = self._actor(conn, actor)
+            profile = self._repo.employee_profile_by_employee_id(conn, current.employee_id)
+            if profile is None:
+                raise NotFoundError("Không tìm thấy hồ sơ nhân sự gắn với tài khoản này")
+            home_store = self._repo.store(conn, profile["home_store_id"])
+            return self._present_self_employee_profile(profile, current, home_store)
+
+    @retry_on_transient
+    def update_own_profile(self, actor, details):
+        clean_contact = self._validate_self_profile_contact(details)
+        with self._errors(), self._transaction() as conn:
+            current = self._actor(conn, actor)
+            profile = self._repo.employee_profile_by_employee_id(
+                conn, current.employee_id, lock=True
+            )
+            if profile is None:
+                raise NotFoundError("Không tìm thấy hồ sơ nhân sự gắn với tài khoản này")
+            self._repo.update_own_employee_profile_contact(conn, profile["id"], clean_contact)
+            self._repo.audit(conn, current, "EMPLOYEE_SELF_PROFILE_UPDATE", profile["id"])
+            updated = self._repo.employee_profile_by_employee_id(conn, current.employee_id)
+            home_store = self._repo.store(conn, updated["home_store_id"])
+            return self._present_self_employee_profile(updated, current, home_store)
+
     def list_employee_profiles(self, actor):
         with self._errors(), self._transaction() as conn:
             current = self._actor(conn, actor)

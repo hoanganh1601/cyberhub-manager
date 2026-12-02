@@ -118,6 +118,43 @@ class ChangeEmployeePasswordRequest(ApiModel):
     confirm_password: str = Field(min_length=8, max_length=72)
 
 
+class SelfEmployeeProfileDTO(ApiModel):
+    id: int
+    employee_id: int
+    code: str
+    username: str
+    role: str
+    home_store_id: int
+    home_store_code: str
+    home_store_name: str
+    full_name: str
+    employment_status: Literal["ACTIVE", "INACTIVE"] = "ACTIVE"
+    job_title: str | None = None
+    employment_type: Literal["FULL_TIME", "PART_TIME", "PROBATION"] = "FULL_TIME"
+    primary_shift: Literal["MORNING", "AFTERNOON", "NIGHT", "ROTATING"] = "ROTATING"
+    hire_date: str | None = None
+    date_of_birth: str | None = None
+    gender: Literal["MALE", "FEMALE", "OTHER"] | None = None
+    national_id_masked: str | None = None
+    has_national_id: bool = False
+    phone: str | None = None
+    email: str | None = None
+    address: str | None = None
+    emergency_contact_name: str | None = None
+    emergency_contact_phone: str | None = None
+    credential_update_required: bool = False
+
+
+class UpdateSelfEmployeeProfileRequest(ApiModel):
+    model_config = ConfigDict(from_attributes=True, populate_by_name=True, extra="forbid")
+
+    phone: str | None = Field(default=None, max_length=20)
+    email: str | None = Field(default=None, max_length=120)
+    address: str | None = Field(default=None, max_length=255)
+    emergency_contact_name: str | None = Field(default=None, max_length=100)
+    emergency_contact_phone: str | None = Field(default=None, max_length=20)
+
+
 class LogoutResponse(ApiModel):
     logged_out: bool = True
     csrf_token: str

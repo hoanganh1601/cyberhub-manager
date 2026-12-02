@@ -236,6 +236,22 @@ class MemoryManagementRepository(MemoryPortalRepositoryMixin,MemoryLoyaltyReposi
         profile = self.employee_profiles.get(profile_id)
         return deepcopy(profile) if profile else None
 
+    def employee_profile_by_employee_id(self, conn, employee_id, lock=False):
+        for profile in self.employee_profiles.values():
+            if profile.get("employee_id") == employee_id:
+                return deepcopy(profile)
+        return None
+
+    def update_own_employee_profile_contact(self, conn, profile_id, contact):
+        profile = self.employee_profiles[profile_id]
+        profile.update(
+            phone=contact.get("phone"),
+            email=contact.get("email"),
+            address=contact.get("address"),
+            emergency_contact_name=contact.get("emergency_contact_name"),
+            emergency_contact_phone=contact.get("emergency_contact_phone"),
+        )
+
     def create_employee_profile(self, conn, code, store_id, full_name, details=None):
         d = details or {}
         self._profile_seq += 1
@@ -327,13 +343,40 @@ class MemoryManagementRepository(MemoryPortalRepositoryMixin,MemoryLoyaltyReposi
         if profile_id is not None:
             self.link_employee_profile(conn, profile_id, employee_id)
         else:
-            profile = self.employee_profiles.get(employee_id)
+            profile = next(
+                (p for p in self.employee_profiles.values() if p.get("employee_id") == employee_id),
+                self.employee_profiles.get(employee_id),
+            )
             if profile:
                 profile.update(
                     home_store_id=store_id,
                     full_name=name,
                     employment_status="ACTIVE" if status == "ACTIVE" else "INACTIVE",
                 )
+            else:
+                self._profile_seq += 1
+                self.employee_profiles[self._profile_seq] = {
+                    "id": self._profile_seq,
+                    "employee_id": employee_id,
+                    "code": self.data.employees[employee_id].code,
+                    "home_store_id": store_id,
+                    "full_name": name,
+                    "employment_status": "ACTIVE" if status == "ACTIVE" else "INACTIVE",
+                    "phone": None,
+                    "email": None,
+                    "national_id": None,
+                    "date_of_birth": None,
+                    "gender": None,
+                    "job_title": None,
+                    "recommended_role": role,
+                    "employment_type": "FULL_TIME",
+                    "primary_shift": "ROTATING",
+                    "hire_date": None,
+                    "address": None,
+                    "emergency_contact_name": None,
+                    "emergency_contact_phone": None,
+                    "hr_notes": None,
+                }
         return next(e for e in self.list_employees(conn) if e.id == employee_id)
 
     def reset_employee_password(self, conn, employee_id, password_hash):

@@ -62,6 +62,34 @@ class ManagementRepository:
         result = rows(conn, self._HR_PROFILE_SELECT + " WHERE p.id=%s", (profile_id,))
         return result[0] if result else None
 
+    def employee_profile_by_employee_id(self, conn, employee_id, lock=False):
+        if lock:
+            if not rows(
+                conn,
+                "SELECT p.id FROM employee_profiles p "
+                "JOIN employees e ON e.profile_id=p.id WHERE e.id=%s FOR UPDATE",
+                (employee_id,),
+            ):
+                return None
+        result = rows(conn, self._HR_PROFILE_SELECT + " WHERE e.id=%s", (employee_id,))
+        return result[0] if result else None
+
+    def update_own_employee_profile_contact(self, conn, profile_id, contact):
+        execute(
+            conn,
+            "UPDATE employee_profiles SET "
+            "phone=%s,email=%s,address=%s,emergency_contact_name=%s,emergency_contact_phone=%s "
+            "WHERE id=%s",
+            (
+                contact.get("phone"),
+                contact.get("email"),
+                contact.get("address"),
+                contact.get("emergency_contact_name"),
+                contact.get("emergency_contact_phone"),
+                profile_id,
+            ),
+        )
+
     def create_employee_profile(self, conn, code, store_id, full_name, details=None):
         d = details or {}
         return execute(

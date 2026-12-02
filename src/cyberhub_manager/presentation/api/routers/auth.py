@@ -31,7 +31,9 @@ from cyberhub_manager.presentation.api.schemas import (
     LogoutResponse,
     RefreshRequest,
     RegisterCustomerRequest,
+    SelfEmployeeProfileDTO,
     SessionStateResponse,
+    UpdateSelfEmployeeProfileRequest,
 )
 
 VN_TZ = timezone(timedelta(hours=7))
@@ -384,3 +386,30 @@ def change_employee_password(
         rbac_policy=runtime.settings.rbac_policy,  # type: ignore[arg-type]
         today=_vn_today(),
     )
+
+
+@router.get(
+    "/me/profile",
+    response_model=SelfEmployeeProfileDTO,
+    summary="View current employee's own HR profile (self-service, without internal HR notes)",
+)
+def get_my_employee_profile(
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> SelfEmployeeProfileDTO:
+    data = runtime.services.management.get_own_profile(actor)
+    return SelfEmployeeProfileDTO.model_validate(data)
+
+
+@router.patch(
+    "/me/profile",
+    response_model=SelfEmployeeProfileDTO,
+    summary="Self-update current employee's personal contact & emergency contact details",
+)
+def update_my_employee_profile(
+    payload: UpdateSelfEmployeeProfileRequest,
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> SelfEmployeeProfileDTO:
+    data = runtime.services.management.update_own_profile(actor, payload.model_dump())
+    return SelfEmployeeProfileDTO.model_validate(data)

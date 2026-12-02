@@ -1,13 +1,13 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState } from "react";
 import { NavLink, Outlet, useLocation, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { motion } from "framer-motion";
+import { AnimatePresence, motion } from "framer-motion";
 import {
-  AlertTriangle,
   BarChart3,
   Bot,
   Briefcase,
   Building2,
+  ChevronDown,
   ChevronLeft,
   ChevronRight,
   Command,
@@ -21,12 +21,12 @@ import {
   ReceiptText,
   Shield,
   Sun,
+  UserRound,
   Users,
   UtensilsCrossed,
 } from "lucide-react";
 import { toast } from "sonner";
-import { Button, Modal } from "@/components/ui";
-import { api, CyberHubApiError } from "@/lib/api";
+import { api } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   backofficeNavLabel,
@@ -40,6 +40,7 @@ import { cn, ROLE_LABELS } from "@/lib/utils";
 import { BrandLogo } from "./BrandLogo";
 import { CommandPalette } from "./CommandPalette";
 import { ErrorBoundary } from "./ErrorBoundary";
+import { StaffProfileModal, type StaffProfileTab } from "./StaffProfileModal";
 
 interface NavItem {
   to: StaffRoutePath;
@@ -81,44 +82,37 @@ export function AppShell() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState(false);
   const [paletteOpen, setPaletteOpen] = useState(false);
 
-  // Staff password change & forced credential update modal
-  const [pwModalOpen, setPwModalOpen] = useState(false);
-  const [curPw, setCurPw] = useState("");
-  const [newPw, setNewPw] = useState("");
-  const [confPw, setConfPw] = useState("");
-  const [pwError, setPwError] = useState<string | null>(null);
-  const [pwSubmitting, setPwSubmitting] = useState(false);
+  // Unified Staff Profile & Security modal + header account dropdown
+  const [profileModalOpen, setProfileModalOpen] = useState(false);
+  const [profileModalTab, setProfileModalTab] = useState<StaffProfileTab>("profile");
+  const [accountMenuOpen, setAccountMenuOpen] = useState(false);
+  const accountMenuRef = useRef<HTMLDivElement | null>(null);
   const mustChangePassword = Boolean(actor?.credential_update_required);
 
-  async function handleChangePassword(e: FormEvent) {
-    e.preventDefault();
-    setPwError(null);
-    if (newPw.length < 8) {
-      setPwError("Mật khẩu mới cần tối thiểu 8 ký tự.");
-      return;
-    }
-    if (newPw !== confPw) {
-      setPwError("Xác nhận mật khẩu mới không khớp.");
-      return;
-    }
-    setPwSubmitting(true);
-    try {
-      await changePassword({
-        current_password: curPw,
-        new_password: newPw,
-        confirm_password: confPw,
-      });
-      toast.success("Đã cập nhật mật khẩu đăng nhập an toàn");
-      setPwModalOpen(false);
-      setCurPw("");
-      setNewPw("");
-      setConfPw("");
-    } catch (err) {
-      setPwError(err instanceof CyberHubApiError ? err.message : "Không thể đổi mật khẩu.");
-    } finally {
-      setPwSubmitting(false);
-    }
+  function openProfileModal(tab: StaffProfileTab = "profile") {
+    setAccountMenuOpen(false);
+    setMobileMenuOpen(false);
+    setProfileModalTab(tab);
+    setProfileModalOpen(true);
   }
+
+  useEffect(() => {
+    if (!accountMenuOpen) return;
+    const onPointerDown = (e: MouseEvent) => {
+      if (accountMenuRef.current && !accountMenuRef.current.contains(e.target as Node)) {
+        setAccountMenuOpen(false);
+      }
+    };
+    const onKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setAccountMenuOpen(false);
+    };
+    document.addEventListener("mousedown", onPointerDown);
+    window.addEventListener("keydown", onKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", onPointerDown);
+      window.removeEventListener("keydown", onKeyDown);
+    };
+  }, [accountMenuOpen]);
 
   const storesQuery = useQuery({
     queryKey: ["stores"],
@@ -290,27 +284,36 @@ export function AppShell() {
 
       {/* Account footer */}
       {actor && (
-        <div className="border-t border-border p-3.5">
-          <div className={cn("flex items-center gap-3", collapsed && "justify-center")}>
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500/25 to-cyan-500/25 font-mono text-xs font-semibold text-cyan-600 dark:text-cyan-300 ring-1 ring-cyan-500/25">
-              {actor.full_name.slice(0, 2).toUpperCase()}
-            </div>
-            {!collapsed && (
-              <div className="min-w-0 flex-1">
-                <div className="truncate text-sm font-semibold text-fg">{actor.full_name}</div>
-                <div className="truncate text-xs text-fg-subtle">
-                  {ROLE_LABELS[actor.role] ?? actor.role}
-                </div>
+        <div className="border-t border-border p-3">
+          <div className={cn("flex items-center gap-1.5", collapsed && "justify-center")}>
+            <button
+              type="button"
+              onClick={() => openProfileModal("profile")}
+              title="Xem & cập nhật hồ sơ cá nhân"
+              className={cn(
+                "group flex min-w-0 flex-1 items-center gap-2.5 rounded-xl p-1.5 text-left transition hover:bg-surface-elevated cursor-pointer",
+                collapsed && "flex-none justify-center",
+              )}
+            >
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500/25 to-cyan-500/25 font-mono text-xs font-semibold text-cyan-600 dark:text-cyan-300 ring-1 ring-cyan-500/25 transition group-hover:ring-cyan-400/60">
+                {actor.full_name.slice(0, 2).toUpperCase()}
               </div>
-            )}
+              {!collapsed && (
+                <div className="min-w-0 flex-1">
+                  <div className="truncate text-sm font-semibold text-fg transition group-hover:text-cyan-600 dark:group-hover:text-cyan-300">
+                    {actor.full_name}
+                  </div>
+                  <div className="truncate text-xs text-fg-subtle">
+                    {ROLE_LABELS[actor.role] ?? actor.role}
+                  </div>
+                </div>
+              )}
+            </button>
             {!collapsed && (
-              <div className="flex items-center gap-1">
+              <div className="flex shrink-0 items-center gap-0.5">
                 <button
                   type="button"
-                  onClick={() => {
-                    setPwError(null);
-                    setPwModalOpen(true);
-                  }}
+                  onClick={() => openProfileModal("security")}
                   className="rounded-lg p-2 text-fg-muted transition hover:bg-cyan-500/12 hover:text-cyan-500 cursor-pointer"
                   title="Đổi mật khẩu"
                 >
@@ -429,6 +432,99 @@ export function AppShell() {
             >
               {theme === "dark" ? <Sun className="h-4 w-4" /> : <Moon className="h-4 w-4" />}
             </button>
+
+            {/* Staff Account Menu (Top-right quick access to My Profile & Security) */}
+            {actor && (
+              <div ref={accountMenuRef} className="relative">
+                <button
+                  type="button"
+                  onClick={() => setAccountMenuOpen((v) => !v)}
+                  aria-label="Menu tài khoản nhân sự"
+                  aria-expanded={accountMenuOpen}
+                  aria-haspopup="menu"
+                  className={cn(
+                    "flex h-9 items-center gap-2 rounded-xl border px-2 text-left transition cursor-pointer",
+                    accountMenuOpen
+                      ? "border-cyan-500/45 bg-cyan-500/10 text-fg"
+                      : "border-border bg-surface text-fg hover:border-border-strong hover:bg-surface-elevated",
+                  )}
+                >
+                  <div className="flex h-6.5 w-6.5 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-indigo-500/25 to-cyan-500/25 font-mono text-[11px] font-bold text-cyan-600 dark:text-cyan-300 ring-1 ring-cyan-500/30">
+                    {actor.full_name.slice(0, 2).toUpperCase()}
+                  </div>
+                  <span className="hidden max-w-[120px] truncate text-xs font-semibold md:inline">
+                    {actor.full_name}
+                  </span>
+                  <ChevronDown
+                    className={cn(
+                      "hidden h-3.5 w-3.5 text-fg-subtle transition-transform sm:inline",
+                      accountMenuOpen && "rotate-180",
+                    )}
+                  />
+                </button>
+
+                <AnimatePresence>
+                  {accountMenuOpen && (
+                    <motion.div
+                      initial={{ opacity: 0, y: 6, scale: 0.97 }}
+                      animate={{ opacity: 1, y: 0, scale: 1 }}
+                      exit={{ opacity: 0, y: 4, scale: 0.97 }}
+                      transition={{ duration: 0.14 }}
+                      role="menu"
+                      className="absolute right-0 mt-2 w-64 overflow-hidden rounded-2xl border border-border-strong bg-surface shadow-2xl z-50"
+                    >
+                      <div className="border-b border-border bg-surface-elevated/60 px-4 py-3">
+                        <div className="truncate text-sm font-bold text-fg">{actor.full_name}</div>
+                        <div className="mt-0.5 flex items-center gap-1.5 text-xs text-fg-muted">
+                          <span className="font-mono">@{actor.username}</span>
+                          <span>•</span>
+                          <span className="truncate">{ROLE_LABELS[actor.role] ?? actor.role}</span>
+                        </div>
+                        <div className="mt-1 truncate text-[11px] text-fg-subtle">
+                          {isSeparatedAdmin ? "Phân quyền toàn chuỗi" : actor.store_name}
+                        </div>
+                      </div>
+
+                      <div className="p-1.5">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => openProfileModal("profile")}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-fg transition hover:bg-surface-elevated cursor-pointer"
+                        >
+                          <UserRound className="h-4 w-4 text-cyan-500" />
+                          Hồ sơ của tôi
+                        </button>
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => openProfileModal("security")}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-fg transition hover:bg-surface-elevated cursor-pointer"
+                        >
+                          <KeyRound className="h-4 w-4 text-indigo-400" />
+                          Bảo mật & Đổi mật khẩu
+                        </button>
+                      </div>
+
+                      <div className="border-t border-border p-1.5">
+                        <button
+                          type="button"
+                          role="menuitem"
+                          onClick={() => {
+                            setAccountMenuOpen(false);
+                            void handleLogout();
+                          }}
+                          className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-left text-sm font-medium text-rose-500 transition hover:bg-rose-500/10 cursor-pointer"
+                        >
+                          <LogOut className="h-4 w-4" />
+                          Đăng xuất
+                        </button>
+                      </div>
+                    </motion.div>
+                  )}
+                </AnimatePresence>
+              </div>
+            )}
           </div>
         </header>
 
@@ -449,86 +545,17 @@ export function AppShell() {
 
       <CommandPalette open={paletteOpen} onClose={() => setPaletteOpen(false)} />
 
-      <Modal
-        open={Boolean(actor) && (pwModalOpen || mustChangePassword)}
-        onClose={() => {
-          if (!mustChangePassword) setPwModalOpen(false);
-        }}
-        dismissible={!mustChangePassword}
-        title={mustChangePassword ? "Bắt buộc đổi mật khẩu mới" : "Đổi mật khẩu tài khoản"}
-        subtitle={
-          mustChangePassword
-            ? "Quản trị hệ thống vừa cấp hoặc đặt lại mật khẩu tạm. Hãy thiết lập mật khẩu cá nhân trước khi vận hành."
-            : `Đang đăng nhập: @${actor?.username ?? ""}`
-        }
-      >
-        <form onSubmit={(e) => void handleChangePassword(e)} className="space-y-3.5">
-          {mustChangePassword && (
-            <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-200">
-              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
-              <span>
-                Tài khoản của bạn đang dùng mật khẩu tạm do <strong>ADMIN</strong> cấp. Để bảo vệ phiên làm việc, bạn cần đổi sang mật khẩu mới tối thiểu 8 ký tự.
-              </span>
-            </div>
-          )}
-          <div>
-            <label className="mb-1 block text-xs font-medium text-fg-muted">
-              {mustChangePassword ? "Mật khẩu tạm hiện tại" : "Mật khẩu hiện tại"}
-            </label>
-            <input
-              type="password"
-              required
-              autoComplete="current-password"
-              value={curPw}
-              onChange={(e) => setCurPw(e.target.value)}
-              className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-fg-muted">Mật khẩu mới (≥ 8 ký tự)</label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              autoComplete="new-password"
-              value={newPw}
-              onChange={(e) => setNewPw(e.target.value)}
-              className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
-            />
-          </div>
-          <div>
-            <label className="mb-1 block text-xs font-medium text-fg-muted">Xác nhận mật khẩu mới</label>
-            <input
-              type="password"
-              required
-              minLength={8}
-              autoComplete="new-password"
-              value={confPw}
-              onChange={(e) => setConfPw(e.target.value)}
-              className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
-            />
-          </div>
-          {pwError && (
-            <div className="rounded-xl border border-rose-500/35 bg-rose-500/12 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-300">
-              {pwError}
-            </div>
-          )}
-          <div className="flex justify-end gap-2 pt-2">
-            {mustChangePassword ? (
-              <Button type="button" variant="ghost" onClick={() => void handleLogout()}>
-                Đăng xuất
-              </Button>
-            ) : (
-              <Button type="button" variant="secondary" onClick={() => setPwModalOpen(false)}>
-                Hủy
-              </Button>
-            )}
-            <Button type="submit" variant="primary" disabled={pwSubmitting}>
-              {pwSubmitting ? "Đang lưu..." : "Cập nhật mật khẩu"}
-            </Button>
-          </div>
-        </form>
-      </Modal>
+      <StaffProfileModal
+        open={profileModalOpen}
+        initialTab={profileModalTab}
+        actor={actor}
+        mustChangePassword={mustChangePassword}
+        canManageHr={can("manage_employees") && !isSeparatedAdmin}
+        onClose={() => setProfileModalOpen(false)}
+        onOpenHrAdmin={() => navigate("/admin")}
+        onChangePassword={changePassword}
+        onLogout={handleLogout}
+      />
     </div>
   );
 }

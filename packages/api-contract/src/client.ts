@@ -227,6 +227,41 @@ export interface EmployeeCredentialSuggestion {
   profile_code?: string | null;
 }
 
+export interface SelfEmployeeProfileDTO {
+  id: number;
+  employee_id: number;
+  code: string;
+  username: string;
+  role: string;
+  home_store_id: number;
+  home_store_code: string;
+  home_store_name: string;
+  full_name: string;
+  employment_status: "ACTIVE" | "INACTIVE";
+  job_title?: string | null;
+  employment_type: "FULL_TIME" | "PART_TIME" | "PROBATION";
+  primary_shift: "MORNING" | "AFTERNOON" | "NIGHT" | "ROTATING";
+  hire_date?: string | null;
+  date_of_birth?: string | null;
+  gender?: "MALE" | "FEMALE" | "OTHER" | null;
+  national_id_masked?: string | null;
+  has_national_id: boolean;
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  emergency_contact_name?: string | null;
+  emergency_contact_phone?: string | null;
+  credential_update_required: boolean;
+}
+
+export interface UpdateSelfEmployeeProfilePayload {
+  phone?: string | null;
+  email?: string | null;
+  address?: string | null;
+  emergency_contact_name?: string | null;
+  emergency_contact_phone?: string | null;
+}
+
 export interface EmployeeProfileDTO {
   id: number;
   employee_id: number | null;
@@ -550,6 +585,9 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         setCsrfToken(data.csrf_token);
         return data;
       },
+      myProfile: () => request<SelfEmployeeProfileDTO>("GET", "/api/v1/auth/me/profile"),
+      updateMyProfile: (payload: UpdateSelfEmployeeProfilePayload) =>
+        request<SelfEmployeeProfileDTO>("PATCH", "/api/v1/auth/me/profile", { body: payload }),
     },
 
     customerEmail: {

@@ -268,3 +268,127 @@ def test_rich_hr_profile_cccd_masking_and_separated_admin_pii_redaction() -> Non
                 assert p_admin[secret_key] is None, f"Leaked {secret_key} to separated ADMIN"
 
     asyncio.run(scenario())
+
+
+def test_employee_self_service_profile_all_roles_audit_and_hr_lock() -> None:
+    app = _make_app()
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            # Unauthenticated access rejected with 401
+            unauth = await client.get("/api/v1/auth/me/profile")
+            assert unauth.status_code == 401
+
+            # Customer token rejected with 401 on employee self-profile endpoint
+            cust_login = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "nguyenvanan", "password": "demo123", "kind": "customer", "client_type": "MOBILE"},
+            )
+            assert cust_login.status_code == 200
+            cust_h = {"Authorization": f"Bearer {cust_login.json()['access_token']}"}
+            assert (await client.get("/api/v1/auth/me/profile", headers=cust_h)).status_code == 401
+
+            # All 6 internal roles (including operational roles & separated ADMIN) can view their own HR profile
+            for username, expected_role in (
+                ("nhanvien01", "STAFF"),
+                ("bep01", "KITCHEN"),
+                ("thukho01", "INVENTORY"),
+                ("quanly01", "MANAGER"),
+                ("giamdoc01", "DIRECTOR"),
+                ("admin01", "ADMIN"),
+            ):
+                headers = await _login(client, username)
+                res = await client.get("/api/v1/auth/me/profile", headers=headers)
+                assert res.status_code == 200, f"{username} failed: {res.text}"
+                body = res.json()
+                assert body["username"] == username
+                assert body["role"] == expected_role
+                assert body["home_store_name"]
+                assert body["national_id_masked"] and "****" in body["national_id_masked"]
+                # Internal HR notes & raw CCCD MUST NEVER leak to self-service profile
+                assert "hr_notes" not in body
+                assert "national_id" not in body
+
+            # STAFF self-updates personal contact & emergency info -> succeeds & audits
+            staff_h = await _login(client, "nhanvien01")
+            before = (await client.get("/api/v1/auth/me/profile", headers=staff_h)).json()
+            updated = await client.patch(
+                "/api/v1/auth/me/profile",
+                json={
+                    "phone": "0909888777",
+                    "email": "thuha.personal@cyberhub.vn",
+                    "address": "88 Duy Tân, Cầu Giấy, Hà Nội",
+                    "emergency_contact_name": "Nguyễn Văn Hùng (Bố - Đổi số)",
+                    "emergency_contact_phone": "0988777666",
+                },
+                headers=staff_h,
+            )
+            assert updated.status_code == 200, updated.text
+            u = updated.json()
+            assert u["phone"] == "0909888777"
+            assert u["email"] == "thuha.personal@cyberhub.vn"
+            assert u["address"] == "88 Duy Tân, Cầu Giấy, Hà Nội"
+            assert u["emergency_contact_name"] == "Nguyễn Văn Hùng (Bố - Đổi số)"
+            assert u["emergency_contact_phone"] == "0988777666"
+            # Official HR fields remain completely intact
+            assert u["full_name"] == before["full_name"]
+            assert u["job_title"] == before["job_title"]
+            assert u["national_id_masked"] == before["national_id_masked"]
+            assert u["home_store_id"] == before["home_store_id"]
+
+            # Audit log recorded EMPLOYEE_SELF_PROFILE_UPDATE
+            audit_rows = app.state.runtime.services.management._repo.data.management_audit
+            assert any(
+                action == "EMPLOYEE_SELF_PROFILE_UPDATE" and entity_id == u["id"]
+                for _emp_id, _store_id, action, entity_id in audit_rows
+            )
+
+            # HR Director sees the staff member's updated contact info in /backoffice/employee-profiles
+            dir_h = await _login(client, "giamdoc01")
+            hr_list = (await client.get("/api/v1/backoffice/employee-profiles", headers=dir_h)).json()
+            hr_row = next(p for p in hr_list if p["id"] == u["id"])
+            assert hr_row["phone"] == "0909888777"
+            assert hr_row["address"] == "88 Duy Tân, Cầu Giấy, Hà Nội"
+            assert hr_row["hr_notes"]  # Internal HR notes preserved intact
+
+            # Separated ADMIN can also self-update their own contact details
+            admin_h = await _login(client, "admin01")
+            admin_upd = await client.patch(
+                "/api/v1/auth/me/profile",
+                json={
+                    "phone": "0911000111",
+                    "email": "iam-sec@cyberhub.vn",
+                    "address": "Keangnam Landmark 72, Hà Nội",
+                    "emergency_contact_name": "SOC Hotline",
+                    "emergency_contact_phone": "0901888999",
+                },
+                headers=admin_h,
+            )
+            assert admin_upd.status_code == 200, admin_upd.text
+            assert admin_upd.json()["phone"] == "0911000111"
+
+            # Attempting to tamper with locked HR fields MUST be rejected with 422
+            for bad_payload in (
+                {"phone": "0909888777", "role": "DIRECTOR"},
+                {"phone": "0909888777", "full_name": "Hacker Name"},
+                {"phone": "0909888777", "home_store_id": 2},
+                {"phone": "0909888777", "national_id": "001122334455"},
+                {"phone": "0909888777", "hr_notes": "Promoted myself"},
+            ):
+                rejected = await client.patch(
+                    "/api/v1/auth/me/profile", json=bad_payload, headers=staff_h
+                )
+                assert rejected.status_code == 422, f"Expected 422 for {bad_payload}, got {rejected.status_code}"
+
+            # Validation errors on bad phone / email return 422 with field_errors
+            bad_contact = await client.patch(
+                "/api/v1/auth/me/profile",
+                json={"phone": "123", "email": "invalid-email"},
+                headers=staff_h,
+            )
+            assert bad_contact.status_code == 422
+            assert "phone" in bad_contact.json()["error"]["field_errors"]
+
+    asyncio.run(scenario())
