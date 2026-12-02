@@ -226,6 +226,51 @@ export interface EmployeeCredentialSuggestion {
   full_name: string;
   profile_code?: string | null;
 }
+
+export interface EmployeeProfileDTO {
+  id: number;
+  employee_id: number | null;
+  code: string;
+  home_store_id: number;
+  full_name: string;
+  employment_status: "ACTIVE" | "INACTIVE";
+  phone?: string | null;
+  email?: string | null;
+  national_id_masked?: string | null;
+  has_national_id?: boolean;
+  date_of_birth?: string | null;
+  gender?: "MALE" | "FEMALE" | "OTHER" | null;
+  job_title?: string | null;
+  recommended_role?: "STAFF" | "KITCHEN" | "INVENTORY" | "MANAGER" | "DIRECTOR" | "ADMIN";
+  employment_type?: "FULL_TIME" | "PART_TIME" | "PROBATION";
+  primary_shift?: "MORNING" | "AFTERNOON" | "NIGHT" | "ROTATING";
+  hire_date?: string | null;
+  address?: string | null;
+  emergency_contact_name?: string | null;
+  emergency_contact_phone?: string | null;
+  hr_notes?: string | null;
+  pii_redacted?: boolean;
+}
+
+export interface SaveEmployeeProfilePayload {
+  store_id: number;
+  full_name: string;
+  employment_status?: "ACTIVE" | "INACTIVE";
+  phone?: string | null;
+  email?: string | null;
+  national_id?: string | null;
+  date_of_birth?: string | null;
+  gender?: "MALE" | "FEMALE" | "OTHER" | null;
+  job_title?: string | null;
+  recommended_role?: "STAFF" | "KITCHEN" | "INVENTORY" | "MANAGER" | "DIRECTOR" | "ADMIN";
+  employment_type?: "FULL_TIME" | "PART_TIME" | "PROBATION";
+  primary_shift?: "MORNING" | "AFTERNOON" | "NIGHT" | "ROTATING";
+  hire_date?: string | null;
+  address?: string | null;
+  emergency_contact_name?: string | null;
+  emergency_contact_phone?: string | null;
+  hr_notes?: string | null;
+}
 export type TopUpPromotion = ApiSchemas["TopUpPromotionDTO"];
 export type SaveTopUpPromotionPayload = ApiSchemas["SaveTopUpPromotionRequest"];
 export type LoyaltySettings = ApiSchemas["LoyaltySettingsDTO"];
@@ -784,14 +829,11 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         request<EmployeeItem>("POST", `/api/v1/backoffice/employees/${employeeId}/reset-password`, {
           body: { temporary_password: temporaryPassword },
         }),
-      employeeProfiles: () => request<Record<string, unknown>[]>("GET", "/api/v1/backoffice/employee-profiles"),
-      createEmployeeProfile: (payload: { store_id: number; full_name: string; employment_status?: "ACTIVE" | "INACTIVE" }) =>
-        request<Record<string, unknown>>("POST", "/api/v1/backoffice/employee-profiles", { body: payload }),
-      updateEmployeeProfile: (
-        profileId: number,
-        payload: { store_id: number; full_name: string; employment_status?: "ACTIVE" | "INACTIVE" },
-      ) =>
-        request<Record<string, unknown>>("PATCH", `/api/v1/backoffice/employee-profiles/${profileId}`, {
+      employeeProfiles: () => request<EmployeeProfileDTO[]>("GET", "/api/v1/backoffice/employee-profiles"),
+      createEmployeeProfile: (payload: SaveEmployeeProfilePayload) =>
+        request<EmployeeProfileDTO>("POST", "/api/v1/backoffice/employee-profiles", { body: payload }),
+      updateEmployeeProfile: (profileId: number, payload: SaveEmployeeProfilePayload) =>
+        request<EmployeeProfileDTO>("PATCH", `/api/v1/backoffice/employee-profiles/${profileId}`, {
           body: payload,
         }),
       managerStoreAssignments: (employeeId: number) =>

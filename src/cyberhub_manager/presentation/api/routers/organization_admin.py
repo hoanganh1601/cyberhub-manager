@@ -184,9 +184,10 @@ def create_employee_profile(
     actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_EMPLOYEES)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> dict:
+    details = payload.model_dump(exclude={"store_id", "full_name", "employment_status"})
     return json_safe(
         runtime.services.management.save_employee_profile(
-            actor, None, payload.store_id, payload.full_name, payload.employment_status
+            actor, None, payload.store_id, payload.full_name, payload.employment_status, details
         )
     )
 
@@ -198,9 +199,10 @@ def update_employee_profile(
     actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_EMPLOYEES)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> dict:
+    details = payload.model_dump(exclude={"store_id", "full_name", "employment_status"})
     return json_safe(
         runtime.services.management.save_employee_profile(
-            actor, profile_id, payload.store_id, payload.full_name, payload.employment_status
+            actor, profile_id, payload.store_id, payload.full_name, payload.employment_status, details
         )
     )
 

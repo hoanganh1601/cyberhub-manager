@@ -1192,6 +1192,20 @@ class SaveEmployeeProfileRequest(ApiModel):
     store_id: int = Field(ge=1)
     full_name: str = Field(min_length=2, max_length=100)
     employment_status: Literal["ACTIVE", "INACTIVE"] = "ACTIVE"
+    phone: str | None = Field(default=None, max_length=20)
+    email: str | None = Field(default=None, max_length=120)
+    national_id: str | None = Field(default=None, max_length=20)
+    date_of_birth: str | None = Field(default=None, max_length=20)
+    gender: Literal["MALE", "FEMALE", "OTHER"] | None = None
+    job_title: str | None = Field(default=None, max_length=80)
+    recommended_role: Literal["STAFF", "KITCHEN", "INVENTORY", "MANAGER", "DIRECTOR", "ADMIN"] = "STAFF"
+    employment_type: Literal["FULL_TIME", "PART_TIME", "PROBATION"] = "FULL_TIME"
+    primary_shift: Literal["MORNING", "AFTERNOON", "NIGHT", "ROTATING"] = "ROTATING"
+    hire_date: str | None = Field(default=None, max_length=20)
+    address: str | None = Field(default=None, max_length=255)
+    emergency_contact_name: str | None = Field(default=None, max_length=100)
+    emergency_contact_phone: str | None = Field(default=None, max_length=20)
+    hr_notes: str | None = Field(default=None, max_length=500)
 
 
 class TopUpPromotionDTO(ApiModel):

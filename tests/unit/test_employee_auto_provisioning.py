@@ -180,3 +180,91 @@ def test_auto_provisioning_endpoint_collision_and_first_login_password_rotation(
             assert relogin.json()["actor"]["credential_update_required"] is True
 
     asyncio.run(scenario())
+
+
+def test_rich_hr_profile_cccd_masking_and_separated_admin_pii_redaction() -> None:
+    app = _make_app()
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            dir_h = await _login(client, "giamdoc01")
+            admin_h = await _login(client, "admin01")
+
+            created = await client.post(
+                "/api/v1/backoffice/employee-profiles",
+                json={
+                    "store_id": 1,
+                    "full_name": "Phạm Minh Khôi",
+                    "employment_status": "ACTIVE",
+                    "phone": "0988123456",
+                    "email": "khoi.pm@cyberhub.vn",
+                    "national_id": "001204009988",
+                    "date_of_birth": "2004-05-10",
+                    "gender": "MALE",
+                    "job_title": "Kỹ thuật phòng máy ca đêm",
+                    "recommended_role": "KITCHEN",
+                    "employment_type": "PART_TIME",
+                    "primary_shift": "NIGHT",
+                    "hire_date": "2026-12-01",
+                    "address": "22 Xuân Thủy, Cầu Giấy, Hà Nội",
+                    "emergency_contact_name": "Phạm Thị Lan (Mẹ)",
+                    "emergency_contact_phone": "0911223344",
+                    "hr_notes": "Thử việc 15 ngày ca đêm",
+                },
+                headers=dir_h,
+            )
+            assert created.status_code == 201, created.text
+            p_dir = created.json()
+            assert "national_id" not in p_dir
+            assert p_dir["national_id_masked"] == "0012****9988"
+            assert p_dir["has_national_id"] is True
+            assert p_dir["pii_redacted"] is False
+            assert p_dir["phone"] == "0988123456"
+            assert p_dir["recommended_role"] == "KITCHEN"
+            assert p_dir["primary_shift"] == "NIGHT"
+
+            # Updating without re-sending national_id preserves the masked CCCD
+            updated = await client.patch(
+                f"/api/v1/backoffice/employee-profiles/{p_dir['id']}",
+                json={
+                    "store_id": 1,
+                    "full_name": "Phạm Minh Khôi",
+                    "employment_status": "ACTIVE",
+                    "phone": "0988123456",
+                    "email": "khoi.pm@cyberhub.vn",
+                    "national_id": None,
+                    "job_title": "Bếp trưởng KDS ca đêm",
+                    "recommended_role": "KITCHEN",
+                    "employment_type": "FULL_TIME",
+                    "primary_shift": "NIGHT",
+                },
+                headers=dir_h,
+            )
+            assert updated.status_code == 200, updated.text
+            assert updated.json()["national_id_masked"] == "0012****9988"
+            assert updated.json()["employment_type"] == "FULL_TIME"
+
+            # Separated ADMIN sees operational metadata (role/title/shift) but ZERO sensitive PII
+            admin_list = (await client.get("/api/v1/backoffice/employee-profiles", headers=admin_h)).json()
+            p_admin = next(p for p in admin_list if p["id"] == p_dir["id"])
+            assert p_admin["pii_redacted"] is True
+            assert p_admin["has_national_id"] is True
+            assert p_admin["recommended_role"] == "KITCHEN"
+            assert p_admin["job_title"] == "Bếp trưởng KDS ca đêm"
+            assert p_admin["primary_shift"] == "NIGHT"
+            for secret_key in (
+                "phone",
+                "email",
+                "national_id_masked",
+                "date_of_birth",
+                "gender",
+                "address",
+                "emergency_contact_name",
+                "emergency_contact_phone",
+                "hr_notes",
+            ):
+                assert p_admin[secret_key] is None, f"Leaked {secret_key} to separated ADMIN"
+
+    asyncio.run(scenario())

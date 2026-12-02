@@ -53,6 +53,20 @@ class MemoryManagementRepository(MemoryPortalRepositoryMixin,MemoryLoyaltyReposi
                 "home_store_id": employee.store_id,
                 "full_name": employee.full_name,
                 "employment_status": "ACTIVE" if str(employee.status) == "ACTIVE" else "INACTIVE",
+                "phone": None,
+                "email": None,
+                "national_id": None,
+                "date_of_birth": None,
+                "gender": None,
+                "job_title": None,
+                "recommended_role": str(employee.role),
+                "employment_type": "FULL_TIME",
+                "primary_shift": "ROTATING",
+                "hire_date": None,
+                "address": None,
+                "emergency_contact_name": None,
+                "emergency_contact_phone": None,
+                "hr_notes": None,
             }
             for employee in data.employees.values()
         }
@@ -222,7 +236,8 @@ class MemoryManagementRepository(MemoryPortalRepositoryMixin,MemoryLoyaltyReposi
         profile = self.employee_profiles.get(profile_id)
         return deepcopy(profile) if profile else None
 
-    def create_employee_profile(self, conn, code, store_id, full_name):
+    def create_employee_profile(self, conn, code, store_id, full_name, details=None):
+        d = details or {}
         self._profile_seq += 1
         self.employee_profiles[self._profile_seq] = {
             "id": self._profile_seq,
@@ -230,16 +245,46 @@ class MemoryManagementRepository(MemoryPortalRepositoryMixin,MemoryLoyaltyReposi
             "code": code,
             "home_store_id": store_id,
             "full_name": full_name,
-            "employment_status": "ACTIVE",
+            "employment_status": d.get("employment_status", "ACTIVE"),
+            "phone": d.get("phone"),
+            "email": d.get("email"),
+            "national_id": d.get("national_id"),
+            "date_of_birth": d.get("date_of_birth"),
+            "gender": d.get("gender"),
+            "job_title": d.get("job_title"),
+            "recommended_role": d.get("recommended_role", "STAFF"),
+            "employment_type": d.get("employment_type", "FULL_TIME"),
+            "primary_shift": d.get("primary_shift", "ROTATING"),
+            "hire_date": d.get("hire_date"),
+            "address": d.get("address"),
+            "emergency_contact_name": d.get("emergency_contact_name"),
+            "emergency_contact_phone": d.get("emergency_contact_phone"),
+            "hr_notes": d.get("hr_notes"),
         }
         return self._profile_seq
 
-    def update_employee_profile(self, conn, profile_id, store_id, full_name, status):
+    def update_employee_profile(self, conn, profile_id, store_id, full_name, status, details=None):
         profile = self.employee_profiles[profile_id]
+        d = details or {}
+        existing_nid = profile.get("national_id")
         profile.update(
             home_store_id=store_id,
             full_name=full_name,
             employment_status=status,
+            phone=d.get("phone"),
+            email=d.get("email"),
+            national_id=d["national_id"] if d.get("national_id") is not None else existing_nid,
+            date_of_birth=d.get("date_of_birth"),
+            gender=d.get("gender"),
+            job_title=d.get("job_title"),
+            recommended_role=d.get("recommended_role", profile.get("recommended_role", "STAFF")),
+            employment_type=d.get("employment_type", profile.get("employment_type", "FULL_TIME")),
+            primary_shift=d.get("primary_shift", profile.get("primary_shift", "ROTATING")),
+            hire_date=d.get("hire_date"),
+            address=d.get("address"),
+            emergency_contact_name=d.get("emergency_contact_name"),
+            emergency_contact_phone=d.get("emergency_contact_phone"),
+            hr_notes=d.get("hr_notes"),
         )
         employee_id = profile.get("employee_id")
         if employee_id in self.data.employees:

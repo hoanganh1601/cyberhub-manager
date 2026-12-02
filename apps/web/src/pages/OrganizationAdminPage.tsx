@@ -1,30 +1,45 @@
 import { useEffect, useState, type FormEvent } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Briefcase,
   Building2,
+  Calendar,
   Check,
+  Clock,
   Copy,
+  CreditCard,
   Crown,
   Eye,
   EyeOff,
   FileBadge2,
   Gift,
   KeyRound,
+  Lock,
+  Mail,
+  MapPin,
   Pencil,
   Percent,
+  Phone,
   Plus,
   Power,
   QrCode,
   RefreshCw,
   Shield,
   ShieldAlert,
+  ShieldCheck,
   Sparkles,
   UserCheck,
   UserPlus,
   Users,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { EmployeeItem, Store, TopUpPromotion } from "@cyberhub/api-contract";
+import type {
+  EmployeeItem,
+  EmployeeProfileDTO,
+  SaveEmployeeProfilePayload,
+  Store,
+  TopUpPromotion,
+} from "@cyberhub/api-contract";
 import { StoreVietQrSettingsPanel } from "@/components/StoreVietQrSettingsPanel";
 import { RewardsMarketingAdminPanel } from "@/components/admin/RewardsMarketingAdminPanel";
 import { Button, Modal, Skeleton, VndInput } from "@/components/ui";
@@ -33,15 +48,30 @@ import { useAuth } from "@/lib/auth";
 import { cn, formatDateTime, formatVnd, ROLE_LABELS } from "@/lib/utils";
 
 type AdminTab = "stores" | "employees" | "promotions" | "rewards" | "vietqr";
+type EmployeeProfileItem = EmployeeProfileDTO;
+type EmployeeRoleValue = "STAFF" | "KITCHEN" | "INVENTORY" | "MANAGER" | "DIRECTOR" | "ADMIN";
+type EmploymentTypeValue = "FULL_TIME" | "PART_TIME" | "PROBATION";
+type PrimaryShiftValue = "MORNING" | "AFTERNOON" | "NIGHT" | "ROTATING";
+type GenderValue = "MALE" | "FEMALE" | "OTHER";
 
-interface EmployeeProfileItem {
-  id: number;
-  employee_id: number | null;
-  code: string;
-  home_store_id: number;
-  full_name: string;
-  employment_status: "ACTIVE" | "INACTIVE";
-}
+const EMPLOYMENT_TYPE_LABELS: Record<EmploymentTypeValue, string> = {
+  FULL_TIME: "Full-time",
+  PART_TIME: "Part-time",
+  PROBATION: "Thử việc",
+};
+
+const PRIMARY_SHIFT_LABELS: Record<PrimaryShiftValue, string> = {
+  MORNING: "Ca sáng",
+  AFTERNOON: "Ca chiều",
+  NIGHT: "Ca đêm",
+  ROTATING: "Xoay ca",
+};
+
+const GENDER_LABELS: Record<GenderValue, string> = {
+  MALE: "Nam",
+  FEMALE: "Nữ",
+  OTHER: "Khác",
+};
 
 interface CredentialHandoverCard {
   mode: "PROVISION" | "RESET";
@@ -126,9 +156,24 @@ export function OrganizationAdminPage() {
     open: false,
     item: null,
   });
+  const [viewProfileTarget, setViewProfileTarget] = useState<EmployeeProfileItem | null>(null);
   const [profName, setProfName] = useState("");
   const [profStoreId, setProfStoreId] = useState<number>(actor?.store_id ?? 1);
   const [profStatus, setProfStatus] = useState<"ACTIVE" | "INACTIVE">("ACTIVE");
+  const [profPhone, setProfPhone] = useState("");
+  const [profEmail, setProfEmail] = useState("");
+  const [profNationalId, setProfNationalId] = useState("");
+  const [profDob, setProfDob] = useState("");
+  const [profGender, setProfGender] = useState<"" | GenderValue>("");
+  const [profJobTitle, setProfJobTitle] = useState("");
+  const [profRecRole, setProfRecRole] = useState<EmployeeRoleValue>("STAFF");
+  const [profEmpType, setProfEmpType] = useState<EmploymentTypeValue>("FULL_TIME");
+  const [profShift, setProfShift] = useState<PrimaryShiftValue>("ROTATING");
+  const [profHireDate, setProfHireDate] = useState("");
+  const [profAddress, setProfAddress] = useState("");
+  const [profEmergencyName, setProfEmergencyName] = useState("");
+  const [profEmergencyPhone, setProfEmergencyPhone] = useState("");
+  const [profNotes, setProfNotes] = useState("");
 
   // Employee Credential Provision / Edit modal (Step 2: ADMIN)
   const [empModalOpen, setEmpModalOpen] = useState(false);
@@ -189,7 +234,7 @@ export function OrganizationAdminPage() {
 
   const profilesQuery = useQuery({
     queryKey: ["backoffice", "employee-profiles"],
-    queryFn: async () => (await api.backoffice.employeeProfiles()) as unknown as EmployeeProfileItem[],
+    queryFn: () => api.backoffice.employeeProfiles(),
     enabled: canEmployees && tab === "employees",
   });
 
@@ -238,10 +283,24 @@ export function OrganizationAdminPage() {
 
   const saveProfileMut = useMutation({
     mutationFn: () => {
-      const payload = {
+      const payload: SaveEmployeeProfilePayload = {
         store_id: profStoreId,
         full_name: profName.trim(),
         employment_status: profStatus,
+        phone: profPhone.trim() || null,
+        email: profEmail.trim() || null,
+        national_id: profNationalId.trim() || null,
+        date_of_birth: profDob.trim() || null,
+        gender: profGender || null,
+        job_title: profJobTitle.trim() || null,
+        recommended_role: profRecRole,
+        employment_type: profEmpType,
+        primary_shift: profShift,
+        hire_date: profHireDate.trim() || null,
+        address: profAddress.trim() || null,
+        emergency_contact_name: profEmergencyName.trim() || null,
+        emergency_contact_phone: profEmergencyPhone.trim() || null,
+        hr_notes: profNotes.trim() || null,
       };
       return profileModal.item
         ? api.backoffice.updateEmployeeProfile(profileModal.item.id, payload)
@@ -257,6 +316,7 @@ export function OrganizationAdminPage() {
       void qc.invalidateQueries({ queryKey: ["backoffice", "employees"] });
       setProfileModal({ open: false, item: null });
       setProfName("");
+      setProfNationalId("");
     },
     onError: (err) => toast.error(err instanceof CyberHubApiError ? err.message : "Không thể lưu hồ sơ nhân sự"),
   });
@@ -354,10 +414,38 @@ export function OrganizationAdminPage() {
       setProfName(item.full_name);
       setProfStoreId(item.home_store_id);
       setProfStatus(item.employment_status);
+      setProfPhone(item.phone ?? "");
+      setProfEmail(item.email ?? "");
+      setProfNationalId("");
+      setProfDob(item.date_of_birth ?? "");
+      setProfGender((item.gender as "" | GenderValue) ?? "");
+      setProfJobTitle(item.job_title ?? "");
+      setProfRecRole((item.recommended_role as EmployeeRoleValue) ?? "STAFF");
+      setProfEmpType((item.employment_type as EmploymentTypeValue) ?? "FULL_TIME");
+      setProfShift((item.primary_shift as PrimaryShiftValue) ?? "ROTATING");
+      setProfHireDate(item.hire_date ?? "");
+      setProfAddress(item.address ?? "");
+      setProfEmergencyName(item.emergency_contact_name ?? "");
+      setProfEmergencyPhone(item.emergency_contact_phone ?? "");
+      setProfNotes(item.hr_notes ?? "");
     } else {
       setProfName("");
       setProfStoreId(actor?.store_id ?? storesQuery.data?.[0]?.id ?? 1);
       setProfStatus("ACTIVE");
+      setProfPhone("");
+      setProfEmail("");
+      setProfNationalId("");
+      setProfDob("");
+      setProfGender("");
+      setProfJobTitle("");
+      setProfRecRole("STAFF");
+      setProfEmpType("FULL_TIME");
+      setProfShift("ROTATING");
+      setProfHireDate(new Date().toISOString().slice(0, 10));
+      setProfAddress("");
+      setProfEmergencyName("");
+      setProfEmergencyPhone("");
+      setProfNotes("");
     }
     setProfileModal({ open: true, item });
   }
@@ -372,7 +460,7 @@ export function OrganizationAdminPage() {
     setEmpUserEdited(false);
     setEmpPass("");
     setShowEmpPass(true);
-    setEmpRole("STAFF");
+    setEmpRole((profile.recommended_role as EmployeeRoleValue) ?? "STAFF");
     setEmpStatus("ACTIVE");
     setEmpModalOpen(true);
     void refreshSuggestedCredentials({
@@ -806,10 +894,10 @@ export function OrganizationAdminPage() {
                   <thead className="border-b border-border text-xs uppercase text-fg-subtle">
                     <tr>
                       <th className="py-3 pr-4">Mã hồ sơ</th>
-                      <th className="py-3 pr-4">Họ tên</th>
-                      <th className="py-3 pr-4">Cơ sở làm việc</th>
-                      <th className="py-3 pr-4">Trạng thái HR</th>
-                      <th className="py-3 pr-4">Tài khoản đăng nhập</th>
+                      <th className="py-3 pr-4">Nhân sự &amp; Liên hệ</th>
+                      <th className="py-3 pr-4">Vị trí · Ca làm</th>
+                      <th className="py-3 pr-4">Cơ sở · Ngày vào</th>
+                      <th className="py-3 pr-4">Trạng thái &amp; Tài khoản</th>
                       <th className="py-3 text-right">Thao tác</th>
                     </tr>
                   </thead>
@@ -820,39 +908,113 @@ export function OrganizationAdminPage() {
                         `Cơ sở #${prof.home_store_id}`;
                       const waitingProvision =
                         prof.employee_id === null && prof.employment_status === "ACTIVE";
+                      const empTypeLabel =
+                        EMPLOYMENT_TYPE_LABELS[(prof.employment_type as EmploymentTypeValue) ?? "FULL_TIME"] ??
+                        "Full-time";
+                      const shiftLabel =
+                        PRIMARY_SHIFT_LABELS[(prof.primary_shift as PrimaryShiftValue) ?? "ROTATING"] ??
+                        "Xoay ca";
+                      const recRoleLabel =
+                        ROLE_LABELS[prof.recommended_role ?? "STAFF"] ?? prof.recommended_role ?? "Nhân viên";
                       return (
                         <tr key={prof.id} className="hover:bg-surface-elevated/45">
-                          <td className="py-3.5 pr-4 font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300">
-                            {prof.code}
-                          </td>
-                          <td className="py-3.5 pr-4 text-[15px] font-semibold text-fg">{prof.full_name}</td>
-                          <td className="py-3.5 pr-4 text-sm text-fg-muted">{storeName}</td>
-                          <td className="py-3.5 pr-4">
-                            <span
-                              className={cn(
-                                "rounded-full px-2.5 py-1 font-mono text-xs font-semibold ring-1 ring-inset",
-                                prof.employment_status === "ACTIVE"
-                                  ? "bg-emerald-500/10 text-emerald-700 ring-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25"
-                                  : "bg-slate-500/10 text-fg-muted ring-border",
-                              )}
-                            >
-                              {prof.employment_status}
-                            </span>
-                          </td>
-                          <td className="py-3.5 pr-4">
-                            {prof.employee_id !== null ? (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-surface-elevated px-3 py-1 text-xs font-medium text-fg ring-1 ring-inset ring-border">
-                                <UserCheck className="h-3.5 w-3.5 text-emerald-600 dark:text-emerald-400" />
-                                Đã cấp tài khoản (#{prof.employee_id})
-                              </span>
-                            ) : (
-                              <span className="inline-flex items-center gap-1.5 rounded-full bg-amber-500/12 px-3 py-1 text-xs font-semibold text-amber-700 ring-1 ring-inset ring-amber-500/25 dark:text-amber-300">
-                                Chờ ADMIN cấp tài khoản
+                          <td className="py-3.5 pr-4 align-top font-mono text-sm font-bold text-cyan-600 dark:text-cyan-300">
+                            <div>{prof.code}</div>
+                            {prof.has_national_id && (
+                              <span
+                                title={
+                                  prof.pii_redacted
+                                    ? "Hồ sơ đã xác minh CCCD (ẩn số với ADMIN tách quyền)"
+                                    : `CCCD: ${prof.national_id_masked}`
+                                }
+                                className="mt-1 inline-flex items-center gap-1 rounded bg-emerald-500/10 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300"
+                              >
+                                <ShieldCheck className="h-2.5 w-2.5" />
+                                {prof.pii_redacted ? "CCCD ✓" : prof.national_id_masked}
                               </span>
                             )}
                           </td>
-                          <td className="py-3.5 text-right">
-                            <div className="inline-flex items-center gap-2">
+                          <td className="py-3.5 pr-4 align-top">
+                            <div className="text-[15px] font-semibold text-fg">{prof.full_name}</div>
+                            {prof.job_title && (
+                              <div className="mt-0.5 text-xs font-medium text-fg-muted">{prof.job_title}</div>
+                            )}
+                            {prof.pii_redacted ? (
+                              <div className="mt-1 inline-flex items-center gap-1 text-[11px] text-fg-subtle">
+                                <Lock className="h-3 w-3 text-cyan-500" />
+                                Thông tin cá nhân (SĐT/CCCD) được ẩn với ADMIN
+                              </div>
+                            ) : (
+                              <div className="mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 font-mono text-[11px] text-fg-subtle">
+                                {prof.phone && (
+                                  <span className="inline-flex items-center gap-1">
+                                    <Phone className="h-3 w-3 text-cyan-500" />
+                                    {prof.phone}
+                                  </span>
+                                )}
+                                {prof.email && (
+                                  <span className="inline-flex items-center gap-1 font-sans">
+                                    <Mail className="h-3 w-3 text-sky-500" />
+                                    {prof.email}
+                                  </span>
+                                )}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3.5 pr-4 align-top">
+                            <div className="inline-flex items-center gap-1 rounded-md bg-cyan-500/10 px-2 py-0.5 text-xs font-semibold text-cyan-700 dark:text-cyan-300">
+                              <Briefcase className="h-3 w-3" />
+                              {recRoleLabel}
+                            </div>
+                            <div className="mt-1.5 flex flex-wrap items-center gap-1.5 text-[11px] text-fg-muted">
+                              <span className="rounded bg-surface-elevated px-1.5 py-0.5 font-medium ring-1 ring-inset ring-border">
+                                {empTypeLabel}
+                              </span>
+                              <span className="inline-flex items-center gap-1 rounded bg-surface-elevated px-1.5 py-0.5 font-medium ring-1 ring-inset ring-border">
+                                <Clock className="h-2.5 w-2.5 text-amber-500" />
+                                {shiftLabel}
+                              </span>
+                            </div>
+                          </td>
+                          <td className="py-3.5 pr-4 align-top text-sm">
+                            <div className="font-medium text-fg">{storeName}</div>
+                            {prof.hire_date && (
+                              <div className="mt-0.5 inline-flex items-center gap-1 font-mono text-[11px] text-fg-subtle">
+                                <Calendar className="h-3 w-3" />
+                                Vào làm: {prof.hire_date}
+                              </div>
+                            )}
+                          </td>
+                          <td className="py-3.5 pr-4 align-top">
+                            <div className="flex flex-col items-start gap-1.5">
+                              <span
+                                className={cn(
+                                  "rounded-full px-2.5 py-0.5 font-mono text-[11px] font-semibold ring-1 ring-inset",
+                                  prof.employment_status === "ACTIVE"
+                                    ? "bg-emerald-500/10 text-emerald-700 ring-emerald-500/20 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-400/25"
+                                    : "bg-slate-500/10 text-fg-muted ring-border",
+                                )}
+                              >
+                                {prof.employment_status === "ACTIVE" ? "Đang làm việc" : "Nghỉ việc"}
+                              </span>
+                              {prof.employee_id !== null ? (
+                                <span className="inline-flex items-center gap-1 text-xs font-medium text-emerald-600 dark:text-emerald-400">
+                                  <UserCheck className="h-3.5 w-3.5" />
+                                  Đã cấp TK (#{prof.employee_id})
+                                </span>
+                              ) : (
+                                <span className="inline-flex items-center gap-1 rounded-full bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-semibold text-amber-700 ring-1 ring-inset ring-amber-500/25 dark:text-amber-300">
+                                  Chờ ADMIN cấp TK
+                                </span>
+                              )}
+                            </div>
+                          </td>
+                          <td className="py-3.5 align-top text-right">
+                            <div className="inline-flex flex-wrap justify-end items-center gap-1.5">
+                              <Button size="sm" variant="ghost" onClick={() => setViewProfileTarget(prof)}>
+                                <Eye className="h-3.5 w-3.5" />
+                                Xem
+                              </Button>
                               {canManageHrProfiles && (
                                 <Button size="sm" variant="ghost" onClick={() => openProfileModal(prof)}>
                                   <Pencil className="h-3.5 w-3.5" />
@@ -1217,56 +1379,259 @@ export function OrganizationAdminPage() {
       <Modal
         open={profileModal.open}
         onClose={() => setProfileModal({ open: false, item: null })}
+        maxWidthClass="max-w-2xl"
         title={profileModal.item ? `Cập nhật hồ sơ HR ${profileModal.item.code}` : "Lập hồ sơ nhân sự mới (Bước 1)"}
-        subtitle="Sau khi lập hồ sơ, Quản trị hệ thống (ADMIN) sẽ kiểm tra và cấp tài khoản đăng nhập + phân quyền."
+        subtitle="Điền thông tin nhân sự & vị trí công việc. Số CCCD sẽ tự động che khi hiển thị và ẩn hoàn toàn với tài khoản ADMIN tách quyền."
       >
         <form
           onSubmit={(e) => {
             e.preventDefault();
             saveProfileMut.mutate();
           }}
-          className="space-y-3.5"
+          className="space-y-4"
         >
-          <div>
-            <label className="mb-1 block text-xs font-medium text-fg-muted">Họ tên nhân sự</label>
-            <input
-              required
-              minLength={2}
-              value={profName}
-              onChange={(e) => setProfName(e.target.value)}
-              placeholder="Ví dụ: Nguyễn Minh Quân"
-              className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
-            />
-          </div>
-          <div className="grid grid-cols-2 gap-3">
-            <div>
-              <label className="mb-1 block text-xs font-medium text-fg-muted">Cơ sở làm việc</label>
-              <select
-                value={profStoreId}
-                onChange={(e) => setProfStoreId(Number(e.target.value))}
-                disabled={actor?.role === "MANAGER"}
-                className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg disabled:opacity-65"
-              >
-                {(storesQuery.data ?? []).map((s) => (
-                  <option key={s.id} value={s.id}>
-                    {s.name}
-                  </option>
-                ))}
-              </select>
+          {/* Section 1: Identity & Contact */}
+          <div className="space-y-3 rounded-2xl border border-border bg-surface-elevated/45 p-4">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-cyan-600 dark:text-cyan-400">
+              <CreditCard className="h-3.5 w-3.5" />
+              1. Thông tin định danh &amp; Liên hệ
             </div>
-            <div>
-              <label className="mb-1 block text-xs font-medium text-fg-muted">Trạng thái làm việc</label>
-              <select
-                value={profStatus}
-                onChange={(e) => setProfStatus(e.target.value as "ACTIVE" | "INACTIVE")}
-                className="h-10 w-full rounded-xl border border-border-strong bg-surface-elevated px-3 text-sm text-fg"
-              >
-                <option value="ACTIVE">Đang làm việc (ACTIVE)</option>
-                <option value="INACTIVE">Nghỉ việc (INACTIVE)</option>
-              </select>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-medium text-fg-muted">
+                  Họ tên nhân sự <span className="text-rose-500">*</span>
+                </label>
+                <input
+                  required
+                  minLength={2}
+                  value={profName}
+                  onChange={(e) => setProfName(e.target.value)}
+                  placeholder="Ví dụ: Nguyễn Minh Quân"
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-fg"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-fg-muted">Số điện thoại</label>
+                <input
+                  type="tel"
+                  value={profPhone}
+                  onChange={(e) => setProfPhone(e.target.value)}
+                  placeholder="0912345678"
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface px-3 font-mono text-sm text-fg"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-fg-muted">Email</label>
+                <input
+                  type="email"
+                  value={profEmail}
+                  onChange={(e) => setProfEmail(e.target.value)}
+                  placeholder="nhanvien@cyberhub.vn"
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-fg"
+                />
+              </div>
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-fg-muted">Số CCCD (9–12 số)</label>
+                  {profileModal.item?.national_id_masked && (
+                    <span className="font-mono text-[10px] font-semibold text-emerald-600 dark:text-emerald-400">
+                      Đang lưu: {profileModal.item.national_id_masked}
+                    </span>
+                  )}
+                </div>
+                <input
+                  type="text"
+                  inputMode="numeric"
+                  value={profNationalId}
+                  onChange={(e) => setProfNationalId(e.target.value)}
+                  placeholder={
+                    profileModal.item?.has_national_id
+                      ? "Để trống để giữ nguyên CCCD hiện tại"
+                      : "001204008901"
+                  }
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface px-3 font-mono text-sm text-fg"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-fg-muted">Ngày sinh</label>
+                  <input
+                    type="date"
+                    value={profDob}
+                    onChange={(e) => setProfDob(e.target.value)}
+                    className="h-10 w-full rounded-xl border border-border-strong bg-surface px-2.5 font-mono text-xs text-fg"
+                  />
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-fg-muted">Giới tính</label>
+                  <select
+                    value={profGender}
+                    onChange={(e) => setProfGender(e.target.value as "" | GenderValue)}
+                    className="h-10 w-full rounded-xl border border-border-strong bg-surface px-2.5 text-sm text-fg"
+                  >
+                    <option value="">Chưa chọn</option>
+                    <option value="MALE">Nam</option>
+                    <option value="FEMALE">Nữ</option>
+                    <option value="OTHER">Khác</option>
+                  </select>
+                </div>
+              </div>
             </div>
           </div>
-          <div className="flex justify-end gap-2 pt-2">
+
+          {/* Section 2: Role, Contract & Shift */}
+          <div className="space-y-3 rounded-2xl border border-border bg-surface-elevated/45 p-4">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-sky-600 dark:text-sky-400">
+              <Briefcase className="h-3.5 w-3.5" />
+              2. Vị trí công việc &amp; Hợp đồng
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div>
+                <label className="mb-1 block text-xs font-medium text-fg-muted">
+                  Cơ sở làm việc <span className="text-rose-500">*</span>
+                </label>
+                <select
+                  value={profStoreId}
+                  onChange={(e) => setProfStoreId(Number(e.target.value))}
+                  disabled={actor?.role === "MANAGER"}
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-fg disabled:opacity-65"
+                >
+                  {(storesQuery.data ?? []).map((s) => (
+                    <option key={s.id} value={s.id}>
+                      {s.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-fg-muted">Trạng thái làm việc</label>
+                <select
+                  value={profStatus}
+                  onChange={(e) => setProfStatus(e.target.value as "ACTIVE" | "INACTIVE")}
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-fg"
+                >
+                  <option value="ACTIVE">Đang làm việc (ACTIVE)</option>
+                  <option value="INACTIVE">Nghỉ việc (INACTIVE)</option>
+                </select>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-fg-muted">Chức danh cụ thể</label>
+                <input
+                  value={profJobTitle}
+                  onChange={(e) => setProfJobTitle(e.target.value)}
+                  placeholder="Ví dụ: Thu ngân Quầy · Kỹ thuật dàn máy"
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-fg"
+                />
+              </div>
+              <div>
+                <div className="mb-1 flex items-center justify-between gap-2">
+                  <label className="text-xs font-medium text-fg-muted">Vai trò đề xuất (Bước 2)</label>
+                  <span className="text-[10px] font-semibold text-cyan-600 dark:text-cyan-300">
+                    Tự điền cho ADMIN
+                  </span>
+                </div>
+                <select
+                  value={profRecRole}
+                  onChange={(e) => setProfRecRole(e.target.value as EmployeeRoleValue)}
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-fg"
+                >
+                  <option value="STAFF">Nhân viên quầy</option>
+                  <option value="KITCHEN">Nhân viên bếp (KDS)</option>
+                  <option value="INVENTORY">Thủ kho</option>
+                  <option value="MANAGER">Quản lý cơ sở</option>
+                  <option value="DIRECTOR">Giám đốc chuỗi</option>
+                </select>
+              </div>
+              <div className="grid grid-cols-2 gap-2.5">
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-fg-muted">Hình thức</label>
+                  <select
+                    value={profEmpType}
+                    onChange={(e) => setProfEmpType(e.target.value as EmploymentTypeValue)}
+                    className="h-10 w-full rounded-xl border border-border-strong bg-surface px-2.5 text-sm text-fg"
+                  >
+                    <option value="FULL_TIME">Full-time</option>
+                    <option value="PART_TIME">Part-time</option>
+                    <option value="PROBATION">Thử việc</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="mb-1 block text-xs font-medium text-fg-muted">Ca chính</label>
+                  <select
+                    value={profShift}
+                    onChange={(e) => setProfShift(e.target.value as PrimaryShiftValue)}
+                    className="h-10 w-full rounded-xl border border-border-strong bg-surface px-2.5 text-sm text-fg"
+                  >
+                    <option value="MORNING">Ca sáng</option>
+                    <option value="AFTERNOON">Ca chiều</option>
+                    <option value="NIGHT">Ca đêm</option>
+                    <option value="ROTATING">Xoay ca</option>
+                  </select>
+                </div>
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-fg-muted">Ngày bắt đầu làm việc</label>
+                <input
+                  type="date"
+                  value={profHireDate}
+                  onChange={(e) => setProfHireDate(e.target.value)}
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface px-3 font-mono text-sm text-fg"
+                />
+              </div>
+            </div>
+          </div>
+
+          {/* Section 3: Night-Shift Safety & Internal HR Notes */}
+          <div className="space-y-3 rounded-2xl border border-border bg-surface-elevated/45 p-4">
+            <div className="flex items-center gap-2 text-xs font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+              <MapPin className="h-3.5 w-3.5" />
+              3. Địa chỉ, Liên hệ khẩn cấp (Ca đêm) &amp; Ghi chú HR
+            </div>
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-medium text-fg-muted">Địa chỉ nơi ở</label>
+                <input
+                  value={profAddress}
+                  onChange={(e) => setProfAddress(e.target.value)}
+                  placeholder="Số nhà, đường, quận/huyện, thành phố"
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-fg"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-fg-muted">Người liên hệ khẩn cấp</label>
+                <input
+                  value={profEmergencyName}
+                  onChange={(e) => setProfEmergencyName(e.target.value)}
+                  placeholder="Ví dụ: Nguyễn Thị Hoa (Mẹ)"
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface px-3 text-sm text-fg"
+                />
+              </div>
+              <div>
+                <label className="mb-1 block text-xs font-medium text-fg-muted">SĐT khẩn cấp</label>
+                <input
+                  type="tel"
+                  value={profEmergencyPhone}
+                  onChange={(e) => setProfEmergencyPhone(e.target.value)}
+                  placeholder="0988112233"
+                  className="h-10 w-full rounded-xl border border-border-strong bg-surface px-3 font-mono text-sm text-fg"
+                />
+              </div>
+              <div className="sm:col-span-2">
+                <label className="mb-1 block text-xs font-medium text-fg-muted">
+                  Ghi chú nội bộ HR (ẩn với ADMIN tách quyền)
+                </label>
+                <textarea
+                  rows={2}
+                  value={profNotes}
+                  onChange={(e) => setProfNotes(e.target.value)}
+                  placeholder="Ví dụ: Lịch học part-time, thời hạn thử việc 30 ngày, chứng chỉ vệ sinh ATTP..."
+                  className="w-full rounded-xl border border-border-strong bg-surface px-3 py-2 text-sm text-fg"
+                />
+              </div>
+            </div>
+          </div>
+
+          <div className="flex justify-end gap-2 border-t border-border/70 pt-3">
             <Button type="button" variant="secondary" onClick={() => setProfileModal({ open: false, item: null })}>
               Hủy
             </Button>
@@ -1275,6 +1640,168 @@ export function OrganizationAdminPage() {
             </Button>
           </div>
         </form>
+      </Modal>
+
+      {/* HR Employee Profile Dossier Detail Modal */}
+      <Modal
+        open={Boolean(viewProfileTarget)}
+        onClose={() => setViewProfileTarget(null)}
+        maxWidthClass="max-w-xl"
+        title={viewProfileTarget ? `Hồ sơ nhân sự ${viewProfileTarget.code}` : "Chi tiết hồ sơ HR"}
+        subtitle={viewProfileTarget?.full_name}
+      >
+        {viewProfileTarget && (() => {
+          const p = viewProfileTarget;
+          const storeName =
+            storesQuery.data?.find((s) => s.id === p.home_store_id)?.name ?? `Cơ sở #${p.home_store_id}`;
+          return (
+            <div className="space-y-4 text-sm">
+              <div className="overflow-hidden rounded-2xl border border-cyan-500/30 bg-gradient-to-br from-surface-elevated/95 via-surface to-surface-elevated/80 dark:from-[#091326] dark:via-[#0d1a33] dark:to-[#112242]">
+                <div className="h-1 bg-gradient-to-r from-cyan-400 via-sky-500 to-indigo-500" />
+                <div className="space-y-3.5 p-4">
+                  <div className="flex flex-wrap items-start justify-between gap-2 border-b border-border/70 pb-3 dark:border-white/10">
+                    <div>
+                      <div className="text-base font-bold text-fg">{p.full_name}</div>
+                      <div className="mt-0.5 text-xs text-fg-muted">
+                        {p.job_title || "Chưa cập nhật chức danh"} · {storeName}
+                      </div>
+                    </div>
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      <span className="rounded-md bg-cyan-500/12 px-2 py-0.5 text-xs font-semibold text-cyan-700 dark:text-cyan-300">
+                        {ROLE_LABELS[p.recommended_role ?? "STAFF"] ?? p.recommended_role}
+                      </span>
+                      <span className="rounded-md bg-surface-elevated px-2 py-0.5 text-xs font-medium text-fg ring-1 ring-inset ring-border">
+                        {EMPLOYMENT_TYPE_LABELS[(p.employment_type as EmploymentTypeValue) ?? "FULL_TIME"]}
+                      </span>
+                      <span className="rounded-md bg-surface-elevated px-2 py-0.5 text-xs font-medium text-fg ring-1 ring-inset ring-border">
+                        {PRIMARY_SHIFT_LABELS[(p.primary_shift as PrimaryShiftValue) ?? "ROTATING"]}
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                    <div className="rounded-xl border border-border/70 bg-surface/70 px-3 py-2 dark:border-white/10 dark:bg-slate-950/45">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
+                        Ngày vào làm
+                      </div>
+                      <div className="mt-0.5 font-mono text-xs font-semibold text-fg">
+                        {p.hire_date || "Chưa cập nhật"}
+                      </div>
+                    </div>
+                    <div className="rounded-xl border border-border/70 bg-surface/70 px-3 py-2 dark:border-white/10 dark:bg-slate-950/45">
+                      <div className="text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
+                        Xác minh CCCD
+                      </div>
+                      <div className="mt-0.5 font-mono text-xs font-semibold text-fg">
+                        {p.pii_redacted
+                          ? p.has_national_id
+                            ? "Đã xác minh bởi HR (ẩn với ADMIN)"
+                            : "Chưa bổ sung"
+                          : p.national_id_masked || "Chưa bổ sung"}
+                      </div>
+                    </div>
+                  </div>
+
+                  {p.pii_redacted ? (
+                    <div className="flex items-start gap-2.5 rounded-xl border border-cyan-500/30 bg-cyan-500/[0.08] px-3.5 py-2.5 text-xs text-fg-muted">
+                      <Lock className="mt-0.5 h-4 w-4 shrink-0 text-cyan-500" />
+                      <div>
+                        <strong className="text-fg">Bảo vệ dữ liệu cá nhân (RBAC Separated):</strong> Tài khoản{" "}
+                        <code className="font-mono">ADMIN</code> chỉ xem chức danh, cơ sở và vai trò đề xuất để cấp tài khoản. Thông tin cá nhân nhạy cảm (SĐT, Email, CCCD, địa chỉ, liên hệ khẩn cấp, ghi chú HR) chỉ hiển thị cho Giám đốc &amp; Quản lý cơ sở.
+                      </div>
+                    </div>
+                  ) : (
+                    <>
+                      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+                        <div className="rounded-xl border border-border/70 bg-surface/70 px-3 py-2 dark:border-white/10 dark:bg-slate-950/45">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
+                            Điện thoại · Email
+                          </div>
+                          <div className="mt-0.5 font-mono text-xs font-semibold text-fg">
+                            {p.phone || "—"}
+                          </div>
+                          {p.email && <div className="truncate text-[11px] text-fg-muted">{p.email}</div>}
+                        </div>
+                        <div className="rounded-xl border border-border/70 bg-surface/70 px-3 py-2 dark:border-white/10 dark:bg-slate-950/45">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
+                            Ngày sinh · Giới tính
+                          </div>
+                          <div className="mt-0.5 font-mono text-xs font-semibold text-fg">
+                            {p.date_of_birth || "—"}
+                            {p.gender ? ` · ${GENDER_LABELS[p.gender as GenderValue] ?? p.gender}` : ""}
+                          </div>
+                        </div>
+                        <div className="rounded-xl border border-border/70 bg-surface/70 px-3 py-2 sm:col-span-2 dark:border-white/10 dark:bg-slate-950/45">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
+                            Địa chỉ nơi ở
+                          </div>
+                          <div className="mt-0.5 text-xs text-fg">{p.address || "Chưa cập nhật"}</div>
+                        </div>
+                        <div className="rounded-xl border border-amber-500/25 bg-amber-500/[0.06] px-3 py-2 sm:col-span-2">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-amber-600 dark:text-amber-400">
+                            Liên hệ khẩn cấp (An toàn ca đêm)
+                          </div>
+                          <div className="mt-0.5 text-xs font-semibold text-fg">
+                            {p.emergency_contact_name || "Chưa cập nhật"}
+                            {p.emergency_contact_phone && (
+                              <span className="ml-2 font-mono text-amber-700 dark:text-amber-300">
+                                {p.emergency_contact_phone}
+                              </span>
+                            )}
+                          </div>
+                        </div>
+                      </div>
+                      {p.hr_notes && (
+                        <div className="rounded-xl border border-border/70 bg-surface/70 px-3 py-2.5 text-xs dark:border-white/10 dark:bg-slate-950/45">
+                          <div className="text-[10px] font-bold uppercase tracking-wider text-fg-subtle">
+                            Ghi chú nội bộ HR
+                          </div>
+                          <div className="mt-1 whitespace-pre-wrap text-fg-muted">{p.hr_notes}</div>
+                        </div>
+                      )}
+                    </>
+                  )}
+                </div>
+              </div>
+
+              <div className="flex items-center justify-between gap-2 border-t border-border/70 pt-3">
+                <div className="flex items-center gap-2">
+                  {canManageHrProfiles && (
+                    <Button
+                      size="sm"
+                      variant="secondary"
+                      onClick={() => {
+                        const target = p;
+                        setViewProfileTarget(null);
+                        openProfileModal(target);
+                      }}
+                    >
+                      <Pencil className="h-3.5 w-3.5" />
+                      Chỉnh sửa hồ sơ HR
+                    </Button>
+                  )}
+                  {canCreds && p.employee_id === null && p.employment_status === "ACTIVE" && (
+                    <Button
+                      size="sm"
+                      variant="primary"
+                      onClick={() => {
+                        const target = p;
+                        setViewProfileTarget(null);
+                        openProvisionFromProfile(target);
+                      }}
+                    >
+                      <KeyRound className="h-3.5 w-3.5" />
+                      Cấp tài khoản ngay
+                    </Button>
+                  )}
+                </div>
+                <Button size="sm" variant="secondary" onClick={() => setViewProfileTarget(null)}>
+                  Đóng
+                </Button>
+              </div>
+            </div>
+          );
+        })()}
       </Modal>
 
       {/* Provision / Edit Employee Credentials Modal (Step 2: ADMIN) */}
@@ -1370,7 +1897,14 @@ export function OrganizationAdminPage() {
               </div>
             </div>
             <div>
-              <label className="mb-1 block text-xs font-medium text-fg-muted">Vai trò</label>
+              <div className="mb-1 flex items-center justify-between gap-2">
+                <label className="text-xs font-medium text-fg-muted">Vai trò</label>
+                {provisionProfile?.recommended_role && (
+                  <span className="inline-flex items-center gap-1 rounded-full bg-emerald-500/12 px-2 py-0.5 text-[10px] font-semibold text-emerald-700 dark:text-emerald-300">
+                    HR đề xuất: {ROLE_LABELS[provisionProfile.recommended_role] ?? provisionProfile.recommended_role}
+                  </span>
+                )}
+              </div>
               <select
                 value={empRole}
                 onChange={(e) => setEmpRole(e.target.value as typeof empRole)}

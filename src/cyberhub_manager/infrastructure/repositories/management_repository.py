@@ -38,33 +38,107 @@ class ManagementRepository:
             execute(conn, "DELETE FROM employee_store_assignments WHERE employee_id=%s AND store_id=%s",
                     (employee_id, store_id))
 
+    _HR_PROFILE_SELECT = (
+        "SELECT p.id,e.id AS employee_id,p.code,p.home_store_id,p.full_name,p.employment_status,"
+        "p.phone,p.email,p.national_id,p.date_of_birth,p.gender,p.job_title,"
+        "p.recommended_role,p.employment_type,p.primary_shift,p.hire_date,"
+        "p.address,p.emergency_contact_name,p.emergency_contact_phone,p.hr_notes "
+        "FROM employee_profiles p LEFT JOIN employees e ON e.profile_id=p.id"
+    )
+
     def list_employee_profiles(self, conn, store_id=None):
-        return rows(conn, "SELECT p.id,e.id AS employee_id,p.code,p.home_store_id,p.full_name,p.employment_status "
-                    "FROM employee_profiles p LEFT JOIN employees e ON e.profile_id=p.id"
-                    + (" WHERE p.home_store_id=%s" if store_id else "") +
-                    " ORDER BY p.id DESC", (store_id,) if store_id else ())
+        return rows(
+            conn,
+            self._HR_PROFILE_SELECT
+            + (" WHERE p.home_store_id=%s" if store_id else "")
+            + " ORDER BY p.id DESC",
+            (store_id,) if store_id else (),
+        )
 
     def employee_profile(self, conn, profile_id, lock=False):
         if lock:
             if not rows(conn, "SELECT id FROM employee_profiles WHERE id=%s FOR UPDATE", (profile_id,)):
                 return None
-        result = rows(conn, "SELECT p.id,e.id AS employee_id,p.code,p.home_store_id,p.full_name,p.employment_status "
-                      "FROM employee_profiles p LEFT JOIN employees e ON e.profile_id=p.id WHERE p.id=%s",
-                      (profile_id,))
+        result = rows(conn, self._HR_PROFILE_SELECT + " WHERE p.id=%s", (profile_id,))
         return result[0] if result else None
 
-    def create_employee_profile(self, conn, code, store_id, full_name):
-        return execute(conn, "INSERT INTO employee_profiles(code,home_store_id,full_name) VALUES(%s,%s,%s)",
-                       (code, store_id, full_name))
+    def create_employee_profile(self, conn, code, store_id, full_name, details=None):
+        d = details or {}
+        return execute(
+            conn,
+            "INSERT INTO employee_profiles("
+            "code,home_store_id,full_name,employment_status,"
+            "phone,email,national_id,date_of_birth,gender,job_title,"
+            "recommended_role,employment_type,primary_shift,hire_date,"
+            "address,emergency_contact_name,emergency_contact_phone,hr_notes"
+            ") VALUES(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s)",
+            (
+                code,
+                store_id,
+                full_name,
+                d.get("employment_status", "ACTIVE"),
+                d.get("phone"),
+                d.get("email"),
+                d.get("national_id"),
+                d.get("date_of_birth"),
+                d.get("gender"),
+                d.get("job_title"),
+                d.get("recommended_role", "STAFF"),
+                d.get("employment_type", "FULL_TIME"),
+                d.get("primary_shift", "ROTATING"),
+                d.get("hire_date"),
+                d.get("address"),
+                d.get("emergency_contact_name"),
+                d.get("emergency_contact_phone"),
+                d.get("hr_notes"),
+            ),
+        )
 
-    def update_employee_profile(self, conn, profile_id, store_id, full_name, status):
-        prev = rows(conn, "SELECT home_store_id FROM employee_profiles WHERE id=%s FOR UPDATE", (profile_id,))
+    def update_employee_profile(self, conn, profile_id, store_id, full_name, status, details=None):
+        prev = rows(
+            conn,
+            "SELECT home_store_id,national_id FROM employee_profiles WHERE id=%s FOR UPDATE",
+            (profile_id,),
+        )
         old_store_id = prev[0]["home_store_id"] if prev else None
-        execute(conn, "UPDATE employee_profiles SET home_store_id=%s,full_name=%s,employment_status=%s "
-                "WHERE id=%s", (store_id, full_name, status, profile_id))
+        existing_nid = prev[0]["national_id"] if prev else None
+        d = details or {}
+        nid = d["national_id"] if d.get("national_id") is not None else existing_nid
+        execute(
+            conn,
+            "UPDATE employee_profiles SET "
+            "home_store_id=%s,full_name=%s,employment_status=%s,"
+            "phone=%s,email=%s,national_id=%s,date_of_birth=%s,gender=%s,job_title=%s,"
+            "recommended_role=%s,employment_type=%s,primary_shift=%s,hire_date=%s,"
+            "address=%s,emergency_contact_name=%s,emergency_contact_phone=%s,hr_notes=%s "
+            "WHERE id=%s",
+            (
+                store_id,
+                full_name,
+                status,
+                d.get("phone"),
+                d.get("email"),
+                nid,
+                d.get("date_of_birth"),
+                d.get("gender"),
+                d.get("job_title"),
+                d.get("recommended_role", "STAFF"),
+                d.get("employment_type", "FULL_TIME"),
+                d.get("primary_shift", "ROTATING"),
+                d.get("hire_date"),
+                d.get("address"),
+                d.get("emergency_contact_name"),
+                d.get("emergency_contact_phone"),
+                d.get("hr_notes"),
+                profile_id,
+            ),
+        )
         if old_store_id is not None and (old_store_id != store_id or status == "INACTIVE"):
-            execute(conn, "UPDATE employees SET auth_version=auth_version+1 WHERE profile_id=%s",
-                    (profile_id,))
+            execute(
+                conn,
+                "UPDATE employees SET auth_version=auth_version+1 WHERE profile_id=%s",
+                (profile_id,),
+            )
 
     def link_employee_profile(self, conn, profile_id, employee_id):
         # In 3NF (029), employees.profile_id is set atomically at credential creation.

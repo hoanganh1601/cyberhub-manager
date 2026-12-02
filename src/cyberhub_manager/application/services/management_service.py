@@ -264,21 +264,173 @@ class ManagementService:
                 conn, None if chain_director(actor.role) or actor.role == Role.ADMIN else actor.store_id
             )
 
+    @staticmethod
+    def _mask_national_id(raw: str | None) -> str | None:
+        if not raw:
+            return None
+        digits = re.sub(r"\D+", "", str(raw))
+        if len(digits) < 6:
+            return "****"
+        if len(digits) >= 9:
+            return f"{digits[:4]}{'*' * (len(digits) - 8)}{digits[-4:]}"
+        return f"{digits[:2]}{'*' * (len(digits) - 4)}{digits[-2:]}"
+
+    @staticmethod
+    def _iso_date_str(value) -> str | None:
+        if value is None:
+            return None
+        if hasattr(value, "isoformat"):
+            return value.isoformat()[:10]
+        raw = str(value).strip()
+        return raw[:10] if raw else None
+
+    @classmethod
+    def _present_employee_profile(cls, profile: dict, *, redact_pii: bool) -> dict:
+        raw_nid = profile.get("national_id")
+        base = {
+            "id": profile["id"],
+            "employee_id": profile.get("employee_id"),
+            "code": profile["code"],
+            "home_store_id": profile["home_store_id"],
+            "full_name": profile["full_name"],
+            "employment_status": profile.get("employment_status", "ACTIVE"),
+            "job_title": profile.get("job_title"),
+            "recommended_role": profile.get("recommended_role") or "STAFF",
+            "employment_type": profile.get("employment_type") or "FULL_TIME",
+            "primary_shift": profile.get("primary_shift") or "ROTATING",
+            "hire_date": cls._iso_date_str(profile.get("hire_date")),
+            "has_national_id": bool(raw_nid),
+            "pii_redacted": bool(redact_pii),
+        }
+        if redact_pii:
+            base.update(
+                phone=None,
+                email=None,
+                national_id_masked=None,
+                date_of_birth=None,
+                gender=None,
+                address=None,
+                emergency_contact_name=None,
+                emergency_contact_phone=None,
+                hr_notes=None,
+            )
+        else:
+            base.update(
+                phone=profile.get("phone"),
+                email=profile.get("email"),
+                national_id_masked=cls._mask_national_id(raw_nid),
+                date_of_birth=cls._iso_date_str(profile.get("date_of_birth")),
+                gender=profile.get("gender"),
+                address=profile.get("address"),
+                emergency_contact_name=profile.get("emergency_contact_name"),
+                emergency_contact_phone=profile.get("emergency_contact_phone"),
+                hr_notes=profile.get("hr_notes"),
+            )
+        return base
+
+    @staticmethod
+    def _validate_hr_profile_details(details: dict | None, employment_status: str) -> dict:
+        raw = details or {}
+
+        def opt_str(key: str, max_len: int) -> str | None:
+            val = raw.get(key)
+            if val is None:
+                return None
+            if not isinstance(val, str):
+                raise ValidationError(field_errors={key: "Giá trị không hợp lệ"})
+            trimmed = val.strip()
+            if not trimmed:
+                return None
+            if len(trimmed) > max_len:
+                raise ValidationError(field_errors={key: f"Tối đa {max_len} ký tự"})
+            return trimmed
+
+        def opt_phone(key: str) -> str | None:
+            val = opt_str(key, 20)
+            if val is None:
+                return None
+            digits = re.sub(r"[\s.\-+()]+", "", val)
+            if not re.fullmatch(r"\d{9,15}", digits):
+                raise ValidationError(field_errors={key: "Số điện thoại phải gồm 9-15 chữ số"})
+            return digits
+
+        def opt_date(key: str) -> str | None:
+            val = opt_str(key, 20)
+            if val is None:
+                return None
+            if not re.fullmatch(r"\d{4}-\d{2}-\d{2}", val):
+                raise ValidationError(field_errors={key: "Ngày phải theo định dạng YYYY-MM-DD"})
+            try:
+                datetime.strptime(val, "%Y-%m-%d")
+            except ValueError as exc:
+                raise ValidationError(field_errors={key: "Ngày không hợp lệ"}) from exc
+            return val
+
+        phone = opt_phone("phone")
+        email = opt_str("email", 120)
+        if email is not None and not re.fullmatch(r"[^@\s]+@[^@\s]+\.[^@\s]+", email):
+            raise ValidationError(field_errors={"email": "Địa chỉ email không hợp lệ"})
+
+        national_id = opt_str("national_id", 20)
+        if national_id is not None:
+            nid_digits = re.sub(r"\s+", "", national_id)
+            if not re.fullmatch(r"\d{9,12}", nid_digits):
+                raise ValidationError(field_errors={"national_id": "Số CCCD/CMND phải gồm 9-12 chữ số"})
+            national_id = nid_digits
+
+        gender = opt_str("gender", 10)
+        if gender is not None:
+            gender = gender.upper()
+            choice(gender, "gender", ("MALE", "FEMALE", "OTHER"))
+
+        recommended_role = (opt_str("recommended_role", 20) or "STAFF").upper()
+        choice(recommended_role, "recommended_role", tuple(str(value) for value in Role))
+
+        employment_type = (opt_str("employment_type", 20) or "FULL_TIME").upper()
+        choice(employment_type, "employment_type", ("FULL_TIME", "PART_TIME", "PROBATION"))
+
+        primary_shift = (opt_str("primary_shift", 20) or "ROTATING").upper()
+        choice(primary_shift, "primary_shift", ("MORNING", "AFTERNOON", "NIGHT", "ROTATING"))
+
+        return {
+            "employment_status": employment_status,
+            "phone": phone,
+            "email": email,
+            "national_id": national_id,
+            "date_of_birth": opt_date("date_of_birth"),
+            "gender": gender,
+            "job_title": opt_str("job_title", 80),
+            "recommended_role": recommended_role,
+            "employment_type": employment_type,
+            "primary_shift": primary_shift,
+            "hire_date": opt_date("hire_date"),
+            "address": opt_str("address", 255),
+            "emergency_contact_name": opt_str("emergency_contact_name", 100),
+            "emergency_contact_phone": opt_phone("emergency_contact_phone"),
+            "hr_notes": opt_str("hr_notes", 500),
+        }
+
     def list_employee_profiles(self, actor):
         with self._errors(), self._transaction() as conn:
             current = self._actor(conn, actor)
+            redact_pii = current.role == Role.ADMIN and separated_rbac()
             if current.role == Role.ADMIN:
-                return self._repo.list_employee_profiles(conn)
+                items = self._repo.list_employee_profiles(conn)
+                return [self._present_employee_profile(p, redact_pii=redact_pii) for p in items]
             if not can(current.role, Permission.MANAGE_EMPLOYEES):
                 raise PermissionDeniedError()
-            return self._repo.list_employee_profiles(
+            items = self._repo.list_employee_profiles(
                 conn, None if chain_director(current.role) else current.store_id
             )
+            return [self._present_employee_profile(p, redact_pii=False) for p in items]
 
     @retry_on_transient
-    def save_employee_profile(self, actor, profile_id, store_id, full_name, employment_status="ACTIVE"):
+    def save_employee_profile(
+        self, actor, profile_id, store_id, full_name, employment_status="ACTIVE", details=None
+    ):
         name = text(full_name, "full_name", 2)
         choice(employment_status, "employment_status", ("ACTIVE", "INACTIVE"))
+        clean_details = self._validate_hr_profile_details(details, employment_status)
         with self._errors(), self._transaction() as conn:
             current = self._actor(conn, actor, Permission.MANAGE_EMPLOYEES)
             if separated_rbac() and current.role == Role.ADMIN:
@@ -295,12 +447,16 @@ class ManagementService:
                 raise ValidationError(field_errors={"store_id": "Chọn cơ sở đang hoạt động"})
             if old is None:
                 profile_id = self._repo.create_employee_profile(
-                    conn, "HR-" + uuid4().hex[:16], store_id, name
+                    conn, "HR-" + uuid4().hex[:16], store_id, name, clean_details
                 )
             else:
-                self._repo.update_employee_profile(conn, profile_id, store_id, name, employment_status)
+                self._repo.update_employee_profile(
+                    conn, profile_id, store_id, name, employment_status, clean_details
+                )
             self._repo.audit(conn, current, "EMPLOYEE_PROFILE_SAVE", profile_id)
-            return self._repo.employee_profile(conn, profile_id)
+            return self._present_employee_profile(
+                self._repo.employee_profile(conn, profile_id), redact_pii=False
+            )
 
     def set_manager_store_assignment(self, actor, employee_id, store_id, enabled):
         if type(enabled) is not bool or type(employee_id) is not int or type(store_id) is not int:
