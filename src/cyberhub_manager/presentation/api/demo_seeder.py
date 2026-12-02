@@ -1130,6 +1130,20 @@ def _seed_backoffice_extras(
                 parts=[{"name": "Switch Omron 20M", "quantity": 1, "unit_cost": 35_000}],
             )
 
+    # 5. Seed realistic security audit trail so the Audit Log Viewer is immediately informative
+    if hasattr(mgmt_repo, "audit_timestamps") and not data.management_audit:
+        by_user = {e.username: e.id for e in data.employees.values()}
+        seed_audits = (
+            (by_user.get("giamdoc01", 1), 1, "VIETQR_BANK_ACCOUNT_UPDATE", 1, 18),
+            (by_user.get("admin01", 1), 1, "EMPLOYEE_SAVE", by_user.get("nhanvien02", 2), 12),
+            (by_user.get("quanly01", 1), 1, "INVOICE_EXPORT_CSV", 1, 6),
+            (by_user.get("nhanvien01", 1), 1, "CUSTOMER_PHONE_REVEAL", 1, 3),
+            (by_user.get("nhanvien01", 1), 1, "EMPLOYEE_SELF_PROFILE_UPDATE", by_user.get("nhanvien01", 1), 1),
+        )
+        for emp_id, st_id, action, ent_id, hrs_ago in seed_audits:
+            data.management_audit.append((emp_id, st_id, action, ent_id))
+            mgmt_repo.audit_timestamps.append(now - timedelta(hours=hrs_ago))
+
 
 def _seed_game_leaderboard_and_vouchers(
     services: Any,

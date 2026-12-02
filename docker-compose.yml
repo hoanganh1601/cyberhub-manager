@@ -46,16 +46,18 @@ services:
     ports:
       # Bind to loopback only by default so Redis is never exposed to customer LAN/Internet.
       - "127.0.0.1:${REDIS_PORT:-6379}:6379"
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:-}"
     command:
-      - "redis-server"
-      - "--maxmemory"
-      - "128mb"
-      - "--maxmemory-policy"
-      - "allkeys-lru"
-      - "--save"
-      - ""
+      - "sh"
+      - "-c"
+      - 'if [ -n "$$REDIS_PASSWORD" ]; then exec redis-server --requirepass "$$REDIS_PASSWORD" --maxmemory 128mb --maxmemory-policy allkeys-lru --save ""; else exec redis-server --maxmemory 128mb --maxmemory-policy allkeys-lru --save ""; fi'
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test:
+        [
+          "CMD-SHELL",
+          'if [ -n "$$REDIS_PASSWORD" ]; then redis-cli -a "$$REDIS_PASSWORD" ping; else redis-cli ping; fi',
+        ]
       interval: 5s
       timeout: 3s
       retries: 10
@@ -104,12 +106,13 @@ services:
       MYSQL_REQUIRE_TLS: "${MYSQL_REQUIRE_TLS:-false}"
       MYSQL_SSL_CA: "${MYSQL_SSL_CA:-}"
       CYBERHUB_CORS_ORIGINS: "${CYBERHUB_CORS_ORIGINS:-http://localhost:8080}"
+      CYBERHUB_TRUSTED_PROXIES: "${CYBERHUB_TRUSTED_PROXIES:-}"
       MYSQL_HOST: mysql
       MYSQL_PORT: "3306"
       MYSQL_DATABASE: "${MYSQL_DATABASE:-cyberhub_manager}"
       MYSQL_USER: "${MYSQL_USER:-cyberhub_app}"
       MYSQL_PASSWORD: "${MYSQL_PASSWORD:-cyberhub_app_dev}"
-      REDIS_URL: "redis://redis:6379/0"
+      REDIS_URL: "${REDIS_URL:-redis://redis:6379/0}"
       GEMINI_API_KEY: "${GEMINI_API_KEY:-}"
       CYBERHUB_EMAIL_TOKEN_SECRET: "${CYBERHUB_EMAIL_TOKEN_SECRET:-}"
       CYBERHUB_AD_SSV_SECRET: "${CYBERHUB_AD_SSV_SECRET:-}"

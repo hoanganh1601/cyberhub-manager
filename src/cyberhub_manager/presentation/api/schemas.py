@@ -81,6 +81,7 @@ class LoginRequest(ApiModel):
     kind: Literal["staff", "customer"] = "staff"
     client_type: Literal["WEB", "MOBILE"] = "WEB"
     device_label: str = Field(default="", max_length=120)
+    totp_code: str | None = Field(default=None, max_length=12)
 
 
 class AuthTokenResponse(ApiModel):
@@ -108,6 +109,7 @@ class RegisterCustomerRequest(ApiModel):
     username: str = Field(min_length=4, max_length=30)
     password: str = Field(min_length=8, max_length=72)
     confirmation: str = Field(min_length=8, max_length=72)
+    privacy_consent: bool = True
     client_type: Literal["WEB", "MOBILE"] = "WEB"
     device_label: str = Field(default="", max_length=120)
 
@@ -157,6 +159,92 @@ class UpdateSelfEmployeeProfileRequest(ApiModel):
 
 class LogoutResponse(ApiModel):
     logged_out: bool = True
+    csrf_token: str
+
+
+class ActiveSessionDeviceDTO(ApiModel):
+    session_id: str
+    client_type: str
+    device_label: str
+    created_at: str
+    expires_at: str
+    is_current: bool = False
+
+
+class RevokeSessionsResponse(ApiModel):
+    revoked_count: int
+
+
+class TwoFactorStatusDTO(ApiModel):
+    enabled: bool
+    supported: bool
+    recommended: bool = False
+    enabled_at: str | None = None
+
+
+class TwoFactorSetupRequest(ApiModel):
+    current_password: str = Field(min_length=1, max_length=128)
+
+
+class TwoFactorSetupDTO(ApiModel):
+    secret: str
+    otpauth_uri: str
+    qr_size: int
+    qr_path: str
+
+
+class TwoFactorCodeRequest(ApiModel):
+    code: str = Field(min_length=6, max_length=12)
+
+
+class TwoFactorDisableRequest(ApiModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    code: str = Field(min_length=6, max_length=12)
+
+
+class AuditLogEntryDTO(ApiModel):
+    id: int
+    employee_id: int
+    actor_name: str
+    actor_username: str
+    actor_role: str
+    store_id: int
+    store_name: str
+    action: str
+    action_label: str
+    severity: Literal["HIGH", "MEDIUM", "INFO"] = "INFO"
+    entity_id: int
+    created_at: str
+
+
+class AuditAnomalyDTO(ApiModel):
+    code: str
+    severity: Literal["HIGH", "MEDIUM", "INFO"] = "HIGH"
+    message: str
+
+
+class AuditLogListResponse(ApiModel):
+    items: list[AuditLogEntryDTO] = Field(default_factory=list)
+    anomalies: list[AuditAnomalyDTO] = Field(default_factory=list)
+    summary: dict[str, int] = Field(default_factory=dict)
+    scope: Literal["CHAIN", "STORE", "IAM_ONLY"] = "CHAIN"
+
+
+class CustomerPrivacyStatusDTO(ApiModel):
+    version: str
+    consented_at: str | None = None
+    regulation: str = "Nghị định 13/2023/NĐ-CP"
+
+
+class CloseCustomerAccountRequest(ApiModel):
+    current_password: str = Field(min_length=1, max_length=128)
+    confirmation_text: str = Field(min_length=3, max_length=40)
+
+
+class CloseCustomerAccountResponse(ApiModel):
+    anonymized: bool = True
+    customer_id: int
+    closed_at: str
     csrf_token: str
 
 

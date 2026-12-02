@@ -46,6 +46,7 @@ class MemoryManagementRepository(MemoryPortalRepositoryMixin,MemoryLoyaltyReposi
         self.room_types = {}
         self.avatars={}
         self.order_notifications = []
+        self.audit_timestamps: list[datetime] = []
         self.employee_profiles = {
             employee.id: {
                 "id": employee.id,
@@ -406,6 +407,49 @@ class MemoryManagementRepository(MemoryPortalRepositoryMixin,MemoryLoyaltyReposi
         self.data.management_audit.append(
             (actor.employee_id, actor.store_id, action, entity_id)
         )
+        self.audit_timestamps.append(datetime.now(timezone.utc).replace(microsecond=0))
+
+    def list_audit_logs(
+        self,
+        conn,
+        *,
+        store_id=None,
+        action=None,
+        allowed_actions=None,
+        limit=100,
+    ):
+        allowed_set = set(allowed_actions) if allowed_actions is not None else None
+        now = datetime.now(timezone.utc).replace(microsecond=0)
+        items = []
+        total = len(self.data.management_audit)
+        for idx in range(total - 1, -1, -1):
+            emp_id, st_id, act, ent_id = self.data.management_audit[idx]
+            if store_id is not None and st_id != store_id:
+                continue
+            if action and act != action:
+                continue
+            if allowed_set is not None and act not in allowed_set:
+                continue
+            emp = self.data.employees.get(emp_id)
+            st = self.data.stores.get(st_id)
+            ts = self.audit_timestamps[idx] if idx < len(self.audit_timestamps) else now
+            items.append(
+                {
+                    "id": idx + 1,
+                    "employee_id": emp_id,
+                    "store_id": st_id,
+                    "action": act,
+                    "entity_id": ent_id,
+                    "created_at": ts,
+                    "actor_name": emp.full_name if emp else f"NV#{emp_id}",
+                    "actor_username": emp.username if emp else "",
+                    "actor_role": str(emp.role) if emp else "STAFF",
+                    "store_name": st.name if st else f"Store #{st_id}",
+                }
+            )
+            if len(items) >= max(1, min(int(limit), 300)):
+                break
+        return items
 
     def customer_credentials(self, conn, *, username=None, account_id=None, lock=False):
         customer = next(

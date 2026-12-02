@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections.abc import AsyncIterator
 from dataclasses import dataclass
 from hmac import compare_digest
+import ipaddress
 import re
 import secrets
 
@@ -35,6 +36,13 @@ _SEPARATED_ADMIN_ALLOWED: tuple[tuple[str, str], ...] = (
     ("POST", r"^/api/v1/auth/password$"),
     ("GET", r"^/api/v1/auth/me/profile$"),
     ("PATCH", r"^/api/v1/auth/me/profile$"),
+    ("GET", r"^/api/v1/auth/sessions$"),
+    ("DELETE", r"^/api/v1/auth/sessions/[A-Za-z0-9-]+$"),
+    ("POST", r"^/api/v1/auth/sessions/revoke-others$"),
+    ("GET", r"^/api/v1/auth/2fa/status$"),
+    ("POST", r"^/api/v1/auth/2fa/setup$"),
+    ("POST", r"^/api/v1/auth/2fa/enable$"),
+    ("POST", r"^/api/v1/auth/2fa/disable$"),
     ("GET", r"^/api/v1/stores$"),
     ("GET", r"^/api/v1/events/stream$"),
     ("GET", r"^/api/v1/backoffice/employees$"),
@@ -45,7 +53,46 @@ _SEPARATED_ADMIN_ALLOWED: tuple[tuple[str, str], ...] = (
     ("GET", r"^/api/v1/backoffice/employees/\d+/store-assignments$"),
     ("POST", r"^/api/v1/backoffice/employees/\d+/store-assignments$"),
     ("GET", r"^/api/v1/backoffice/employee-profiles$"),
+    ("GET", r"^/api/v1/backoffice/audit-logs$"),
 )
+
+
+def _ip_in_trusted_proxies(ip_str: str, trusted: tuple[str, ...]) -> bool:
+    if not trusted or not ip_str:
+        return False
+    try:
+        addr = ipaddress.ip_address(ip_str)
+    except ValueError:
+        return False
+    for entry in trusted:
+        if entry == "*":
+            return True
+        try:
+            if "/" in entry:
+                if addr in ipaddress.ip_network(entry, strict=False):
+                    return True
+            elif addr == ipaddress.ip_address(entry):
+                return True
+        except ValueError:
+            continue
+    return False
+
+
+def resolve_client_ip(request: Request, runtime: ApiRuntime) -> str:
+    """Resolve real client IP safely, honoring X-Forwarded-For ONLY from explicitly trusted proxies."""
+    peer = (request.client.host if request.client else "").strip() or "unknown"
+    trusted = runtime.settings.trusted_proxies
+    if not trusted or not _ip_in_trusted_proxies(peer, trusted):
+        return peer
+    xff = request.headers.get("X-Forwarded-For", "")
+    if not xff:
+        return peer
+    hops = [part.strip() for part in xff.split(",") if part.strip()]
+    # Walk right-to-left (closest proxy first) and return the first hop outside trusted proxies.
+    for hop in reversed(hops):
+        if not _ip_in_trusted_proxies(hop, trusted):
+            return hop
+    return hops[0] if hops else peer
 
 
 @dataclass(frozen=True, slots=True)

@@ -87,6 +87,7 @@ class ApiSettings:
     hsts_max_age: int = 31536000
     spa_csp_policy: str = _STRICT_SPA_CSP
     vietqr_webhook_secret: str = ""
+    trusted_proxies: tuple[str, ...] = ()
 
 
 def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
@@ -143,6 +144,15 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
         else os.getenv("CYBERHUB_VIETQR_WEBHOOK_SECRET", default_vietqr_secret)
     ).strip()
 
+    raw_proxies = ov.get("trusted_proxies")
+    if raw_proxies is None:
+        env_proxies = os.getenv("CYBERHUB_TRUSTED_PROXIES", "")
+        trusted_proxies = tuple(item.strip() for item in env_proxies.split(",") if item.strip())
+    elif isinstance(raw_proxies, str):
+        trusted_proxies = tuple(item.strip() for item in raw_proxies.split(",") if item.strip())
+    else:
+        trusted_proxies = tuple(str(item).strip() for item in raw_proxies if str(item).strip())
+
     return ApiSettings(
         mode=mode,
         jwt_secret=jwt_secret,
@@ -188,4 +198,5 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
         hsts_max_age=hsts_max_age,
         spa_csp_policy=spa_csp_policy,
         vietqr_webhook_secret=vietqr_webhook_secret,
+        trusted_proxies=trusted_proxies,
     )

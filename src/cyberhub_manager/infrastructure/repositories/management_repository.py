@@ -353,6 +353,52 @@ class ManagementRepository:
             (actor.employee_id, actor.store_id, action, entity_id),
         )
 
+    def list_audit_logs(
+        self,
+        conn,
+        *,
+        store_id=None,
+        action=None,
+        allowed_actions=None,
+        limit=100,
+    ):
+        clauses = []
+        params: list = []
+        if store_id is not None:
+            clauses.append("a.store_id=%s")
+            params.append(store_id)
+        if action:
+            clauses.append("a.action=%s")
+            params.append(action)
+        if allowed_actions is not None:
+            allowed_tuple = tuple(allowed_actions)
+            if not allowed_tuple:
+                return []
+            placeholders = ",".join(["%s"] * len(allowed_tuple))
+            clauses.append(f"a.action IN ({placeholders})")
+            params.extend(allowed_tuple)
+        where = (" WHERE " + " AND ".join(clauses)) if clauses else ""
+        params.append(max(1, min(int(limit), 300)))
+        result = rows(
+            conn,
+            "SELECT a.id, a.employee_id, a.store_id, a.action, a.entity_id, a.created_at, "
+            "COALESCE(p.full_name, CONCAT('NV#', a.employee_id)) AS actor_name, "
+            "COALESCE(e.username, '') AS actor_username, "
+            "COALESCE(e.role, 'STAFF') AS actor_role, "
+            "COALESCE(s.name, CONCAT('Store #', a.store_id)) AS store_name "
+            "FROM management_audit a "
+            "LEFT JOIN employees e ON e.id = a.employee_id "
+            "LEFT JOIN employee_profiles p ON p.id = e.profile_id "
+            "LEFT JOIN stores s ON s.id = a.store_id"
+            + where
+            + " ORDER BY a.id DESC LIMIT %s",
+            tuple(params),
+        )
+        for item in result:
+            if item.get("created_at") is not None:
+                item["created_at"] = utc(item["created_at"])
+        return result
+
     def target_customer_exists(self, conn, customer_id):
         return bool(rows(conn, "SELECT id FROM customers WHERE id=%s", (customer_id,)))
 

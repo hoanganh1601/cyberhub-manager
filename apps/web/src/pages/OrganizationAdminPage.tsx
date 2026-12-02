@@ -41,13 +41,14 @@ import type {
   TopUpPromotion,
 } from "@cyberhub/api-contract";
 import { StoreVietQrSettingsPanel } from "@/components/StoreVietQrSettingsPanel";
+import { AuditLogViewerPanel } from "@/components/admin/AuditLogViewerPanel";
 import { RewardsMarketingAdminPanel } from "@/components/admin/RewardsMarketingAdminPanel";
 import { Button, Modal, Skeleton, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatDateTime, formatVnd, ROLE_LABELS } from "@/lib/utils";
 
-type AdminTab = "stores" | "employees" | "promotions" | "rewards" | "vietqr";
+type AdminTab = "stores" | "employees" | "promotions" | "rewards" | "vietqr" | "audit";
 type EmployeeProfileItem = EmployeeProfileDTO;
 type EmployeeRoleValue = "STAFF" | "KITCHEN" | "INVENTORY" | "MANAGER" | "DIRECTOR" | "ADMIN";
 type EmploymentTypeValue = "FULL_TIME" | "PART_TIME" | "PROBATION";
@@ -134,6 +135,8 @@ export function OrganizationAdminPage() {
   const canPromos = can("manage_promotions");
   const canRewards = can("manage_rewards") || can("operate");
   const canVietQr = (canStores || canPromos) && !isSeparatedAdmin;
+  const canAuditLogs =
+    actor?.role === "DIRECTOR" || actor?.role === "MANAGER" || actor?.role === "ADMIN";
 
   const defaultTab: AdminTab = canEmployees
     ? "employees"
@@ -692,6 +695,7 @@ export function OrganizationAdminPage() {
     ...(canPromos ? [{ id: "promotions" as const, label: "Khuyến mãi & Hạng TV", icon: Percent }] : []),
     ...(canRewards ? [{ id: "rewards" as const, label: "Voucher · Game · Quảng cáo", icon: Gift }] : []),
     ...(canVietQr ? [{ id: "vietqr" as const, label: "Thanh toán VietQR", icon: QrCode }] : []),
+    ...(canAuditLogs ? [{ id: "audit" as const, label: "Nhật ký Bảo mật", icon: ShieldAlert }] : []),
   ];
 
   return (
@@ -1308,6 +1312,9 @@ export function OrganizationAdminPage() {
           canEditBankAccount={canStores || isChainDirector}
         />
       )}
+
+      {/* TAB 6: SECURITY AUDIT LOG VIEWER */}
+      {tab === "audit" && canAuditLogs && <AuditLogViewerPanel />}
 
       {/* MODALS */}
       <Modal

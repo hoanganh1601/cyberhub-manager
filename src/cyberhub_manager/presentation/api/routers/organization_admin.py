@@ -16,6 +16,7 @@ from cyberhub_manager.presentation.api.dependencies import (
 from cyberhub_manager.presentation.api.routers._serializers import json_safe
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 from cyberhub_manager.presentation.api.schemas import (
+    AuditLogListResponse,
     EmployeeCredentialSuggestionDTO,
     EmployeeDTO,
     LoyaltySettingsDTO,
@@ -205,6 +206,21 @@ def update_employee_profile(
             actor, profile_id, payload.store_id, payload.full_name, payload.employment_status, details
         )
     )
+
+
+@router.get(
+    "/audit-logs",
+    response_model=AuditLogListResponse,
+    summary="Inspect security & management audit trail with anomaly detection (DIRECTOR / MANAGER / ADMIN)",
+)
+def list_audit_logs(
+    action: str = Query(default="", max_length=60),
+    limit: int = Query(default=100, ge=1, le=300),
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> AuditLogListResponse:
+    res = runtime.services.management.list_audit_logs(actor, action=action, limit=limit)
+    return AuditLogListResponse.model_validate(res)
 
 
 @router.get("/promotions", response_model=list[TopUpPromotionDTO], summary="List wallet top-up promotions")

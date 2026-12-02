@@ -22,6 +22,8 @@ import {
 import { toast } from "sonner";
 import type { EmployeeSession, SelfEmployeeProfileDTO } from "@cyberhub/api-contract";
 import { Button, Modal, Skeleton } from "@/components/ui";
+import { ActiveSessionsPanel } from "@/components/ActiveSessionsPanel";
+import { StaffTwoFactorPanel } from "@/components/StaffTwoFactorPanel";
 import { api, CyberHubApiError } from "@/lib/api";
 import { cn, ROLE_LABELS } from "@/lib/utils";
 
@@ -570,9 +572,10 @@ export function StaffProfileModal({
         </div>
       )}
 
-      {/* TAB 2: SECURITY & PASSWORD */}
+      {/* TAB 2: SECURITY, 2FA & ACTIVE SESSIONS */}
       {(activeTab === "security" || mustChangePassword) && (
-        <form onSubmit={(e) => void handleChangePassword(e)} className="space-y-3.5">
+        <div className="space-y-5">
+          <form onSubmit={(e) => void handleChangePassword(e)} className="space-y-3.5">
           {mustChangePassword ? (
             <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-200">
               <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
@@ -656,6 +659,14 @@ export function StaffProfileModal({
             </Button>
           </div>
         </form>
+
+          {!mustChangePassword && (
+            <>
+              <StaffTwoFactorPanel enabled={effectiveOpen && activeTab === "security"} />
+              <ActiveSessionsPanel enabled={effectiveOpen && activeTab === "security"} variant="staff" />
+            </>
+          )}
+        </div>
       )}
     </Modal>
   );

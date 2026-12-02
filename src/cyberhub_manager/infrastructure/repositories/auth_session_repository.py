@@ -164,6 +164,91 @@ class AuthSessionRepository:
         finally:
             cursor.close()
 
+    def list_active_for_principal(
+        self, conn: Any, *, principal_type: str, principal_id: int, now: datetime
+    ) -> list[RefreshTokenRecord]:
+        table, col = self._table_and_col(principal_type)
+        cursor = conn.cursor(dictionary=True)
+        try:
+            cursor.execute(
+                f"SELECT id, {col} AS principal_id, token_hash, token_family_id, "
+                "auth_version, client_type, device_label, expires_at, rotated_at, "
+                f"revoked_at, created_at FROM {table} "
+                f"WHERE {col} = %s AND rotated_at IS NULL AND revoked_at IS NULL AND expires_at > %s "
+                "ORDER BY created_at DESC, id DESC",
+                (principal_id, _to_db_utc(now)),
+            )
+            result: list[RefreshTokenRecord] = []
+            for row in cursor.fetchall():
+                result.append(
+                    RefreshTokenRecord(
+                        id=int(row["id"]),
+                        principal_type=principal_type,
+                        principal_id=int(row["principal_id"]),
+                        token_hash=str(row["token_hash"]),
+                        token_family_id=str(row["token_family_id"]),
+                        auth_version=int(row["auth_version"]),
+                        client_type=str(row["client_type"]),
+                        device_label=str(row["device_label"]),
+                        expires_at=_from_db_utc(row["expires_at"]),  # type: ignore[arg-type]
+                        rotated_at=_from_db_utc(row["rotated_at"]),
+                        revoked_at=_from_db_utc(row["revoked_at"]),
+                        created_at=_from_db_utc(row["created_at"]),  # type: ignore[arg-type]
+                    )
+                )
+            return result
+        finally:
+            cursor.close()
+
+    def revoke_family_for_principal(
+        self,
+        conn: Any,
+        *,
+        principal_type: str,
+        principal_id: int,
+        token_family_id: str,
+        at: datetime,
+    ) -> int:
+        table, col = self._table_and_col(principal_type)
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                f"UPDATE {table} SET revoked_at = %s "
+                f"WHERE {col} = %s AND token_family_id = %s AND revoked_at IS NULL",
+                (_to_db_utc(at), principal_id, token_family_id),
+            )
+            return int(cursor.rowcount)
+        finally:
+            cursor.close()
+
+    def revoke_others_for_principal(
+        self,
+        conn: Any,
+        *,
+        principal_type: str,
+        principal_id: int,
+        keep_family_id: str | None,
+        at: datetime,
+    ) -> int:
+        table, col = self._table_and_col(principal_type)
+        cursor = conn.cursor()
+        try:
+            if keep_family_id:
+                cursor.execute(
+                    f"UPDATE {table} SET revoked_at = %s "
+                    f"WHERE {col} = %s AND token_family_id <> %s AND revoked_at IS NULL",
+                    (_to_db_utc(at), principal_id, keep_family_id),
+                )
+            else:
+                cursor.execute(
+                    f"UPDATE {table} SET revoked_at = %s "
+                    f"WHERE {col} = %s AND revoked_at IS NULL",
+                    (_to_db_utc(at), principal_id),
+                )
+            return int(cursor.rowcount)
+        finally:
+            cursor.close()
+
 
 class MemoryAuthSessionRepository:
     """In-memory refresh-token repository for demo mode and unit tests."""
@@ -259,5 +344,66 @@ class MemoryAuthSessionRepository:
                     self._records[key] = replace(
                         rec, revoked_at=at.astimezone(timezone.utc)
                     )
+                    count += 1
+        return count
+
+    def list_active_for_principal(
+        self, _conn: Any, *, principal_type: str, principal_id: int, now: datetime
+    ) -> list[RefreshTokenRecord]:
+        now_utc = now.astimezone(timezone.utc)
+        with self._lock:
+            items = [
+                rec
+                for rec in self._records.values()
+                if rec.principal_type == principal_type
+                and rec.principal_id == principal_id
+                and rec.rotated_at is None
+                and rec.revoked_at is None
+                and rec.expires_at > now_utc
+            ]
+        items.sort(key=lambda r: (r.created_at, r.id), reverse=True)
+        return items
+
+    def revoke_family_for_principal(
+        self,
+        _conn: Any,
+        *,
+        principal_type: str,
+        principal_id: int,
+        token_family_id: str,
+        at: datetime,
+    ) -> int:
+        count = 0
+        with self._lock:
+            for key, rec in list(self._records.items()):
+                if (
+                    rec.principal_type == principal_type
+                    and rec.principal_id == principal_id
+                    and rec.token_family_id == token_family_id
+                    and rec.revoked_at is None
+                ):
+                    self._records[key] = replace(rec, revoked_at=at.astimezone(timezone.utc))
+                    count += 1
+        return count
+
+    def revoke_others_for_principal(
+        self,
+        _conn: Any,
+        *,
+        principal_type: str,
+        principal_id: int,
+        keep_family_id: str | None,
+        at: datetime,
+    ) -> int:
+        count = 0
+        with self._lock:
+            for key, rec in list(self._records.items()):
+                if (
+                    rec.principal_type == principal_type
+                    and rec.principal_id == principal_id
+                    and rec.revoked_at is None
+                    and (keep_family_id is None or rec.token_family_id != keep_family_id)
+                ):
+                    self._records[key] = replace(rec, revoked_at=at.astimezone(timezone.utc))
                     count += 1
         return count

@@ -66,6 +66,10 @@ export function LoginPage() {
   const [regFullName, setRegFullName] = useState("");
   const [regPhone, setRegPhone] = useState("");
   const [regConfirm, setRegConfirm] = useState("");
+  const [privacyConsent, setPrivacyConsent] = useState(true);
+  const [showPrivacyInfo, setShowPrivacyInfo] = useState(false);
+  const [totpRequired, setTotpRequired] = useState(false);
+  const [totpCode, setTotpCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
   const [errorMessage, setErrorMessage] = useState<string | null>(null);
 
@@ -79,6 +83,10 @@ export function LoginPage() {
     setErrorMessage(null);
 
     if (isRegistering) {
+      if (!privacyConsent) {
+        setErrorMessage("Vui lòng đồng ý với Chính sách Bảo mật & Nghị định 13/2023/NĐ-CP.");
+        return;
+      }
       if (password !== regConfirm) {
         setErrorMessage("Mật khẩu xác nhận không khớp.");
         return;
@@ -91,6 +99,7 @@ export function LoginPage() {
           username: username.trim(),
           password,
           confirmation: regConfirm,
+          privacy_consent: privacyConsent,
           device_label: "CyberHub Web Portal",
         });
         toast.success(`Đăng ký thành công! Chào mừng ${res.customer?.full_name ?? "hội viên mới"}`);
@@ -109,7 +118,12 @@ export function LoginPage() {
 
     setSubmitting(true);
     try {
-      const res = await login({ username: username.trim(), password, kind });
+      const res = await login({
+        username: username.trim(),
+        password,
+        kind,
+        totp_code: totpRequired && totpCode.trim() ? totpCode.trim() : undefined,
+      });
       if (res.customer) {
         toast.success(`Chào mừng ${res.customer.full_name}`);
         navigate("/customer", { replace: true });
@@ -119,6 +133,9 @@ export function LoginPage() {
       }
     } catch (err) {
       if (err instanceof CyberHubApiError) {
+        if (err.code === "TOTP_REQUIRED" || err.code === "TOTP_INVALID") {
+          setTotpRequired(true);
+        }
         setErrorMessage(err.message);
       } else {
         setErrorMessage("Không thể kết nối đến máy chủ API.");
@@ -421,21 +438,71 @@ export function LoginPage() {
               </div>
 
               {isRegistering && (
-                <div>
-                  <label className="mb-1.5 block text-sm font-medium text-fg">Xác nhận mật khẩu</label>
-                  <div className="relative">
-                    <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
-                    <input
-                      type="password"
-                      value={regConfirm}
-                      onChange={(e) => setRegConfirm(e.target.value)}
-                      autoComplete="new-password"
-                      required
-                      minLength={8}
-                      placeholder="Nhập lại mật khẩu"
-                      className="h-11 w-full rounded-xl border border-border-strong bg-surface-elevated/75 pl-10 pr-4 text-[15px] text-fg placeholder:text-fg-subtle transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
-                    />
+                <>
+                  <div>
+                    <label className="mb-1.5 block text-sm font-medium text-fg">Xác nhận mật khẩu</label>
+                    <div className="relative">
+                      <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
+                      <input
+                        type="password"
+                        value={regConfirm}
+                        onChange={(e) => setRegConfirm(e.target.value)}
+                        autoComplete="new-password"
+                        required
+                        minLength={8}
+                        placeholder="Nhập lại mật khẩu"
+                        className="h-11 w-full rounded-xl border border-border-strong bg-surface-elevated/75 pl-10 pr-4 text-[15px] text-fg placeholder:text-fg-subtle transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
+                      />
+                    </div>
                   </div>
+
+                  {/* Decree 13/2023/ND-CP Customer Privacy Consent */}
+                  <div className="rounded-xl border border-border bg-surface-elevated/55 p-3">
+                    <label className="flex items-start gap-2.5 text-xs text-fg-muted cursor-pointer">
+                      <input
+                        type="checkbox"
+                        checked={privacyConsent}
+                        onChange={(e) => setPrivacyConsent(e.target.checked)}
+                        className="mt-0.5 h-4 w-4 shrink-0 rounded border-border accent-cyan-500"
+                      />
+                      <span className="leading-relaxed">
+                        Tôi đồng ý với{" "}
+                        <button
+                          type="button"
+                          onClick={() => setShowPrivacyInfo((v) => !v)}
+                          className="font-semibold text-cyan-600 underline dark:text-cyan-300 cursor-pointer"
+                        >
+                          Chính sách Bảo mật &amp; Xử lý dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP)
+                        </button>
+                        .
+                      </span>
+                    </label>
+                    {showPrivacyInfo && (
+                      <div className="mt-2.5 border-t border-border pt-2 text-[11px] leading-relaxed text-fg-subtle">
+                        CyberHub chỉ thu thập Họ tên, SĐT và lịch sử giao dịch phục vụ vận hành ví hội viên &amp; chống gian lận. Bạn có toàn quyền xem, tải bản sao dữ liệu (JSON) hoặc yêu cầu ẩn danh hóa / đóng tài khoản bất cứ lúc nào trong Cổng Hội viên.
+                      </div>
+                    )}
+                  </div>
+                </>
+              )}
+
+              {kind === "staff" && totpRequired && (
+                <div className="rounded-xl border border-cyan-500/40 bg-cyan-500/8 p-3.5">
+                  <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-cyan-700 dark:text-cyan-300">
+                    <ShieldCheck className="h-4 w-4" />
+                    Mã xác thực 2 lớp (2FA · 6 chữ số)
+                  </label>
+                  <input
+                    type="text"
+                    inputMode="numeric"
+                    autoComplete="one-time-code"
+                    maxLength={6}
+                    required
+                    value={totpCode}
+                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
+                    placeholder="000000"
+                    className="h-11 w-full rounded-xl border border-cyan-500/40 bg-surface px-4 text-center font-mono text-lg font-bold tracking-[0.35em] text-fg focus:border-cyan-500 focus:outline-none"
+                  />
                 </div>
               )}
 

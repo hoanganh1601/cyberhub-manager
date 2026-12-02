@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 from datetime import date, datetime, timedelta, timezone
+import json
 import secrets
 
 from fastapi import APIRouter, Depends, Query, Request, Response
@@ -13,6 +14,7 @@ from cyberhub_manager.domain.exceptions import ValidationError
 from cyberhub_manager.domain.policies import CustomerSession
 from cyberhub_manager.presentation.api.dependencies import (
     AuthContext,
+    clear_auth_cookies,
     get_runtime,
     optional_auth_context,
     require_customer,
@@ -29,8 +31,11 @@ from cyberhub_manager.presentation.api.schemas import (
     AuthTokenResponse,
     AvatarUpdateResponse,
     ChangePortalPasswordRequest,
+    CloseCustomerAccountRequest,
+    CloseCustomerAccountResponse,
     CoinLedgerEntryDTO,
     CoinShopItemDTO,
+    CustomerPrivacyStatusDTO,
     CustomerSessionDTO,
     GameCatalogEntryDTO,
     GameConfigDTO,
@@ -776,6 +781,68 @@ def delete_portal_avatar(
 ) -> AvatarUpdateResponse:
     res = runtime.services.portal.remove_avatar(customer)
     return AvatarUpdateResponse(avatar_version=res.get("avatar_version"))
+
+
+# ---------------------------------------------------------------------------
+# Decree 13/2023/ND-CP Personal Data Rights (Consent, Export & Anonymization)
+# ---------------------------------------------------------------------------
+@router.get(
+    "/privacy/status",
+    response_model=CustomerPrivacyStatusDTO,
+    summary="Read Decree 13 privacy consent status for the current customer",
+)
+def portal_privacy_status(
+    customer: CustomerSession = Depends(require_customer),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> CustomerPrivacyStatusDTO:
+    info = runtime.security_p2.get_customer_consent(customer.customer_id)
+    return CustomerPrivacyStatusDTO(
+        version=info["version"],
+        consented_at=info.get("consented_at"),
+    )
+
+
+@router.get(
+    "/privacy/export",
+    summary="Download personal data bundle as JSON (Decree 13 Right of Access & Portability)",
+)
+def portal_privacy_export(
+    customer: CustomerSession = Depends(require_customer),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> Response:
+    bundle = json_safe(runtime.security_p2.export_customer_personal_data(customer))
+    return Response(
+        content=json.dumps(bundle, ensure_ascii=False, indent=2),
+        media_type="application/json; charset=utf-8",
+        headers={
+            "Content-Disposition": f'attachment; filename="cyberhub_personal_data_{customer.username}.json"'
+        },
+    )
+
+
+@router.post(
+    "/privacy/close-account",
+    response_model=CloseCustomerAccountResponse,
+    summary="Anonymize personal data & close customer account (Decree 13 Right to Erasure)",
+)
+def portal_close_and_anonymize(
+    payload: CloseCustomerAccountRequest,
+    response: Response,
+    customer: CustomerSession = Depends(require_customer),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> CloseCustomerAccountResponse:
+    res = runtime.security_p2.close_and_anonymize_customer_account(
+        customer,
+        current_password=payload.current_password,
+        confirmation_text=payload.confirmation_text,
+    )
+    new_csrf = clear_auth_cookies(response, runtime)
+    return CloseCustomerAccountResponse(
+        anonymized=bool(res["anonymized"]),
+        customer_id=int(res["customer_id"]),
+        closed_at=str(res["closed_at"]),
+        csrf_token=new_csrf,
+    )
 
 
 # ---------------------------------------------------------------------------

@@ -231,6 +231,57 @@ export interface EmployeeCredentialSuggestion {
   profile_code?: string | null;
 }
 
+export interface ActiveSessionDeviceDTO {
+  session_id: string;
+  client_type: string;
+  device_label: string;
+  created_at: string;
+  expires_at: string;
+  is_current: boolean;
+}
+
+export interface TwoFactorStatusDTO {
+  enabled: boolean;
+  supported: boolean;
+  recommended: boolean;
+  enabled_at?: string | null;
+}
+
+export interface TwoFactorSetupDTO {
+  secret: string;
+  otpauth_uri: string;
+  qr_size: number;
+  qr_path: string;
+}
+
+export interface AuditLogEntryDTO {
+  id: number;
+  employee_id: number;
+  actor_name: string;
+  actor_username: string;
+  actor_role: string;
+  store_id: number;
+  store_name: string;
+  action: string;
+  action_label: string;
+  severity: "HIGH" | "MEDIUM" | "INFO";
+  entity_id: number;
+  created_at: string;
+}
+
+export interface AuditLogListResponse {
+  items: AuditLogEntryDTO[];
+  anomalies: { code: string; severity: "HIGH" | "MEDIUM" | "INFO"; message: string }[];
+  summary: { total: number; high_severity: number; phone_reveals: number };
+  scope: "CHAIN" | "STORE" | "IAM_ONLY";
+}
+
+export interface CustomerPrivacyStatusDTO {
+  version: string;
+  consented_at?: string | null;
+  regulation: string;
+}
+
 export interface SelfEmployeeProfileDTO {
   id: number;
   employee_id: number;
@@ -542,6 +593,7 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         kind?: "staff" | "customer";
         client_type?: "WEB" | "MOBILE";
         device_label?: string;
+        totp_code?: string;
       }) => {
         const clientType = payload.client_type ?? (mode === "mobile" ? "MOBILE" : "WEB");
         const data = await request<AuthTokens>("POST", "/api/v1/auth/login", {
@@ -559,10 +611,15 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         }
         return data;
       },
-      register: async (payload: Omit<RegisterCustomerPayload, "client_type"> & { client_type?: "WEB" | "MOBILE" }) => {
+      register: async (
+        payload: Omit<RegisterCustomerPayload, "client_type"> & {
+          client_type?: "WEB" | "MOBILE";
+          privacy_consent?: boolean;
+        },
+      ) => {
         const clientType = payload.client_type ?? (mode === "mobile" ? "MOBILE" : "WEB");
         const data = await request<AuthTokens>("POST", "/api/v1/auth/register", {
-          body: { ...payload, client_type: clientType },
+          body: { privacy_consent: true, ...payload, client_type: clientType },
           skipAuthRetry: true,
         });
         setCsrfToken(data.csrf_token);
@@ -592,6 +649,25 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
       myProfile: () => request<SelfEmployeeProfileDTO>("GET", "/api/v1/auth/me/profile"),
       updateMyProfile: (payload: UpdateSelfEmployeeProfilePayload) =>
         request<SelfEmployeeProfileDTO>("PATCH", "/api/v1/auth/me/profile", { body: payload }),
+      sessions: () => request<ActiveSessionDeviceDTO[]>("GET", "/api/v1/auth/sessions"),
+      revokeSession: (sessionId: string) =>
+        request<{ revoked_count: number }>(
+          "DELETE",
+          `/api/v1/auth/sessions/${encodeURIComponent(sessionId)}`,
+        ),
+      revokeOtherSessions: () =>
+        request<{ revoked_count: number }>("POST", "/api/v1/auth/sessions/revoke-others"),
+      twoFactorStatus: () => request<TwoFactorStatusDTO>("GET", "/api/v1/auth/2fa/status"),
+      setupTwoFactor: (currentPassword: string) =>
+        request<TwoFactorSetupDTO>("POST", "/api/v1/auth/2fa/setup", {
+          body: { current_password: currentPassword },
+        }),
+      enableTwoFactor: (code: string) =>
+        request<TwoFactorStatusDTO>("POST", "/api/v1/auth/2fa/enable", { body: { code } }),
+      disableTwoFactor: (currentPassword: string, code: string) =>
+        request<TwoFactorStatusDTO>("POST", "/api/v1/auth/2fa/disable", {
+          body: { current_password: currentPassword, code },
+        }),
     },
 
     customerEmail: {
@@ -836,6 +912,21 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         `${baseUrl}/api/v1/portal/avatar${version ? `?v=${encodeURIComponent(version)}` : ""}`,
       uploadAvatar: (file: Blob) => requestBinary<AvatarUpdateResult>("POST", "/api/v1/portal/avatar", file),
       deleteAvatar: () => request<AvatarUpdateResult>("DELETE", "/api/v1/portal/avatar"),
+      privacyStatus: () => request<CustomerPrivacyStatusDTO>("GET", "/api/v1/portal/privacy/status"),
+      privacyExportUrl: () => `${baseUrl}/api/v1/portal/privacy/export`,
+      closeAccount: async (payload: { current_password: string; confirmation_text: string }) => {
+        const data = await request<{
+          anonymized: boolean;
+          customer_id: number;
+          closed_at: string;
+          csrf_token: string;
+        }>("POST", "/api/v1/portal/privacy/close-account", { body: payload });
+        setCsrfToken(data.csrf_token);
+        if (mode === "mobile") {
+          await options.tokenStore?.clearTokens();
+        }
+        return data;
+      },
       commercialGames: (storeId = 1) =>
         request<Record<string, unknown>[]>("GET", "/api/v1/portal/commercial/games", {
           query: { store_id: storeId },
@@ -874,6 +965,8 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
           body: { temporary_password: temporaryPassword },
         }),
       employeeProfiles: () => request<EmployeeProfileDTO[]>("GET", "/api/v1/backoffice/employee-profiles"),
+      auditLogs: (params: { action?: string; limit?: number } = {}) =>
+        request<AuditLogListResponse>("GET", "/api/v1/backoffice/audit-logs", { query: params }),
       createEmployeeProfile: (payload: SaveEmployeeProfilePayload) =>
         request<EmployeeProfileDTO>("POST", "/api/v1/backoffice/employee-profiles", { body: payload }),
       updateEmployeeProfile: (profileId: number, payload: SaveEmployeeProfilePayload) =>

@@ -22,9 +22,13 @@ interface AuthContextValue {
     password: string;
     kind?: "staff" | "customer";
     device_label?: string;
+    totp_code?: string;
   }) => Promise<AuthTokens>;
   register: (
-    payload: Omit<RegisterCustomerPayload, "client_type"> & { client_type?: "WEB" | "MOBILE" },
+    payload: Omit<RegisterCustomerPayload, "client_type"> & {
+      client_type?: "WEB" | "MOBILE";
+      privacy_consent?: boolean;
+    },
   ) => Promise<AuthTokens>;
   changePassword: (payload: ChangeEmployeePasswordPayload) => Promise<AuthTokens>;
   logout: () => Promise<void>;
@@ -51,6 +55,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       password: string;
       kind?: "staff" | "customer";
       device_label?: string;
+      totp_code?: string;
     }) => api.auth.login(payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries();
@@ -59,7 +64,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const registerMutation = useMutation({
     mutationFn: (
-      payload: Omit<RegisterCustomerPayload, "client_type"> & { client_type?: "WEB" | "MOBILE" },
+      payload: Omit<RegisterCustomerPayload, "client_type"> & {
+        client_type?: "WEB" | "MOBILE";
+        privacy_consent?: boolean;
+      },
     ) => api.auth.register(payload),
     onSuccess: async () => {
       await queryClient.invalidateQueries();

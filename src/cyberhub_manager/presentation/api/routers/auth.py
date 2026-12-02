@@ -17,12 +17,16 @@ from cyberhub_manager.presentation.api.dependencies import (
     ensure_csrf_cookie,
     get_runtime,
     optional_auth_context,
+    require_any_authenticated,
     require_employee,
+    resolve_client_ip,
     set_auth_cookies,
     verify_csrf_if_cookie,
 )
+from cyberhub_manager.presentation.api.routers._serializers import record_security_audit
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 from cyberhub_manager.presentation.api.schemas import (
+    ActiveSessionDeviceDTO,
     AuthTokenResponse,
     ChangeEmployeePasswordRequest,
     CustomerSessionDTO,
@@ -31,8 +35,14 @@ from cyberhub_manager.presentation.api.schemas import (
     LogoutResponse,
     RefreshRequest,
     RegisterCustomerRequest,
+    RevokeSessionsResponse,
     SelfEmployeeProfileDTO,
     SessionStateResponse,
+    TwoFactorCodeRequest,
+    TwoFactorDisableRequest,
+    TwoFactorSetupDTO,
+    TwoFactorSetupRequest,
+    TwoFactorStatusDTO,
     UpdateSelfEmployeeProfileRequest,
 )
 
@@ -41,8 +51,8 @@ VN_TZ = timezone(timedelta(hours=7))
 router = APIRouter(prefix="/api/v1/auth", tags=["auth"])
 
 
-def _client_ip(request: Request) -> str:
-    return request.client.host if request.client else "unknown"
+def _client_ip(request: Request, runtime: ApiRuntime) -> str:
+    return resolve_client_ip(request, runtime)
 
 
 def _vn_today():
@@ -120,7 +130,7 @@ def login(
     response: Response,
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> AuthTokenResponse:
-    ip = _client_ip(request)
+    ip = _client_ip(request, runtime)
     username_key = payload.username.strip().lower()
     _enforce_rate_limit(
         runtime,
@@ -170,6 +180,7 @@ def login(
         )
 
     actor = runtime.services.auth.login(payload.username, payload.password)
+    runtime.security_p2.verify_employee_login_2fa(actor, payload.totp_code)
     pair = runtime.auth_sessions.issue_for_employee(
         actor,
         client_type=payload.client_type,
@@ -210,7 +221,7 @@ def register_customer(
     response: Response,
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> AuthTokenResponse:
-    ip = _client_ip(request)
+    ip = _client_ip(request, runtime)
     _enforce_rate_limit(
         runtime,
         key=f"register:ip:{ip}",
@@ -218,12 +229,19 @@ def register_customer(
         window_seconds=runtime.settings.register_rate_limit_window_seconds,
         message="Đăng ký quá nhiều lần từ địa chỉ này. Vui lòng thử lại sau.",
     )
+    if not payload.privacy_consent:
+        raise ValidationError(
+            field_errors={
+                "privacy_consent": "Vui lòng đồng ý với Chính sách Bảo mật & Nghị định 13/2023/NĐ-CP để tạo tài khoản."
+            }
+        )
     if payload.password != payload.confirmation:
         raise ValidationError(field_errors={"confirmation": "Xác nhận mật khẩu không khớp"})
 
-    runtime.services.customers.register_customer(
+    created_customer = runtime.services.customers.register_customer(
         payload.full_name, payload.phone, payload.username, payload.password
     )
+    runtime.security_p2.record_customer_consent(created_customer.id)
     customer = runtime.services.portal.login(payload.username, payload.password)
     device_label = payload.device_label or request.headers.get("User-Agent", "")[:120]
     pair = runtime.auth_sessions.issue_for_customer(
@@ -413,3 +431,115 @@ def update_my_employee_profile(
 ) -> SelfEmployeeProfileDTO:
     data = runtime.services.management.update_own_profile(actor, payload.model_dump())
     return SelfEmployeeProfileDTO.model_validate(data)
+
+
+# ---------------------------------------------------------------------------
+# Active Login Sessions & Device Management (Both Staff & Customers)
+# ---------------------------------------------------------------------------
+@router.get(
+    "/sessions",
+    response_model=list[ActiveSessionDeviceDTO],
+    summary="List active login sessions & devices for the current employee or customer",
+)
+def list_active_sessions(
+    request: Request,
+    auth: AuthContext = Depends(require_any_authenticated),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> list[ActiveSessionDeviceDTO]:
+    current_refresh = request.cookies.get(REFRESH_COOKIE)
+    if auth.actor is not None:
+        items = runtime.auth_sessions.list_active_sessions(
+            "EMPLOYEE", auth.actor.employee_id, current_refresh_token=current_refresh
+        )
+    else:
+        assert auth.customer is not None
+        items = runtime.auth_sessions.list_active_sessions(
+            "CUSTOMER", auth.customer.account_id, current_refresh_token=current_refresh
+        )
+    return [ActiveSessionDeviceDTO.model_validate(item) for item in items]
+
+
+@router.delete(
+    "/sessions/{session_id}",
+    response_model=RevokeSessionsResponse,
+    summary="Revoke a single device login session owned by the current principal",
+)
+def revoke_single_session(
+    session_id: str,
+    auth: AuthContext = Depends(require_any_authenticated),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> RevokeSessionsResponse:
+    if auth.actor is not None:
+        ok = runtime.auth_sessions.revoke_session("EMPLOYEE", auth.actor.employee_id, session_id)
+    else:
+        assert auth.customer is not None
+        ok = runtime.auth_sessions.revoke_session("CUSTOMER", auth.customer.account_id, session_id)
+    return RevokeSessionsResponse(revoked_count=1 if ok else 0)
+
+
+@router.post(
+    "/sessions/revoke-others",
+    response_model=RevokeSessionsResponse,
+    summary="Sign out all other devices/sessions except the current active browser session",
+)
+def revoke_other_sessions(
+    request: Request,
+    auth: AuthContext = Depends(require_any_authenticated),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> RevokeSessionsResponse:
+    current_refresh = request.cookies.get(REFRESH_COOKIE)
+    if auth.actor is not None:
+        revoked = runtime.auth_sessions.revoke_other_sessions(
+            "EMPLOYEE", auth.actor.employee_id, current_refresh_token=current_refresh
+        )
+        record_security_audit(runtime, auth.actor, "AUTH_REVOKE_OTHER_SESSIONS", auth.actor.employee_id)
+    else:
+        assert auth.customer is not None
+        revoked = runtime.auth_sessions.revoke_other_sessions(
+            "CUSTOMER", auth.customer.account_id, current_refresh_token=current_refresh
+        )
+    return RevokeSessionsResponse(revoked_count=revoked)
+
+
+# ---------------------------------------------------------------------------
+# Employee 2FA (RFC 6238 TOTP for ADMIN / DIRECTOR / MANAGER)
+# ---------------------------------------------------------------------------
+@router.get("/2fa/status", response_model=TwoFactorStatusDTO, summary="Inspect 2FA status for current employee")
+def get_2fa_status(
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> TwoFactorStatusDTO:
+    return TwoFactorStatusDTO.model_validate(runtime.security_p2.get_2fa_status(actor))
+
+
+@router.post("/2fa/setup", response_model=TwoFactorSetupDTO, summary="Start TOTP 2FA enrollment and generate QR")
+def setup_2fa(
+    payload: TwoFactorSetupRequest,
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> TwoFactorSetupDTO:
+    return TwoFactorSetupDTO.model_validate(
+        runtime.security_p2.begin_2fa_setup(actor, payload.current_password)
+    )
+
+
+@router.post("/2fa/enable", response_model=TwoFactorStatusDTO, summary="Verify 6-digit OTP and activate 2FA")
+def enable_2fa(
+    payload: TwoFactorCodeRequest,
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> TwoFactorStatusDTO:
+    res = runtime.security_p2.enable_2fa(actor, payload.code)
+    record_security_audit(runtime, actor, "EMPLOYEE_2FA_ENABLED", actor.employee_id)
+    return TwoFactorStatusDTO.model_validate(res)
+
+
+@router.post("/2fa/disable", response_model=TwoFactorStatusDTO, summary="Verify password + OTP and disable 2FA")
+def disable_2fa(
+    payload: TwoFactorDisableRequest,
+    actor: EmployeeSession = Depends(require_employee),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> TwoFactorStatusDTO:
+    res = runtime.security_p2.disable_2fa(actor, payload.current_password, payload.code)
+    record_security_audit(runtime, actor, "EMPLOYEE_2FA_DISABLED", actor.employee_id)
+    return TwoFactorStatusDTO.model_validate(res)

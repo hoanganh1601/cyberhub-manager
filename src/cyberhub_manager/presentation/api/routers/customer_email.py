@@ -5,7 +5,7 @@ from __future__ import annotations
 from fastapi import APIRouter, Depends, HTTPException, Request, status
 
 from cyberhub_manager.domain.exceptions import ValidationError
-from cyberhub_manager.presentation.api.dependencies import get_runtime
+from cyberhub_manager.presentation.api.dependencies import get_runtime, resolve_client_ip
 from cyberhub_manager.presentation.api.routers._serializers import json_safe, require_service
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 from cyberhub_manager.presentation.api.schemas import (
@@ -19,7 +19,7 @@ router = APIRouter(prefix="/api/v1/customer-email", tags=["customer-email"])
 def _enforce_email_rate_limit(runtime: ApiRuntime, request: Request, action: str) -> None:
     if not runtime.settings.rate_limit_enabled:
         return
-    ip = request.client.host if request.client else "unknown"
+    ip = resolve_client_ip(request, runtime)
     decision = runtime.rate_limiter.check(
         f"email:{action}:{ip}",
         limit=10,

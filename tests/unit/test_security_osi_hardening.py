@@ -15,7 +15,9 @@ from cyberhub_manager.infrastructure.pii_crypto import (
     encrypt_pii,
     is_encrypted_pii,
 )
+from cyberhub_manager.infrastructure.totp import totp_code, verify_totp_code
 from cyberhub_manager.presentation.api.app import create_api_app
+from cyberhub_manager.presentation.api.dependencies import resolve_client_ip
 
 TEST_SECRET = "cyberhub-security-osi-hardening-test-secret-32chars!"
 
@@ -292,3 +294,257 @@ def test_p2_employee_login_runs_dummy_bcrypt_on_unknown_username(monkeypatch) ->
     with pytest.raises(auth_service_mod.AuthenticationError):
         svc.login("khong_ton_tai_user", "somepassword")
     assert calls == [auth_service_mod.DUMMY_PASSWORD_HASH]
+
+
+def test_p2_rfc6238_totp_vectors_and_2fa_login_lifecycle() -> None:
+    # Official RFC 6238 Appendix B SHA-1 test vectors (6 trailing digits of 8-digit vectors)
+    rfc_secret = "GEZDGNBVGY3TQOJQGEZDGNBVGY3TQOJQ"  # Base32("12345678901234567890")
+    assert totp_code(rfc_secret, at=59) == "287082"
+    assert totp_code(rfc_secret, at=1111111109) == "081804"
+    assert totp_code(rfc_secret, at=1234567890) == "005924"
+    assert totp_code(rfc_secret, at=2000000000) == "279037"
+    step = verify_totp_code(rfc_secret, "005924", at=1234567890)
+    assert step == 1234567890 // 30
+    # Replay in same time-step rejected
+    assert verify_totp_code(rfc_secret, "005924", at=1234567890, last_used_step=step) is None
+
+    app = _make_app()
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            staff_h = await _login(client, "nhanvien01")
+            admin_h = await _login(client, "admin01")
+
+            # Operational STAFF cannot enroll 2FA (restricted to privileged roles)
+            assert (
+                await client.post("/api/v1/auth/2fa/setup", json={"current_password": "demo123"}, headers=staff_h)
+            ).status_code == 403
+
+            # Separated ADMIN starts 2FA enrollment -> receives secret + crisp QR SVG path
+            st0 = (await client.get("/api/v1/auth/2fa/status", headers=admin_h)).json()
+            assert st0["enabled"] is False and st0["supported"] is True and st0["recommended"] is True
+
+            setup = await client.post(
+                "/api/v1/auth/2fa/setup",
+                json={"current_password": "demo123"},
+                headers=admin_h,
+            )
+            assert setup.status_code == 200, setup.text
+            sdata = setup.json()
+            secret = sdata["secret"]
+            assert sdata["otpauth_uri"].startswith("otpauth://totp/")
+            assert sdata["qr_size"] >= 25 and sdata["qr_path"].startswith("M")
+
+            # Verify valid OTP activates 2FA & encrypts secret at rest
+            otp_now = totp_code(secret)
+            enabled = await client.post(
+                "/api/v1/auth/2fa/enable", json={"code": otp_now}, headers=admin_h
+            )
+            assert enabled.status_code == 200, enabled.text
+            assert enabled.json()["enabled"] is True
+
+            # Login without OTP fails with 401 TOTP_REQUIRED
+            no_otp = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "admin01", "password": "demo123", "kind": "staff", "client_type": "MOBILE"},
+            )
+            assert no_otp.status_code == 401
+            assert no_otp.json()["error"]["code"] == "TOTP_REQUIRED"
+
+            # Replaying the exact same OTP used to enable fails with 401 TOTP_INVALID
+            replay = await client.post(
+                "/api/v1/auth/login",
+                json={
+                    "username": "admin01",
+                    "password": "demo123",
+                    "kind": "staff",
+                    "client_type": "MOBILE",
+                    "totp_code": otp_now,
+                },
+            )
+            assert replay.status_code == 401
+            assert replay.json()["error"]["code"] == "TOTP_INVALID"
+
+            # Next time-step OTP (within +1 window = +30s) succeeds!
+            import time
+
+            next_otp = totp_code(secret, at=time.time() + 30)
+            ok_login = await client.post(
+                "/api/v1/auth/login",
+                json={
+                    "username": "admin01",
+                    "password": "demo123",
+                    "kind": "staff",
+                    "client_type": "MOBILE",
+                    "totp_code": next_otp,
+                },
+            )
+            assert ok_login.status_code == 200, ok_login.text
+
+    asyncio.run(scenario())
+
+
+def test_p2_active_sessions_audit_log_viewer_decree13_and_trusted_proxy() -> None:
+    app = _make_app()
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            # 1. Active Sessions: login from 2 devices -> list -> revoke 1 -> verify revoked refresh fails
+            dev_a = (
+                await client.post(
+                    "/api/v1/auth/login",
+                    json={
+                        "username": "nguyenvanan",
+                        "password": "demo123",
+                        "kind": "customer",
+                        "client_type": "MOBILE",
+                        "device_label": "CyberHub PC-01 Chrome",
+                    },
+                )
+            ).json()
+            dev_b = (
+                await client.post(
+                    "/api/v1/auth/login",
+                    json={
+                        "username": "nguyenvanan",
+                        "password": "demo123",
+                        "kind": "customer",
+                        "client_type": "MOBILE",
+                        "device_label": "iPhone Safari",
+                    },
+                )
+            ).json()
+            h_a = {"Authorization": f"Bearer {dev_a['access_token']}"}
+            sessions = (await client.get("/api/v1/auth/sessions", headers=h_a)).json()
+            assert len(sessions) >= 2
+            iphone_session = next(s for s in sessions if s["device_label"] == "iPhone Safari")
+
+            # Another customer CANNOT revoke nguyenvanan's session (IDOR safe)
+            other_h = await _login(client, "hoangvanem", kind="customer")
+            idor = await client.delete(f"/api/v1/auth/sessions/{iphone_session['session_id']}", headers=other_h)
+            assert idor.status_code == 200 and idor.json()["revoked_count"] == 0
+
+            # Owner revokes iPhone Safari -> dev_b refresh immediately fails (401)
+            rev = await client.delete(f"/api/v1/auth/sessions/{iphone_session['session_id']}", headers=h_a)
+            assert rev.status_code == 200 and rev.json()["revoked_count"] == 1
+            assert (
+                await client.post("/api/v1/auth/refresh", json={"refresh_token": dev_b["refresh_token"]})
+            ).status_code == 401
+            # Device A still refreshes cleanly
+            assert (
+                await client.post("/api/v1/auth/refresh", json={"refresh_token": dev_a["refresh_token"]})
+            ).status_code == 200
+
+            # 2. Audit Log Viewer RBAC & Bulk Phone Reveal Anomaly Detection
+            staff_h = await _login(client, "nhanvien01")
+            dir_h = await _login(client, "giamdoc01")
+            admin_h = await _login(client, "admin01")
+            assert (await client.get("/api/v1/backoffice/audit-logs", headers=staff_h)).status_code == 403
+
+            for cid in (1, 2, 3):
+                assert (
+                    await client.post(f"/api/v1/customers/{cid}/reveal-phone", headers=staff_h)
+                ).status_code == 200
+
+            dir_audit = (await client.get("/api/v1/backoffice/audit-logs", headers=dir_h)).json()
+            assert dir_audit["scope"] == "CHAIN"
+            assert any(a["code"] == "BULK_PHONE_REVEAL" for a in dir_audit["anomalies"])
+
+            admin_audit = (await client.get("/api/v1/backoffice/audit-logs", headers=admin_h)).json()
+            assert admin_audit["scope"] == "IAM_ONLY"
+            assert all(row["action"] != "CUSTOMER_PHONE_REVEAL" for row in admin_audit["items"])
+
+            # 3. Decree 13 Privacy: Consent enforcement, Data Export JSON & Safe Self-Anonymization
+            no_consent = await client.post(
+                "/api/v1/auth/register",
+                json={
+                    "full_name": "Trần Không Đồng Ý",
+                    "phone": "0944556677",
+                    "username": "khongdongy99",
+                    "password": "Password2026!",
+                    "confirmation": "Password2026!",
+                    "privacy_consent": False,
+                    "client_type": "MOBILE",
+                },
+            )
+            assert no_consent.status_code == 422
+
+            reg = await client.post(
+                "/api/v1/auth/register",
+                json={
+                    "full_name": "Trần Quyền Riêng Tư",
+                    "phone": "0944556688",
+                    "username": "riengtu2026",
+                    "password": "Password2026!",
+                    "confirmation": "Password2026!",
+                    "privacy_consent": True,
+                    "client_type": "MOBILE",
+                },
+            )
+            assert reg.status_code == 201, reg.text
+            priv_h = {"Authorization": f"Bearer {reg.json()['access_token']}"}
+            p_status = (await client.get("/api/v1/portal/privacy/status", headers=priv_h)).json()
+            assert p_status["version"] == "ND13-2026-v1" and p_status["consented_at"]
+
+            exported = await client.get("/api/v1/portal/privacy/export", headers=priv_h)
+            assert exported.status_code == 200
+            exp_json = exported.json()
+            assert exp_json["schema"] == "cyberhub.nd13.personal_data_export.v1"
+            assert exp_json["profile"]["username"] == "riengtu2026"
+
+            # Customer with positive balance CANNOT close account (protects funds -> 409)
+            rich_h = await _login(client, "nguyenvanan", kind="customer")
+            blocked_close = await client.post(
+                "/api/v1/portal/privacy/close-account",
+                json={"current_password": "demo123", "confirmation_text": "XOA TAI KHOAN"},
+                headers=rich_h,
+            )
+            assert blocked_close.status_code == 409
+
+            # Zero-balance customer CAN anonymize & close account -> subsequent login rejected (401)
+            closed = await client.post(
+                "/api/v1/portal/privacy/close-account",
+                json={"current_password": "Password2026!", "confirmation_text": "XOA TAI KHOAN"},
+                headers=priv_h,
+            )
+            assert closed.status_code == 200, closed.text
+            assert closed.json()["anonymized"] is True
+            assert (
+                await client.post(
+                    "/api/v1/auth/login",
+                    json={"username": "riengtu2026", "password": "Password2026!", "kind": "customer", "client_type": "MOBILE"},
+                )
+            ).status_code == 401
+
+    asyncio.run(scenario())
+
+    # 4. Trusted Proxy IP Resolver (anti-XFF-spoofing + CIDR proxy extraction)
+    class _FakeClient:
+        def __init__(self, host: str):
+            self.host = host
+
+    class _FakeReq:
+        def __init__(self, host: str, xff: str = ""):
+            self.client = _FakeClient(host)
+            self.headers = {"X-Forwarded-For": xff} if xff else {}
+
+    untrusted_app = create_api_app({"mode": "demo", "jwt_secret": TEST_SECRET, "trusted_proxies": ()})
+    assert resolve_client_ip(_FakeReq("203.0.113.9", "1.2.3.4"), untrusted_app.state.runtime) == "203.0.113.9"
+
+    proxied_app = create_api_app(
+        {"mode": "demo", "jwt_secret": TEST_SECRET, "trusted_proxies": ("127.0.0.1", "10.0.0.0/8")}
+    )
+    assert (
+        resolve_client_ip(_FakeReq("10.0.0.5", "198.51.100.42, 10.0.0.1"), proxied_app.state.runtime)
+        == "198.51.100.42"
+    )
+    # Direct untrusted client spoofing XFF is still pinned to its real socket peer IP
+    assert (
+        resolve_client_ip(_FakeReq("203.0.113.77", "198.51.100.42"), proxied_app.state.runtime)
+        == "203.0.113.77"
+    )
+

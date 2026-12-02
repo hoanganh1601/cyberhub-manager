@@ -302,3 +302,78 @@ class AuthSessionService:
                 principal_id=principal_id,
                 at=now,
             )
+
+    def _family_id_for_raw_refresh(self, conn: Any, raw_refresh_token: str | None) -> str | None:
+        if not raw_refresh_token:
+            return None
+        rec = self._repo.find_by_hash(conn, hash_token(raw_refresh_token))
+        return rec.token_family_id if rec is not None else None
+
+    def list_active_sessions(
+        self,
+        principal_type: str,
+        principal_id: int,
+        *,
+        current_refresh_token: str | None = None,
+    ) -> list[dict[str, Any]]:
+        now = self._now()
+        with self._transaction() as conn:
+            current_family = self._family_id_for_raw_refresh(conn, current_refresh_token)
+            rows = self._repo.list_active_for_principal(
+                conn,
+                principal_type=principal_type,
+                principal_id=principal_id,
+                now=now,
+            )
+        seen: set[str] = set()
+        items: list[dict[str, Any]] = []
+        for rec in rows:
+            if rec.token_family_id in seen:
+                continue
+            seen.add(rec.token_family_id)
+            items.append(
+                {
+                    "session_id": rec.token_family_id,
+                    "client_type": rec.client_type,
+                    "device_label": rec.device_label or "Trình duyệt Web",
+                    "created_at": rec.created_at.isoformat(),
+                    "expires_at": rec.expires_at.isoformat(),
+                    "is_current": bool(current_family and rec.token_family_id == current_family),
+                }
+            )
+        return items
+
+    def revoke_session(
+        self,
+        principal_type: str,
+        principal_id: int,
+        session_id: str,
+    ) -> bool:
+        now = self._now()
+        with self._transaction() as conn:
+            count = self._repo.revoke_family_for_principal(
+                conn,
+                principal_type=principal_type,
+                principal_id=principal_id,
+                token_family_id=session_id,
+                at=now,
+            )
+        return count > 0
+
+    def revoke_other_sessions(
+        self,
+        principal_type: str,
+        principal_id: int,
+        *,
+        current_refresh_token: str | None = None,
+    ) -> int:
+        now = self._now()
+        with self._transaction() as conn:
+            current_family = self._family_id_for_raw_refresh(conn, current_refresh_token)
+            return self._repo.revoke_others_for_principal(
+                conn,
+                principal_type=principal_type,
+                principal_id=principal_id,
+                keep_family_id=current_family,
+                at=now,
+            )

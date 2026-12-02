@@ -41,6 +41,8 @@ logger = logging.getLogger(__name__)
 
 _ERROR_STATUS_MAP = {
     "AUTH_INVALID_CREDENTIALS": 401,
+    "TOTP_REQUIRED": 401,
+    "TOTP_INVALID": 401,
     "PERMISSION_DENIED": 403,
     "NOT_FOUND": 404,
     "CONFLICT": 409,

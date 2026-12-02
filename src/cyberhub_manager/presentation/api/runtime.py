@@ -15,6 +15,7 @@ from cyberhub_manager.application.events import (
 )
 from cyberhub_manager.application.services.auth_session_service import AuthSessionService
 from cyberhub_manager.application.services.bootstrap import create_service_bundle
+from cyberhub_manager.application.services.security_p2_service import SecurityP2Service
 from cyberhub_manager.application.services.vietqr_payment_service import VietQrPaymentService
 from cyberhub_manager.domain.dtos import EmployeeSession
 from cyberhub_manager.domain.policies import CustomerSession
@@ -89,6 +90,12 @@ class ApiRuntime:
             lock=self._demo_lock,
             actor_setter=set_current_actor,
             actor_resetter=reset_current_actor,
+        )
+        self.security_p2 = SecurityP2Service(
+            services=self._services,
+            auth_sessions=self.auth_sessions,
+            memory=self.demo,
+            lock=self._demo_lock,
         )
         if self.demo:
             seed_rich_demo_workspace(self)

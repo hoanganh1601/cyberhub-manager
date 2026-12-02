@@ -512,6 +512,116 @@ class ManagementService:
             home_store = self._repo.store(conn, updated["home_store_id"])
             return self._present_self_employee_profile(updated, current, home_store)
 
+    _AUDIT_META: dict[str, tuple[str, str]] = {
+        "VIETQR_BANK_ACCOUNT_UPDATE": ("Cập nhật STK nhận tiền VietQR", "HIGH"),
+        "EMPLOYEE_PASSWORD_RESET": ("Đặt lại mật khẩu nhân viên", "HIGH"),
+        "EMPLOYEE_2FA_ENABLED": ("Bật xác thực 2 lớp (2FA)", "MEDIUM"),
+        "EMPLOYEE_2FA_DISABLED": ("Tắt xác thực 2 lớp (2FA)", "HIGH"),
+        "EMPLOYEE_SAVE": ("Cấp / cập nhật tài khoản & quyền", "HIGH"),
+        "MANAGER_STORE_ASSIGN": ("Phân công quản lý thêm cơ sở", "HIGH"),
+        "MANAGER_STORE_REVOKE": ("Thu hồi phân công cơ sở", "HIGH"),
+        "CUSTOMER_PHONE_REVEAL": ("Mở xem SĐT khách hàng", "MEDIUM"),
+        "CUSTOMER_UPDATE": ("Cập nhật hồ sơ khách hàng", "MEDIUM"),
+        "CUSTOMER_STATUS_CHANGE": ("Khóa / mở khóa tài khoản khách", "HIGH"),
+        "CUSTOMER_STORE_LINK": ("Liên kết khách hàng với cơ sở", "INFO"),
+        "INVOICE_EXPORT_CSV": ("Xuất danh sách hóa đơn CSV", "MEDIUM"),
+        "EMPLOYEE_PROFILE_SAVE": ("Lưu hồ sơ nhân sự HR", "INFO"),
+        "EMPLOYEE_SELF_PROFILE_UPDATE": ("Nhân viên tự cập nhật liên hệ", "INFO"),
+        "EMPLOYEE_PASSWORD_CHANGE": ("Nhân viên tự đổi mật khẩu", "INFO"),
+        "STORE_SAVE": ("Cập nhật thông tin cơ sở", "MEDIUM"),
+        "PROMOTION_SAVE": ("Cập nhật khuyến mãi nạp ví", "INFO"),
+        "LOYALTY_SETTINGS_SAVE": ("Cập nhật chính sách hạng hội viên", "MEDIUM"),
+        "AUTH_REVOKE_OTHER_SESSIONS": ("Đăng xuất tất cả thiết bị khác", "INFO"),
+    }
+
+    _SEPARATED_ADMIN_AUDIT_ACTIONS: frozenset[str] = frozenset(
+        {
+            "EMPLOYEE_SAVE",
+            "EMPLOYEE_PASSWORD_RESET",
+            "EMPLOYEE_PASSWORD_CHANGE",
+            "EMPLOYEE_2FA_ENABLED",
+            "EMPLOYEE_2FA_DISABLED",
+            "EMPLOYEE_SELF_PROFILE_UPDATE",
+            "MANAGER_STORE_ASSIGN",
+            "MANAGER_STORE_REVOKE",
+            "AUTH_REVOKE_OTHER_SESSIONS",
+        }
+    )
+
+    def list_audit_logs(self, actor, *, action: str = "", limit: int = 100) -> dict:
+        clean_action = (action or "").strip().upper()
+        safe_limit = max(1, min(int(limit or 100), 300))
+        with self._errors(), self._transaction() as conn:
+            current = self._actor(conn, actor)
+            is_sep_admin = current.role == Role.ADMIN and separated_rbac()
+            if not (
+                chain_director(current.role)
+                or is_sep_admin
+                or current.role == Role.MANAGER
+            ):
+                raise PermissionDeniedError("Bạn không có quyền tra cứu nhật ký kiểm toán bảo mật")
+
+            store_scope = None if (chain_director(current.role) or is_sep_admin) else current.store_id
+            allowed_actions = self._SEPARATED_ADMIN_AUDIT_ACTIONS if is_sep_admin else None
+            rows = self._repo.list_audit_logs(
+                conn,
+                store_id=store_scope,
+                action=clean_action or None,
+                allowed_actions=allowed_actions,
+                limit=safe_limit,
+            )
+
+        items = []
+        reveal_counts: dict[tuple[int, str], int] = {}
+        high_events = 0
+        for row in rows:
+            act = str(row["action"])
+            label, severity = self._AUDIT_META.get(act, (act, "INFO"))
+            if severity == "HIGH":
+                high_events += 1
+            if act == "CUSTOMER_PHONE_REVEAL":
+                key = (int(row["employee_id"]), str(row["actor_name"]))
+                reveal_counts[key] = reveal_counts.get(key, 0) + 1
+            ts = row.get("created_at")
+            items.append(
+                {
+                    "id": int(row["id"]),
+                    "employee_id": int(row["employee_id"]),
+                    "actor_name": str(row["actor_name"]),
+                    "actor_username": str(row["actor_username"]),
+                    "actor_role": str(row["actor_role"]),
+                    "store_id": int(row["store_id"]),
+                    "store_name": str(row["store_name"]),
+                    "action": act,
+                    "action_label": label,
+                    "severity": severity,
+                    "entity_id": int(row["entity_id"]),
+                    "created_at": ts.isoformat() if hasattr(ts, "isoformat") else str(ts),
+                }
+            )
+
+        anomalies = []
+        for (emp_id, emp_name), count in reveal_counts.items():
+            if count >= 3:
+                anomalies.append(
+                    {
+                        "code": "BULK_PHONE_REVEAL",
+                        "severity": "HIGH",
+                        "message": f"Nhân sự {emp_name} (#{emp_id}) đã mở xem SĐT khách hàng {count} lần trong lịch sử gần đây.",
+                    }
+                )
+
+        return {
+            "items": items,
+            "anomalies": anomalies,
+            "summary": {
+                "total": len(items),
+                "high_severity": high_events,
+                "phone_reveals": sum(reveal_counts.values()),
+            },
+            "scope": "IAM_ONLY" if is_sep_admin else ("CHAIN" if store_scope is None else "STORE"),
+        }
+
     def list_employee_profiles(self, actor):
         with self._errors(), self._transaction() as conn:
             current = self._actor(conn, actor)

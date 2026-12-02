@@ -24,6 +24,8 @@ import {
 import { toast } from "sonner";
 import type { PortalDashboard, PortalProfile } from "@cyberhub/api-contract";
 import type { ProfileSection } from "./CustomerAccountMenu";
+import { CustomerPrivacyPanel } from "./CustomerPrivacyPanel";
+import { ActiveSessionsPanel } from "@/components/ActiveSessionsPanel";
 import { Button } from "@/components/ui";
 import { api } from "@/lib/api";
 import { cn, formatVnd } from "@/lib/utils";
@@ -760,8 +762,8 @@ export function CustomerProfileCenter({
                       })}
                     </div>
                     <div className="mt-2.5 flex flex-wrap gap-x-4 gap-y-1 text-[11px] text-slate-400">
-                      <span className={cn(newPw.length >= 6 && "text-emerald-300")}>
-                        • Tối thiểu 6 ký tự
+                      <span className={cn(newPw.length >= 8 && "text-emerald-300")}>
+                        • Tối thiểu 8 ký tự
                       </span>
                       <span className={cn(/\d/.test(newPw) && "text-emerald-300")}>
                         • Có chữ số
@@ -784,6 +786,11 @@ export function CustomerProfileCenter({
                     </Button>
                   </div>
                 </form>
+              </div>
+
+              <div className="mt-5 space-y-5">
+                <ActiveSessionsPanel enabled={isLive && section === "security"} variant="customer" />
+                <CustomerPrivacyPanel isLive={isLive} />
               </div>
             </motion.div>
           )}
