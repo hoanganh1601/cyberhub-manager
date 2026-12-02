@@ -1,0 +1,154 @@
+# CyberHub Manager v2 — Production HTTPS / TLS + Network-Isolated Docker Override
+#
+# Prerequisites:
+#   1. Generate strong secrets first:
+#        python -m scripts.generate_prod_env --domain app.cyberhub.vn --out .env.production
+#   2. Validate secrets & TLS flags:
+#        python -m scripts.generate_prod_env --check .env.production
+#   3. Deploy with automatic Let's Encrypt HTTPS + internal-only DB/Redis + daily encrypted backups:
+#        docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod-tls.yml --profile prod up -d --build
+
+services:
+  mysql:
+    # Remove host port exposure in production — accessible ONLY on internal backend network
+    ports: !reset []
+    environment:
+      MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:?MYSQL_ROOT_PASSWORD must be set in .env.production}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set in .env.production}"
+    command:
+      - "--character-set-server=utf8mb4"
+      - "--collation-server=utf8mb4_0900_ai_ci"
+      - "--default-time-zone=+00:00"
+      - "--log-bin-trust-function-creators=1"
+      - "--require_secure_transport=ON"
+    networks:
+      - backend_internal
+
+  redis:
+    # Remove host port exposure in production & enforce mandatory password
+    ports: !reset []
+    environment:
+      REDIS_PASSWORD: "${REDIS_PASSWORD:?REDIS_PASSWORD must be set in .env.production}"
+    networks:
+      - backend_internal
+
+  migrate:
+    environment:
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}"
+      MYSQL_REQUIRE_TLS: "true"
+    networks:
+      - backend_internal
+
+  api:
+    # Only Caddy reverse proxy reaches api:8000
+    ports: !reset []
+    environment:
+      CYBERHUB_API_MODE: "mysql"
+      CYBERHUB_RBAC_POLICY: "separated"
+      CYBERHUB_JWT_SECRET: "${CYBERHUB_JWT_SECRET:?CYBERHUB_JWT_SECRET (>=32 chars) must be set}"
+      CYBERHUB_PII_ENCRYPTION_KEY: "${CYBERHUB_PII_ENCRYPTION_KEY:?CYBERHUB_PII_ENCRYPTION_KEY (>=32 chars) must be set}"
+      CYBERHUB_VIETQR_WEBHOOK_SECRET: "${CYBERHUB_VIETQR_WEBHOOK_SECRET:?CYBERHUB_VIETQR_WEBHOOK_SECRET must be set}"
+      CYBERHUB_COOKIE_SECURE: "true"
+      CYBERHUB_HSTS_ENABLED: "true"
+      CYBERHUB_HSTS_MAX_AGE: "31536000"
+      CYBERHUB_API_DOCS_ENABLED: "false"
+      CYBERHUB_CORS_ORIGINS: "https://${CYBERHUB_DOMAIN:?CYBERHUB_DOMAIN must be set}"
+      CYBERHUB_TRUSTED_PROXIES: "${CYBERHUB_TRUSTED_PROXIES:-172.16.0.0/12,10.0.0.0/8,127.0.0.1}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}"
+      MYSQL_REQUIRE_TLS: "true"
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set}@redis:6379/0"
+    networks:
+      - backend_internal
+      - edge_proxy
+
+  worker:
+    environment:
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}"
+      MYSQL_REQUIRE_TLS: "true"
+      REDIS_URL: "redis://:${REDIS_PASSWORD:?REDIS_PASSWORD must be set}@redis:6379/0"
+    networks:
+      - backend_internal
+
+  email-worker:
+    environment:
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}"
+      MYSQL_REQUIRE_TLS: "true"
+      CYBERHUB_PUBLIC_URL: "https://${CYBERHUB_DOMAIN:?CYBERHUB_DOMAIN must be set}"
+    networks:
+      - backend_internal
+      - edge_proxy
+
+  web:
+    # Internal SPA static server behind Caddy TLS proxy
+    ports: !reset []
+    networks:
+      - edge_proxy
+
+  # Automatic HTTPS Edge Proxy (TLS 1.3 / 1.2 + Let's Encrypt + zero-buffering SSE)
+  caddy:
+    profiles: ["prod"]
+    image: caddy:2.8-alpine
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+      web:
+        condition: service_started
+    ports:
+      - "80:80"
+      - "443:443"
+      - "443:443/udp"
+    environment:
+      CYBERHUB_DOMAIN: "${CYBERHUB_DOMAIN:?CYBERHUB_DOMAIN must be set}"
+    volumes:
+      - ./infra/caddy/Caddyfile:/etc/caddy/Caddyfile:ro
+      - caddy_data:/data
+      - caddy_config:/config
+    networks:
+      - edge_proxy
+
+  # Automated Daily Encrypted MySQL Backup (AES-256-CTR + HMAC-SHA256, 30-day retention)
+  backup:
+    profiles: ["prod"]
+    build:
+      context: .
+      dockerfile: Dockerfile.api
+    restart: unless-stopped
+    depends_on:
+      mysql:
+        condition: service_healthy
+    environment:
+      MYSQL_HOST: mysql
+      MYSQL_PORT: "3306"
+      MYSQL_DATABASE: "${MYSQL_DATABASE:-cyberhub_manager}"
+      MYSQL_USER: "${MYSQL_USER:-cyberhub_app}"
+      MYSQL_PASSWORD: "${MYSQL_PASSWORD:?MYSQL_PASSWORD must be set}"
+      MYSQL_REQUIRE_TLS: "true"
+      BACKUP_ENCRYPTION_KEY: "${BACKUP_ENCRYPTION_KEY:?BACKUP_ENCRYPTION_KEY (>=32 chars) must be set}"
+      BACKUP_RETENTION_DAYS: "${BACKUP_RETENTION_DAYS:-30}"
+      BACKUP_INTERVAL_SECONDS: "${BACKUP_INTERVAL_SECONDS:-86400}"
+    volumes:
+      - encrypted_backups:/var/backups/cyberhub
+    command:
+      [
+        "python",
+        "-m",
+        "scripts.backup_mysql_encrypted",
+        "--out-dir",
+        "/var/backups/cyberhub",
+        "--daemon",
+      ]
+    networks:
+      - backend_internal
+
+networks:
+  # `internal: true` blocks direct outbound/inbound internet routing for MySQL & Redis
+  backend_internal:
+    internal: true
+  edge_proxy:
+    driver: bridge
+
+volumes:
+  caddy_data:
+  caddy_config:
+  encrypted_backups:

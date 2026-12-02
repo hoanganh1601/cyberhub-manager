@@ -21,7 +21,10 @@ runtime/
 *.sqlite3
 *.log
 *.sql.gz
+*.sql.gz.enc
+*.sql.gz.enc.sha256
 *.dump
+backups/
 dist/
 build/
 
