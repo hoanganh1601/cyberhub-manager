@@ -55,7 +55,11 @@ export type OpenSessionPreview = ApiSchemas["OpenSessionPreviewDTO"];
 export type CheckoutPreview = ApiSchemas["CheckoutPreviewDTO"];
 export type CheckoutRequestPayload = ApiSchemas["CheckoutRequest"];
 export type CheckoutResult = ApiSchemas["CheckoutResultDTO"];
-export type Customer = ApiSchemas["CustomerDTO"];
+export type Customer = ApiSchemas["CustomerDTO"] & { phone_masked?: boolean };
+export interface CustomerPhoneReveal {
+  customer_id: number;
+  phone: string;
+}
 export type CreateCustomerPayload = ApiSchemas["CreateCustomerRequest"];
 export type UpdateCustomerPayload = ApiSchemas["UpdateCustomerRequest"];
 export type Transaction = ApiSchemas["TransactionDTO"];
@@ -668,6 +672,8 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
 
     customers: {
       list: (q = "") => request<Customer[]>("GET", "/api/v1/customers", { query: { q } }),
+      revealPhone: (customerId: number) =>
+        request<CustomerPhoneReveal>("POST", `/api/v1/customers/${customerId}/reveal-phone`),
       create: (payload: CreateCustomerPayload) =>
         request<Customer>("POST", "/api/v1/customers", { body: payload }),
       registerWithEmail: (payload: { full_name: string; phone: string; email: string; username: string }) =>

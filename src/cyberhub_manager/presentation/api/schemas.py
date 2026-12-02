@@ -106,8 +106,8 @@ class RegisterCustomerRequest(ApiModel):
     full_name: str = Field(min_length=2, max_length=100)
     phone: str = Field(min_length=10, max_length=15)
     username: str = Field(min_length=4, max_length=30)
-    password: str = Field(min_length=6, max_length=72)
-    confirmation: str = Field(min_length=6, max_length=72)
+    password: str = Field(min_length=8, max_length=72)
+    confirmation: str = Field(min_length=8, max_length=72)
     client_type: Literal["WEB", "MOBILE"] = "WEB"
     device_label: str = Field(default="", max_length=120)
 
@@ -166,8 +166,8 @@ class CustomerEmailAddressRequest(ApiModel):
 
 class CustomerEmailTokenPasswordRequest(ApiModel):
     token: str = Field(min_length=16, max_length=128)
-    password: str = Field(min_length=6, max_length=72)
-    confirmation: str = Field(min_length=6, max_length=72)
+    password: str = Field(min_length=8, max_length=72)
+    confirmation: str = Field(min_length=8, max_length=72)
 
 
 class RegisterCustomerCounterEmailRequest(ApiModel):
@@ -387,6 +387,7 @@ class CustomerDTO(ApiModel):
     customer_code: str
     full_name: str
     phone: str
+    phone_masked: bool = False
     customer_status: str
     account_id: int
     account_code: str
@@ -397,11 +398,16 @@ class CustomerDTO(ApiModel):
     cash_balance: int = 0
 
 
+class CustomerPhoneRevealDTO(ApiModel):
+    customer_id: int
+    phone: str
+
+
 class CreateCustomerRequest(ApiModel):
     full_name: str = Field(min_length=2, max_length=100)
     phone: str = Field(min_length=10, max_length=15)
     username: str = Field(min_length=4, max_length=30)
-    password: str = Field(min_length=6, max_length=72)
+    password: str = Field(min_length=8, max_length=72)
 
 
 class UpdateCustomerRequest(ApiModel):
@@ -1169,8 +1175,8 @@ class UpdatePortalProfileRequest(ApiModel):
 
 class ChangePortalPasswordRequest(ApiModel):
     current_password: str = Field(min_length=1, max_length=128)
-    new_password: str = Field(min_length=6, max_length=72)
-    confirmation: str = Field(min_length=6, max_length=72)
+    new_password: str = Field(min_length=8, max_length=72)
+    confirmation: str = Field(min_length=8, max_length=72)
 
 
 class AvatarUpdateResponse(ApiModel):

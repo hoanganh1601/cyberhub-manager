@@ -19,6 +19,7 @@ from cyberhub_manager.domain.exceptions import (
 from cyberhub_manager.domain.policies import Permission, Promotion, can, chain_director, separated_rbac
 from cyberhub_manager.infrastructure.repositories.loyalty_repository import LoyaltyRepository
 from cyberhub_manager.infrastructure.repositories.management_repository import ManagementRepository
+from cyberhub_manager.infrastructure.pii_crypto import decrypt_pii
 from cyberhub_manager.infrastructure.security import hash_password
 from cyberhub_manager.application.services.service_runtime import errors, retry_on_transient
 from cyberhub_manager.domain.loyalty import TIERS, LoyaltySettings
@@ -268,7 +269,13 @@ class ManagementService:
     def _mask_national_id(raw: str | None) -> str | None:
         if not raw:
             return None
-        digits = re.sub(r"\D+", "", str(raw))
+        try:
+            plain = decrypt_pii(raw)
+        except ValueError:
+            return "****"
+        if not plain:
+            return None
+        digits = re.sub(r"\D+", "", str(plain))
         if len(digits) < 6:
             return "****"
         if len(digits) >= 9:

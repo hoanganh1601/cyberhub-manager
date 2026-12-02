@@ -36,7 +36,7 @@ CUSTOMER_CODE_PREFIX = "CUS-"
 ACCOUNT_CODE_PREFIX = "ACC-"
 CODE_HEX_LENGTH = 16
 
-MIN_PASSWORD_LENGTH = 6
+MIN_PASSWORD_LENGTH = 8
 MAX_PASSWORD_BYTES = 72  # bcrypt chỉ nhận tối đa 72 byte UTF-8.
 
 PHONE_TAKEN = "Số điện thoại đã được sử dụng"
@@ -82,7 +82,7 @@ def _username_error(value: str) -> str | None:
 
 def _password_error(value: object) -> str | None:
     if not isinstance(value, str) or len(value) < MIN_PASSWORD_LENGTH:
-        return "Mật khẩu phải có ít nhất 6 ký tự"
+        return f"Mật khẩu phải có ít nhất {MIN_PASSWORD_LENGTH} ký tự"
     if len(value.encode("utf-8")) > MAX_PASSWORD_BYTES:
         return "Mật khẩu quá dài"
     return None

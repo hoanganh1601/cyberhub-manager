@@ -47,6 +47,32 @@ def safe_csv_cell(value: object) -> str:
     return "'" + text if text.lstrip().startswith(("=", "+", "-", "@")) else text
 
 
+def mask_phone_number(phone: str | None) -> str:
+    raw = (phone or "").strip()
+    digits = "".join(ch for ch in raw if ch.isdigit())
+    if len(digits) < 7:
+        return "***"
+    return f"{digits[:3]}{'*' * (len(digits) - 6)}{digits[-3:]}"
+
+
+def record_security_audit(runtime: Any, actor: Any, action: str, entity_id: int) -> None:
+    """Write a durable management_audit record in both Demo (memory) and MySQL modes."""
+    mgmt = getattr(getattr(runtime, "services", None), "management", None)
+    if mgmt is None or actor is None:
+        return
+    repo = getattr(mgmt, "_repo", None)
+    if repo is None or not hasattr(repo, "audit"):
+        return
+    try:
+        if getattr(mgmt, "_memory", False):
+            repo.audit(None, actor, action, int(entity_id))
+        else:
+            with mgmt._transaction() as conn:
+                repo.audit(conn, actor, action, int(entity_id))
+    except Exception:  # noqa: BLE001
+        pass
+
+
 def machine_to_dto(machine: Any, room_map: dict[int, str]) -> MachineDTO:
     active = None
     if machine.active_session is not None:
@@ -74,13 +100,15 @@ def machine_to_dto(machine: Any, room_map: dict[int, str]) -> MachineDTO:
     )
 
 
-def customer_summary_to_dto(item: Any) -> CustomerDTO:
+def customer_summary_to_dto(item: Any, *, mask_phone: bool = False) -> CustomerDTO:
     bonus = getattr(item, "bonus_balance", 0)
+    raw_phone = str(item.phone)
     return CustomerDTO(
         customer_id=item.customer_id,
         customer_code=item.customer_code,
         full_name=item.full_name,
-        phone=item.phone,
+        phone=mask_phone_number(raw_phone) if mask_phone else raw_phone,
+        phone_masked=bool(mask_phone),
         customer_status=str(item.customer_status),
         account_id=item.account_id,
         account_code=getattr(item, "account_code", f"TK{item.account_id:03d}"),
@@ -92,14 +120,16 @@ def customer_summary_to_dto(item: Any) -> CustomerDTO:
     )
 
 
-def customer_entity_to_dto(customer: Any) -> CustomerDTO:
+def customer_entity_to_dto(customer: Any, *, mask_phone: bool = False) -> CustomerDTO:
     account = customer.account
     bonus = getattr(account, "bonus_balance", 0)
+    raw_phone = str(customer.phone)
     return CustomerDTO(
         customer_id=customer.id,
         customer_code=customer.code,
         full_name=customer.full_name,
-        phone=customer.phone,
+        phone=mask_phone_number(raw_phone) if mask_phone else raw_phone,
+        phone_masked=bool(mask_phone),
         customer_status=str(customer.status),
         account_id=account.id,
         account_code=account.code,

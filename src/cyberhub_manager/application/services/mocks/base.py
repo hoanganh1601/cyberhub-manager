@@ -58,8 +58,8 @@ def username_error(value: str) -> str | None:
 
 
 def password_error(value: str) -> str | None:
-    if not isinstance(value, str) or len(value) < 6:
-        return "Mật khẩu phải có ít nhất 6 ký tự"
+    if not isinstance(value, str) or len(value) < 8:
+        return "Mật khẩu phải có ít nhất 8 ký tự"
     return None
 
 

@@ -20,7 +20,11 @@ from cyberhub_manager.domain.exceptions import (
 )
 from cyberhub_manager.infrastructure.repositories.auth_repository import AuthRepository
 from cyberhub_manager.infrastructure.repositories.management_repository import ManagementRepository
-from cyberhub_manager.infrastructure.security import hash_password, verify_password
+from cyberhub_manager.infrastructure.security import (
+    DUMMY_PASSWORD_HASH,
+    hash_password,
+    verify_password,
+)
 from cyberhub_manager.infrastructure.db_errors import translate_db_errors
 
 
@@ -48,8 +52,12 @@ class AuthService:
                 # Repository chỉ trả nhân viên ACTIVE thuộc cửa hàng ACTIVE.
                 record = self._auth.get_active_by_username(conn, normalized)
 
-        # Mọi trường hợp sai dùng chung một thông báo để không lộ username nào tồn tại.
-        if record is None or not verify_password(password, record.password_hash):
+        # Luôn chạy verify_password (kể cả khi username không tồn tại) để chống timing side-channel.
+        valid = verify_password(
+            password,
+            record.password_hash if record is not None else DUMMY_PASSWORD_HASH,
+        )
+        if record is None or not valid:
             raise AuthenticationError()
         return record.session
 

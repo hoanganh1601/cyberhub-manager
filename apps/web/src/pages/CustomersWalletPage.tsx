@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
+  Eye,
+  EyeOff,
   History,
   Lock,
   Pencil,
@@ -36,6 +38,29 @@ export function CustomersWalletPage() {
   const [topUpTarget, setTopUpTarget] = useState<Customer | null>(null);
   const [historyTarget, setHistoryTarget] = useState<Customer | null>(null);
   const [activeVietQr, setActiveVietQr] = useState<PaymentIntentDTO | null>(null);
+  const [revealedPhones, setRevealedPhones] = useState<Record<number, string>>({});
+  const [revealingId, setRevealingId] = useState<number | null>(null);
+
+  async function handleToggleRevealPhone(customer: Customer) {
+    if (revealedPhones[customer.customer_id]) {
+      setRevealedPhones((prev) => {
+        const next = { ...prev };
+        delete next[customer.customer_id];
+        return next;
+      });
+      return;
+    }
+    setRevealingId(customer.customer_id);
+    try {
+      const res = await api.customers.revealPhone(customer.customer_id);
+      setRevealedPhones((prev) => ({ ...prev, [customer.customer_id]: res.phone }));
+      toast.info(`Đã mở xem SĐT ${customer.full_name} (đã ghi Audit Log)`);
+    } catch (err) {
+      toast.error(err instanceof CyberHubApiError ? err.message : "Không thể hiển thị SĐT");
+    } finally {
+      setRevealingId(null);
+    }
+  }
 
   // Smooth 220ms search debounce
   useEffect(() => {
@@ -210,8 +235,29 @@ export function CustomersWalletPage() {
                     >
                       <td className="px-4 py-3.5">
                         <div className="font-semibold text-fg">{c.full_name}</div>
-                        <div className="font-mono text-xs text-fg-subtle">
-                          {c.customer_code} • {c.phone}
+                        <div className="mt-0.5 flex items-center gap-1.5 font-mono text-xs text-fg-subtle">
+                          <span>
+                            {c.customer_code} • {revealedPhones[c.customer_id] ?? c.phone}
+                          </span>
+                          {c.phone_masked && (
+                            <button
+                              type="button"
+                              disabled={revealingId === c.customer_id}
+                              onClick={() => void handleToggleRevealPhone(c)}
+                              title={
+                                revealedPhones[c.customer_id]
+                                  ? "Ẩn số điện thoại"
+                                  : "Xem SĐT đầy đủ (có ghi Audit Log)"
+                              }
+                              className="inline-flex items-center rounded p-0.5 text-fg-subtle transition hover:bg-surface-elevated hover:text-cyan-500 cursor-pointer disabled:opacity-50"
+                            >
+                              {revealedPhones[c.customer_id] ? (
+                                <EyeOff className="h-3.5 w-3.5" />
+                              ) : (
+                                <Eye className="h-3.5 w-3.5" />
+                              )}
+                            </button>
+                          )}
                         </div>
                       </td>
                       <td className="px-4 py-3.5">
@@ -403,10 +449,11 @@ function CreateCustomerModal({ open, onClose }: { open: boolean; onClose: () => 
 
         <div>
           <label className="mb-1.5 block text-sm font-medium text-fg">
-            Mật khẩu khởi tạo (tối thiểu 6 ký tự)
+            Mật khẩu khởi tạo (tối thiểu 8 ký tự)
           </label>
           <input
             type="password"
+            minLength={8}
             value={password}
             onChange={(e) => setPassword(e.target.value)}
             placeholder="••••••••"
@@ -423,7 +470,7 @@ function CreateCustomerModal({ open, onClose }: { open: boolean; onClose: () => 
           </Button>
           <Button
             variant="primary"
-            disabled={createMutation.isPending || !fullName.trim() || !phone.trim() || !username.trim() || password.length < 6}
+            disabled={createMutation.isPending || !fullName.trim() || !phone.trim() || !username.trim() || password.length < 8}
             onClick={() => createMutation.mutate()}
           >
             <UserPlus className="h-4 w-4" />
@@ -485,6 +532,11 @@ function EditCustomerModal({ customer, onClose }: { customer: Customer | null; o
             onChange={(e) => setPhone(e.target.value)}
             className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3.5 font-mono text-sm text-fg focus:border-cyan-500 focus:outline-none"
           />
+          {customer?.phone_masked && (
+            <p className="mt-1 text-xs text-fg-subtle">
+              SĐT đang được che để bảo mật. Giữ nguyên nếu chỉ đổi họ tên, hoặc nhập số 10 chữ số mới để cập nhật.
+            </p>
+          )}
         </div>
         <div className="flex justify-end gap-2 pt-2">
           <Button variant="secondary" onClick={onClose}>

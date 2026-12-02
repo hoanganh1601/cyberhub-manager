@@ -5,6 +5,7 @@ import {
   Check,
   CheckCircle2,
   Copy,
+  Lock,
   QrCode,
   RefreshCw,
   ShieldCheck,
@@ -20,6 +21,7 @@ interface StoreVietQrSettingsPanelProps {
   stores: Store[];
   defaultStoreId: number;
   canChooseAnyStore: boolean;
+  canEditBankAccount?: boolean;
 }
 
 const INTENT_STATUS_STYLE: Record<string, { label: string; cls: string }> = {
@@ -49,6 +51,7 @@ export function StoreVietQrSettingsPanel({
   stores,
   defaultStoreId,
   canChooseAnyStore,
+  canEditBankAccount = canChooseAnyStore,
 }: StoreVietQrSettingsPanelProps) {
   const qc = useQueryClient();
   const [selectedStoreId, setSelectedStoreId] = useState<number>(defaultStoreId);
@@ -161,18 +164,30 @@ export function StoreVietQrSettingsPanel({
             <form
               onSubmit={(e: FormEvent) => {
                 e.preventDefault();
+                if (!canEditBankAccount) return;
                 saveMutation.mutate();
               }}
               className="mt-5 space-y-4"
             >
+              {!canEditBankAccount && (
+                <div className="flex items-start gap-2.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs text-amber-700 dark:text-amber-200">
+                  <Lock className="mt-0.5 h-4 w-4 shrink-0" />
+                  <span>
+                    <strong>Chế độ chỉ đọc (Kiểm soát luồng tiền):</strong> Chỉ{" "}
+                    <strong>Giám đốc chuỗi (DIRECTOR)</strong> mới có quyền thay đổi số tài khoản
+                    ngân hàng nhận chuyển khoản VietQR và mọi thay đổi đều được ghi Audit Log.
+                  </span>
+                </div>
+              )}
               <div>
                 <label className="mb-1.5 block text-xs font-semibold text-fg-muted">
                   Ngân hàng nhận tiền (NAPAS BIN)
                 </label>
                 <select
                   value={bankBin}
+                  disabled={!canEditBankAccount}
                   onChange={(e) => setBankBin(e.target.value)}
-                  className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3.5 text-sm font-medium text-fg focus:border-cyan-500 focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3.5 text-sm font-medium text-fg focus:border-cyan-500 focus:outline-none disabled:opacity-65 disabled:cursor-not-allowed"
                 >
                   {(banksQuery.data ?? []).map((b) => (
                     <option key={b.bin} value={b.bin}>
@@ -189,10 +204,11 @@ export function StoreVietQrSettingsPanel({
                   </label>
                   <input
                     required
+                    disabled={!canEditBankAccount}
                     value={accountNumber}
                     onChange={(e) => setAccountNumber(e.target.value)}
                     placeholder="0901888999"
-                    className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3.5 font-mono text-sm font-semibold text-fg focus:border-cyan-500 focus:outline-none"
+                    className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3.5 font-mono text-sm font-semibold text-fg focus:border-cyan-500 focus:outline-none disabled:opacity-65 disabled:cursor-not-allowed"
                   />
                 </div>
                 <div>
@@ -201,11 +217,12 @@ export function StoreVietQrSettingsPanel({
                   </label>
                   <input
                     required
+                    disabled={!canEditBankAccount}
                     value={transferPrefix}
                     onChange={(e) => setTransferPrefix(e.target.value.toUpperCase())}
                     placeholder="CYBERHUB"
                     maxLength={16}
-                    className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3.5 font-mono text-sm font-semibold uppercase text-fg focus:border-cyan-500 focus:outline-none"
+                    className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3.5 font-mono text-sm font-semibold uppercase text-fg focus:border-cyan-500 focus:outline-none disabled:opacity-65 disabled:cursor-not-allowed"
                   />
                 </div>
               </div>
@@ -216,16 +233,23 @@ export function StoreVietQrSettingsPanel({
                 </label>
                 <input
                   required
+                  disabled={!canEditBankAccount}
                   value={accountHolder}
                   onChange={(e) => setAccountHolder(e.target.value)}
                   placeholder="CYBERHUB CAU GIAY"
-                  className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3.5 text-sm font-semibold uppercase text-fg focus:border-cyan-500 focus:outline-none"
+                  className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3.5 text-sm font-semibold uppercase text-fg focus:border-cyan-500 focus:outline-none disabled:opacity-65 disabled:cursor-not-allowed"
                 />
               </div>
 
-              <label className="flex items-center gap-2.5 text-sm text-fg cursor-pointer">
+              <label
+                className={cn(
+                  "flex items-center gap-2.5 text-sm text-fg",
+                  canEditBankAccount ? "cursor-pointer" : "opacity-70 cursor-not-allowed",
+                )}
+              >
                 <input
                   type="checkbox"
+                  disabled={!canEditBankAccount}
                   checked={isActive}
                   onChange={(e) => setIsActive(e.target.checked)}
                   className="h-4 w-4 rounded border-border accent-cyan-500"
@@ -233,12 +257,14 @@ export function StoreVietQrSettingsPanel({
                 <span>Kích hoạt thanh toán VietQR tự động cho cơ sở này</span>
               </label>
 
-              <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
-                <Button type="submit" variant="primary" disabled={saveMutation.isPending}>
-                  <CheckCircle2 className="h-4 w-4" />
-                  {saveMutation.isPending ? "Đang lưu..." : "Lưu tài khoản VietQR"}
-                </Button>
-              </div>
+              {canEditBankAccount && (
+                <div className="flex items-center justify-end gap-2 border-t border-border pt-4">
+                  <Button type="submit" variant="primary" disabled={saveMutation.isPending}>
+                    <CheckCircle2 className="h-4 w-4" />
+                    {saveMutation.isPending ? "Đang lưu..." : "Lưu tài khoản VietQR"}
+                  </Button>
+                </div>
+              )}
             </form>
           )}
         </div>

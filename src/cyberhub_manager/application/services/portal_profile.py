@@ -92,11 +92,11 @@ class PortalProfileMixin:
         errors = {}
         if (
             not isinstance(new_password, str)
-            or len(new_password) < 6
+            or len(new_password) < 8
             or len(new_password.encode()) > 72
         ):
             errors["new_password"] = (
-                "Mật khẩu mới phải từ 6 ký tự, tối đa 72 byte UTF-8"
+                "Mật khẩu mới phải từ 8 ký tự, tối đa 72 byte UTF-8"
             )
         if not isinstance(confirmation, str) or confirmation != new_password:
             errors["confirmation"] = "Xác nhận mật khẩu không khớp"

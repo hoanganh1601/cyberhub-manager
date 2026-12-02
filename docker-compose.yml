@@ -14,7 +14,8 @@ services:
     image: mysql:8.4
     restart: unless-stopped
     ports:
-      - "${MYSQL_PORT:-3306}:3306"
+      # Bind to loopback only by default so MySQL is never exposed to customer LAN/Internet.
+      - "127.0.0.1:${MYSQL_PORT:-3306}:3306"
     environment:
       MYSQL_ROOT_PASSWORD: "${MYSQL_ROOT_PASSWORD:-cyberhub_root_dev}"
       MYSQL_DATABASE: "${MYSQL_DATABASE:-cyberhub_manager}"
@@ -43,7 +44,8 @@ services:
     image: redis:7-alpine
     restart: unless-stopped
     ports:
-      - "${REDIS_PORT:-6379}:6379"
+      # Bind to loopback only by default so Redis is never exposed to customer LAN/Internet.
+      - "127.0.0.1:${REDIS_PORT:-6379}:6379"
     command:
       - "redis-server"
       - "--maxmemory"
@@ -95,9 +97,12 @@ services:
       CYBERHUB_API_MODE: "${CYBERHUB_API_MODE:-mysql}"
       CYBERHUB_RBAC_POLICY: "${CYBERHUB_RBAC_POLICY:-separated}"
       CYBERHUB_JWT_SECRET: "${CYBERHUB_JWT_SECRET:-change-this-jwt-secret-to-at-least-32-chars}"
+      CYBERHUB_PII_ENCRYPTION_KEY: "${CYBERHUB_PII_ENCRYPTION_KEY:-}"
       CYBERHUB_COOKIE_SECURE: "${CYBERHUB_COOKIE_SECURE:-false}"
       CYBERHUB_API_DOCS_ENABLED: "${CYBERHUB_API_DOCS_ENABLED:-false}"
       CYBERHUB_HSTS_ENABLED: "${CYBERHUB_HSTS_ENABLED:-false}"
+      MYSQL_REQUIRE_TLS: "${MYSQL_REQUIRE_TLS:-false}"
+      MYSQL_SSL_CA: "${MYSQL_SSL_CA:-}"
       CYBERHUB_CORS_ORIGINS: "${CYBERHUB_CORS_ORIGINS:-http://localhost:8080}"
       MYSQL_HOST: mysql
       MYSQL_PORT: "3306"

@@ -668,18 +668,18 @@ export function CustomerProfileCenter({
                   <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
                     <div>
                       <label className="mb-1.5 block text-xs font-semibold text-slate-300">
-                        Mật khẩu mới (tối thiểu 6 ký tự)
+                        Mật khẩu mới (tối thiểu 8 ký tự)
                       </label>
                       <div className="relative">
                         <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-slate-500" />
                         <input
                           type={showNewPw ? "text" : "password"}
                           required
-                          minLength={6}
+                          minLength={8}
                           disabled={!isLive}
                           value={newPw}
                           onChange={(e) => onNewPwChange(e.target.value)}
-                          placeholder="Tối thiểu 6 ký tự"
+                          placeholder="Tối thiểu 8 ký tự"
                           className="h-11 w-full rounded-xl border border-white/12 bg-slate-950/90 pl-10 pr-11 text-sm text-white transition placeholder:text-slate-500 focus:border-emerald-400/70 focus:outline-none focus:ring-2 focus:ring-emerald-400/20 disabled:opacity-60"
                         />
                         <button
@@ -702,7 +702,7 @@ export function CustomerProfileCenter({
                         <input
                           type={showConfirmPw ? "text" : "password"}
                           required
-                          minLength={6}
+                          minLength={8}
                           disabled={!isLive}
                           value={confirmPw}
                           onChange={(e) => onConfirmPwChange(e.target.value)}

@@ -7,18 +7,20 @@ from fastapi import APIRouter, Depends, Query
 from cyberhub_manager.application.events import publish_customer_event, publish_store_event
 from cyberhub_manager.domain.dtos import EmployeeSession
 from cyberhub_manager.domain.enums import CustomerStatus, PaymentMethod
-from cyberhub_manager.domain.policies import Permission
+from cyberhub_manager.domain.policies import Permission, can, chain_director
 from cyberhub_manager.presentation.api.dependencies import get_runtime, require_permission
 from cyberhub_manager.presentation.api.routers._serializers import (
     customer_entity_to_dto,
     customer_summary_to_dto,
     json_safe,
+    record_security_audit,
     require_service,
 )
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 from cyberhub_manager.presentation.api.schemas import (
     CreateCustomerRequest,
     CustomerDTO,
+    CustomerPhoneRevealDTO,
     RegisterCustomerCounterEmailRequest,
     SetCustomerStatusRequest,
     TopUpPreviewRequest,
@@ -32,14 +34,45 @@ from cyberhub_manager.presentation.api.schemas import (
 router = APIRouter(prefix="/api/v1", tags=["customers-wallet"])
 
 
+def _can_see_full_customer_phone(actor: EmployeeSession) -> bool:
+    return (
+        chain_director(actor.role)
+        or can(actor.role, Permission.LOCK_CUSTOMERS)
+        or can(actor.role, Permission.MANAGE_STORES)
+    )
+
+
 @router.get("/customers", response_model=list[CustomerDTO], summary="Search customers")
 def list_customers(
     q: str = Query(default="", max_length=100),
     actor: EmployeeSession = Depends(require_permission(Permission.VIEW_CUSTOMERS)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> list[CustomerDTO]:
-    items = runtime.services.customers.search_customers(q.strip())
-    return [customer_summary_to_dto(c) for c in items]
+    keyword = q.strip()
+    items = runtime.services.customers.search_customers(keyword)
+    full_access = _can_see_full_customer_phone(actor)
+    return [
+        customer_summary_to_dto(
+            c,
+            mask_phone=not (full_access or (keyword and keyword == str(c.phone))),
+        )
+        for c in items
+    ]
+
+
+@router.post(
+    "/customers/{customer_id}/reveal-phone",
+    response_model=CustomerPhoneRevealDTO,
+    summary="Reveal a customer's full phone number with mandatory audit log",
+)
+def reveal_customer_phone(
+    customer_id: int,
+    actor: EmployeeSession = Depends(require_permission(Permission.VIEW_CUSTOMERS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> CustomerPhoneRevealDTO:
+    customer = runtime.services.customers.get_customer(customer_id)
+    record_security_audit(runtime, actor, "CUSTOMER_PHONE_REVEAL", customer.id)
+    return CustomerPhoneRevealDTO(customer_id=customer.id, phone=customer.phone)
 
 
 @router.post(
@@ -99,10 +132,15 @@ def update_customer(
     actor: EmployeeSession = Depends(require_permission(Permission.EDIT_CUSTOMERS)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> CustomerDTO:
+    target_phone = payload.phone
+    if "*" in target_phone:
+        existing = runtime.services.customers.get_customer(customer_id)
+        target_phone = existing.phone
     updated = runtime.services.customers.update_customer(
-        customer_id, payload.full_name, payload.phone
+        customer_id, payload.full_name, target_phone
     )
-    dto = customer_entity_to_dto(updated)
+    record_security_audit(runtime, actor, "CUSTOMER_UPDATE", updated.id)
+    dto = customer_entity_to_dto(updated, mask_phone=not _can_see_full_customer_phone(actor))
     publish_store_event(
         runtime.broker,
         actor.store_id,
@@ -126,6 +164,7 @@ def set_customer_status(
     updated = runtime.services.customers.set_customer_status(
         customer_id, CustomerStatus(payload.status), actor
     )
+    record_security_audit(runtime, actor, "CUSTOMER_STATUS_CHANGE", updated.id)
     dto = customer_entity_to_dto(updated)
     publish_store_event(
         runtime.broker,

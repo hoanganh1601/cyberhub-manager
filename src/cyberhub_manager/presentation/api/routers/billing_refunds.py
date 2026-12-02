@@ -19,7 +19,10 @@ from cyberhub_manager.presentation.api.dependencies import (
     require_employee,
     require_permission,
 )
-from cyberhub_manager.presentation.api.routers._serializers import safe_csv_cell
+from cyberhub_manager.presentation.api.routers._serializers import (
+    record_security_audit,
+    safe_csv_cell,
+)
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 from cyberhub_manager.presentation.api.schemas import (
     CreateRefundRequest,
@@ -110,6 +113,7 @@ def export_invoices_csv(
                 inv.created_at.isoformat(),
             ]
         )
+    record_security_audit(runtime, actor, "INVOICE_EXPORT_CSV", actor.store_id)
     return Response(
         content="\ufeff" + out.getvalue(),
         media_type="text/csv; charset=utf-8",

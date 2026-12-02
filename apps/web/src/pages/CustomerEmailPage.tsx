@@ -167,13 +167,13 @@ export function CustomerEmailPage() {
                 </div>
               </div>
               <div>
-                <label className="mb-1.5 block text-xs font-medium text-fg">Mật khẩu mới (≥ 6 ký tự)</label>
+                <label className="mb-1.5 block text-xs font-medium text-fg">Mật khẩu mới (≥ 8 ký tự)</label>
                 <div className="relative">
                   <KeyRound className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
                   <input
                     type="password"
                     required
-                    minLength={6}
+                    minLength={8}
                     value={password}
                     onChange={(e) => setPassword(e.target.value)}
                     className="h-11 w-full rounded-xl border border-border-strong bg-surface-elevated pl-10 pr-3 text-sm text-fg"
@@ -185,7 +185,7 @@ export function CustomerEmailPage() {
                 <input
                   type="password"
                   required
-                  minLength={6}
+                  minLength={8}
                   value={confirmation}
                   onChange={(e) => setConfirmation(e.target.value)}
                   className="h-11 w-full rounded-xl border border-border-strong bg-surface-elevated px-3.5 text-sm text-fg"

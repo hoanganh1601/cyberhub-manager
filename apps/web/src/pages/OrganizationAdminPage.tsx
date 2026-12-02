@@ -1305,6 +1305,7 @@ export function OrganizationAdminPage() {
           stores={storesQuery.data ?? []}
           defaultStoreId={actor?.store_id ?? storesQuery.data?.[0]?.id ?? 1}
           canChooseAnyStore={canStores || isChainDirector}
+          canEditBankAccount={canStores || isChainDirector}
         />
       )}
 

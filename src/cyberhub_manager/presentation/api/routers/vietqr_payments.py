@@ -22,7 +22,10 @@ from cyberhub_manager.presentation.api.dependencies import (
     require_any_authenticated,
     require_employee,
 )
-from cyberhub_manager.presentation.api.routers._serializers import json_safe
+from cyberhub_manager.presentation.api.routers._serializers import (
+    json_safe,
+    record_security_audit,
+)
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 
 router = APIRouter(prefix="/api/v1/payments", tags=["vietqr-payments"])
@@ -214,6 +217,7 @@ def save_store_payment_account(
         transfer_prefix=payload.transfer_prefix,
         is_active=payload.is_active,
     )
+    record_security_audit(runtime, actor, "VIETQR_BANK_ACCOUNT_UPDATE", acc.store_id)
     return serialize_store_account(acc, store_id=acc.store_id, demo_mode=runtime.demo)
 
 
@@ -275,6 +279,19 @@ def create_payment_intent(
     return serialize_payment_intent(intent, demo_mode=runtime.demo)
 
 
+_STAFF_PAYMENT_PERMS = frozenset(
+    {Permission.OPERATE_WALLET, Permission.POS_COLLECT_PAYMENT, Permission.VIEW_REVENUE}
+)
+
+
+def _require_staff_intent_access(actor: EmployeeSession, intent: PaymentIntentRecord) -> None:
+    perms = permissions_for(actor.role)
+    if not (perms & _STAFF_PAYMENT_PERMS):
+        raise PermissionDeniedError("Vai trò của bạn không có quyền xem giao dịch VietQR")
+    if actor.role != Role.DIRECTOR and actor.store_id != intent.store_id:
+        raise PermissionDeniedError("Giao dịch VietQR không thuộc cơ sở của bạn")
+
+
 @router.get("/intents", summary="List recent VietQR payment intents for current store or customer")
 def list_payment_intents(
     limit: int = Query(default=25, ge=1, le=100),
@@ -283,7 +300,7 @@ def list_payment_intents(
 ) -> list[dict[str, Any]]:
     if auth.actor is not None:
         perms = permissions_for(auth.actor.role)
-        if not (perms & {Permission.OPERATE_WALLET, Permission.POS_COLLECT_PAYMENT, Permission.VIEW_REVENUE}):
+        if not (perms & _STAFF_PAYMENT_PERMS):
             raise PermissionDeniedError("Bạn không có quyền xem danh sách giao dịch VietQR")
         items = runtime.vietqr.list_intents(store_id=auth.actor.store_id, limit=limit)
     else:
@@ -300,8 +317,7 @@ def get_payment_intent(
 ) -> dict[str, Any]:
     intent = runtime.vietqr.get_intent(intent_id)
     if auth.actor is not None:
-        if auth.actor.role != Role.DIRECTOR and auth.actor.store_id != intent.store_id:
-            raise PermissionDeniedError("Giao dịch VietQR không thuộc cơ sở của bạn")
+        _require_staff_intent_access(auth.actor, intent)
     else:
         assert auth.customer is not None
         if intent.account_id != auth.customer.account_id:
@@ -358,8 +374,7 @@ def simulate_vietqr_webhook(
     # Ensure caller can actually access this intent
     intent = runtime.vietqr.get_intent(intent_id)
     if auth.actor is not None:
-        if auth.actor.role != Role.DIRECTOR and auth.actor.store_id != intent.store_id:
-            raise PermissionDeniedError("Giao dịch VietQR không thuộc cơ sở của bạn")
+        _require_staff_intent_access(auth.actor, intent)
     else:
         assert auth.customer is not None
         if intent.account_id != auth.customer.account_id:

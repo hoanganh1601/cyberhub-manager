@@ -196,6 +196,25 @@ async def optional_auth_context(
         reset_current_customer(customer_tok)
 
 
+def _enforce_employee_session_guards(
+    request: Request,
+    actor: EmployeeSession,
+    runtime: ApiRuntime,
+) -> None:
+    if (
+        actor.credential_update_required
+        and request.url.path not in ("/api/v1/auth/session", "/api/v1/auth/logout", "/api/v1/auth/password")
+    ):
+        raise PermissionDeniedError("Bạn phải đổi mật khẩu tạm trước khi tiếp tục.")
+    if runtime.settings.rbac_policy == "separated" and actor.role == Role.ADMIN:
+        allowed = any(
+            request.method == method and re.match(pattern, request.url.path)
+            for method, pattern in _SEPARATED_ADMIN_ALLOWED
+        )
+        if not allowed:
+            raise PermissionDeniedError()
+
+
 def require_employee(
     request: Request,
     auth: AuthContext = Depends(optional_auth_context),
@@ -204,18 +223,7 @@ def require_employee(
     if auth.actor is None:
         raise AuthenticationError("Vui lòng đăng nhập lại.")
     verify_csrf_if_cookie(request, auth.auth_scheme)
-    if (
-        auth.actor.credential_update_required
-        and request.url.path not in ("/api/v1/auth/session", "/api/v1/auth/logout", "/api/v1/auth/password")
-    ):
-        raise PermissionDeniedError("Bạn phải đổi mật khẩu tạm trước khi tiếp tục.")
-    if runtime.settings.rbac_policy == "separated" and auth.actor.role == Role.ADMIN:
-        allowed = any(
-            request.method == method and re.match(pattern, request.url.path)
-            for method, pattern in _SEPARATED_ADMIN_ALLOWED
-        )
-        if not allowed:
-            raise PermissionDeniedError()
+    _enforce_employee_session_guards(request, auth.actor, runtime)
     return auth.actor
 
 
@@ -232,10 +240,13 @@ def require_customer(
 def require_any_authenticated(
     request: Request,
     auth: AuthContext = Depends(optional_auth_context),
+    runtime: ApiRuntime = Depends(get_runtime),
 ) -> AuthContext:
     if auth.actor is None and auth.customer is None:
         raise AuthenticationError("Vui lòng đăng nhập lại.")
     verify_csrf_if_cookie(request, auth.auth_scheme)
+    if auth.actor is not None:
+        _enforce_employee_session_guards(request, auth.actor, runtime)
     return auth
 
 

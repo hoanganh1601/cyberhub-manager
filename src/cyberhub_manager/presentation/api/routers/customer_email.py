@@ -20,19 +20,19 @@ def _enforce_email_rate_limit(runtime: ApiRuntime, request: Request, action: str
     if not runtime.settings.rate_limit_enabled:
         return
     ip = request.client.host if request.client else "unknown"
-    allowed, retry_after = runtime.rate_limiter.hit(
+    decision = runtime.rate_limiter.check(
         f"email:{action}:{ip}",
         limit=10,
         window_seconds=600,
     )
-    if not allowed:
+    if not decision.allowed:
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail={
                 "code": "RATE_LIMITED",
                 "message": "Bạn thao tác quá nhiều lần. Vui lòng thử lại sau ít phút.",
             },
-            headers={"Retry-After": str(retry_after)},
+            headers={"Retry-After": str(decision.retry_after_seconds)},
         )
 
 

@@ -5,6 +5,7 @@ from uuid import uuid4
 
 from cyberhub_manager.domain.policies import EmployeeSummary, Promotion, StoreSummary
 
+from cyberhub_manager.infrastructure.pii_crypto import encrypt_pii
 from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows, utc
 
 
@@ -107,7 +108,7 @@ class ManagementRepository:
                 d.get("employment_status", "ACTIVE"),
                 d.get("phone"),
                 d.get("email"),
-                d.get("national_id"),
+                encrypt_pii(d.get("national_id")),
                 d.get("date_of_birth"),
                 d.get("gender"),
                 d.get("job_title"),
@@ -131,7 +132,11 @@ class ManagementRepository:
         old_store_id = prev[0]["home_store_id"] if prev else None
         existing_nid = prev[0]["national_id"] if prev else None
         d = details or {}
-        nid = d["national_id"] if d.get("national_id") is not None else existing_nid
+        nid = (
+            encrypt_pii(d["national_id"])
+            if d.get("national_id") is not None
+            else encrypt_pii(existing_nid)
+        )
         execute(
             conn,
             "UPDATE employee_profiles SET "

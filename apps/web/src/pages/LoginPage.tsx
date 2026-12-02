@@ -403,7 +403,7 @@ export function LoginPage() {
 
               <div>
                 <label className="mb-1.5 block text-sm font-medium text-fg">
-                  {isRegistering ? "Mật khẩu (tối thiểu 6 ký tự)" : "Mật khẩu"}
+                  {isRegistering ? "Mật khẩu (tối thiểu 8 ký tự)" : "Mật khẩu"}
                 </label>
                 <div className="relative">
                   <Lock className="pointer-events-none absolute left-3.5 top-1/2 h-4 w-4 -translate-y-1/2 text-fg-subtle" />
@@ -413,7 +413,7 @@ export function LoginPage() {
                     onChange={(e) => setPassword(e.target.value)}
                     autoComplete={isRegistering ? "new-password" : "current-password"}
                     required
-                    minLength={isRegistering ? 6 : 1}
+                    minLength={isRegistering ? 8 : 1}
                     placeholder="••••••••"
                     className="h-11 w-full rounded-xl border border-border-strong bg-surface-elevated/75 pl-10 pr-4 text-[15px] text-fg placeholder:text-fg-subtle transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
                   />
@@ -431,7 +431,7 @@ export function LoginPage() {
                       onChange={(e) => setRegConfirm(e.target.value)}
                       autoComplete="new-password"
                       required
-                      minLength={6}
+                      minLength={8}
                       placeholder="Nhập lại mật khẩu"
                       className="h-11 w-full rounded-xl border border-border-strong bg-surface-elevated/75 pl-10 pr-4 text-[15px] text-fg placeholder:text-fg-subtle transition focus:border-cyan-500 focus:outline-none focus:ring-2 focus:ring-cyan-500/20"
                     />

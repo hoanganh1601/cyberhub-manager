@@ -54,11 +54,20 @@ def _positive_id(value: object) -> bool:
     return type(value) is int and value > 0
 
 
+def _mask_username(username: str) -> str:
+    raw = (username or "").strip()
+    if len(raw) <= 2:
+        return "***"
+    if len(raw) <= 4:
+        return f"{raw[:1]}***"
+    return f"{raw[:2]}***{raw[-1]}"
+
+
 def _mask_gamer_name(full_name: str, username: str) -> str:
     parts = [p for p in (full_name or "").strip().split() if p]
     if len(parts) >= 2:
         return f"{' '.join(parts[:-1])} {parts[-1][0]}."
-    return parts[0] if parts else f"@{username}"
+    return parts[0] if parts else f"@{_mask_username(username)}"
 
 
 class GameService:
@@ -157,7 +166,7 @@ class GameService:
                 entry = dict(
                     rank=idx,
                     display_name=_mask_gamer_name(row["customer_name"], row["username"]),
-                    username=row["username"],
+                    username=row["username"] if is_me else _mask_username(row["username"]),
                     coins_earned=int(row["coins_earned"]),
                     sessions=int(row["sessions"]),
                     best_prize=int(row["best_prize"]),

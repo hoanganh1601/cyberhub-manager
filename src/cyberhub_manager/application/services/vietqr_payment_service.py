@@ -197,9 +197,10 @@ class VietQrPaymentService:
     ) -> StorePaymentAccount:
         perms = permissions_for(actor.role)
         can_any_store = Permission.MANAGE_STORES in perms or actor.role == Role.DIRECTOR
-        can_own_store = Permission.MANAGE_PROMOTIONS in perms and actor.store_id == store_id
-        if not (can_any_store or can_own_store):
-            raise PermissionDeniedError("Bạn không có quyền cấu hình tài khoản ngân hàng VietQR của cơ sở này")
+        if not can_any_store:
+            raise PermissionDeniedError(
+                "Chỉ Giám đốc chuỗi (DIRECTOR) mới có quyền thay đổi tài khoản ngân hàng nhận tiền VietQR"
+            )
 
         clean_bin = "".join(ch for ch in bank_bin if ch.isdigit())
         if len(clean_bin) < 6 or len(clean_bin) > 10:

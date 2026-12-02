@@ -43,6 +43,7 @@ from cyberhub_manager.domain.models import (
 from cyberhub_manager.domain.policies import Promotion
 from cyberhub_manager.domain.vietqr import build_vietqr_svg_data
 from cyberhub_manager.domain.voucher import VoucherSource
+from cyberhub_manager.infrastructure.pii_crypto import encrypt_pii
 from cyberhub_manager.infrastructure.security import hash_password
 
 if TYPE_CHECKING:
@@ -922,7 +923,10 @@ def _seed_backoffice_extras(
     for pid, prof in mgmt_repo.employee_profiles.items():
         emp_ref = emp_by_id.get(prof.get("employee_id"))
         if emp_ref and emp_ref.username in rich_existing_meta:
-            prof.update(rich_existing_meta[emp_ref.username])
+            seeded = dict(rich_existing_meta[emp_ref.username])
+            if seeded.get("national_id"):
+                seeded["national_id"] = encrypt_pii(seeded["national_id"])
+            prof.update(seeded)
 
     existing_names = {p["full_name"] for p in mgmt_repo.employee_profiles.values()}
     unassigned_candidates = (
@@ -971,6 +975,9 @@ def _seed_backoffice_extras(
         if hr_name not in existing_names:
             mgmt_repo._profile_seq += 1
             pid = mgmt_repo._profile_seq
+            seeded_meta = dict(meta)
+            if seeded_meta.get("national_id"):
+                seeded_meta["national_id"] = encrypt_pii(seeded_meta["national_id"])
             mgmt_repo.employee_profiles[pid] = {
                 "id": pid,
                 "employee_id": None,
@@ -978,7 +985,7 @@ def _seed_backoffice_extras(
                 "home_store_id": store_id,
                 "full_name": hr_name,
                 "employment_status": "ACTIVE",
-                **meta,
+                **seeded_meta,
             }
 
     # 2. Add 1 CLOSED / PENDING_REVIEW shift for nhanvien02 (keeps nhanvien01 free for open_shift test!)

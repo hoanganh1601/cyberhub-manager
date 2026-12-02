@@ -215,13 +215,14 @@ def test_vietqr_store_config_rbac_and_sse_isolation() -> None:
             mgr = await _login_bearer(client, "quanly01")
             staff = await _login_bearer(client, "nhanvien01")
             admin = await _login_bearer(client, "admin01")
+            director = await _login_bearer(client, "giamdoc01")
 
             banks = await client.get("/api/v1/payments/banks", headers=staff)
             assert banks.status_code == 200
             assert any(b["bin"] == "970422" and b["short_name"] == "MB" for b in banks.json())
 
-            # Staff & separated ADMIN cannot change store bank accounts
-            for denied_headers in (staff, admin):
+            # Staff, separated ADMIN, AND branch Manager cannot divert store receiving bank accounts
+            for denied_headers in (staff, admin, mgr):
                 denied = await client.put(
                     "/api/v1/payments/store-account",
                     json={
@@ -234,7 +235,7 @@ def test_vietqr_store_config_rbac_and_sse_isolation() -> None:
                 )
                 assert denied.status_code == 403, denied.text
 
-            # Manager can configure their branch's VietQR bank account
+            # Chain DIRECTOR can configure a branch's VietQR bank account (with mandatory Audit Log)
             saved = await client.put(
                 "/api/v1/payments/store-account",
                 json={
@@ -245,13 +246,18 @@ def test_vietqr_store_config_rbac_and_sse_isolation() -> None:
                     "transfer_prefix": "CYBERHUB",
                     "is_active": True,
                 },
-                headers=mgr,
+                headers=director,
             )
             assert saved.status_code == 200, saved.text
             body = saved.json()
             assert body["bank_bin"] == "970407"
             assert body["bank_short_name"] == "TCB"
             assert body["account_holder"] == "CYBERHUB CAU GIAY"
+            audit_rows = app.state.runtime.services.management._repo.data.management_audit
+            assert any(
+                action == "VIETQR_BANK_ACCOUNT_UPDATE" and entity_id == 1
+                for _emp_id, _store_id, action, entity_id in audit_rows
+            )
 
     _run(scenario())
 

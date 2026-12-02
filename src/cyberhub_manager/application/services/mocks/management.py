@@ -23,6 +23,7 @@ from cyberhub_manager.domain.policies import (
     can,
     separated_rbac,
 )
+from cyberhub_manager.infrastructure.pii_crypto import encrypt_pii
 from cyberhub_manager.infrastructure.security import hash_password
 from cyberhub_manager.application.services.mocks.portal import MemoryPortalRepositoryMixin
 from cyberhub_manager.application.services.mocks.loyalty import MemoryLoyaltyRepositoryMixin
@@ -264,7 +265,7 @@ class MemoryManagementRepository(MemoryPortalRepositoryMixin,MemoryLoyaltyReposi
             "employment_status": d.get("employment_status", "ACTIVE"),
             "phone": d.get("phone"),
             "email": d.get("email"),
-            "national_id": d.get("national_id"),
+            "national_id": encrypt_pii(d.get("national_id")),
             "date_of_birth": d.get("date_of_birth"),
             "gender": d.get("gender"),
             "job_title": d.get("job_title"),
@@ -289,7 +290,11 @@ class MemoryManagementRepository(MemoryPortalRepositoryMixin,MemoryLoyaltyReposi
             employment_status=status,
             phone=d.get("phone"),
             email=d.get("email"),
-            national_id=d["national_id"] if d.get("national_id") is not None else existing_nid,
+            national_id=(
+                encrypt_pii(d["national_id"])
+                if d.get("national_id") is not None
+                else encrypt_pii(existing_nid)
+            ),
             date_of_birth=d.get("date_of_birth"),
             gender=d.get("gender"),
             job_title=d.get("job_title"),
