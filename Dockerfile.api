@@ -16,7 +16,9 @@ COPY docs ./docs
 
 RUN pip install --no-cache-dir ".[api,forecast]" \
     && useradd --create-home --shell /bin/sh cyberhub \
-    && chown -R cyberhub:cyberhub /app
+    && mkdir -p /var/backups/cyberhub \
+    && chown -R cyberhub:cyberhub /app /var/backups/cyberhub \
+    && chmod 700 /var/backups/cyberhub
 
 USER cyberhub
 
@@ -25,4 +27,4 @@ EXPOSE 8000
 HEALTHCHECK --interval=15s --timeout=5s --start-period=20s --retries=5 \
     CMD python -c "import os, urllib.request; urllib.request.urlopen(f'http://127.0.0.1:{os.getenv(\"PORT\", \"8000\")}/healthz/live', timeout=3)"
 
-CMD ["sh", "-c", "exec uvicorn cyberhub_manager.presentation.api.asgi:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips='*'"]
+CMD ["sh", "-c", "exec uvicorn cyberhub_manager.presentation.api.asgi:app --host 0.0.0.0 --port ${PORT:-8000} --proxy-headers --forwarded-allow-ips=\"${UVICORN_FORWARDED_ALLOW_IPS:-127.0.0.1,10.0.0.0/8,172.16.0.0/12}\""]

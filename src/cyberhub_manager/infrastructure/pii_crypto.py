@@ -113,10 +113,18 @@ def _aes256_ctr_xor(data: bytes, key: bytes, iv: bytes) -> bytes:
 
 
 def _master_secret(secret_override: str | None = None) -> bytes:
+    if secret_override:
+        return secret_override.encode("utf-8")
+    dedicated = (os.getenv("CYBERHUB_PII_ENCRYPTION_KEY") or "").strip()
+    if dedicated:
+        return dedicated.encode("utf-8")
+    api_mode = (os.getenv("CYBERHUB_API_MODE") or os.getenv("CYBERHUB_WEB_MODE") or "").strip().lower()
+    if api_mode == "mysql":
+        raise RuntimeError(
+            "CYBERHUB_PII_ENCRYPTION_KEY (>= 32 characters) must be configured in mysql mode"
+        )
     raw = (
-        secret_override
-        or os.getenv("CYBERHUB_PII_ENCRYPTION_KEY")
-        or os.getenv("CYBERHUB_JWT_SECRET")
+        os.getenv("CYBERHUB_JWT_SECRET")
         or os.getenv("CYBERHUB_SECRET_KEY")
         or _PROCESS_FALLBACK_KEY
     )

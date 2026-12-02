@@ -236,3 +236,48 @@ def test_infrastructure_hardening_artifacts_contain_required_directives():
     assert "generate_prod_env" in guide
     assert "backup_mysql_encrypted" in guide
     assert "harden_gaming_pc.ps1" in guide
+
+    # Group 1 Production Hardening Checks:
+    # 1) Non-root backup volume ownership pre-created in Dockerfile.api
+    # 2) Uvicorn proxy headers restricted to trusted private subnets (no wildcard '*')
+    dockerfile_api = (REPO_ROOT / "Dockerfile.api").read_text(encoding="utf-8")
+    assert "/var/backups/cyberhub" in dockerfile_api
+    assert "chown -R cyberhub:cyberhub /app /var/backups/cyberhub" in dockerfile_api
+    assert "chmod 700 /var/backups/cyberhub" in dockerfile_api
+    assert "--forwarded-allow-ips='*'" not in dockerfile_api
+    assert "UVICORN_FORWARDED_ALLOW_IPS" in dockerfile_api
+    assert "UVICORN_FORWARDED_ALLOW_IPS" in compose_tls
+
+
+def test_pii_crypto_and_api_config_enforce_dedicated_pii_key_in_mysql_mode(
+    monkeypatch: pytest.MonkeyPatch,
+):
+    from cyberhub_manager.infrastructure.pii_crypto import decrypt_pii, encrypt_pii
+    from cyberhub_manager.presentation.api.config import load_api_settings
+
+    jwt_secret = secrets.token_hex(32)
+    pii_key = secrets.token_hex(32)
+
+    monkeypatch.setenv("CYBERHUB_API_MODE", "mysql")
+    monkeypatch.setenv("CYBERHUB_JWT_SECRET", jwt_secret)
+    monkeypatch.delenv("CYBERHUB_PII_ENCRYPTION_KEY", raising=False)
+
+    # Must fail-fast instead of silently reusing CYBERHUB_JWT_SECRET in mysql mode
+    with pytest.raises(RuntimeError, match="CYBERHUB_PII_ENCRYPTION_KEY"):
+        encrypt_pii("001099012345")
+
+    with pytest.raises(RuntimeError, match="CYBERHUB_PII_ENCRYPTION_KEY"):
+        load_api_settings({"mode": "mysql", "jwt_secret": jwt_secret})
+
+    # Reusing identical key for JWT and PII must also be rejected
+    monkeypatch.setenv("CYBERHUB_PII_ENCRYPTION_KEY", jwt_secret)
+    with pytest.raises(RuntimeError, match="distinct from CYBERHUB_JWT_SECRET"):
+        load_api_settings({"mode": "mysql"})
+
+    # Dedicated >=32-char PII key distinct from JWT succeeds cleanly
+    monkeypatch.setenv("CYBERHUB_PII_ENCRYPTION_KEY", pii_key)
+    settings = load_api_settings({"mode": "mysql"})
+    assert settings.mode == "mysql"
+    token = encrypt_pii("001099012345")
+    assert token is not None and token.startswith("enc:v1:")
+    assert decrypt_pii(token) == "001099012345"

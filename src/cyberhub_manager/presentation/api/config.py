@@ -102,11 +102,28 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
         or os.getenv("CYBERHUB_JWT_SECRET")
         or os.getenv("CYBERHUB_SECRET_KEY")
     )
-    if mode == "mysql" and (not configured_secret or len(str(configured_secret)) < 32):
+    if mode == "mysql" and (not configured_secret or len(str(configured_secret).strip()) < 32):
         raise RuntimeError(
             "MySQL API mode requires a stable CYBERHUB_JWT_SECRET (or CYBERHUB_SECRET_KEY) >= 32 characters"
         )
-    jwt_secret = str(configured_secret or secrets.token_hex(32))
+    jwt_secret = str(configured_secret or secrets.token_hex(32)).strip()
+
+    configured_pii_key = (
+        ov.get("pii_encryption_key")
+        if "pii_encryption_key" in ov
+        else os.getenv("CYBERHUB_PII_ENCRYPTION_KEY")
+    )
+    pii_key_str = str(configured_pii_key or "").strip()
+    if mode == "mysql":
+        if len(pii_key_str) < 32:
+            raise RuntimeError(
+                "MySQL API mode requires a dedicated CYBERHUB_PII_ENCRYPTION_KEY >= 32 characters"
+            )
+        if pii_key_str == jwt_secret:
+            raise RuntimeError(
+                "CYBERHUB_PII_ENCRYPTION_KEY must be distinct from CYBERHUB_JWT_SECRET "
+                "so rotating JWT secrets never breaks encrypted CCCD or 2FA records"
+            )
 
     rbac_policy = str(ov.get("rbac_policy") or os.getenv("CYBERHUB_RBAC_POLICY", "separated")).lower()
     if rbac_policy not in ("legacy", "separated"):

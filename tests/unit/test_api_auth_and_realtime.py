@@ -397,11 +397,23 @@ def test_http_security_headers_and_production_config_hardening(monkeypatch: pyte
         "CYBERHUB_API_DOCS_ENABLED",
         "CYBERHUB_HSTS_ENABLED",
         "CYBERHUB_CSP_POLICY",
+        "CYBERHUB_PII_ENCRYPTION_KEY",
     ):
         monkeypatch.delenv(env_key, raising=False)
 
-    # 1) Production MySQL mode defaults safely to Secure cookies, HSTS, hidden docs, and strict script-src 'self'
-    prod_settings = load_api_settings({"mode": "mysql", "jwt_secret": TEST_SECRET})
+    # 1) Production MySQL mode requires a dedicated CYBERHUB_PII_ENCRYPTION_KEY distinct from JWT secret
+    with pytest.raises(RuntimeError, match="CYBERHUB_PII_ENCRYPTION_KEY"):
+        load_api_settings({"mode": "mysql", "jwt_secret": TEST_SECRET})
+    with pytest.raises(RuntimeError, match="distinct from CYBERHUB_JWT_SECRET"):
+        load_api_settings({"mode": "mysql", "jwt_secret": TEST_SECRET, "pii_encryption_key": TEST_SECRET})
+
+    prod_settings = load_api_settings(
+        {
+            "mode": "mysql",
+            "jwt_secret": TEST_SECRET,
+            "pii_encryption_key": "dedicated-pii-encryption-key-distinct-from-jwt-32chars",
+        }
+    )
     assert prod_settings.cookie_secure is True
     assert prod_settings.docs_enabled is False
     assert prod_settings.hsts_enabled is True
