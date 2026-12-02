@@ -7,6 +7,8 @@ from datetime import timedelta, timezone
 from html import escape
 from io import StringIO
 
+from cyberhub_manager.domain.barcode import render_code128b_svg
+
 _CYBERHUB_EMBLEM_SVG = (
     '<svg viewBox="0 0 64 64" width="44" height="44" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">'
     '<defs>'
@@ -28,34 +30,8 @@ _CYBERHUB_EMBLEM_SVG = (
 
 
 def _barcode_svg(code: str) -> str:
-    """Generate a crisp, deterministic monochrome SVG barcode without external assets."""
-    clean = "".join(ch for ch in (code or "CYBERHUB").upper() if ch.isalnum() or ch in "-_") or "CYBERHUB"
-    bits: list[int] = [1, 0, 1, 1, 0, 1]  # start guard
-    for ch in clean:
-        val = ord(ch)
-        for shift in range(7):
-            bits.append((val >> shift) & 1)
-        bits.append(0)
-    bits.extend([1, 1, 0, 1, 0, 1])  # stop guard
-
-    x = 10
-    rects: list[str] = []
-    for idx, bit in enumerate(bits):
-        w = 2 if bit else 1.5
-        if bit:
-            h = 34 if (idx < 6 or idx >= len(bits) - 6) else 30
-            rects.append(f'<rect x="{x:.1f}" y="2" width="{w:.1f}" height="{h}" fill="#0f172a"/>')
-        x += w + 1.2
-    total_w = int(x + 10)
-    spaced = escape(" ".join(clean), quote=True)
-    return (
-        f'<svg viewBox="0 0 {total_w} 50" width="{min(240, total_w)}" height="46" '
-        f'xmlns="http://www.w3.org/2000/svg" role="img" aria-label="Barcode {escape(clean, quote=True)}">'
-        + "".join(rects)
-        + f'<text x="{total_w / 2:.1f}" y="47" text-anchor="middle" '
-        f'font-family="JetBrains Mono, Consolas, monospace" font-size="10" font-weight="700" fill="#334155">{spaced}</text>'
-        + "</svg>"
-    )
+    """Generate a genuine ISO/IEC 15417 Code 128B scannable SVG barcode."""
+    return render_code128b_svg(code, bar_height=38, max_width=240, show_text=True)
 
 
 def invoice_html(detail, language="vi", auto_print=False):

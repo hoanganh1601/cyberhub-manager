@@ -6,6 +6,11 @@ import asyncio
 
 import httpx
 
+from cyberhub_manager.domain.barcode import (
+    CODE128_PATTERNS,
+    QUIET_ZONE_MODULES,
+    encode_code128b_bars,
+)
 from cyberhub_manager.presentation.api.app import create_api_app
 
 TEST_SECRET = "cyberhub-revenue-analytics-test-secret-32-chars!!"
@@ -121,8 +126,32 @@ def test_invoice_html_and_csv_exports() -> None:
             assert inv["invoice_code"] in html_resp.text
             assert "CYBER" in html_resp.text
             assert "<svg" in html_resp.text
+            assert 'shape-rendering="crispEdges"' in html_resp.text
             assert "Barcode" in html_resp.text
             assert "<script" not in html_resp.text.lower()
+
+            # Verify genuine ISO/IEC 15417 Code 128B table & round-trip decoding
+            assert len(CODE128_PATTERNS) == 107
+            rev_table = {pat: idx for idx, pat in enumerate(CODE128_PATTERNS)}
+            text, total_modules, bars = encode_code128b_bars(inv["invoice_code"])
+            assert text == inv["invoice_code"]
+            assert bars[0][0] == QUIET_ZONE_MODULES
+            runs: list[str] = []
+            cursor = bars[0][0]
+            for bx, bw in bars:
+                if bx > cursor:
+                    runs.append(str(bx - cursor))
+                runs.append(str(bw))
+                cursor = bx + bw
+            assert total_modules - cursor == QUIET_ZONE_MODULES
+            raw_pat = "".join(runs)
+            assert raw_pat.endswith("2331112")
+            body = raw_pat[:-7]
+            syms = [rev_table[body[k : k + 6]] for k in range(0, len(body), 6)]
+            assert syms[0] == 104
+            data_vals, chk = syms[1:-1], syms[-1]
+            assert (104 + sum((i + 1) * v for i, v in enumerate(data_vals))) % 103 == chk
+            assert "".join(chr(v + 32) for v in data_vals) == inv["invoice_code"]
 
             csv_resp = await client.get(
                 f"/api/v1/invoices/{inv['invoice_id']}/export?format=csv",

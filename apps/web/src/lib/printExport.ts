@@ -90,18 +90,7 @@ export function buildInvoiceThermalTicket(
       amount: formatVnd(inv.usage_cost),
     });
   }
-  if (inv.settlement_amount > 0) {
-    lines.push({
-      label: "Thu bổ sung tại quầy",
-      amount: formatVnd(inv.settlement_amount),
-    });
-  }
-  if (inv.bonus_used > 0) {
-    lines.push({
-      label: "Khuyến mãi áp dụng",
-      amount: `-${formatVnd(inv.bonus_used)}`,
-    });
-  }
+  const principalUsed = Math.max(0, inv.usage_cost - inv.bonus_used - inv.settlement_amount);
 
   return {
     kind: "INVOICE",
@@ -118,9 +107,12 @@ export function buildInvoiceThermalTicket(
     lines,
     summary: [
       { label: "Tiền giờ máy", value: formatVnd(inv.usage_cost) },
-      ...(inv.bonus_used > 0 ? [{ label: "Trừ ví khuyến mãi", value: formatVnd(inv.bonus_used) }] : []),
+      ...(inv.bonus_used > 0 ? [{ label: "Đã trừ ví khuyến mãi", value: formatVnd(inv.bonus_used) }] : []),
+      ...(principalUsed > 0 && (inv.settlement_amount > 0 || inv.bonus_used > 0)
+        ? [{ label: "Đã trừ số dư chính", value: formatVnd(principalUsed) }]
+        : []),
       ...(inv.settlement_amount > 0
-        ? [{ label: "Thu thêm tại quầy", value: formatVnd(inv.settlement_amount) }]
+        ? [{ label: "Thu bù tại quầy", value: formatVnd(inv.settlement_amount) }]
         : []),
       { label: "TỔNG THANH TOÁN", value: formatVnd(inv.total_amount), bold: true },
     ],

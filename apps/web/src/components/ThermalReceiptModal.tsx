@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { Printer, Receipt, Sparkles } from "lucide-react";
 import { Button, Modal } from "@/components/ui";
+import { encodeCode128B } from "@/lib/code128";
 import type { ThermalTicketData } from "@/lib/printExport";
 
 interface ThermalReceiptModalProps {
@@ -107,57 +108,42 @@ function CyberHubEmblemSvg({ mono = false, size = 44 }: { mono?: boolean; size?:
 }
 
 function CyberBarcodeSvg({ code, compact = false }: { code: string; compact?: boolean }) {
-  const clean =
-    (code || "CYBERHUB")
-      .toUpperCase()
-      .replace(/[^A-Z0-9\-_]/g, "") || "CYBERHUB";
-
-  const bits: number[] = [1, 0, 1, 1, 0, 1];
-  for (let i = 0; i < clean.length; i += 1) {
-    const val = clean.charCodeAt(i);
-    for (let shift = 0; shift < 7; shift += 1) {
-      bits.push((val >> shift) & 1);
-    }
-    bits.push(0);
-  }
-  bits.push(1, 1, 0, 1, 0, 1);
-
-  let x = 8;
-  const bars: { x: number; w: number; h: number }[] = [];
-  bits.forEach((bit, idx) => {
-    const w = bit ? 2 : 1.5;
-    if (bit) {
-      const h = idx < 6 || idx >= bits.length - 6 ? 32 : 28;
-      bars.push({ x, w, h });
-    }
-    x += w + 1.15;
-  });
-  const totalW = Math.ceil(x + 8);
-  const spaced = clean.split("").join(" ");
+  const { text, totalModules, bars } = encodeCode128B(code);
+  const modulePx = 2;
+  const svgW = totalModules * modulePx;
+  const topPad = 3;
+  const barH = compact ? 34 : 40;
+  const svgH = topPad + barH + 15;
+  const displayW = Math.min(compact ? 210 : 244, svgW);
+  const displayH = Math.max(compact ? 42 : 48, Math.round(svgH * (displayW / svgW)));
+  const pathD = bars
+    .map((b) => `M${b.x * modulePx} ${topPad}h${b.w * modulePx}v${barH}h-${b.w * modulePx}z`)
+    .join("");
 
   return (
     <svg
-      viewBox={`0 0 ${totalW} 48`}
-      width={Math.min(compact ? 196 : 226, totalW)}
-      height={compact ? 40 : 44}
+      viewBox={`0 0 ${svgW} ${svgH}`}
+      width={displayW}
+      height={displayH}
       xmlns="http://www.w3.org/2000/svg"
+      shapeRendering="crispEdges"
       role="img"
-      aria-label={`Barcode ${clean}`}
+      aria-label={`Barcode ${text}`}
       className="mx-auto block shrink-0"
     >
-      {bars.map((b, i) => (
-        <rect key={i} x={b.x} y={2} width={b.w} height={b.h} fill="#0f172a" />
-      ))}
+      <rect x={0} y={0} width={svgW} height={svgH} fill="#ffffff" />
+      <path d={pathD} fill="#000000" />
       <text
-        x={totalW / 2}
-        y={44}
+        x={svgW / 2}
+        y={topPad + barH + 12}
         textAnchor="middle"
         fontFamily="JetBrains Mono, Consolas, monospace"
-        fontSize="9.5"
+        fontSize="11"
         fontWeight="700"
-        fill="#334155"
+        letterSpacing="2.2"
+        fill="#0f172a"
       >
-        {spaced}
+        {text}
       </text>
     </svg>
   );
