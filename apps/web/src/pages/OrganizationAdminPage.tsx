@@ -545,6 +545,17 @@ export function OrganizationAdminPage() {
     copyHandoverField("full", lines, "toàn bộ phiếu bàn giao tài khoản");
   }
 
+  const reset2faMut = useMutation({
+    mutationFn: (emp: EmployeeItem) => api.backoffice.resetEmployee2FA(emp.id),
+    onSuccess: (_res, emp) => {
+      toast.success(`Đã đặt lại 2FA và cắt toàn bộ phiên đăng nhập của @${emp.username} (có Audit Log)`);
+      void qc.invalidateQueries({ queryKey: ["backoffice", "audit-logs"] });
+    },
+    onError: (err) => {
+      toast.error(err instanceof CyberHubApiError ? err.message : "Không thể đặt lại 2FA");
+    },
+  });
+
   const resetPwMut = useMutation({
     mutationFn: () => api.backoffice.resetEmployeePassword(resetTarget!.id, tempPw.trim()),
     onSuccess: (updated) => {
@@ -1126,6 +1137,27 @@ export function OrganizationAdminPage() {
                                 Đặt lại MK
                               </Button>
                             )}
+                            {canCreds &&
+                              emp.id !== actor?.employee_id &&
+                              (emp.role === "ADMIN" || emp.role === "DIRECTOR" || emp.role === "MANAGER") && (
+                                <Button
+                                  size="sm"
+                                  variant="ghost"
+                                  disabled={reset2faMut.isPending}
+                                  onClick={() => {
+                                    if (
+                                      window.confirm(
+                                        `Đặt lại 2FA khẩn cấp cho @${emp.username} (${emp.full_name}) và thu hồi ngay toàn bộ phiên đăng nhập hiện tại?`,
+                                      )
+                                    ) {
+                                      reset2faMut.mutate(emp);
+                                    }
+                                  }}
+                                >
+                                  <Shield className="h-3.5 w-3.5 text-amber-500" />
+                                  Reset 2FA
+                                </Button>
+                              )}
                           </div>
                         </td>
                       </tr>

@@ -81,7 +81,7 @@ class LoginRequest(ApiModel):
     kind: Literal["staff", "customer"] = "staff"
     client_type: Literal["WEB", "MOBILE"] = "WEB"
     device_label: str = Field(default="", max_length=120)
-    totp_code: str | None = Field(default=None, max_length=12)
+    totp_code: str | None = Field(default=None, max_length=24)
 
 
 class AuthTokenResponse(ApiModel):
@@ -179,6 +179,9 @@ class TwoFactorStatusDTO(ApiModel):
     enabled: bool
     supported: bool
     recommended: bool = False
+    required: bool = False
+    recovery_codes_remaining: int = 0
+    recovery_codes: list[str] | None = None
     enabled_at: str | None = None
 
 

@@ -490,18 +490,19 @@ export function LoginPage() {
                 <div className="rounded-xl border border-cyan-500/40 bg-cyan-500/8 p-3.5">
                   <label className="mb-1.5 flex items-center gap-1.5 text-xs font-semibold text-cyan-700 dark:text-cyan-300">
                     <ShieldCheck className="h-4 w-4" />
-                    Mã xác thực 2 lớp (2FA · 6 chữ số)
+                    Mã xác thực 2 lớp (OTP 6 số hoặc mã khôi phục XXXX-XXXX)
                   </label>
                   <input
                     type="text"
-                    inputMode="numeric"
                     autoComplete="one-time-code"
-                    maxLength={6}
+                    maxLength={12}
                     required
                     value={totpCode}
-                    onChange={(e) => setTotpCode(e.target.value.replace(/\D/g, "").slice(0, 6))}
-                    placeholder="000000"
-                    className="h-11 w-full rounded-xl border border-cyan-500/40 bg-surface px-4 text-center font-mono text-lg font-bold tracking-[0.35em] text-fg focus:border-cyan-500 focus:outline-none"
+                    onChange={(e) =>
+                      setTotpCode(e.target.value.replace(/[^A-Za-z0-9-]/g, "").toUpperCase().slice(0, 12))
+                    }
+                    placeholder="000000 hoặc XXXX-XXXX"
+                    className="h-11 w-full rounded-xl border border-cyan-500/40 bg-surface px-4 text-center font-mono text-base font-bold tracking-[0.2em] text-fg focus:border-cyan-500 focus:outline-none"
                   />
                 </div>
               )}

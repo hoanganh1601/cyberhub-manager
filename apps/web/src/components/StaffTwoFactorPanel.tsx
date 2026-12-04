@@ -19,6 +19,8 @@ export function StaffTwoFactorPanel({ enabled }: StaffTwoFactorPanelProps) {
   const [disablePw, setDisablePw] = useState("");
   const [disableCode, setDisableCode] = useState("");
   const [copiedSecret, setCopiedSecret] = useState(false);
+  const [recoveryCodes, setRecoveryCodes] = useState<string[] | null>(null);
+  const [copiedRecovery, setCopiedRecovery] = useState(false);
   const [errMsg, setErrMsg] = useState<string | null>(null);
 
   const statusQuery = useQuery({
@@ -42,10 +44,11 @@ export function StaffTwoFactorPanel({ enabled }: StaffTwoFactorPanelProps) {
 
   const enableMut = useMutation({
     mutationFn: () => api.auth.enableTwoFactor(otpCode.trim()),
-    onSuccess: () => {
+    onSuccess: (res) => {
       toast.success("Đã kích hoạt xác thực 2 lớp (2FA Authenticator) thành công!");
       setSetupData(null);
       setOtpCode("");
+      setRecoveryCodes(res.recovery_codes ?? null);
       setErrMsg(null);
       void qc.invalidateQueries({ queryKey: ["auth", "2fa-status"] });
     },
@@ -96,6 +99,11 @@ export function StaffTwoFactorPanel({ enabled }: StaffTwoFactorPanelProps) {
           <span className="inline-flex items-center gap-1 rounded-full border border-emerald-500/35 bg-emerald-500/12 px-2.5 py-0.5 text-[11px] font-bold text-emerald-600 dark:text-emerald-300">
             <ShieldCheck className="h-3.5 w-3.5" />
             Đang bật 2FA
+          </span>
+        ) : st.required ? (
+          <span className="inline-flex items-center gap-1 rounded-full border border-rose-500/40 bg-rose-500/15 px-2.5 py-0.5 text-[11px] font-bold text-rose-600 dark:text-rose-300">
+            <ShieldAlert className="h-3.5 w-3.5" />
+            Bắt buộc bật (Zero-Trust)
           </span>
         ) : (
           <span className="inline-flex items-center gap-1 rounded-full border border-amber-500/35 bg-amber-500/12 px-2.5 py-0.5 text-[11px] font-bold text-amber-700 dark:text-amber-300">
@@ -217,10 +225,57 @@ export function StaffTwoFactorPanel({ enabled }: StaffTwoFactorPanelProps) {
         </div>
       )}
 
+      {/* One-time Recovery Codes card shown immediately after enabling 2FA */}
+      {recoveryCodes && recoveryCodes.length > 0 && (
+        <div className="space-y-2.5 rounded-xl border border-amber-500/40 bg-amber-500/10 p-3.5">
+          <div className="flex flex-wrap items-center justify-between gap-2">
+            <div className="text-xs font-bold text-amber-700 dark:text-amber-300">
+              Lưu 8 mã khôi phục 2FA dự phòng (chỉ hiển thị duy nhất 1 lần)
+            </div>
+            <button
+              type="button"
+              onClick={() => {
+                void navigator.clipboard?.writeText(recoveryCodes.join("\n"));
+                setCopiedRecovery(true);
+                toast.success("Đã sao chép 8 mã khôi phục 2FA");
+                window.setTimeout(() => setCopiedRecovery(false), 2000);
+              }}
+              className="inline-flex items-center gap-1 rounded-lg border border-amber-500/40 bg-surface px-2.5 py-1 text-[11px] font-semibold text-fg hover:bg-surface-elevated cursor-pointer"
+            >
+              {copiedRecovery ? <Check className="h-3.5 w-3.5 text-emerald-500" /> : <Copy className="h-3.5 w-3.5" />}
+              Sao chép tất cả
+            </button>
+          </div>
+          <p className="text-[11px] text-fg-muted">
+            Mỗi mã chỉ dùng được 1 lần để đăng nhập khẩn cấp nếu bạn mất điện thoại cài Authenticator. Hãy lưu ngoại tuyến ở nơi an toàn.
+          </p>
+          <div className="grid grid-cols-2 gap-1.5 sm:grid-cols-4">
+            {recoveryCodes.map((code) => (
+              <code
+                key={code}
+                className="rounded-lg border border-border bg-surface px-2 py-1 text-center font-mono text-xs font-bold text-fg"
+              >
+                {code}
+              </code>
+            ))}
+          </div>
+          <div className="flex justify-end">
+            <Button type="button" size="sm" variant="ghost" onClick={() => setRecoveryCodes(null)}>
+              Tôi đã lưu an toàn
+            </Button>
+          </div>
+        </div>
+      )}
+
       {/* State 3: Enabled -> Option to disable */}
       {st.enabled && !disableMode && (
-        <div className="flex items-center justify-between gap-2 text-xs text-fg-muted">
-          <span>Tài khoản đã được bảo vệ bởi mã OTP 6 chữ số mỗi khi đăng nhập.</span>
+        <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-fg-muted">
+          <span>
+            Tài khoản đã được bảo vệ bởi mã OTP 6 chữ số mỗi khi đăng nhập
+            {typeof st.recovery_codes_remaining === "number"
+              ? ` · Còn ${st.recovery_codes_remaining} mã khôi phục dự phòng.`
+              : "."}
+          </span>
           <Button type="button" size="sm" variant="danger" onClick={() => setDisableMode(true)}>
             <ShieldOff className="h-3.5 w-3.5" />
             Tắt 2FA

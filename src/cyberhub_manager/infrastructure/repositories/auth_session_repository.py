@@ -249,6 +249,28 @@ class AuthSessionRepository:
         finally:
             cursor.close()
 
+    def is_family_active(
+        self,
+        conn: Any,
+        *,
+        principal_type: str,
+        principal_id: int,
+        token_family_id: str,
+        now: datetime,
+    ) -> bool:
+        table, col = self._table_and_col(principal_type)
+        cursor = conn.cursor()
+        try:
+            cursor.execute(
+                f"SELECT 1 FROM {table} "
+                f"WHERE {col} = %s AND token_family_id = %s "
+                "AND rotated_at IS NULL AND revoked_at IS NULL AND expires_at > %s LIMIT 1",
+                (principal_id, token_family_id, _to_db_utc(now)),
+            )
+            return cursor.fetchone() is not None
+        finally:
+            cursor.close()
+
 
 class MemoryAuthSessionRepository:
     """In-memory refresh-token repository for demo mode and unit tests."""
@@ -407,3 +429,24 @@ class MemoryAuthSessionRepository:
                     self._records[key] = replace(rec, revoked_at=at.astimezone(timezone.utc))
                     count += 1
         return count
+
+    def is_family_active(
+        self,
+        _conn: Any,
+        *,
+        principal_type: str,
+        principal_id: int,
+        token_family_id: str,
+        now: datetime,
+    ) -> bool:
+        now_utc = now.astimezone(timezone.utc)
+        with self._lock:
+            return any(
+                rec.principal_type == principal_type
+                and rec.principal_id == principal_id
+                and rec.token_family_id == token_family_id
+                and rec.rotated_at is None
+                and rec.revoked_at is None
+                and rec.expires_at > now_utc
+                for rec in self._records.values()
+            )

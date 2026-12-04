@@ -14,6 +14,7 @@ from cyberhub_manager.presentation.api.dependencies import (
     REFRESH_COOKIE,
     AuthContext,
     clear_auth_cookies,
+    enforce_backoffice_ip_allowlist,
     ensure_csrf_cookie,
     get_runtime,
     optional_auth_context,
@@ -179,8 +180,11 @@ def login(
             today=_vn_today(),
         )
 
+    enforce_backoffice_ip_allowlist(request, runtime)
     actor = runtime.services.auth.login(payload.username, payload.password)
-    runtime.security_p2.verify_employee_login_2fa(actor, payload.totp_code)
+    used_recovery = runtime.security_p2.verify_employee_login_2fa(actor, payload.totp_code)
+    if used_recovery:
+        record_security_audit(runtime, actor, "EMPLOYEE_2FA_RECOVERY_CODE_USED", actor.employee_id)
     pair = runtime.auth_sessions.issue_for_employee(
         actor,
         client_type=payload.client_type,
@@ -295,8 +299,9 @@ def refresh_tokens(
         if actor is None:
             runtime.auth_sessions.revoke_refresh(rotated.new_refresh_token)
             raise AuthenticationError("Tài khoản đã thay đổi quyền hoặc bị khóa. Vui lòng đăng nhập lại.")
+        enforce_backoffice_ip_allowlist(request, runtime, actor=actor)
         access_token, expires_in, _ = runtime.auth_sessions.issue_access_for_employee(
-            actor, client_type=rotated.client_type
+            actor, client_type=rotated.client_type, session_id=rotated.token_family_id
         )
         if rotated.client_type == "WEB":
             set_auth_cookies(
@@ -326,7 +331,7 @@ def refresh_tokens(
         runtime.auth_sessions.revoke_refresh(rotated.new_refresh_token)
         raise AuthenticationError("Tài khoản khách hàng đã bị khóa hoặc thay đổi mật khẩu.")
     access_token, expires_in, _ = runtime.auth_sessions.issue_access_for_customer(
-        customer, client_type=rotated.client_type
+        customer, client_type=rotated.client_type, session_id=rotated.token_family_id
     )
     if rotated.client_type == "WEB":
         set_auth_cookies(
@@ -361,6 +366,11 @@ def logout(
         verify_csrf_if_cookie(request, "cookie")
     raw_refresh = (payload.refresh_token if payload else None) or request.cookies.get(REFRESH_COOKIE)
     runtime.auth_sessions.revoke_refresh(raw_refresh)
+    if auth.session_id:
+        if auth.actor is not None:
+            runtime.auth_sessions.revoke_session("EMPLOYEE", auth.actor.employee_id, auth.session_id)
+        elif auth.customer is not None:
+            runtime.auth_sessions.revoke_session("CUSTOMER", auth.customer.account_id, auth.session_id)
     new_csrf = clear_auth_cookies(response, runtime)
     return LogoutResponse(logged_out=True, csrf_token=new_csrf)
 
@@ -449,12 +459,18 @@ def list_active_sessions(
     current_refresh = request.cookies.get(REFRESH_COOKIE)
     if auth.actor is not None:
         items = runtime.auth_sessions.list_active_sessions(
-            "EMPLOYEE", auth.actor.employee_id, current_refresh_token=current_refresh
+            "EMPLOYEE",
+            auth.actor.employee_id,
+            current_refresh_token=current_refresh,
+            current_session_id=auth.session_id,
         )
     else:
         assert auth.customer is not None
         items = runtime.auth_sessions.list_active_sessions(
-            "CUSTOMER", auth.customer.account_id, current_refresh_token=current_refresh
+            "CUSTOMER",
+            auth.customer.account_id,
+            current_refresh_token=current_refresh,
+            current_session_id=auth.session_id,
         )
     return [ActiveSessionDeviceDTO.model_validate(item) for item in items]
 
@@ -490,13 +506,19 @@ def revoke_other_sessions(
     current_refresh = request.cookies.get(REFRESH_COOKIE)
     if auth.actor is not None:
         revoked = runtime.auth_sessions.revoke_other_sessions(
-            "EMPLOYEE", auth.actor.employee_id, current_refresh_token=current_refresh
+            "EMPLOYEE",
+            auth.actor.employee_id,
+            current_refresh_token=current_refresh,
+            current_session_id=auth.session_id,
         )
         record_security_audit(runtime, auth.actor, "AUTH_REVOKE_OTHER_SESSIONS", auth.actor.employee_id)
     else:
         assert auth.customer is not None
         revoked = runtime.auth_sessions.revoke_other_sessions(
-            "CUSTOMER", auth.customer.account_id, current_refresh_token=current_refresh
+            "CUSTOMER",
+            auth.customer.account_id,
+            current_refresh_token=current_refresh,
+            current_session_id=auth.session_id,
         )
     return RevokeSessionsResponse(revoked_count=revoked)
 
@@ -509,7 +531,11 @@ def get_2fa_status(
     actor: EmployeeSession = Depends(require_employee),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> TwoFactorStatusDTO:
-    return TwoFactorStatusDTO.model_validate(runtime.security_p2.get_2fa_status(actor))
+    return TwoFactorStatusDTO.model_validate(
+        runtime.security_p2.get_2fa_status(
+            actor, require_privileged_2fa=runtime.settings.require_privileged_2fa
+        )
+    )
 
 
 @router.post("/2fa/setup", response_model=TwoFactorSetupDTO, summary="Start TOTP 2FA enrollment and generate QR")

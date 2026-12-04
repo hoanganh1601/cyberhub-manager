@@ -13,7 +13,10 @@ from cyberhub_manager.presentation.api.dependencies import (
     require_employee,
     require_permission,
 )
-from cyberhub_manager.presentation.api.routers._serializers import json_safe
+from cyberhub_manager.presentation.api.routers._serializers import (
+    json_safe,
+    record_security_audit,
+)
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 from cyberhub_manager.presentation.api.schemas import (
     AuditLogListResponse,
@@ -146,6 +149,21 @@ def reset_employee_password(
     runtime.auth_sessions.revoke_all("EMPLOYEE", employee_id)
     dto = EmployeeDTO.model_validate(updated)
     return dto.model_copy(update={"issued_temporary_password": issued_pw})
+
+
+@router.post(
+    "/employees/{employee_id}/reset-2fa",
+    response_model=dict,
+    summary="Emergency reset of an employee's 2FA TOTP & revoke all sessions (ADMIN)",
+)
+def reset_employee_2fa(
+    employee_id: int,
+    actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_EMPLOYEE_CREDENTIALS)),
+    runtime: ApiRuntime = Depends(get_runtime),
+) -> dict:
+    res = runtime.security_p2.admin_reset_employee_2fa(actor, employee_id)
+    record_security_audit(runtime, actor, "EMPLOYEE_2FA_ADMIN_RESET", employee_id)
+    return json_safe(res)
 
 
 @router.get("/employees/{employee_id}/store-assignments", response_model=list[int], summary="List extra stores assigned to a MANAGER (ADMIN)")

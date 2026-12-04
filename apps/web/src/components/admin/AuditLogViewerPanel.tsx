@@ -49,6 +49,9 @@ const ACTION_FILTER_OPTIONS = [
   { value: "EMPLOYEE_PASSWORD_RESET", label: "Đặt lại mật khẩu nhân viên" },
   { value: "EMPLOYEE_2FA_ENABLED", label: "Bật 2FA Authenticator" },
   { value: "EMPLOYEE_2FA_DISABLED", label: "Tắt 2FA Authenticator" },
+  { value: "EMPLOYEE_2FA_ADMIN_RESET", label: "ADMIN đặt lại 2FA khẩn cấp" },
+  { value: "EMPLOYEE_2FA_RECOVERY_CODE_USED", label: "Dùng mã khôi phục 2FA" },
+  { value: "BACKOFFICE_IP_BLOCKED", label: "Chặn Zero-Trust: IP lạ vào Backoffice" },
   { value: "EMPLOYEE_SELF_PROFILE_UPDATE", label: "Nhân viên tự sửa liên hệ" },
   { value: "AUTH_REVOKE_OTHER_SESSIONS", label: "Đăng xuất mọi máy khác" },
 ];

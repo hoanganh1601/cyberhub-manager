@@ -4,6 +4,10 @@ from __future__ import annotations
 
 from dataclasses import replace
 from datetime import datetime, timezone
+import hashlib
+import hmac
+import json
+import secrets
 from threading import RLock
 from typing import Any
 
@@ -32,6 +36,37 @@ from cyberhub_manager.infrastructure.totp import (
 
 PRIVACY_CONSENT_VERSION = "ND13-2026-v1"
 TOTP_ELIGIBLE_ROLES = frozenset({Role.ADMIN, Role.DIRECTOR, Role.MANAGER})
+_RECOVERY_ALPHABET = "ABCDEFGHJKLMNPQRSTUVWXYZ23456789"
+
+
+def _generate_recovery_codes(count: int = 8) -> list[str]:
+    codes: list[str] = []
+    for _ in range(count):
+        left = "".join(secrets.choice(_RECOVERY_ALPHABET) for _ in range(4))
+        right = "".join(secrets.choice(_RECOVERY_ALPHABET) for _ in range(4))
+        codes.append(f"{left}-{right}")
+    return codes
+
+
+def _normalize_recovery_code(raw: str) -> str:
+    return "".join(ch for ch in (raw or "").upper() if ch.isalnum())
+
+
+def _hash_recovery_code(employee_id: int, raw: str) -> str:
+    norm = _normalize_recovery_code(raw)
+    return hashlib.sha256(f"ch2fa:{employee_id}:{norm}".encode("utf-8")).hexdigest()
+
+
+def _parse_recovery_hashes(raw: Any) -> list[str]:
+    if not raw:
+        return []
+    if isinstance(raw, list):
+        return [str(x) for x in raw if x]
+    try:
+        parsed = json.loads(str(raw))
+        return [str(x) for x in parsed if x] if isinstance(parsed, list) else []
+    except Exception:  # noqa: BLE001
+        return []
 
 
 def _utc_now() -> datetime:
@@ -75,8 +110,11 @@ class SecurityP2Service:
             with self._lock:
                 rec = self._totp_records.get(employee_id)
                 if rec is None:
-                    return {"enabled": False, "secret_enc": None, "enabled_at": None}
-                return dict(rec)
+                    return {"enabled": False, "secret_enc": None, "enabled_at": None, "recovery_hashes": []}
+                return {
+                    **rec,
+                    "recovery_hashes": list(rec.get("recovery_hashes") or []),
+                }
 
         from cyberhub_manager.infrastructure.database.transaction import transaction
 
@@ -84,14 +122,15 @@ class SecurityP2Service:
             cursor = conn.cursor(dictionary=True)
             try:
                 cursor.execute(
-                    "SELECT totp_secret, totp_enabled, totp_enabled_at FROM employees WHERE id=%s",
+                    "SELECT totp_secret, totp_enabled, totp_enabled_at, totp_recovery_hashes "
+                    "FROM employees WHERE id=%s",
                     (employee_id,),
                 )
                 row = cursor.fetchone()
             finally:
                 cursor.close()
         if not row:
-            return {"enabled": False, "secret_enc": None, "enabled_at": None}
+            return {"enabled": False, "secret_enc": None, "enabled_at": None, "recovery_hashes": []}
         enabled_at = row.get("totp_enabled_at")
         if enabled_at is not None and getattr(enabled_at, "tzinfo", None) is None:
             enabled_at = enabled_at.replace(tzinfo=timezone.utc)
@@ -99,6 +138,7 @@ class SecurityP2Service:
             "enabled": bool(row.get("totp_enabled")),
             "secret_enc": row.get("totp_secret"),
             "enabled_at": enabled_at,
+            "recovery_hashes": _parse_recovery_hashes(row.get("totp_recovery_hashes")),
         }
 
     def _save_totp_record(
@@ -108,28 +148,36 @@ class SecurityP2Service:
         secret_enc: str | None,
         enabled: bool,
         enabled_at: datetime | None,
+        recovery_hashes: list[str] | None = None,
     ) -> None:
+        hashes = list(recovery_hashes) if recovery_hashes else []
         if self._memory:
             with self._lock:
                 self._totp_records[employee_id] = {
                     "enabled": bool(enabled),
                     "secret_enc": secret_enc,
                     "enabled_at": enabled_at,
+                    "recovery_hashes": hashes,
                 }
             return
 
         from cyberhub_manager.infrastructure.database.transaction import transaction
 
         db_ts = enabled_at.astimezone(timezone.utc).replace(tzinfo=None) if enabled_at else None
+        db_hashes = json.dumps(hashes) if hashes else None
         with transaction() as conn:
             cursor = conn.cursor()
             try:
                 cursor.execute(
-                    "UPDATE employees SET totp_secret=%s, totp_enabled=%s, totp_enabled_at=%s WHERE id=%s",
-                    (secret_enc, bool(enabled), db_ts, employee_id),
+                    "UPDATE employees SET totp_secret=%s, totp_enabled=%s, totp_enabled_at=%s, "
+                    "totp_recovery_hashes=%s WHERE id=%s",
+                    (secret_enc, bool(enabled), db_ts, db_hashes, employee_id),
                 )
             finally:
                 cursor.close()
+
+    def is_2fa_enabled(self, employee_id: int) -> bool:
+        return bool(self._load_totp_record(employee_id).get("enabled"))
 
     def _verify_employee_password(self, actor: EmployeeSession, password: str) -> None:
         if not isinstance(password, str) or not password:
@@ -139,12 +187,17 @@ class SecurityP2Service:
         except AuthenticationError as exc:
             raise AuthenticationError("Mật khẩu hiện tại không đúng") from exc
 
-    def get_2fa_status(self, actor: EmployeeSession) -> dict[str, Any]:
+    def get_2fa_status(
+        self, actor: EmployeeSession, *, require_privileged_2fa: bool = False
+    ) -> dict[str, Any]:
         rec = self._load_totp_record(actor.employee_id)
+        supported = self.role_supports_2fa(actor.role)
         return {
             "enabled": bool(rec["enabled"]),
-            "supported": self.role_supports_2fa(actor.role),
+            "supported": supported,
             "recommended": actor.role in (Role.ADMIN, Role.DIRECTOR),
+            "required": bool(require_privileged_2fa and supported),
+            "recovery_codes_remaining": len(rec.get("recovery_hashes") or []),
             "enabled_at": rec["enabled_at"].isoformat() if rec["enabled_at"] else None,
         }
 
@@ -180,11 +233,14 @@ class SecurityP2Service:
         if step is None:
             raise ValidationError(field_errors={"code": "Mã OTP 6 số không đúng hoặc đã hết hạn."})
         now = _utc_now()
+        recovery_codes = _generate_recovery_codes(8)
+        recovery_hashes = [_hash_recovery_code(actor.employee_id, c) for c in recovery_codes]
         self._save_totp_record(
             actor.employee_id,
             secret_enc=encrypt_pii(secret),
             enabled=True,
             enabled_at=now,
+            recovery_hashes=recovery_hashes,
         )
         with self._lock:
             self._pending_totp.pop(actor.employee_id, None)
@@ -193,6 +249,9 @@ class SecurityP2Service:
             "enabled": True,
             "supported": True,
             "recommended": actor.role in (Role.ADMIN, Role.DIRECTOR),
+            "required": False,
+            "recovery_codes_remaining": len(recovery_hashes),
+            "recovery_codes": recovery_codes,
             "enabled_at": now.isoformat(),
         }
 
@@ -207,25 +266,54 @@ class SecurityP2Service:
         step = verify_totp_code(secret or "", code, last_used_step=last_step)
         if step is None:
             raise ValidationError(field_errors={"code": "Mã OTP 6 số không đúng hoặc đã được sử dụng."})
-        self._save_totp_record(actor.employee_id, secret_enc=None, enabled=False, enabled_at=None)
+        self._save_totp_record(
+            actor.employee_id, secret_enc=None, enabled=False, enabled_at=None, recovery_hashes=[]
+        )
         with self._lock:
             self._last_totp_step[actor.employee_id] = step
         return {
             "enabled": False,
             "supported": self.role_supports_2fa(actor.role),
             "recommended": actor.role in (Role.ADMIN, Role.DIRECTOR),
+            "required": False,
+            "recovery_codes_remaining": 0,
             "enabled_at": None,
         }
 
-    def verify_employee_login_2fa(self, actor: EmployeeSession, totp_code: str | None) -> None:
-        """Enforce TOTP verification during staff login when 2FA is active for this account."""
+    def admin_reset_employee_2fa(self, actor: EmployeeSession, target_employee_id: int) -> dict[str, Any]:
+        """Emergency ADMIN 2FA reset when a privileged employee loses their authenticator device."""
+        if actor.employee_id == target_employee_id:
+            raise ValidationError(
+                field_errors={
+                    "employee_id": "Không thể tự đặt lại 2FA bằng quyền Admin; vui lòng tắt 2FA bằng mật khẩu và OTP."
+                }
+            )
+        self._save_totp_record(
+            target_employee_id, secret_enc=None, enabled=False, enabled_at=None, recovery_hashes=[]
+        )
+        with self._lock:
+            self._pending_totp.pop(target_employee_id, None)
+            self._last_totp_step.pop(target_employee_id, None)
+        self._auth_sessions.revoke_all("EMPLOYEE", target_employee_id)
+        return {
+            "employee_id": target_employee_id,
+            "two_factor_reset": True,
+            "sessions_revoked": True,
+            "reset_at": _utc_now().isoformat(),
+        }
+
+    def verify_employee_login_2fa(self, actor: EmployeeSession, totp_code: str | None) -> bool:
+        """Enforce TOTP or single-use recovery code verification during staff login when 2FA is active.
+
+        Returns True if a single-use recovery code was consumed (caller should audit it), False otherwise.
+        """
         rec = self._load_totp_record(actor.employee_id)
         if not rec["enabled"] or not rec["secret_enc"]:
-            return
+            return False
         cleaned = (totp_code or "").strip()
         if not cleaned:
             err = AuthenticationError(
-                "Tài khoản đã bật xác thực 2 lớp (2FA). Vui lòng nhập mã OTP 6 số từ ứng dụng Authenticator."
+                "Tài khoản đã bật xác thực 2 lớp (2FA). Vui lòng nhập mã OTP 6 số hoặc mã khôi phục dự phòng."
             )
             err.code = "TOTP_REQUIRED"  # type: ignore[misc]
             raise err
@@ -233,12 +321,33 @@ class SecurityP2Service:
         with self._lock:
             last_step = self._last_totp_step.get(actor.employee_id)
         step = verify_totp_code(secret or "", cleaned, last_used_step=last_step)
-        if step is None:
-            err = AuthenticationError("Mã OTP 6 số không hợp lệ, đã hết hạn hoặc đã được dùng.")
-            err.code = "TOTP_INVALID"  # type: ignore[misc]
-            raise err
-        with self._lock:
-            self._last_totp_step[actor.employee_id] = step
+        if step is not None:
+            with self._lock:
+                self._last_totp_step[actor.employee_id] = step
+            return False
+
+        # Fallback: check single-use recovery codes (XXXX-XXXX) and burn on match
+        remaining_hashes: list[str] = list(rec.get("recovery_hashes") or [])
+        if remaining_hashes and len(_normalize_recovery_code(cleaned)) == 8:
+            candidate_hash = _hash_recovery_code(actor.employee_id, cleaned)
+            matched_idx: int | None = None
+            for idx, stored_hash in enumerate(remaining_hashes):
+                if hmac.compare_digest(candidate_hash, stored_hash):
+                    matched_idx = idx
+            if matched_idx is not None:
+                remaining_hashes.pop(matched_idx)
+                self._save_totp_record(
+                    actor.employee_id,
+                    secret_enc=rec["secret_enc"],
+                    enabled=True,
+                    enabled_at=rec["enabled_at"],
+                    recovery_hashes=remaining_hashes,
+                )
+                return True
+
+        err = AuthenticationError("Mã OTP 6 số hoặc mã khôi phục không hợp lệ, đã hết hạn hoặc đã được dùng.")
+        err.code = "TOTP_INVALID"  # type: ignore[misc]
+        raise err
 
     # ------------------------------------------------------------------
     # Customer Privacy & Decree 13 / 2023 / ND-CP Compliance

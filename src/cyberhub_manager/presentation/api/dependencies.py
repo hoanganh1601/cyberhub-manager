@@ -50,6 +50,7 @@ _SEPARATED_ADMIN_ALLOWED: tuple[tuple[str, str], ...] = (
     ("POST", r"^/api/v1/backoffice/employees$"),
     ("PATCH", r"^/api/v1/backoffice/employees/\d+$"),
     ("POST", r"^/api/v1/backoffice/employees/\d+/reset-password$"),
+    ("POST", r"^/api/v1/backoffice/employees/\d+/reset-2fa$"),
     ("GET", r"^/api/v1/backoffice/employees/\d+/store-assignments$"),
     ("POST", r"^/api/v1/backoffice/employees/\d+/store-assignments$"),
     ("GET", r"^/api/v1/backoffice/employee-profiles$"),
@@ -101,6 +102,7 @@ class AuthContext:
     customer: CustomerSession | None
     auth_scheme: str | None  # "cookie" | "bearer" | None
     client_type: str  # "WEB" | "MOBILE"
+    session_id: str | None = None
 
 
 def get_runtime(request: Request) -> ApiRuntime:
@@ -209,25 +211,34 @@ async def optional_auth_context(
     actor: EmployeeSession | None = None
     customer: CustomerSession | None = None
     client_type = "MOBILE" if scheme == "bearer" else "WEB"
+    session_id: str | None = None
 
     if token:
         claims = runtime.auth_sessions.verify_access(token)
         if claims is not None:
-            client_type = claims.client_type
-            if claims.principal_type == "EMPLOYEE":
-                actor = await anyio.to_thread.run_sync(
-                    runtime.resolve_employee,
-                    claims.principal_id,
-                    claims.auth_version,
-                    claims.store_id,
-                )
-            elif claims.principal_type == "CUSTOMER" and claims.customer_id is not None:
-                customer = await anyio.to_thread.run_sync(
-                    runtime.resolve_customer,
-                    claims.customer_id,
-                    claims.principal_id,
-                    claims.auth_version,
-                )
+            session_active = await anyio.to_thread.run_sync(
+                runtime.auth_sessions.is_session_active,
+                claims.principal_type,
+                claims.principal_id,
+                claims.session_id,
+            )
+            if session_active:
+                client_type = claims.client_type
+                session_id = claims.session_id
+                if claims.principal_type == "EMPLOYEE":
+                    actor = await anyio.to_thread.run_sync(
+                        runtime.resolve_employee,
+                        claims.principal_id,
+                        claims.auth_version,
+                        claims.store_id,
+                    )
+                elif claims.principal_type == "CUSTOMER" and claims.customer_id is not None:
+                    customer = await anyio.to_thread.run_sync(
+                        runtime.resolve_customer,
+                        claims.customer_id,
+                        claims.principal_id,
+                        claims.auth_version,
+                    )
 
     actor_tok = set_current_actor(actor)
     customer_tok = set_current_customer(customer)
@@ -237,10 +248,51 @@ async def optional_auth_context(
             customer=customer,
             auth_scheme=scheme,
             client_type=client_type,
+            session_id=session_id,
         )
     finally:
         reset_current_actor(actor_tok)
         reset_current_customer(customer_tok)
+
+
+_TWO_FACTOR_ENROLLMENT_ALLOWLIST: frozenset[str] = frozenset(
+    {
+        "/api/v1/auth/session",
+        "/api/v1/auth/logout",
+        "/api/v1/auth/refresh",
+        "/api/v1/auth/password",
+        "/api/v1/auth/me/profile",
+        "/api/v1/auth/2fa/status",
+        "/api/v1/auth/2fa/setup",
+        "/api/v1/auth/2fa/enable",
+    }
+)
+
+
+def enforce_backoffice_ip_allowlist(
+    request: Request,
+    runtime: ApiRuntime,
+    *,
+    actor: EmployeeSession | None = None,
+) -> None:
+    """Zero-Trust Backoffice IP/VPN Allowlist check (allows public customer portal, restricts staff/admin)."""
+    allowed_cidrs = runtime.settings.backoffice_allowed_ips
+    if not allowed_cidrs:
+        return
+    if request.url.path == "/api/v1/auth/logout":
+        return
+    client_ip = resolve_client_ip(request, runtime)
+    if _ip_in_trusted_proxies(client_ip, allowed_cidrs):
+        return
+    if actor is not None:
+        from cyberhub_manager.presentation.api.routers._serializers import record_security_audit
+
+        record_security_audit(runtime, actor, "BACKOFFICE_IP_BLOCKED", actor.employee_id)
+    err = PermissionDeniedError(
+        "Truy cập Backoffice bị từ chối: địa chỉ IP của bạn không thuộc mạng nội bộ quán (VLAN 20) hoặc VPN quản trị được cấp phép."
+    )
+    err.code = "BACKOFFICE_IP_DENIED"  # type: ignore[misc]
+    raise err
 
 
 def _enforce_employee_session_guards(
@@ -248,11 +300,23 @@ def _enforce_employee_session_guards(
     actor: EmployeeSession,
     runtime: ApiRuntime,
 ) -> None:
+    enforce_backoffice_ip_allowlist(request, runtime, actor=actor)
     if (
         actor.credential_update_required
         and request.url.path not in ("/api/v1/auth/session", "/api/v1/auth/logout", "/api/v1/auth/password")
     ):
         raise PermissionDeniedError("Bạn phải đổi mật khẩu tạm trước khi tiếp tục.")
+    if (
+        runtime.settings.require_privileged_2fa
+        and runtime.security_p2.role_supports_2fa(actor.role)
+        and not runtime.security_p2.is_2fa_enabled(actor.employee_id)
+        and request.url.path not in _TWO_FACTOR_ENROLLMENT_ALLOWLIST
+    ):
+        err = PermissionDeniedError(
+            "Chính sách Zero-Trust yêu cầu tài khoản Quản trị/Giám đốc/Quản lý phải bật xác thực 2 lớp (2FA) trước khi thao tác hệ thống."
+        )
+        err.code = "TWO_FACTOR_REQUIRED"  # type: ignore[misc]
+        raise err
     if runtime.settings.rbac_policy == "separated" and actor.role == Role.ADMIN:
         allowed = any(
             request.method == method and re.match(pattern, request.url.path)

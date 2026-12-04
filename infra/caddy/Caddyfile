@@ -29,6 +29,20 @@
 		}
 	}
 
+	# Zero-Trust Backoffice Edge IP Allowlist (uncomment when deploying on fixed store LAN/VPN)
+	# Blocks external Internet access to Backoffice/Staff APIs while keeping Customer Portal public:
+	# @backoffice_api path /api/v1/backoffice/* /api/v1/customers* /api/v1/invoices* /api/v1/pos/* /api/v1/shifts* /api/v1/inventory* /api/v1/maintenance*
+	# @untrusted_backoffice not remote_ip 10.10.20.0/24 10.10.99.0/28 10.8.0.0/24 127.0.0.1/8
+	# handle @backoffice_api {
+	# 	handle @untrusted_backoffice {
+	# 		respond "403 Forbidden - Backoffice restricted to VLAN 20 / Admin VPN" 403
+	# 	}
+	# 	reverse_proxy api:8000 {
+	# 		header_up X-Forwarded-Proto {scheme}
+	# 		header_up X-Real-IP {remote_host}
+	# 	}
+	# }
+
 	# REST API & Health Probes -> FastAPI upstream
 	handle /api/* {
 		reverse_proxy api:8000 {

@@ -97,6 +97,9 @@ class ApiSettings:
     customer_search_rate_limit_window_seconds: int = 60
     invoice_export_rate_limit_attempts: int = 5
     invoice_export_rate_limit_window_seconds: int = 600
+    # Zero-Trust Backoffice Access Controls
+    require_privileged_2fa: bool = False
+    backoffice_allowed_ips: tuple[str, ...] = ()
 
 
 def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
@@ -178,6 +181,15 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
         trusted_proxies = tuple(item.strip() for item in raw_proxies.split(",") if item.strip())
     else:
         trusted_proxies = tuple(str(item).strip() for item in raw_proxies if str(item).strip())
+
+    raw_bo_ips = ov.get("backoffice_allowed_ips")
+    if raw_bo_ips is None:
+        env_bo_ips = os.getenv("CYBERHUB_BACKOFFICE_ALLOWED_IPS", "")
+        backoffice_allowed_ips = tuple(item.strip() for item in env_bo_ips.split(",") if item.strip())
+    elif isinstance(raw_bo_ips, str):
+        backoffice_allowed_ips = tuple(item.strip() for item in raw_bo_ips.split(",") if item.strip())
+    else:
+        backoffice_allowed_ips = tuple(str(item).strip() for item in raw_bo_ips if str(item).strip())
 
     return ApiSettings(
         mode=mode,
@@ -273,4 +285,11 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
                 _int_env("CYBERHUB_INVOICE_EXPORT_WINDOW_SECONDS", 600),
             )
         ),
+        require_privileged_2fa=bool(
+            ov.get(
+                "require_privileged_2fa",
+                _bool_env("CYBERHUB_REQUIRE_PRIVILEGED_2FA", False),
+            )
+        ),
+        backoffice_allowed_ips=backoffice_allowed_ips,
     )

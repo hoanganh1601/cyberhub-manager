@@ -95,6 +95,7 @@ class AuthSessionService:
     ) -> TokenPair:
         normalized_client = "MOBILE" if str(client_type).upper() == "MOBILE" else "WEB"
         now = self._now()
+        family = token_family_id or str(uuid4())
         access_token, claims = encode_access_token(
             secret=self._secret,
             principal_type="EMPLOYEE",
@@ -103,11 +104,11 @@ class AuthSessionService:
             role=str(actor.role),
             auth_version=actor.auth_version,
             client_type=normalized_client,
+            session_id=family,
             ttl_minutes=self._access_ttl_minutes,
             now=now,
         )
         raw_refresh, digest = generate_opaque_token()
-        family = token_family_id or str(uuid4())
         refresh_expires = now + timedelta(days=self._refresh_ttl_days)
         with self._transaction() as conn:
             self._repo.insert(
@@ -140,6 +141,7 @@ class AuthSessionService:
     ) -> TokenPair:
         normalized_client = "MOBILE" if str(client_type).upper() == "MOBILE" else "WEB"
         now = self._now()
+        family = token_family_id or str(uuid4())
         access_token, claims = encode_access_token(
             secret=self._secret,
             principal_type="CUSTOMER",
@@ -147,11 +149,11 @@ class AuthSessionService:
             customer_id=customer.customer_id,
             auth_version=customer.auth_version,
             client_type=normalized_client,
+            session_id=family,
             ttl_minutes=self._access_ttl_minutes,
             now=now,
         )
         raw_refresh, digest = generate_opaque_token()
-        family = token_family_id or str(uuid4())
         refresh_expires = now + timedelta(days=self._refresh_ttl_days)
         with self._transaction() as conn:
             self._repo.insert(
@@ -176,6 +178,25 @@ class AuthSessionService:
 
     def verify_access(self, token: str) -> AccessTokenClaims | None:
         return decode_access_token(token, secret=self._secret)
+
+    def is_session_active(
+        self,
+        principal_type: str,
+        principal_id: int,
+        session_id: str | None,
+    ) -> bool:
+        """Zero-second access token revocation check against the authoritative session family."""
+        if not session_id:
+            return True
+        now = self._now()
+        with self._transaction() as conn:
+            return self._repo.is_family_active(
+                conn,
+                principal_type=principal_type,
+                principal_id=principal_id,
+                token_family_id=session_id,
+                now=now,
+            )
 
     def rotate_refresh(
         self,
@@ -246,7 +267,11 @@ class AuthSessionService:
         raise AuthenticationError("Phiên đăng nhập không hợp lệ.")
 
     def issue_access_for_employee(
-        self, actor: EmployeeSession, *, client_type: str = "WEB"
+        self,
+        actor: EmployeeSession,
+        *,
+        client_type: str = "WEB",
+        session_id: str | None = None,
     ) -> tuple[str, int, AccessTokenClaims]:
         now = self._now()
         token, claims = encode_access_token(
@@ -257,13 +282,18 @@ class AuthSessionService:
             role=str(actor.role),
             auth_version=actor.auth_version,
             client_type=client_type,
+            session_id=session_id,
             ttl_minutes=self._access_ttl_minutes,
             now=now,
         )
         return token, self._access_ttl_minutes * 60, claims
 
     def issue_access_for_customer(
-        self, customer: CustomerSession, *, client_type: str = "WEB"
+        self,
+        customer: CustomerSession,
+        *,
+        client_type: str = "WEB",
+        session_id: str | None = None,
     ) -> tuple[str, int, AccessTokenClaims]:
         now = self._now()
         token, claims = encode_access_token(
@@ -273,6 +303,7 @@ class AuthSessionService:
             customer_id=customer.customer_id,
             auth_version=customer.auth_version,
             client_type=client_type,
+            session_id=session_id,
             ttl_minutes=self._access_ttl_minutes,
             now=now,
         )
@@ -315,10 +346,11 @@ class AuthSessionService:
         principal_id: int,
         *,
         current_refresh_token: str | None = None,
+        current_session_id: str | None = None,
     ) -> list[dict[str, Any]]:
         now = self._now()
         with self._transaction() as conn:
-            current_family = self._family_id_for_raw_refresh(conn, current_refresh_token)
+            current_family = current_session_id or self._family_id_for_raw_refresh(conn, current_refresh_token)
             rows = self._repo.list_active_for_principal(
                 conn,
                 principal_type=principal_type,
@@ -366,10 +398,11 @@ class AuthSessionService:
         principal_id: int,
         *,
         current_refresh_token: str | None = None,
+        current_session_id: str | None = None,
     ) -> int:
         now = self._now()
         with self._transaction() as conn:
-            current_family = self._family_id_for_raw_refresh(conn, current_refresh_token)
+            current_family = current_session_id or self._family_id_for_raw_refresh(conn, current_refresh_token)
             return self._repo.revoke_others_for_principal(
                 conn,
                 principal_type=principal_type,

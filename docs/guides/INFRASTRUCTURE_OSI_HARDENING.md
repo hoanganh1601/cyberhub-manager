@@ -179,5 +179,6 @@ rclone sync /var/backups/cyberhub remote_r2:cyberhub-encrypted-backups/ --transf
 - [ ] `harden_gaming_pc.ps1 -Status` báo `Compliant = True` trên image dàn máy khách; BIOS đã đặt Supervisor Password và tắt USB Boot.
 - [ ] `python -m scripts.generate_prod_env --check .env.production` trả về `[OK]`.
 - [ ] Truy cập `https://<domain>` có khóa xanh TLS 1.2/1.3, header `Strict-Transport-Security`, cookie có `HttpOnly; Secure; SameSite=Lax`, và `/docs` trả về `404`.
-- [ ] Toàn bộ tài khoản `DIRECTOR` và `ADMIN` đã bật xác thực 2 bước **2FA TOTP** trong mục Hồ sơ & Bảo mật.
+- [ ] Toàn bộ tài khoản `DIRECTOR` và `ADMIN` đã bật xác thực 2 bước **2FA TOTP** trong mục Hồ sơ & Bảo mật và lưu ngoại tuyến 8 mã khôi phục dự phòng (`CYBERHUB_REQUIRE_PRIVILEGED_2FA=true`).
+- [ ] Khóa truy cập Backoffice theo mạng nội bộ quán / VPN (`CYBERHUB_BACKOFFICE_ALLOWED_IPS=10.10.20.0/24,10.10.99.0/28,10.8.0.0/24,127.0.0.1` và bật khối `@backoffice_api` trong `Caddyfile` / `cyberhub-tls.conf`) trong khi Cổng khách hàng `/api/v1/portal/*` vẫn mở công khai bình thường.
 - [ ] Đã kiểm chứng thành công ít nhất 1 file sao lưu bằng `--verify` và đồng bộ ra ngoài phòng máy (3-2-1).

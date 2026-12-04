@@ -244,6 +244,9 @@ export interface TwoFactorStatusDTO {
   enabled: boolean;
   supported: boolean;
   recommended: boolean;
+  required?: boolean;
+  recovery_codes_remaining?: number;
+  recovery_codes?: string[] | null;
   enabled_at?: string | null;
 }
 
@@ -964,6 +967,8 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         request<EmployeeItem>("POST", `/api/v1/backoffice/employees/${employeeId}/reset-password`, {
           body: { temporary_password: temporaryPassword },
         }),
+      resetEmployee2FA: (employeeId: number) =>
+        request<Record<string, unknown>>("POST", `/api/v1/backoffice/employees/${employeeId}/reset-2fa`),
       employeeProfiles: () => request<EmployeeProfileDTO[]>("GET", "/api/v1/backoffice/employee-profiles"),
       auditLogs: (params: { action?: string; limit?: number } = {}) =>
         request<AuditLogListResponse>("GET", "/api/v1/backoffice/audit-logs", { query: params }),

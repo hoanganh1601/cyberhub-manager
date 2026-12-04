@@ -616,13 +616,14 @@ def test_dlp_anti_scraping_phone_reveal_prefix_oracle_and_csv_export() -> None:
             r4 = await client.post("/api/v1/customers/4/reveal-phone", headers=staff_h)
             assert r4.status_code == 429
             assert r4.json()["error"]["code"] == "DLP_PHONE_REVEAL_LIMIT"
-            sess_after_kill = (await client.get("/api/v1/auth/sessions", headers=staff_h)).json()
-            assert sess_after_kill == []
+            # Zero-Trust 0-second revocation: the revoked access token is rejected IMMEDIATELY with 401
+            assert (await client.get("/api/v1/auth/sessions", headers=staff_h)).status_code == 401
 
-            # 4) Customer search rate limit DLP (already made 3 GET /customers calls above; 2 more allowed, 6th -> 429)
-            assert (await client.get("/api/v1/customers?q=a", headers=staff_h)).status_code == 200
-            assert (await client.get("/api/v1/customers?q=b", headers=staff_h)).status_code == 200
-            search_blocked = await client.get("/api/v1/customers?q=c", headers=staff_h)
+            # Re-login to test customer search rate limit DLP (already made 3 GET /customers calls above; 2 more allowed, 6th -> 429)
+            staff_h2 = await _login(client, "nhanvien01", kind="staff")
+            assert (await client.get("/api/v1/customers?q=a", headers=staff_h2)).status_code == 200
+            assert (await client.get("/api/v1/customers?q=b", headers=staff_h2)).status_code == 200
+            search_blocked = await client.get("/api/v1/customers?q=c", headers=staff_h2)
             assert search_blocked.status_code == 429
             assert search_blocked.json()["error"]["code"] == "DLP_RATE_LIMITED"
 
@@ -652,5 +653,220 @@ def test_dlp_anti_scraping_phone_reveal_prefix_oracle_and_csv_export() -> None:
             )
 
     asyncio.run(scenario())
+
+
+def test_zero_trust_instant_session_kill_mandatory_2fa_recovery_and_ip_allowlist() -> None:
+    """Verify Layer #3 Zero-Trust Backoffice & Session Controls:
+    1) 0-second Access Token revocation via session family ID (`fid`) on revoke-others & logout.
+    2) Mandatory 2FA enrollment (`require_privileged_2fa=True`), 8 single-use recovery codes,
+       and ADMIN emergency 2FA reset (with 0-second session kill + HIGH audit log).
+    3) Backoffice IP/VPN Allowlist (`backoffice_allowed_ips`) blocking Internet staff access while
+       keeping public Customer Portal 100% open.
+    """
+    from cyberhub_manager.infrastructure.totp import totp_code as generate_totp_code
+
+    # Part A: 0-second revocation + Mandatory Privileged 2FA + Recovery Codes + Admin Reset 2FA
+    app_zt = create_api_app(
+        {
+            "mode": "demo",
+            "jwt_secret": TEST_SECRET,
+            "rate_limit_enabled": False,
+            "require_privileged_2fa": True,
+        }
+    )
+
+    async def scenario_sessions_and_2fa() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app_zt), base_url="http://testserver"
+        ) as client:
+            # 1) 0-second revocation on Device B when Device A calls revoke-others, and on logout
+            dev_a = await _login(client, "nhanvien01", kind="staff")
+            dev_b = await _login(client, "nhanvien01", kind="staff")
+            assert (await client.get("/api/v1/customers", headers=dev_b)).status_code == 200
+
+            rev = await client.post("/api/v1/auth/sessions/revoke-others", headers=dev_a)
+            assert rev.status_code == 200 and rev.json()["revoked_count"] >= 1
+            # Device B's Access JWT is dead IMMEDIATELY (0 seconds)
+            assert (await client.get("/api/v1/customers", headers=dev_b)).status_code == 401
+            # Device A keeps working seamlessly
+            assert (await client.get("/api/v1/customers", headers=dev_a)).status_code == 200
+
+            # Mobile Bearer logout immediately kills Device A's Access JWT (0 seconds)
+            assert (await client.post("/api/v1/auth/logout", headers=dev_a)).status_code == 200
+            assert (await client.get("/api/v1/customers", headers=dev_a)).status_code == 401
+
+            # 2) Mandatory Privileged 2FA blocks DIRECTOR operational access until 2FA is enabled
+            dir_h = await _login(client, "giamdoc01", kind="staff")
+            blocked_ops = await client.get("/api/v1/customers", headers=dir_h)
+            assert blocked_ops.status_code == 403
+            assert blocked_ops.json()["error"]["code"] == "TWO_FACTOR_REQUIRED"
+
+            st_before = (await client.get("/api/v1/auth/2fa/status", headers=dir_h)).json()
+            assert st_before["required"] is True and st_before["enabled"] is False
+
+            setup = (
+                await client.post(
+                    "/api/v1/auth/2fa/setup",
+                    json={"current_password": "demo123"},
+                    headers=dir_h,
+                )
+            ).json()
+            totp_now = generate_totp_code(setup["secret"])
+            enabled = (
+                await client.post(
+                    "/api/v1/auth/2fa/enable",
+                    json={"code": totp_now},
+                    headers=dir_h,
+                )
+            ).json()
+            assert enabled["enabled"] is True
+            recovery_codes = enabled["recovery_codes"]
+            assert isinstance(recovery_codes, list) and len(recovery_codes) == 8
+            assert enabled["recovery_codes_remaining"] == 8
+
+            # Operational endpoints unlock immediately after 2FA enrollment
+            assert (await client.get("/api/v1/customers", headers=dir_h)).status_code == 200
+
+            # 3) Login using a single-use recovery code works ONCE and burns the code
+            rec_login = await client.post(
+                "/api/v1/auth/login",
+                json={
+                    "username": "giamdoc01",
+                    "password": "demo123",
+                    "kind": "staff",
+                    "client_type": "MOBILE",
+                    "totp_code": recovery_codes[0],
+                },
+            )
+            assert rec_login.status_code == 200, rec_login.text
+            dir_rec_h = {"Authorization": f"Bearer {rec_login.json()['access_token']}"}
+            st_after_rec = (await client.get("/api/v1/auth/2fa/status", headers=dir_rec_h)).json()
+            assert st_after_rec["recovery_codes_remaining"] == 7
+
+            # Reusing the exact same burned recovery code is rejected (401 TOTP_INVALID)
+            replay_rec = await client.post(
+                "/api/v1/auth/login",
+                json={
+                    "username": "giamdoc01",
+                    "password": "demo123",
+                    "kind": "staff",
+                    "client_type": "MOBILE",
+                    "totp_code": recovery_codes[0],
+                },
+            )
+            assert replay_rec.status_code == 401
+            assert replay_rec.json()["error"]["code"] == "TOTP_INVALID"
+
+            # 4) ADMIN emergency 2FA reset (first enable ADMIN's own 2FA since require_privileged_2fa=True)
+            admin_h = await _login(client, "admin01", kind="staff")
+            admin_setup = (
+                await client.post(
+                    "/api/v1/auth/2fa/setup",
+                    json={"current_password": "demo123"},
+                    headers=admin_h,
+                )
+            ).json()
+            await client.post(
+                "/api/v1/auth/2fa/enable",
+                json={"code": generate_totp_code(admin_setup["secret"])},
+                headers=admin_h,
+            )
+
+            # ADMIN cannot self-reset own 2FA
+            me_admin = (await client.get("/api/v1/auth/session", headers=admin_h)).json()["actor"]
+            me_dir = (await client.get("/api/v1/auth/session", headers=dir_rec_h)).json()["actor"]
+            assert (
+                await client.post(
+                    f"/api/v1/backoffice/employees/{me_admin['employee_id']}/reset-2fa",
+                    headers=admin_h,
+                )
+            ).status_code == 422
+
+            # ADMIN resets Director's 2FA -> Director's active token dies in 0 seconds & audit recorded
+            reset_res = await client.post(
+                f"/api/v1/backoffice/employees/{me_dir['employee_id']}/reset-2fa",
+                headers=admin_h,
+            )
+            assert reset_res.status_code == 200, reset_res.text
+            assert reset_res.json()["two_factor_reset"] is True
+            assert (await client.get("/api/v1/customers", headers=dir_rec_h)).status_code == 401
+
+            admin_audit = (await client.get("/api/v1/backoffice/audit-logs?limit=50", headers=admin_h)).json()
+            admin_actions = {row["action"] for row in admin_audit["items"]}
+            assert "EMPLOYEE_2FA_ADMIN_RESET" in admin_actions
+            assert "EMPLOYEE_2FA_RECOVERY_CODE_USED" in admin_actions
+
+    asyncio.run(scenario_sessions_and_2fa())
+
+    # Part B: Zero-Trust Backoffice IP/VPN Allowlist
+    app_ip = create_api_app(
+        {
+            "mode": "demo",
+            "jwt_secret": TEST_SECRET,
+            "rate_limit_enabled": False,
+            "trusted_proxies": ("127.0.0.1",),
+            "backoffice_allowed_ips": ("10.10.20.0/24", "10.8.0.0/24"),
+        }
+    )
+
+    async def scenario_ip_allowlist() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app_ip), base_url="http://testserver"
+        ) as client:
+            # 1) External Internet IP blocked from staff login (403 BACKOFFICE_IP_DENIED)
+            ext_login = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "giamdoc01", "password": "demo123", "kind": "staff", "client_type": "MOBILE"},
+                headers={"X-Forwarded-For": "203.0.113.55"},
+            )
+            assert ext_login.status_code == 403
+            assert ext_login.json()["error"]["code"] == "BACKOFFICE_IP_DENIED"
+
+            # 2) Same external Internet IP CAN still log in & use Customer Portal normally
+            cust_login = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "nguyenvanan", "password": "demo123", "kind": "customer", "client_type": "MOBILE"},
+                headers={"X-Forwarded-For": "203.0.113.55"},
+            )
+            assert cust_login.status_code == 200, cust_login.text
+            cust_h = {
+                "Authorization": f"Bearer {cust_login.json()['access_token']}",
+                "X-Forwarded-For": "203.0.113.55",
+            }
+            assert (await client.get("/api/v1/portal/dashboard", headers=cust_h)).status_code == 200
+
+            # 3) Store VLAN 20 IP (10.10.20.15) logs in and operates Backoffice normally
+            vlan20_login = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "giamdoc01", "password": "demo123", "kind": "staff", "client_type": "MOBILE"},
+                headers={"X-Forwarded-For": "10.10.20.15"},
+            )
+            assert vlan20_login.status_code == 200, vlan20_login.text
+            staff_tok = vlan20_login.json()["access_token"]
+            assert (
+                await client.get(
+                    "/api/v1/customers",
+                    headers={"Authorization": f"Bearer {staff_tok}", "X-Forwarded-For": "10.8.0.5"},
+                )
+            ).status_code == 200
+
+            # 4) Replaying that stolen staff token from external IP is blocked (403) + audited
+            stolen_replay = await client.get(
+                "/api/v1/customers",
+                headers={"Authorization": f"Bearer {staff_tok}", "X-Forwarded-For": "198.51.100.9"},
+            )
+            assert stolen_replay.status_code == 403
+            assert stolen_replay.json()["error"]["code"] == "BACKOFFICE_IP_DENIED"
+
+            audit_ip = (
+                await client.get(
+                    "/api/v1/backoffice/audit-logs?limit=20",
+                    headers={"Authorization": f"Bearer {staff_tok}", "X-Forwarded-For": "10.10.20.15"},
+                )
+            ).json()
+            assert any(row["action"] == "BACKOFFICE_IP_BLOCKED" for row in audit_ip["items"])
+
+    asyncio.run(scenario_ip_allowlist())
+
 
 

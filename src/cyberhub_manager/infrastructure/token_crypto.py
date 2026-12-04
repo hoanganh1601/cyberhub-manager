@@ -28,6 +28,7 @@ class AccessTokenClaims:
     jti: str
     issued_at: datetime
     expires_at: datetime
+    session_id: str | None = None
 
 
 def generate_opaque_token() -> tuple[str, str]:
@@ -51,6 +52,7 @@ def encode_access_token(
     customer_id: int | None = None,
     store_id: int | None = None,
     role: str | None = None,
+    session_id: str | None = None,
     ttl_minutes: int = 15,
     now: datetime | None = None,
 ) -> tuple[str, AccessTokenClaims]:
@@ -75,6 +77,8 @@ def encode_access_token(
         "iat": int(issued.timestamp()),
         "exp": int(expires.timestamp()),
     }
+    if session_id:
+        payload["fid"] = session_id
     encoded = jwt.encode(payload, secret, algorithm=JWT_ALGORITHM)
     claims = AccessTokenClaims(
         principal_type=principal_type,
@@ -87,6 +91,7 @@ def encode_access_token(
         jti=jti,
         issued_at=issued,
         expires_at=expires,
+        session_id=session_id,
     )
     return encoded, claims
 
@@ -123,6 +128,7 @@ def decode_access_token(token: str, *, secret: str) -> AccessTokenClaims | None:
             jti=str(payload["jti"]),
             issued_at=datetime.fromtimestamp(int(payload["iat"]), tz=timezone.utc),
             expires_at=datetime.fromtimestamp(int(payload["exp"]), tz=timezone.utc),
+            session_id=str(payload["fid"]) if payload.get("fid") else None,
         )
     except (TypeError, ValueError, KeyError):
         return None
