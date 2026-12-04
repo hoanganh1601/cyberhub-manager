@@ -4,11 +4,23 @@ from mysql.connector.pooling import PooledMySQLConnection
 from cyberhub_manager.domain.enums import AccountStatus, CustomerStatus
 from cyberhub_manager.domain.models import Account, Customer
 from cyberhub_manager.domain.dtos import CustomerSummary
+from cyberhub_manager.infrastructure.pii_crypto import (
+    blind_index_phone,
+    decrypt_pii,
+    encrypt_pii,
+    extract_phone_last4,
+)
 from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows
 
 class CustomerRepository:
     def customer_id_by_code_phone(self, conn, code, phone):
-        found = rows(conn, "SELECT id FROM customers WHERE code=%s AND phone=%s", (code,phone))
+        cleaned = str(phone or "").strip()
+        phone_hash = blind_index_phone(cleaned)
+        found = rows(
+            conn,
+            "SELECT id FROM customers WHERE code=%s AND (phone_hash=%s OR (phone_hash IS NULL AND phone=%s))",
+            (code, phone_hash, cleaned),
+        )
         return found[0]["id"] if found else None
     def link_store(self, conn, customer_id, store_id, source):
         execute(conn, "INSERT IGNORE INTO customer_store_links(customer_id,store_id,source) "
@@ -31,14 +43,17 @@ class CustomerRepository:
         phone: str,
     ) -> int:
         """Insert a customer and return its ID without committing."""
+        phone_enc = encrypt_pii(phone)
+        phone_hash = blind_index_phone(phone)
+        phone_last4 = extract_phone_last4(phone)
         cursor = conn.cursor()
         try:
             cursor.execute(
                 """
-                INSERT INTO customers (code, full_name, phone)
-                VALUES (%s, %s, %s)
+                INSERT INTO customers (code, full_name, phone, phone_hash, phone_last4)
+                VALUES (%s, %s, %s, %s, %s)
                 """,
-                (code, full_name, phone),
+                (code, full_name, phone_enc, phone_hash, phone_last4),
             )
             customer_id = cursor.lastrowid
             if not customer_id:
@@ -92,7 +107,7 @@ class CustomerRepository:
             id = row["customer_id"],
             code = row["customer_code"],
             full_name = row["full_name"],
-            phone = row["phone"],
+            phone = decrypt_pii(row["phone"]) or "",
             status = CustomerStatus(row["customer_status"]),
             account = account,
         )
@@ -105,15 +120,18 @@ class CustomerRepository:
             phone: str,
         ) -> bool:
             """Update customer profile without committing."""
+            phone_enc = encrypt_pii(phone)
+            phone_hash = blind_index_phone(phone)
+            phone_last4 = extract_phone_last4(phone)
             cursor = conn.cursor()
             try:
                 cursor.execute(
                     """
                     UPDATE customers
-                    SET full_name = %s, phone = %s
+                    SET full_name = %s, phone = %s, phone_hash = %s, phone_last4 = %s
                     WHERE id = %s
                     """,
-                    (full_name, phone, customer_id),
+                    (full_name, phone_enc, phone_hash, phone_last4, customer_id),
                 )
                 return cursor.rowcount == 1
             finally:
@@ -140,8 +158,13 @@ class CustomerRepository:
         keyword: str,
         store_id: int | None = None,
     ) -> list[CustomerSummary]:
-        """Search customers by code, name, phone, or username."""
-        pattern = f"%{keyword.strip()}%"
+        """Search customers by code, name, username, exact phone (blind index), or last 4 phone digits."""
+        cleaned = keyword.strip()
+        pattern = f"%{cleaned}%"
+        exact_phone_hash = (
+            blind_index_phone(cleaned) if (cleaned.isdigit() and len(cleaned) == 10) else None
+        )
+        exact_phone_last4 = cleaned if (cleaned.isdigit() and len(cleaned) == 4) else None
 
         cursor = conn.cursor(dictionary=True)
         try:
@@ -164,12 +187,25 @@ class CustomerRepository:
                        WHERE l.customer_id=c.id AND l.store_id=%s))
                   AND (c.code LIKE %s
                    OR c.full_name LIKE %s
-                   OR c.phone LIKE %s
-                   OR a.username LIKE %s)
+                   OR a.username LIKE %s
+                   OR (%s IS NOT NULL AND c.phone_hash = %s)
+                   OR (%s IS NOT NULL AND c.phone_last4 = %s)
+                   OR (c.phone_hash IS NULL AND c.phone = %s))
                 ORDER BY c.id DESC
                 LIMIT 50
                 """,
-                (store_id, store_id, pattern, pattern, pattern, pattern),
+                (
+                    store_id,
+                    store_id,
+                    pattern,
+                    pattern,
+                    pattern,
+                    exact_phone_hash,
+                    exact_phone_hash,
+                    exact_phone_last4,
+                    exact_phone_last4,
+                    cleaned,
+                ),
             )
             rows = cursor.fetchall()
         finally:
@@ -180,7 +216,7 @@ class CustomerRepository:
                 customer_id = row["customer_id"],
                 customer_code = row["customer_code"],
                 full_name = row["full_name"],
-                phone = row["phone"],
+                phone = decrypt_pii(row["phone"]) or "",
                 account_id = row["account_id"],
                 username = row["username"],
                 balance = row["balance"],

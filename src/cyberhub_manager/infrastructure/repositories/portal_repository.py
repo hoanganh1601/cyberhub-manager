@@ -3,6 +3,12 @@
 from datetime import timezone
 
 from cyberhub_manager.domain.policies import CustomerSession
+from cyberhub_manager.infrastructure.pii_crypto import (
+    blind_index_phone,
+    decrypt_pii,
+    encrypt_pii,
+    extract_phone_last4,
+)
 from cyberhub_manager.infrastructure.repositories.mysql_cursor import execute, rows, utc
 
 
@@ -52,12 +58,15 @@ class PortalRepository:
 
     def customer_snapshot(self, conn, principal):
         account_id, customer_id = principal.account_id, principal.customer_id
-        wallet = rows(
-            conn,
-            "SELECT a.code AS account_code,a.balance,a.bonus_balance,(a.balance - a.bonus_balance) AS cash_balance,c.phone "
-            "FROM accounts a JOIN customers c ON c.id=a.customer_id WHERE a.id=%s",
-            (account_id,),
-        )[0]
+        wallet = dict(
+            rows(
+                conn,
+                "SELECT a.code AS account_code,a.balance,a.bonus_balance,(a.balance - a.bonus_balance) AS cash_balance,c.phone "
+                "FROM accounts a JOIN customers c ON c.id=a.customer_id WHERE a.id=%s",
+                (account_id,),
+            )[0]
+        )
+        wallet["phone"] = decrypt_pii(wallet.get("phone")) or ""
         history = rows(
             conn,
             "SELECT t.code,t.type,t.amount,t.method,t.created_at,s.name AS store_name "
@@ -132,28 +141,40 @@ class PortalRepository:
         )
 
     def portal_profile(self, conn, principal):
-        return _rows(
-            conn,
-            "SELECT c.code AS customer_code,c.full_name,c.phone,c.created_at AS member_since,"
-            "a.code AS account_code,a.username,a.status AS account_status "
-            "FROM customers c JOIN accounts a ON a.customer_id=c.id WHERE a.id=%s AND c.id=%s",
-            (principal.account_id, principal.customer_id),
-        )[0]
+        row = dict(
+            _rows(
+                conn,
+                "SELECT c.code AS customer_code,c.full_name,c.phone,c.created_at AS member_since,"
+                "a.code AS account_code,a.username,a.status AS account_status "
+                "FROM customers c JOIN accounts a ON a.customer_id=c.id WHERE a.id=%s AND c.id=%s",
+                (principal.account_id, principal.customer_id),
+            )[0]
+        )
+        row["phone"] = decrypt_pii(row.get("phone")) or ""
+        return row
 
     def portal_phone_taken(self, conn, principal, phone):
+        cleaned = str(phone or "").strip()
+        phone_hash = blind_index_phone(cleaned)
         return bool(
             _rows(
                 conn,
-                "SELECT id FROM customers WHERE phone=%s AND id<>%s LIMIT 1",
-                (phone, principal.customer_id),
+                "SELECT id FROM customers WHERE (phone_hash=%s OR (phone_hash IS NULL AND phone=%s)) AND id<>%s LIMIT 1",
+                (phone_hash, cleaned, principal.customer_id),
             )
         )
 
     def portal_update_profile(self, conn, principal, name, phone):
         execute(
             conn,
-            "UPDATE customers SET full_name=%s,phone=%s WHERE id=%s",
-            (name, phone, principal.customer_id),
+            "UPDATE customers SET full_name=%s,phone=%s,phone_hash=%s,phone_last4=%s WHERE id=%s",
+            (
+                name,
+                encrypt_pii(phone),
+                blind_index_phone(phone),
+                extract_phone_last4(phone),
+                principal.customer_id,
+            ),
         )
 
     def portal_change_password(self, conn, principal, password_hash):

@@ -80,7 +80,9 @@ class CustomerEmailService:
         token_secret()  # Validate before writing an account that cannot be activated.
         with translate_db_errors(duplicates={
             "uq_customers_email": ("email", "Email đã được sử dụng"),
+            "uq_customers_email_hash": ("email", "Email đã được sử dụng"),
             "uq_customers_phone": ("phone", "Số điện thoại đã được sử dụng"),
+            "uq_customers_phone_hash": ("phone", "Số điện thoại đã được sử dụng"),
             "uq_accounts_username": ("username", "Tên đăng nhập đã được sử dụng"),
         }), self._transaction() as conn:
             actor = self._service._require_actor(conn, permission=Permission.CREATE_CUSTOMERS)

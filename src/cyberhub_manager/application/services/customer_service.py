@@ -45,6 +45,7 @@ USERNAME_TAKEN = "Tên đăng nhập đã được sử dụng"
 # Tên UNIQUE constraint trong sql/001_initial_schema.sql -> field lỗi cho UI.
 _DUPLICATES = {
     "uq_customers_phone": ("phone", PHONE_TAKEN),
+    "uq_customers_phone_hash": ("phone", PHONE_TAKEN),
     "uq_accounts_username": ("username", USERNAME_TAKEN),
 }
 

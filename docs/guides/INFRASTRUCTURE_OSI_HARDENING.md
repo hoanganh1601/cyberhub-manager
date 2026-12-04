@@ -92,6 +92,12 @@ docker compose \
   -f docker-compose.prod-tls.yml \
   --profile prod \
   up -d --build
+
+# Nếu nâng cấp từ DB đã có dữ liệu khách/nhân sự cũ, chạy mã hóa 1 lần toàn bộ SĐT, Email, CCCD:
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod-tls.yml \
+  exec api python -m scripts.encrypt_existing_pii --dry-run
+docker compose --env-file .env.production -f docker-compose.yml -f docker-compose.prod-tls.yml \
+  exec api python -m scripts.encrypt_existing_pii --apply
 ```
 
 ### Phương án B: Nginx + Certbot (Nếu máy chủ đã vận hành sẵn Nginx)

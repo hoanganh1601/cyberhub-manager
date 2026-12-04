@@ -16,7 +16,12 @@ from cyberhub_manager.domain.exceptions import (
     ValidationError,
 )
 from cyberhub_manager.domain.policies import CustomerSession
-from cyberhub_manager.infrastructure.pii_crypto import decrypt_pii, encrypt_pii
+from cyberhub_manager.infrastructure.pii_crypto import (
+    blind_index_phone,
+    decrypt_pii,
+    encrypt_pii,
+    extract_phone_last4,
+)
 from cyberhub_manager.infrastructure.security import verify_password
 from cyberhub_manager.infrastructure.totp import (
     build_otpauth_uri,
@@ -385,8 +390,15 @@ class SecurityP2Service:
                 cursor = conn.cursor()
                 try:
                     cursor.execute(
-                        "UPDATE customers SET full_name=%s, phone=%s, email=NULL, status='INACTIVE' WHERE id=%s",
-                        (anon_name, anon_phone, customer.customer_id),
+                        "UPDATE customers SET full_name=%s, phone=%s, phone_hash=%s, phone_last4=%s, "
+                        "email=NULL, email_hash=NULL, status='INACTIVE' WHERE id=%s",
+                        (
+                            anon_name,
+                            encrypt_pii(anon_phone),
+                            blind_index_phone(anon_phone),
+                            extract_phone_last4(anon_phone),
+                            customer.customer_id,
+                        ),
                     )
                     cursor.execute(
                         "UPDATE accounts SET status='LOCKED', web_login_enabled=FALSE, "

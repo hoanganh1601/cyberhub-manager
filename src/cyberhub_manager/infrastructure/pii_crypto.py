@@ -20,6 +20,7 @@ import secrets
 _PREFIX = "enc:v1:"
 _DOMAIN_ENC = b"cyberhub-pii-aes256-ctr-enc-v1"
 _DOMAIN_MAC = b"cyberhub-pii-aes256-ctr-mac-v1"
+_DOMAIN_BLIND_INDEX = b"cyberhub-pii-blind-index-hmac-v1"
 _MAC_CTX = b"cyberhub-pii-v1:"
 _PROCESS_FALLBACK_KEY = secrets.token_hex(32)
 
@@ -187,3 +188,61 @@ def decrypt_pii(value: str | None, *, secret: str | None = None) -> str | None:
     if not hmac.compare_digest(tag, expected_tag):
         raise ValueError("Encrypted PII integrity verification failed")
     return _aes256_ctr_xor(ct, ke, iv).decode("utf-8")
+
+
+def _derive_blind_index_key(secret_override: str | None = None) -> bytes:
+    """Derive a dedicated 256-bit HMAC key exclusively for non-reversible blind indexes."""
+    master = _master_secret(secret_override)
+    return hmac.new(master, _DOMAIN_BLIND_INDEX, hashlib.sha256).digest()
+
+
+def blind_index_pii(
+    value: str | None,
+    *,
+    purpose: str,
+    secret: str | None = None,
+) -> str | None:
+    """Compute a deterministic, non-reversible 64-hex HMAC-SHA256 blind index for exact DB lookups.
+
+    Domain-separated by `purpose` (e.g. `customer:phone`, `customer:email`) so identical values
+    in different columns cannot be correlated by a database attacker.
+    """
+    if value is None:
+        return None
+    cleaned = str(value).strip()
+    if not cleaned:
+        return None
+    key = _derive_blind_index_key(secret)
+    msg = f"{purpose}:{cleaned}".encode("utf-8")
+    return hmac.new(key, msg, hashlib.sha256).hexdigest()
+
+
+def blind_index_phone(phone: str | None, *, secret: str | None = None) -> str | None:
+    """Deterministic HMAC-SHA256 blind index for customer phone uniqueness and exact search."""
+    if phone is None:
+        return None
+    cleaned = str(phone).strip()
+    if not cleaned:
+        return None
+    return blind_index_pii(cleaned, purpose="customer:phone", secret=secret)
+
+
+def extract_phone_last4(phone: str | None) -> str | None:
+    """Extract the last 4 numeric digits of a phone number for fast counter lookup."""
+    if phone is None:
+        return None
+    digits = "".join(ch for ch in str(phone) if ch.isdigit())
+    if len(digits) < 4:
+        return None
+    return digits[-4:]
+
+
+def blind_index_email(email: str | None, *, secret: str | None = None) -> str | None:
+    """Deterministic HMAC-SHA256 blind index for normalized lowercase customer email."""
+    if email is None:
+        return None
+    cleaned = str(email).strip().lower()
+    if not cleaned:
+        return None
+    return blind_index_pii(cleaned, purpose="customer:email", secret=secret)
+

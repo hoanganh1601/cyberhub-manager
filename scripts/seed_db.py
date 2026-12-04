@@ -172,20 +172,31 @@ def seed_customers(
                 print(f"[SKIP] Customer: {code}")
                 continue
 
+            raw_phone = f"0{number:09d}"
+            from cyberhub_manager.infrastructure.pii_crypto import (
+                blind_index_phone,
+                encrypt_pii,
+                extract_phone_last4,
+            )
+
             cursor.execute(
                 """
                 INSERT INTO customers (
                     code,
                     full_name,
                     phone,
+                    phone_hash,
+                    phone_last4,
                     status
                 )
-                VALUES (%s, %s, %s, %s)
+                VALUES (%s, %s, %s, %s, %s, %s)
                 """,
                 (
                     code,
                     f"Khách demo {number:02d}",
-                    f"0{number:09d}",
+                    encrypt_pii(raw_phone),
+                    blind_index_phone(raw_phone),
+                    extract_phone_last4(raw_phone),
                     "ACTIVE",
                 ),
             )
