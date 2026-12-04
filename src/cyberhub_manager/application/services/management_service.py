@@ -521,6 +521,10 @@ class ManagementService:
         "MANAGER_STORE_ASSIGN": ("Phân công quản lý thêm cơ sở", "HIGH"),
         "MANAGER_STORE_REVOKE": ("Thu hồi phân công cơ sở", "HIGH"),
         "CUSTOMER_PHONE_REVEAL": ("Mở xem SĐT khách hàng", "MEDIUM"),
+        "CUSTOMER_PHONE_REVEAL_BLOCKED": ("Chặn DLP: mở xem SĐT vượt ngưỡng", "HIGH"),
+        "DLP_SESSION_AUTO_REVOKED": ("Chặn DLP: tự động cắt phiên nghi hút dữ liệu", "HIGH"),
+        "CUSTOMER_SEARCH_RATE_LIMITED": ("Chặn DLP: quét danh sách khách vượt ngưỡng", "HIGH"),
+        "INVOICE_EXPORT_RATE_LIMITED": ("Chặn DLP: xuất CSV hóa đơn vượt ngưỡng", "HIGH"),
         "CUSTOMER_UPDATE": ("Cập nhật hồ sơ khách hàng", "MEDIUM"),
         "CUSTOMER_STATUS_CHANGE": ("Khóa / mở khóa tài khoản khách", "HIGH"),
         "CUSTOMER_STORE_LINK": ("Liên kết khách hàng với cơ sở", "INFO"),
@@ -573,7 +577,14 @@ class ManagementService:
 
         items = []
         reveal_counts: dict[tuple[int, str], int] = {}
+        dlp_blocked_counts: dict[tuple[int, str], int] = {}
         high_events = 0
+        _dlp_block_actions = {
+            "CUSTOMER_PHONE_REVEAL_BLOCKED",
+            "DLP_SESSION_AUTO_REVOKED",
+            "CUSTOMER_SEARCH_RATE_LIMITED",
+            "INVOICE_EXPORT_RATE_LIMITED",
+        }
         for row in rows:
             act = str(row["action"])
             label, severity = self._AUDIT_META.get(act, (act, "INFO"))
@@ -582,6 +593,9 @@ class ManagementService:
             if act == "CUSTOMER_PHONE_REVEAL":
                 key = (int(row["employee_id"]), str(row["actor_name"]))
                 reveal_counts[key] = reveal_counts.get(key, 0) + 1
+            elif act in _dlp_block_actions:
+                key = (int(row["employee_id"]), str(row["actor_name"]))
+                dlp_blocked_counts[key] = dlp_blocked_counts.get(key, 0) + 1
             ts = row.get("created_at")
             items.append(
                 {
@@ -601,6 +615,17 @@ class ManagementService:
             )
 
         anomalies = []
+        for (emp_id, emp_name), count in dlp_blocked_counts.items():
+            anomalies.append(
+                {
+                    "code": "DLP_SCRAPING_BLOCKED",
+                    "severity": "HIGH",
+                    "message": (
+                        f"CẢNH BÁO DLP: Tài khoản {emp_name} (#{emp_id}) đã bị chặn {count} lần do nghi vấn "
+                        "quét/trích xuất hàng loạt dữ liệu khách hàng hoặc hóa đơn."
+                    ),
+                }
+            )
         for (emp_id, emp_name), count in reveal_counts.items():
             if count >= 3:
                 anomalies.append(

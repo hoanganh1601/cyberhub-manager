@@ -3,10 +3,10 @@
 from __future__ import annotations
 
 import csv
-from datetime import date
+from datetime import date, datetime, timezone
 from io import StringIO
 
-from fastapi import APIRouter, Depends, Query, Response
+from fastapi import APIRouter, Depends, HTTPException, Query, Response, status
 
 from cyberhub_manager.application.events import publish_store_event
 from cyberhub_manager.application.services.invoice_export import invoice_csv, invoice_html
@@ -74,6 +74,22 @@ def export_invoices_csv(
     actor: EmployeeSession = Depends(require_permission(Permission.EXPORT_INVOICE)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> Response:
+    if runtime.settings.rate_limit_enabled:
+        decision = runtime.rate_limiter.check(
+            f"dlp:invoice_export:emp:{actor.employee_id}",
+            limit=runtime.settings.invoice_export_rate_limit_attempts,
+            window_seconds=runtime.settings.invoice_export_rate_limit_window_seconds,
+        )
+        if not decision.allowed:
+            record_security_audit(runtime, actor, "INVOICE_EXPORT_RATE_LIMITED", actor.store_id)
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail={
+                    "code": "DLP_EXPORT_LIMIT",
+                    "message": "Bạn đã đạt giới hạn xuất file hóa đơn CSV trong khoảng thời gian cho phép.",
+                },
+                headers={"Retry-After": str(decision.retry_after_seconds)},
+            )
     status_enum = InvoiceStatus(status_filter) if status_filter in ("PAID", "VOID") else None
     filters = InvoiceFilters(
         date_from=date_from,
@@ -114,10 +130,15 @@ def export_invoices_csv(
             ]
         )
     record_security_audit(runtime, actor, "INVOICE_EXPORT_CSV", actor.store_id)
+    exported_at = datetime.now(timezone.utc).replace(microsecond=0).isoformat()
     return Response(
         content="\ufeff" + out.getvalue(),
         media_type="text/csv; charset=utf-8",
-        headers={"Content-Disposition": 'attachment; filename="cyberhub_invoices.csv"'},
+        headers={
+            "Content-Disposition": 'attachment; filename="cyberhub_invoices.csv"',
+            "X-CyberHub-Exported-By": f"employee#{actor.employee_id}",
+            "X-CyberHub-Exported-At": exported_at,
+        },
     )
 
 

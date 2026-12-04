@@ -88,6 +88,15 @@ class ApiSettings:
     spa_csp_policy: str = _STRICT_SPA_CSP
     vietqr_webhook_secret: str = ""
     trusted_proxies: tuple[str, ...] = ()
+    # Active Anti-Scraping / DLP limits (per employee)
+    phone_reveal_rate_limit_attempts: int = 10
+    phone_reveal_rate_limit_window_seconds: int = 900
+    phone_reveal_daily_limit: int = 30
+    dlp_auto_revoke_on_scraping: bool = True
+    customer_search_rate_limit_attempts: int = 40
+    customer_search_rate_limit_window_seconds: int = 60
+    invoice_export_rate_limit_attempts: int = 5
+    invoice_export_rate_limit_window_seconds: int = 600
 
 
 def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
@@ -216,4 +225,52 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
         spa_csp_policy=spa_csp_policy,
         vietqr_webhook_secret=vietqr_webhook_secret,
         trusted_proxies=trusted_proxies,
+        phone_reveal_rate_limit_attempts=int(
+            ov.get(
+                "phone_reveal_rate_limit_attempts",
+                _int_env("CYBERHUB_PHONE_REVEAL_LIMIT", 10),
+            )
+        ),
+        phone_reveal_rate_limit_window_seconds=int(
+            ov.get(
+                "phone_reveal_rate_limit_window_seconds",
+                _int_env("CYBERHUB_PHONE_REVEAL_WINDOW_SECONDS", 900),
+            )
+        ),
+        phone_reveal_daily_limit=int(
+            ov.get(
+                "phone_reveal_daily_limit",
+                _int_env("CYBERHUB_PHONE_REVEAL_DAILY_LIMIT", 30),
+            )
+        ),
+        dlp_auto_revoke_on_scraping=bool(
+            ov.get(
+                "dlp_auto_revoke_on_scraping",
+                _bool_env("CYBERHUB_DLP_AUTO_REVOKE_ON_SCRAPING", True),
+            )
+        ),
+        customer_search_rate_limit_attempts=int(
+            ov.get(
+                "customer_search_rate_limit_attempts",
+                _int_env("CYBERHUB_CUSTOMER_SEARCH_LIMIT", 40),
+            )
+        ),
+        customer_search_rate_limit_window_seconds=int(
+            ov.get(
+                "customer_search_rate_limit_window_seconds",
+                _int_env("CYBERHUB_CUSTOMER_SEARCH_WINDOW_SECONDS", 60),
+            )
+        ),
+        invoice_export_rate_limit_attempts=int(
+            ov.get(
+                "invoice_export_rate_limit_attempts",
+                _int_env("CYBERHUB_INVOICE_EXPORT_LIMIT", 5),
+            )
+        ),
+        invoice_export_rate_limit_window_seconds=int(
+            ov.get(
+                "invoice_export_rate_limit_window_seconds",
+                _int_env("CYBERHUB_INVOICE_EXPORT_WINDOW_SECONDS", 600),
+            )
+        ),
     )

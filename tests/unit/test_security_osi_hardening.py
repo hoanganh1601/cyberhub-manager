@@ -548,3 +548,109 @@ def test_p2_active_sessions_audit_log_viewer_decree13_and_trusted_proxy() -> Non
         == "203.0.113.77"
     )
 
+
+def test_dlp_anti_scraping_phone_reveal_prefix_oracle_and_csv_export() -> None:
+    """Verify active Anti-Scraping DLP: Prefix Oracle blocked, reveal-phone hard cap + auto session revoke,
+    customer search throttling, CSV export limit + forensic headers, and HIGH audit anomalies."""
+    app = create_api_app(
+        {
+            "mode": "demo",
+            "jwt_secret": TEST_SECRET,
+            "rate_limit_enabled": True,
+            "phone_reveal_rate_limit_attempts": 2,
+            "phone_reveal_rate_limit_window_seconds": 900,
+            "phone_reveal_daily_limit": 5,
+            "dlp_auto_revoke_on_scraping": True,
+            "customer_search_rate_limit_attempts": 5,
+            "customer_search_rate_limit_window_seconds": 60,
+            "invoice_export_rate_limit_attempts": 2,
+            "invoice_export_rate_limit_window_seconds": 600,
+        }
+    )
+
+    async def scenario() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            staff_h = await _login(client, "nhanvien01", kind="staff")
+            director_h = await _login(client, "giamdoc01", kind="staff")
+
+            # 1) Fetch customer #1 real phone via reveal-phone #1
+            r1 = await client.post("/api/v1/customers/1/reveal-phone", headers=staff_h)
+            assert r1.status_code == 200, r1.text
+            real_phone = r1.json()["phone"]
+            assert len(real_phone) == 10 and real_phone.isdigit()
+
+            # 2) Prefix Oracle Attack blocked: searching 5-digit phone prefix returns []
+            prefix_5 = real_phone[:5]
+            prefix_res = await client.get(f"/api/v1/customers?q={prefix_5}", headers=staff_h)
+            assert prefix_res.status_code == 200
+            assert prefix_res.json() == []
+
+            # Exact 4 last digits & exact 10-digit phone both succeed
+            last4_res = await client.get(f"/api/v1/customers?q={real_phone[-4:]}", headers=staff_h)
+            assert last4_res.status_code == 200
+            assert any(item["customer_id"] == 1 for item in last4_res.json())
+
+            exact_res = await client.get(f"/api/v1/customers?q={real_phone}", headers=staff_h)
+            assert exact_res.status_code == 200
+            assert any(item["customer_id"] == 1 and item["phone"] == real_phone for item in exact_res.json())
+
+            # 3) Reveal-phone #2 succeeds (reaches window limit of 2)
+            r2 = await client.post("/api/v1/customers/2/reveal-phone", headers=staff_h)
+            assert r2.status_code == 200
+
+            # Active session exists before burst scraping strike
+            sess_before = (await client.get("/api/v1/auth/sessions", headers=staff_h)).json()
+            assert len(sess_before) >= 1
+
+            # 3rd reveal (1st blocked attempt) -> 429 warning, logs CUSTOMER_PHONE_REVEAL_BLOCKED, session kept
+            r3 = await client.post("/api/v1/customers/3/reveal-phone", headers=staff_h)
+            assert r3.status_code == 429
+            assert r3.json()["error"]["code"] == "DLP_PHONE_REVEAL_LIMIT"
+            assert "Retry-After" in r3.headers
+            sess_after_warn = (await client.get("/api/v1/auth/sessions", headers=staff_h)).json()
+            assert len(sess_after_warn) >= 1
+
+            # 4th reveal (continued hammering -> 2nd violation) -> 429 + AUTO-REVOKE all refresh sessions
+            r4 = await client.post("/api/v1/customers/4/reveal-phone", headers=staff_h)
+            assert r4.status_code == 429
+            assert r4.json()["error"]["code"] == "DLP_PHONE_REVEAL_LIMIT"
+            sess_after_kill = (await client.get("/api/v1/auth/sessions", headers=staff_h)).json()
+            assert sess_after_kill == []
+
+            # 4) Customer search rate limit DLP (already made 3 GET /customers calls above; 2 more allowed, 6th -> 429)
+            assert (await client.get("/api/v1/customers?q=a", headers=staff_h)).status_code == 200
+            assert (await client.get("/api/v1/customers?q=b", headers=staff_h)).status_code == 200
+            search_blocked = await client.get("/api/v1/customers?q=c", headers=staff_h)
+            assert search_blocked.status_code == 429
+            assert search_blocked.json()["error"]["code"] == "DLP_RATE_LIMITED"
+
+            # 5) Invoice CSV export DLP rate limit + forensic watermark headers
+            exp1 = await client.get("/api/v1/invoices/export-csv", headers=director_h)
+            assert exp1.status_code == 200
+            assert exp1.headers["X-CyberHub-Exported-By"].startswith("employee#")
+            assert "X-CyberHub-Exported-At" in exp1.headers
+            exp2 = await client.get("/api/v1/invoices/export-csv", headers=director_h)
+            assert exp2.status_code == 200
+            exp3 = await client.get("/api/v1/invoices/export-csv", headers=director_h)
+            assert exp3.status_code == 429
+            assert exp3.json()["error"]["code"] == "DLP_EXPORT_LIMIT"
+
+            # 6) Director Audit Log Viewer surfaces HIGH DLP_SCRAPING_BLOCKED anomaly + all DLP events
+            audit_res = await client.get("/api/v1/backoffice/audit-logs?limit=100", headers=director_h)
+            assert audit_res.status_code == 200
+            audit_data = audit_res.json()
+            actions = {item["action"] for item in audit_data["items"]}
+            assert "CUSTOMER_PHONE_REVEAL_BLOCKED" in actions
+            assert "DLP_SESSION_AUTO_REVOKED" in actions
+            assert "CUSTOMER_SEARCH_RATE_LIMITED" in actions
+            assert "INVOICE_EXPORT_RATE_LIMITED" in actions
+            assert any(
+                a["code"] == "DLP_SCRAPING_BLOCKED" and a["severity"] == "HIGH"
+                for a in audit_data["anomalies"]
+            )
+
+    asyncio.run(scenario())
+
+

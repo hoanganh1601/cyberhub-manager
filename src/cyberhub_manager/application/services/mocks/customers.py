@@ -87,17 +87,29 @@ class MockCustomerService(MockServiceBase):
 
     def search_customers(self, keyword: str) -> list[CustomerSummary]:
         self._check_scenario("search_customers")
-        key = clean_text(keyword).casefold()
+        raw_key = clean_text(keyword)
+        key = raw_key.casefold()
+
+        def _phone_matches(phone: str) -> bool:
+            # Anti-Prefix-Oracle: match full 10-digit phone or last 4 digits only (no arbitrary prefix probing).
+            if not raw_key.isdigit():
+                return False
+            if len(raw_key) == 10:
+                return phone == raw_key
+            if len(raw_key) == 4:
+                return phone.endswith(raw_key)
+            return False
+
         matches = [
             customer
             for customer in self._data.customers.values()
             if not key
+            or _phone_matches(customer.phone)
             or any(
                 key in value.casefold()
                 for value in (
                     customer.code,
                     customer.full_name,
-                    customer.phone,
                     customer.account.username,
                 )
             )
