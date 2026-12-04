@@ -281,3 +281,103 @@ def test_pii_crypto_and_api_config_enforce_dedicated_pii_key_in_mysql_mode(
     token = encrypt_pii("001099012345")
     assert token is not None and token.startswith("enc:v1:")
     assert decrypt_pii(token) == "001099012345"
+
+
+# ---------------------------------------------------------------------------
+# 4. Layer #4 & #5: Real-Time Telegram/Webhook Alerter, WAF, Server & CI Gate
+# ---------------------------------------------------------------------------
+
+
+def test_security_alert_dispatcher_telegram_hmac_webhook_pii_scrubbing_and_bulk_reveal():
+    from types import SimpleNamespace
+    import hashlib
+    import hmac
+    import json
+
+    from cyberhub_manager.infrastructure.security_alerts import SecurityAlertDispatcher
+
+    dispatched: list[tuple[str, dict, dict]] = []
+    wh_secret = "alert-webhook-signing-secret-32chars!!"
+
+    dispatcher = SecurityAlertDispatcher(
+        telegram_bot_token="123456:TEST_BOT_TOKEN",
+        telegram_chat_id="-100999888",
+        webhook_url="https://hooks.example.test/cyberhub-soc",
+        webhook_secret=wh_secret,
+        cooldown_seconds=60,
+        bulk_reveal_threshold=3,
+        sender=lambda url, body, headers: dispatched.append((url, body, headers)),
+        sync_delivery=True,
+    )
+    actor = SimpleNamespace(employee_id=7, username="nhanvien01", role="STAFF", store_id=1)
+
+    # 1) Rolling BULK_PHONE_REVEAL fires on the 3rd reveal inside the window
+    assert dispatcher.notify_audit_event(action="CUSTOMER_PHONE_REVEAL", actor=actor, entity_id=1) is False
+    assert dispatcher.notify_audit_event(action="CUSTOMER_PHONE_REVEAL", actor=actor, entity_id=2) is False
+    assert (
+        dispatcher.notify_audit_event(
+            action="CUSTOMER_PHONE_REVEAL",
+            actor=actor,
+            entity_id=3,
+            details={"phone": "0901234567", "reason": "counter_lookup"},
+        )
+        is True
+    )
+    # Dispatched to BOTH Telegram and Signed Webhook
+    assert len(dispatched) == 2
+    tg_url, tg_body, _ = dispatched[0]
+    wh_url, wh_body, wh_headers = dispatched[1]
+    assert tg_url.endswith("/bot123456:TEST_BOT_TOKEN/sendMessage")
+    assert tg_body["chat_id"] == "-100999888"
+    assert "BULK_PHONE_REVEAL" in tg_body["text"]
+    # Raw PII (customer phone) MUST be redacted before leaving the server
+    assert "0901234567" not in tg_body["text"]
+    assert "[REDACTED]" in tg_body["text"]
+    assert wh_url == "https://hooks.example.test/cyberhub-soc"
+    assert wh_body["event"]["code"] == "BULK_PHONE_REVEAL"
+    assert wh_body["event"]["details"]["phone"] == "[REDACTED]"
+
+    # Verify HMAC-SHA256 webhook signature
+    raw = json.dumps(wh_body, ensure_ascii=False).encode("utf-8")
+    expected_sig = "sha256=" + hmac.new(wh_secret.encode("utf-8"), raw, hashlib.sha256).hexdigest()
+    assert wh_headers["X-CyberHub-Alert-Signature"] == expected_sig
+
+    # 2) Cooldown deduplicates repeated non-critical alerts, while CRITICAL alerts bypass cooldown
+    assert dispatcher.emit(code="INVOICE_EXPORT_CSV", actor=actor, entity_id=1) is True
+    assert dispatcher.emit(code="INVOICE_EXPORT_CSV", actor=actor, entity_id=1) is False
+    assert dispatcher.emit(code="VIETQR_BANK_ACCOUNT_UPDATE", actor=actor, entity_id=1) is True
+    assert dispatcher.emit(code="VIETQR_BANK_ACCOUNT_UPDATE", actor=actor, entity_id=1) is True
+
+
+def test_layer4_and_layer5_waf_mysql_roles_server_hardening_and_ci_security_gate():
+    waf_doc = (REPO_ROOT / "infra" / "waf" / "cloudflare_waf_rules.md").read_text(encoding="utf-8")
+    for token in ("sqlmap", "nuclei", 'ip.geoip.country ne "VN"', "owasp/modsecurity-crs", "/api/v1/backoffice"):
+        assert token in waf_doc
+
+    server_sh = (REPO_ROOT / "infra" / "server" / "harden_linux_server.sh").read_text(encoding="utf-8")
+    for token in (
+        "PasswordAuthentication no",
+        "PermitRootLogin no",
+        "unattended-upgrades",
+        "fail2ban",
+        "ufw default deny incoming",
+        "/etc/cyberhub",
+        "/var/backups/cyberhub",
+    ):
+        assert token in server_sh
+
+    mysql_roles = (REPO_ROOT / "infra" / "mysql" / "init_roles.sql").read_text(encoding="utf-8")
+    assert "REQUIRE SSL" in mysql_roles
+    assert "'cyberhub_app'@'%'" in mysql_roles
+    assert "'cyberhub_backup'@'%'" in mysql_roles
+    assert "GRANT SELECT, INSERT, UPDATE ON cyberhub_manager.* TO 'cyberhub_app'@'%'" in mysql_roles
+    assert "REVOKE UPDATE ON cyberhub_manager.management_audit FROM 'cyberhub_app'@'%'" in mysql_roles
+    assert "GRANT FILE" not in mysql_roles and "GRANT SUPER" not in mysql_roles
+
+    ci_gate = (REPO_ROOT / ".github" / "workflows" / "security-gate.yml").read_text(encoding="utf-8")
+    for token in ("gitleaks/gitleaks-action", "bandit -r src scripts", "pip-audit", "npm audit --audit-level=high", "test_security_osi_hardening.py"):
+        assert token in ci_gate
+
+    gitleaks_cfg = (REPO_ROOT / ".gitleaks.toml").read_text(encoding="utf-8")
+    assert "useDefault = true" in gitleaks_cfg
+

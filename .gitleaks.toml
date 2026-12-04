@@ -1,0 +1,17 @@
+# CyberHub Manager v2 — Gitleaks Configuration
+# Blocks accidental commits of real JWT secrets, PII encryption keys, Telegram tokens,
+# SMTP credentials, Gemini API keys, and `.env.production` files.
+
+title = "CyberHub Manager v2 Gitleaks Policy"
+
+[extend]
+useDefault = true
+
+[allowlist]
+description = "Allow synthetic deterministic test fixtures and documentation placeholders"
+paths = [
+  '''^tests/''',
+  '''^\.env\.example$''',
+  '''^infra/mysql/init_roles\.sql$''',
+  '''^docs/''',
+]

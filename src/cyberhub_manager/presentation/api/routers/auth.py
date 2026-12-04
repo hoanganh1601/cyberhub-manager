@@ -91,11 +91,18 @@ def _enforce_rate_limit(
     limit: int,
     window_seconds: int,
     message: str,
+    client_ip: str | None = None,
 ) -> None:
     if not runtime.settings.rate_limit_enabled:
         return
     decision = runtime.rate_limiter.check(key, limit=limit, window_seconds=window_seconds)
     if not decision.allowed:
+        if key.startswith("login:"):
+            runtime.security_alerts.emit(
+                code="LOGIN_BRUTE_FORCE_BLOCKED",
+                client_ip=client_ip,
+                details={"bucket": key, "retry_after_seconds": decision.retry_after_seconds},
+            )
         raise HTTPException(
             status_code=status.HTTP_429_TOO_MANY_REQUESTS,
             detail={"code": "RATE_LIMITED", "message": message},
@@ -139,6 +146,7 @@ def login(
         limit=runtime.settings.login_rate_limit_attempts,
         window_seconds=runtime.settings.login_rate_limit_window_seconds,
         message="Thử đăng nhập quá nhiều lần. Vui lòng thử lại sau ít phút.",
+        client_ip=ip,
     )
     _enforce_rate_limit(
         runtime,
@@ -146,6 +154,7 @@ def login(
         limit=runtime.settings.login_rate_limit_attempts,
         window_seconds=runtime.settings.login_rate_limit_window_seconds,
         message="Tài khoản thử đăng nhập quá nhiều lần. Vui lòng thử lại sau ít phút.",
+        client_ip=ip,
     )
 
     device_label = payload.device_label or request.headers.get("User-Agent", "")[:120]

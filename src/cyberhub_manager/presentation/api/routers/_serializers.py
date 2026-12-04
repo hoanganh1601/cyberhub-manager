@@ -55,22 +55,40 @@ def mask_phone_number(phone: str | None) -> str:
     return f"{digits[:3]}{'*' * (len(digits) - 6)}{digits[-3:]}"
 
 
-def record_security_audit(runtime: Any, actor: Any, action: str, entity_id: int) -> None:
-    """Write a durable management_audit record in both Demo (memory) and MySQL modes."""
+def record_security_audit(
+    runtime: Any,
+    actor: Any,
+    action: str,
+    entity_id: int,
+    *,
+    client_ip: str | None = None,
+    details: dict[str, Any] | None = None,
+) -> None:
+    """Write a durable management_audit record and dispatch real-time security alerts if configured."""
     mgmt = getattr(getattr(runtime, "services", None), "management", None)
-    if mgmt is None or actor is None:
-        return
-    repo = getattr(mgmt, "_repo", None)
-    if repo is None or not hasattr(repo, "audit"):
-        return
-    try:
-        if getattr(mgmt, "_memory", False):
-            repo.audit(None, actor, action, int(entity_id))
-        else:
-            with mgmt._transaction() as conn:
-                repo.audit(conn, actor, action, int(entity_id))
-    except Exception:  # noqa: BLE001
-        pass
+    if mgmt is not None and actor is not None:
+        repo = getattr(mgmt, "_repo", None)
+        if repo is not None and hasattr(repo, "audit"):
+            try:
+                if getattr(mgmt, "_memory", False):
+                    repo.audit(None, actor, action, int(entity_id))
+                else:
+                    with mgmt._transaction() as conn:
+                        repo.audit(conn, actor, action, int(entity_id))
+            except Exception:  # noqa: BLE001
+                pass
+    alerter = getattr(runtime, "security_alerts", None)
+    if alerter is not None:
+        try:
+            alerter.notify_audit_event(
+                action=action,
+                actor=actor,
+                entity_id=int(entity_id),
+                client_ip=client_ip,
+                details=details,
+            )
+        except Exception:  # noqa: BLE001
+            pass
 
 
 def machine_to_dto(machine: Any, room_map: dict[int, str]) -> MachineDTO:

@@ -106,6 +106,12 @@ def create_employee(
         payload.profile_id,
     )
     dto = EmployeeDTO.model_validate(created)
+    runtime.security_alerts.notify_audit_event(
+        action="EMPLOYEE_SAVE",
+        actor=actor,
+        entity_id=dto.id,
+        details={"mode": "CREATE", "target_role": str(payload.role), "target_store_id": payload.store_id},
+    )
     return dto.model_copy(update={"issued_temporary_password": issued_pw})
 
 
@@ -128,6 +134,12 @@ def update_employee(
     )
     if payload.status != "ACTIVE":
         runtime.auth_sessions.revoke_all("EMPLOYEE", employee_id)
+    runtime.security_alerts.notify_audit_event(
+        action="EMPLOYEE_SAVE",
+        actor=actor,
+        entity_id=employee_id,
+        details={"mode": "UPDATE", "target_role": str(payload.role), "target_status": str(payload.status)},
+    )
     return EmployeeDTO.model_validate(updated)
 
 
@@ -147,6 +159,11 @@ def reset_employee_password(
         actor, employee_id, issued_pw
     )
     runtime.auth_sessions.revoke_all("EMPLOYEE", employee_id)
+    runtime.security_alerts.notify_audit_event(
+        action="EMPLOYEE_PASSWORD_RESET",
+        actor=actor,
+        entity_id=employee_id,
+    )
     dto = EmployeeDTO.model_validate(updated)
     return dto.model_copy(update={"issued_temporary_password": issued_pw})
 
@@ -186,6 +203,12 @@ def set_manager_store_assignment(
         actor, employee_id, payload.store_id, payload.enabled
     )
     runtime.auth_sessions.revoke_all("EMPLOYEE", employee_id)
+    runtime.security_alerts.notify_audit_event(
+        action="MANAGER_STORE_ASSIGN" if payload.enabled else "MANAGER_STORE_REVOKE",
+        actor=actor,
+        entity_id=employee_id,
+        details={"assigned_store_id": payload.store_id},
+    )
     return json_safe(res)
 
 

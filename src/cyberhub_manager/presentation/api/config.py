@@ -100,6 +100,12 @@ class ApiSettings:
     # Zero-Trust Backoffice Access Controls
     require_privileged_2fa: bool = False
     backoffice_allowed_ips: tuple[str, ...] = ()
+    # Real-time Security Alerting (Telegram Bot / Signed Webhook)
+    alert_telegram_bot_token: str = ""
+    alert_telegram_chat_id: str = ""
+    alert_webhook_url: str = ""
+    alert_webhook_secret: str = ""
+    alert_cooldown_seconds: int = 15
 
 
 def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
@@ -292,4 +298,22 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
             )
         ),
         backoffice_allowed_ips=backoffice_allowed_ips,
+        alert_telegram_bot_token=str(
+            ov.get("alert_telegram_bot_token", os.getenv("CYBERHUB_ALERT_TELEGRAM_BOT_TOKEN", ""))
+        ).strip(),
+        alert_telegram_chat_id=str(
+            ov.get("alert_telegram_chat_id", os.getenv("CYBERHUB_ALERT_TELEGRAM_CHAT_ID", ""))
+        ).strip(),
+        alert_webhook_url=str(
+            ov.get("alert_webhook_url", os.getenv("CYBERHUB_ALERT_WEBHOOK_URL", ""))
+        ).strip(),
+        alert_webhook_secret=str(
+            ov.get("alert_webhook_secret", os.getenv("CYBERHUB_ALERT_WEBHOOK_SECRET", ""))
+        ).strip(),
+        alert_cooldown_seconds=int(
+            ov.get(
+                "alert_cooldown_seconds",
+                _int_env("CYBERHUB_ALERT_COOLDOWN_SECONDS", 15, minimum=0),
+            )
+        ),
     )

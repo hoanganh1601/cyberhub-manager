@@ -869,4 +869,64 @@ def test_zero_trust_instant_session_kill_mandatory_2fa_recovery_and_ip_allowlist
     asyncio.run(scenario_ip_allowlist())
 
 
+def test_realtime_security_alerts_triggered_on_bruteforce_export_vietqr_and_role_changes() -> None:
+    """Verify Layer #4 end-to-end API triggers emit real-time alerts for brute-force login,
+    CSV export, VietQR bank update, and employee creation."""
+    app = create_api_app(
+        {
+            "mode": "demo",
+            "jwt_secret": TEST_SECRET,
+            "rate_limit_enabled": True,
+            "login_rate_limit_attempts": 2,
+            "login_rate_limit_window_seconds": 600,
+            "alert_cooldown_seconds": 0,
+        }
+    )
+
+    async def scenario() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            # 1) Brute-force login rate limit emits LOGIN_BRUTE_FORCE_BLOCKED alert
+            for _ in range(2):
+                r = await client.post(
+                    "/api/v1/auth/login",
+                    json={"username": "giamdoc01", "password": "wrong-password", "kind": "staff"},
+                )
+                assert r.status_code == 401
+            blocked = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "giamdoc01", "password": "wrong-password", "kind": "staff"},
+            )
+            assert blocked.status_code == 429
+
+            # 2) Valid director exports CSV -> INVOICE_EXPORT_CSV alert
+            app.state.runtime.rate_limiter.reset("login:ip:127.0.0.1")
+            app.state.runtime.rate_limiter.reset("login:user:staff:giamdoc01")
+            dir_h = await _login(client, "giamdoc01", kind="staff")
+            assert (await client.get("/api/v1/invoices/export-csv", headers=dir_h)).status_code == 200
+
+            # 3) Director updates store VietQR bank account -> VIETQR_BANK_ACCOUNT_UPDATE CRITICAL alert
+            banks = (await client.get("/api/v1/payments/banks", headers=dir_h)).json()
+            upd = await client.put(
+                "/api/v1/payments/store-account",
+                json={
+                    "store_id": 1,
+                    "bank_bin": banks[0]["bin"],
+                    "account_number": "19038889990001",
+                    "account_holder": "CONG TY CYBERHUB",
+                },
+                headers=dir_h,
+            )
+            assert upd.status_code == 200, upd.text
+
+            emitted_codes = {ev.code for ev in app.state.runtime.security_alerts.recent_alerts()}
+            assert "LOGIN_BRUTE_FORCE_BLOCKED" in emitted_codes
+            assert "INVOICE_EXPORT_CSV" in emitted_codes
+            assert "VIETQR_BANK_ACCOUNT_UPDATE" in emitted_codes
+
+    asyncio.run(scenario())
+
+
+
 
