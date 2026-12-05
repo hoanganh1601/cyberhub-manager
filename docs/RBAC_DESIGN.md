@@ -1,6 +1,6 @@
 # Thiết kế RBAC: tách quản trị hệ thống và điều hành kinh doanh
 
-**Trạng thái:** Đã triển khai hoàn chỉnh nền tảng kỹ thuật qua các migration `025`–`027` (vai trò `DIRECTOR`, tách hồ sơ nhân sự `employee_profiles`, phân công cơ sở `employee_store_assignments`, liên kết khách–cơ sở `customer_store_links`, đăng ký khách qua email & script cutover `scripts/rbac_cutover.py`). Hỗ trợ hai chế độ vận hành qua biến môi trường `CYBERHUB_RBAC_POLICY`: `legacy` (mặc định, giữ tương thích tài khoản cũ) và `separated` (tách biệt hoàn toàn quản trị kỹ thuật `ADMIN` với điều hành kinh doanh `DIRECTOR`/`MANAGER`).
+**Trạng thái:** Đã triển khai hoàn chỉnh nền tảng tách quyền qua các migration `025`–`027` (vai trò `DIRECTOR`, tách hồ sơ nhân sự `employee_profiles`, phân công cơ sở `employee_store_assignments`, liên kết khách–cơ sở `customer_store_links`, đăng ký khách qua email & script cutover `scripts/rbac_cutover.py`) và mở rộng đầy đủ trên **CyberHub Manager v2** (`033`–`040`: kiểm soát phiên 0 giây, 2FA TOTP bắt buộc cho `ADMIN`/`DIRECTOR`/`MANAGER`, mã khôi phục 2FA, Audit Log Viewer và Backoffice IP Allowlist). Trên v2, `CYBERHUB_RBAC_POLICY` mặc định là **`separated`** (tách biệt hoàn toàn quản trị kỹ thuật `ADMIN` với điều hành kinh doanh `DIRECTOR`/`MANAGER`; chế độ `legacy` chỉ dùng tạm thời khi nâng cấp DB cũ trước cutover).
 **Phạm vi:** Web, desktop, demo và MySQL. Tài liệu này đi cùng [ma trận quyền](RBAC_PERMISSION_MATRIX.md).
 
 ## 1. Bối cảnh và nguyên tắc tách quyền
@@ -15,7 +15,7 @@ Trước đợt cải tổ (`025`–`027`), `ADMIN` kế thừa toàn bộ quy�
 | Tách nhiệm vụ (Maker–Checker / SoD) | Kiểm tra `actor_id != creator_id` ở Service & DB (`026`, `030`) | Không ai tự duyệt phiếu kiểm kê, hoàn/hủy POS, chênh lệch ca, đề nghị mua hàng, công nợ, nghiệm thu sự cố hay hợp đồng thương mại do chính mình lập. |
 | Kích hoạt tài khoản khách qua email | [`sql/027_customer_email_activation.sql`](../sql/027_customer_email_activation.sql), [`services/customer_email_service.py`](../src/cyberhub_manager/application/services/customer_email_service.py) | Ở `separated`, tạo khách tại quầy gửi token kích hoạt một lần (lưu hash) qua outbox + worker SMTP; nhân viên không biết mật khẩu khách. |
 
-> **Lưu ý về cấu hình:** `KITCHEN` và `INVENTORY` là hai role nghiệp vụ chuyên trách độc lập (`sql/016_pos_roles.sql`), không phải bí danh của `STAFF`. Màn hình xem audit tổng hệ thống và module ngân sách độc lập vẫn là phạm vi mở rộng tương lai, không tính là chức năng hiện hữu.
+> **Lưu ý về cấu hình:** `KITCHEN` và `INVENTORY` là hai role nghiệp vụ chuyên trách độc lập (`sql/016_pos_roles.sql`), không phải bí danh của `STAFF`. Trên v2, màn hình **Audit Log Viewer**, quản lý phiên đăng nhập đang hoạt động, 2FA TOTP bắt buộc và quy trình `ADMIN` reset 2FA đã được triển khai hoàn chỉnh; module ngân sách độc lập vẫn là phạm vi mở rộng tương lai.
 
 ## 2. Mô hình đích
 

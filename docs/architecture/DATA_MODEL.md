@@ -1,6 +1,6 @@
 # Dữ liệu và migration
 
-Schema MySQL được định nghĩa trong `sql/001_*.sql` đến `sql/032_*.sql`. `scripts/init_db.py` áp dụng file theo thứ tự tên và lưu checksum trong `schema_migrations`; không sửa migration đã chạy để tránh sai checksum. Với thay đổi schema, thêm file số tiếp theo.
+Schema MySQL được định nghĩa trong `sql/001_*.sql` đến `sql/040_*.sql` (cùng `sql/seed.sql`). `scripts/init_db.py` áp dụng file theo thứ tự tên và lưu checksum trong `schema_migrations`; không sửa migration đã chạy để tránh sai checksum. Với thay đổi schema, thêm file số tiếp theo (`sql/041_*.sql`).
 
 ## Tìm dữ liệu ở đâu
 
@@ -14,7 +14,7 @@ Schema MySQL được định nghĩa trong `sql/001_*.sql` đến `sql/032_*.sql
 | Truy vấn ứng dụng | `src/cyberhub_manager/infrastructure/repositories/` |
 | Giao dịch | `src/cyberhub_manager/infrastructure/database/transaction.py` |
 
-**Trạng thái kiểm chứng:** data dictionary hiện bao phủ 75/75 bảng nghiệp vụ qua migration `032` (kèm 18 view `v_*` cho các thuộc tính dẫn xuất và 28 trigger toàn vẹn) và được sinh từ `INFORMATION_SCHEMA` của `cyberhub_manager_test`. Migration `031` loại hai ngày nghiệp vụ lặp khỏi bảng game/quảng cáo; migration `032` tách liên kết phiên `session_transactions(transaction_id PK/FK, session_id FK)` khỏi `account_transactions`, bắt buộc `account_transactions.store_id NOT NULL` và bổ sung trigger bất biến sổ cái tài chính. Integration test sẽ báo lỗi nếu schema, mô tả cột hoặc file sinh ra lệch nhau. ERD hiện hành là bản tổng quan dễ đọc; SQL và dictionary vẫn là nguồn chi tiết cho kiểu, index và ràng buộc.
+**Trạng thái kiểm chứng:** Nền tảng 3NF lõi (`001`–`032`, 75 bảng nghiệp vụ, 18 view `v_*`, 28 trigger toàn vẹn) đã được sinh đầy đủ vào [data dictionary](../diagrams/data_dictionary.md) từ `INFORMATION_SCHEMA` của `cyberhub_manager_test`. Các migration nền tảng v2 (`033`–`040`) bổ sung thêm nhóm bảng phiên/hoàn tiền (`033`–`034`), thanh toán VietQR (`035`), hồ sơ nhân sự mở rộng (`036`), mã hóa AES-256 PII + Blind Index (`037`, `039`), 2FA TOTP & quyền riêng tư NĐ 13 (`038`) và mã khôi phục 2FA (`040`). Khi kết nối MySQL test cục bộ, chạy `python -m scripts.gen_data_dictionary` để đồng bộ lại bản chụp dictionary mới nhất. ERD hiện hành là bản tổng quan dễ đọc; SQL và dictionary vẫn là nguồn chi tiết cho kiểu, index và ràng buộc.
 
 ## Khi thêm bảng hoặc cột
 

@@ -12,7 +12,7 @@ CyberHub Manager v2 đã được thiết kế sẵn theo kiến trúc **API-Fir
 | **Xác thực Bearer JWT** | `POST /api/v1/auth/login` với `client_type: "MOBILE"` | Trả `access_token` (15 phút) + `refresh_token` (14 ngày); **không yêu cầu cookie hay CSRF**. |
 | **Xoay vòng Refresh Token & Chống trộm** | `POST /api/v1/auth/refresh` (SHA-256 + `token_family_id`) | Tự động thu hồi toàn bộ chuỗi thiết bị nếu phát hiện token cũ bị phát lại (reuse detection) hoặc khi đổi mật khẩu (`auth_version`). |
 | **Single-Flight 401 Dedup** | `createCyberHubClient({ mode: "mobile", tokenStore })` | Nhiều request song song bị 401 chỉ kích hoạt đúng 1 lần gọi `/auth/refresh`. |
-| **Realtime SSE** | `GET /api/v1/events/stream` + `Authorization: Bearer` + `Last-Event-ID` | Nhận thông báo đơn đồ ăn, nạp tiền ví, trạng thái máy tức thì mà không cần polling. |
+| **Realtime SSE** | `GET /api/v1/events/stream` + `Authorization: Bearer` + `Last-Event-ID` | Nhận thông báo đơn đồ ăn, nạp tiền ví, trạng thái máy tức thì; tự ngắt với sự kiện `stream.revoked` ngay khi phiên bị thu hồi. |
 
 ---
 
@@ -87,18 +87,25 @@ es.addEventListener("pos.order_updated", (event) => {
   const data = JSON.parse(event.data ?? "{}");
   // Hiển thị local push notification & invalidate TanStack Query cache
 });
+
+es.addEventListener("stream.revoked", async () => {
+  // Phiên đăng nhập đã bị thu hồi (đổi cơ sở, khóa tài khoản, đá thiết bị hoặc DLP)
+  es.close();
+  await secureTokenStore.clearTokens();
+  // Điều hướng về màn hình đăng nhập
+});
 ```
 
 ---
 
 ## 5. Checklist trước khi phát hành Store (iOS / Android)
 
-1. Bật `HTTPS` + `CYBERHUB_RBAC_POLICY=separated` + Redis 7 (`CYBERHUB_REDIS_URL`) cho rate-limit và SSE pub/sub đa worker.
-2. Cấu hình `CYBERHUB_JWT_SECRET` ≥ 64 ký tự ngẫu nhiên từ Secrets Manager.
-3. Chạy worker nền song song: `python scripts/run_operations_worker.py --mode mysql --interval 30`.
+1. Bật `HTTPS` + `CYBERHUB_RBAC_POLICY=separated` + Redis 7 (`REDIS_URL`) cho rate-limit và SSE pub/sub đa worker.
+2. Cấu hình `CYBERHUB_JWT_SECRET` và `CYBERHUB_PII_ENCRYPTION_KEY` là hai khóa 256-bit độc lập từ Secrets Manager.
+3. Chạy worker nền song song: `python -m scripts.run_operations_worker --mode mysql --interval 30`.
 4. Kiểm thử lại toàn bộ contract trước khi build IPA/AAB:
    ```powershell
-   python scripts/export_openapi.py
+   python -m scripts.export_openapi
    npm run contract:generate
    npm run typecheck
    ```

@@ -61,7 +61,7 @@ python -m scripts.generate_prod_env --check .env.production
 Công cụ sẽ đảm bảo toàn bộ cấu hình cốt lõi sau đạt chuẩn:
 - `CYBERHUB_API_MODE=mysql` & `CYBERHUB_RBAC_POLICY=separated`
 - `CYBERHUB_JWT_SECRET` (>= 32 ký tự, tách riêng với mọi khóa khác)
-- `CYBERHUB_PII_ENCRYPTION_KEY` (>= 32 ký tự — khóa AES-256 mã hóa CCCD/CMND nhân sự tại DB)
+- `CYBERHUB_PII_ENCRYPTION_KEY` (>= 32 ký tự — khóa AES-256 mã hóa SĐT/Email khách hàng, CCCD/CMND nhân sự và khóa 2FA TOTP tại DB)
 - `CYBERHUB_COOKIE_SECURE=true`, `CYBERHUB_HSTS_ENABLED=true`, `CYBERHUB_API_DOCS_ENABLED=false`
 - `MYSQL_REQUIRE_TLS=true`, `MYSQL_PASSWORD` / `MYSQL_ROOT_PASSWORD` / `REDIS_PASSWORD` mạnh >= 20 ký tự
 - `BACKUP_ENCRYPTION_KEY` (>= 32 ký tự — khóa AES-256 riêng cho bản sao lưu DB)
