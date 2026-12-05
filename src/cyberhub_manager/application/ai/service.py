@@ -24,6 +24,10 @@ from cyberhub_manager.domain.ai.errors import (
 )
 from cyberhub_manager.domain.ai.models import AIAccessContext, AssistantAnswer, Citation, DynamicAssistantSource
 from cyberhub_manager.application.ai.prompts import DynamicPromptBuilder, RAGPromptBuilder
+from cyberhub_manager.application.ai.query_understanding import (
+    detect_conversational_intent,
+    strip_leading_greeting,
+)
 from cyberhub_manager.domain.ai.providers import FormattedLLMProvider, LLMProvider, validate_generation
 from cyberhub_manager.application.ai.retrieval import KnowledgeRetriever, normalize_question
 from cyberhub_manager.application.ai.runner import BoundedProviderRunner
@@ -234,8 +238,16 @@ class RAGAssistantService:
     def _answer(
         self, question: str, access: AIAccessContext, deadline: float, attempt: _Attempt,
     ) -> AssistantAnswer:
+        conversational = detect_conversational_intent(
+            question, role=access.role, language=access.language,
+        )
+        if conversational is not None:
+            attempt.result = f"CONVERSATIONAL_{conversational.intent}"
+            return AssistantAnswer(answer=conversational.answer, citations=(), grounded=False)
+
+        search_query = strip_leading_greeting(question)
         matches = self._runner.run(
-            lambda: self._retriever.search_scored(question=question, access=access, limit=self._limit),
+            lambda: self._retriever.search_scored(question=search_query, access=access, limit=self._limit),
             timeout_seconds=self._remaining(deadline),
         )
         current = self._retriever.authorize_context([match.chunk for match in matches], access)

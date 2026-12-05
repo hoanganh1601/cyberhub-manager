@@ -31,11 +31,18 @@ interface ChatMessage {
   };
 }
 
-const SUGGESTED_PROMPTS = [
+const SUGGESTED_PROMPTS_ANALYTICS = [
   "Tổng hợp nhanh doanh thu, khung giờ vàng và top máy hiệu suất cao nhất?",
   "Kiểm tra các nguyên liệu tồn kho sắp chạm ngưỡng cần đặt hàng?",
   "Có sự cố bảo trì nào đang mở hoặc máy nào cần ưu tiên xử lý không?",
   "Đề xuất tối ưu vận hành bếp POS & dàn máy trong ca cao điểm hôm nay?",
+];
+
+const SUGGESTED_PROMPTS_KNOWLEDGE = [
+  "Xin chào",
+  "Quy trình nạp ví VietQR và hoàn HĐ Maker-Checker như thế nào?",
+  "Xem SĐT khách bị giới hạn DLP bao nhiêu lần và vượt ngưỡng bị gì?",
+  "Giải thích nhanh các từ viết tắt: KDS, BOM, SoD, 2FA, PII, NĐ13?",
 ];
 
 export function AiAssistantPage() {
@@ -48,7 +55,7 @@ export function AiAssistantPage() {
     {
       id: "welcome",
       role: "assistant",
-      text: "Xin chào! Tôi là **Trợ lý Quản trị CyberHub AI** (kết nối số liệu thực tế đã lọc theo quyền RBAC, không truy xuất PII). Hãy chọn một câu hỏi gợi ý hoặc nhập yêu cầu phân tích bên dưới.",
+      text: "Xin chào! Tôi là **Trợ lý AI CyberHub Manager** (kết hợp kho tri thức chuẩn v2 & số liệu vận hành thực tế lọc theo RBAC, không truy xuất PII). Bạn có thể hỏi bằng tiếng Việt tự nhiên hoặc dùng từ viết tắt như `VietQR`, `SĐT`, `HĐ`, `2FA`, `DLP`, `KDS`, `BOM`, `NĐ13`.",
     },
   ]);
 
@@ -300,7 +307,7 @@ export function AiAssistantPage() {
 
           {/* Suggested Prompts */}
           <div className="flex shrink-0 gap-1.5 overflow-x-auto border-t border-border bg-surface-elevated/35 px-4 py-2.5">
-            {SUGGESTED_PROMPTS.map((q) => (
+            {(mode === "analytics" ? SUGGESTED_PROMPTS_ANALYTICS : SUGGESTED_PROMPTS_KNOWLEDGE).map((q) => (
               <button
                 key={q}
                 type="button"

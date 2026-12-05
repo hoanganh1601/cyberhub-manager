@@ -37,9 +37,9 @@ Họ tên dài 2–100 ký tự. Điện thoại gồm 10 chữ số, bắt đ�
 khách hàng khác. Không tự sửa mã khách, username, trạng thái hoặc số dư.
 Không gửi mật khẩu vào cuộc hội thoại với trợ lý.
 
-## Cập nhật ảnh
+## Cập nhật ảnh đại diện
 
-Chọn JPEG, PNG hoặc WebP tĩnh, tối đa 2 MiB và 16 triệu điểm ảnh. Có thể xem trước,
+Chọn JPEG, PNG hoặc WebP tĩnh cho ảnh đại diện, tối đa 2 MiB và 16 triệu điểm ảnh. Có thể xem trước,
 lưu hoặc xóa để trở về chữ viết tắt. Hệ thống căn giữa ảnh vuông, chuẩn hóa WebP
 512×512 và bỏ metadata gốc. File không hợp lệ không ghi đè ảnh hiện có.
 

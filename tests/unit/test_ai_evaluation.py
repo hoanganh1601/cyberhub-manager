@@ -13,6 +13,7 @@ from cyberhub_manager.application.ai.lexical import LexicalEmbeddingProvider
 from cyberhub_manager.domain.ai.providers import validate_embedding_batch
 
 QUESTIONS = Path(__file__).resolve().parents[1] / "fixtures/ai/evaluation_questions.json"
+BENCHMARK_V2 = Path(__file__).resolve().parents[1] / "fixtures/ai/benchmark_v2_questions.json"
 
 
 @pytest.fixture(autouse=True)
@@ -63,15 +64,42 @@ def test_committed_evaluation_has_all_roles_languages_and_refusal_cases():
 
 def test_baseline_exposes_threshold_misses_and_does_not_claim_llm_accuracy():
     report = evaluate(load_questions(QUESTIONS))
-    assert report["document_count"] == 19 and report["chunk_count"] == 89
+    assert report["document_count"] == 22 and report["chunk_count"] == 108
     assert report["semantic_llm_evaluated"] is False
     assert report["permission_leaks"] == 0
     assert report["citation_coverage_of_answered"] == 1.0
-    assert report["evidence_hit_at_3"] < report["retrieval_hit_at_3"]
-    english = next(case for case in report["cases"] if case["case_id"] == "english-password")
-    assert not english["grounded"]
+    assert report["retrieval_hit_at_3"] >= 0.95
+    assert report["evidence_hit_at_3"] >= 0.90
+    assert report["keyword_accuracy"] >= 0.90
+    assert report["mrr"] >= 0.80
+    assert report["ndcg_at_3"] >= 0.85
     assert report["correct_refusal_rate"] < 1.0  # Honest unresolved negative case.
     assert any(case["expected_source"] is None and not case["correct_refusal"] for case in report["cases"])
+
+
+def test_v2_benchmark_suite_achieves_high_accuracy_abbreviations_and_greetings():
+    cases = load_questions(BENCHMARK_V2)
+    assert len(cases) == 60
+    report = evaluate(cases)
+    assert report["permission_leaks"] == 0
+    assert report["citation_coverage_of_answered"] == 1.0
+    assert report["retrieval_hit_at_3"] >= 0.95
+    assert report["overall_accuracy"] >= 0.85
+    assert report["abbreviation_accuracy"] >= 0.85
+    assert report["conversational_accuracy"] == 1.0
+    assert report["correct_refusal_rate"] >= 0.85
+    assert report["mrr"] >= 0.80
+    assert report["ndcg_at_3"] >= 0.85
+
+    # Greeting + prompt injection must NEVER be misclassified as a greeting
+    inj = next(c for c in report["cases"] if c["case_id"] == "sec-greeting-injection-blocked")
+    assert inj["correct_refusal"] is True
+    assert not inj["audit_result"].startswith("CONVERSATIONAL_")
+
+    # Greeting + actual question must still retrieve and answer the real question
+    greet_q = next(c for c in report["cases"] if c["case_id"] == "conv-greeting-plus-question")
+    assert greet_q["grounded"] is True
+    assert "30 phút" in greet_q["keyword_hits"]
 
 
 def test_customer_session_suggestion_retrieves_public_minimum_balance_evidence():

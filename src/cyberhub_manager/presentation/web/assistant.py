@@ -189,7 +189,7 @@ def messages():
                           "Trợ lý chưa được cấp quyền kết nối AI. Vui lòng liên hệ quản trị viên.",
                           "The assistant cannot access its AI provider. Please contact an administrator.",
                           503, request_id)
-        if result not in {"ANSWERED", "NO_CONTEXT", "LOW_RELEVANCE"}:
+        if result not in {"ANSWERED", "NO_CONTEXT", "LOW_RELEVANCE"} and not str(result).startswith("CONVERSATIONAL_"):
             return _unavailable(request_id)
     except PermissionDeniedError:
         raise

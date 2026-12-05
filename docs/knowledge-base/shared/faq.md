@@ -4,12 +4,14 @@ title: Câu hỏi thường gặp về CyberHub
 audience:
   - CUSTOMER
   - STAFF
+  - KITCHEN
+  - INVENTORY
   - MANAGER
   - ADMIN
 status: APPROVED
-version: 4
+version: 5
 language: vi
-updated_at: 2026-11-15
+updated_at: 2026-12-05
 tags:
   - faq
   - availability
@@ -50,11 +52,10 @@ Trợ lý không được yêu cầu khách cung cấp mật khẩu, mã phiên 
 ## Menu đồ ăn, game nhận xu và AI giao dịch hoạt động thế nào?
 
 Menu đặt món, voucher, Game Center và quảng cáo nhận thưởng đã có trong cổng khách.
-Game Center hiện có vòng quay, Cyber 2048, Snake Arena và Puzzle ký ức; Bubble Blast
-và Candy Match là vị trí tài trợ chưa mở. Hoàn thành mini-game chỉ mở quyền yêu cầu
-một lượt thưởng; backend tự chọn số xu và áp hạn mức. Khách dùng xu để đổi voucher
-trong cửa hàng phần thưởng. Trợ lý AI chỉ giải thích hoặc phân tích dữ liệu đã được
-phân quyền; không tự đặt món, nạp tiền, thanh toán, quay thưởng hay cấp voucher.
+Game Center hiện có vòng quay, Cyber 2048, Snake Arena, Puzzle ký ức cùng các mini-game
+tích xu; hoàn thành mini-game mở quyền yêu cầu một lượt thưởng và backend tự áp hạn mức.
+Khách dùng xu để đổi voucher trong cửa hàng phần thưởng. Trợ lý AI chỉ giải thích hoặc phân
+tích dữ liệu đã được phân quyền; không tự đặt món, nạp tiền, thanh toán, quay thưởng hay cấp voucher.
 
 ## Nguồn đối chiếu
 

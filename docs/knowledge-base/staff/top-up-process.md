@@ -6,18 +6,19 @@ audience:
   - MANAGER
   - ADMIN
 status: APPROVED
-version: 1
+version: 2
 language: vi
-updated_at: 2026-11-09
+updated_at: 2026-12-05
 tags:
   - top-up
   - wallet
   - promotion
+  - vietqr
 ---
 
 # Quy trình nạp tiền và áp dụng khuyến mãi
 
-## Nhận và xác nhận tiền
+## Nhận và xác nhận tiền tại quầy
 
 1. Chọn đúng khách hàng, kiểm tra cơ sở đang vận hành.
 2. Nhập số tiền nguyên từ 1 đến 100.000.000 VND và phương thức CASH hoặc TRANSFER.
@@ -26,6 +27,14 @@ tags:
 5. Kiểm tra kết quả, số dư và lịch sử giao dịch sau khi lưu thành công.
 
 AI không xác nhận đã nhận tiền hoặc thực hiện nạp thay nhân viên.
+
+## Nạp tiền chuyển khoản tự động qua VietQR (SePay / PayOS)
+
+- Số tiền nạp mỗi mã VietQR từ **10.000 đến 50.000.000 VND**; thời hạn hiệu lực mặc định **15 phút** (cấu hình 5–60 phút).
+- Mỗi lệnh tạo ra một mã chuyển khoản duy nhất kèm mã QR chuẩn NAPAS EMVCo gắn đúng tài khoản ngân hàng của cơ sở.
+- Khi khách chuyển khoản đúng số tiền và nội dung, webhook SePay hoặc PayOS có chữ ký hợp lệ tự động cộng ví tức thời (`SETTLED`) và đồng bộ màn hình qua SSE.
+- Nếu khách chuyển thiếu tiền, hệ thống đánh dấu `UNDERPAID` để thu ngân đối soát; nếu webhook ngân hàng trễ, thu ngân có quyền xác nhận thủ công (`MANUAL_STAFF`) sau khi kiểm tra sao kê thực tế.
+- Chỉ Giám đốc (`DIRECTOR`) mới được thay đổi số tài khoản ngân hàng nhận tiền VietQR của cơ sở.
 
 ## Chính sách thưởng
 
@@ -58,4 +67,5 @@ không áp dụng thưởng nạp tiền và không cộng lần thứ hai vào 
 ## Nguồn đối chiếu
 
 - `src/cyberhub_manager/application/services/wallet_service.py`
+- `src/cyberhub_manager/application/services/vietqr_payment_service.py`
 - `src/cyberhub_manager/domain/policies.py` — quote_top_up

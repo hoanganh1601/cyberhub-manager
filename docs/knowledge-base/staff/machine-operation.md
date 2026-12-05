@@ -6,12 +6,13 @@ audience:
   - MANAGER
   - ADMIN
 status: APPROVED
-version: 2
+version: 3
 language: vi
-updated_at: 2026-11-10
+updated_at: 2026-12-05
 tags:
   - machine
   - session
+  - transfer
   - operation
 ---
 
@@ -39,6 +40,14 @@ Một máy hoặc một khách không được có hai phiên ACTIVE đồng th�
 thay đổi trong lúc thao tác, xem lại trạng thái rồi thực hiện theo kết quả backend.
 Không cố mở bằng cách sửa request hoặc ghi SQL trực tiếp.
 
+## Đổi máy giữa phiên (Session Transfer và phân đoạn giá)
+
+Khi khách muốn đổi máy trong lúc đang chơi (ví dụ máy lỗi phần cứng hoặc chuyển từ khu thường sang VIP):
+1. Chọn phiên đang hoạt động và chọn máy đích ở trạng thái `AVAILABLE` trong cùng cơ sở.
+2. Hệ thống tự động chốt thời gian đã ngồi và đơn giá của máy cũ thành một phân đoạn bất biến (`session_segments`).
+3. Máy cũ trở về `AVAILABLE`, máy mới chuyển sang `IN_USE` và bắt đầu tính tiếp theo đơn giá mới.
+4. Khi checkout cuối phiên, tổng phí giờ chơi bằng tổng chi phí tất cả phân đoạn đã đóng cộng với phân đoạn hiện tại.
+
 ## Bảo trì và phân loại phòng
 
 STAFF vận hành phiên, không mặc định có quyền thêm/sửa máy hoặc chuyển bảo trì.
@@ -56,3 +65,4 @@ báo đã checkout, đối chiếu hóa đơn và trạng thái mới trước k
 
 - `src/cyberhub_manager/application/services/session_service.py`
 - `src/cyberhub_manager/domain/models.py` — minimum_balance, UsageSession
+- `sql/034_session_segments_and_invoice_refunds.sql`
