@@ -71,7 +71,7 @@ def _serialize(element: ET.Element) -> str:
         text = ET.tostring(element, encoding="unicode", short_empty_elements=False)
         # ElementTree escapes markup but can emit invalid XML control characters.
         # Reject these instead of silently changing an approved rule or question.
-        ET.fromstring(text)
+        ET.fromstring(text)  # nosec B314
         return text
     except (ET.ParseError, UnicodeError) as exc:
         raise InvalidContextError("prompt contains invalid XML text") from exc

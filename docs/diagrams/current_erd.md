@@ -1,6 +1,6 @@
-# ERD hiện hành — đối chiếu migration 001–032 (chuẩn 3NF nghiêm ngặt)
+# ERD hiện hành — đối chiếu migration 001–040 (chuẩn 3NF nghiêm ngặt)
 
-Nguồn: `sql/001_initial_schema.sql` → `sql/032_strict_3nf_ledger_and_immutability.sql`, theo thứ tự [runner](../../scripts/init_db.py). 75 bảng nghiệp vụ dưới đây đã được đối chiếu bằng [data dictionary](data_dictionary.md) sinh từ `INFORMATION_SCHEMA` của MySQL test và chứng minh 3NF tại [DATABASE_3NF_PROOFS.md](../architecture/DATABASE_3NF_PROOFS.md). Bảng kỹ thuật `schema_migrations` do runner tạo riêng; 18 view `v_*` cung cấp các trường dẫn xuất cho báo cáo/đọc tương thích và 28 trigger thực thi toàn vẹn chéo cơ sở, tách nhiệm vụ và bất biến sổ cái.
+Nguồn: `sql/001_initial_schema.sql` → `sql/040_employee_2fa_recovery_codes.sql`, theo thứ tự [runner](../../scripts/init_db.py). **82 bảng nghiệp vụ** dưới đây đã được đối chiếu bằng [data dictionary](data_dictionary.md) sinh từ `INFORMATION_SCHEMA` của MySQL test và chứng minh 3NF tại [DATABASE_3NF_PROOFS.md](../architecture/DATABASE_3NF_PROOFS.md). Bảng kỹ thuật `schema_migrations` do runner tạo riêng; **18 view `v_*`** cung cấp các trường dẫn xuất cho báo cáo/đọc tương thích và **31 trigger** thực thi toàn vẹn chéo cơ sở, tách nhiệm vụ và bất biến sổ cái.
 
 Mỗi quan hệ có tên **cột FK của bảng con** sau dấu `:`; đường liên kết không thay thế định nghĩa NULL, UNIQUE, `ON DELETE` hay CHECK/TRIGGER trong SQL. Bảng độc lập có khối riêng. PK mặc định `id`, ngoại trừ các bảng liệt kê dưới đây. Dùng [data dictionary](data_dictionary.md) để xem kiểu cột, index và ràng buộc đầy đủ.
 
@@ -25,6 +25,7 @@ Mỗi quan hệ có tên **cột FK của bảng con** sau dấu `:`; đường 
 | `employee_store_assignments` | `(employee_id, store_id)` |
 | `customer_store_links` | `(customer_id, store_id)` |
 | `supplier_payable_approvals` | `payable_id` |
+| `store_payment_accounts` | `store_id` |
 
 ## Cửa hàng, định danh, phiên và tiền (17 bảng)
 
@@ -198,6 +199,32 @@ erDiagram
     accounts ||--o{ customer_security_audit : account_id
     employees o|--o{ customer_security_audit : employee_id
     stores o|--o{ customer_security_audit : store_id
+```
+
+## Nền tảng v2 — Dual Auth, phân đoạn phiên, hoàn hóa đơn & VietQR (7 bảng mới ở migration 033–035; cột bảo mật & PII ở 036–040)
+
+```mermaid
+erDiagram
+    employees ||--o{ employee_refresh_tokens : employee_id
+    accounts ||--o{ customer_refresh_tokens : account_id
+    usage_sessions ||--o{ session_segments : session_id
+    machines ||--o{ session_segments : machine_id
+    employees ||--o{ session_segments : transferred_by
+    invoices ||--o{ invoice_refunds : invoice_id
+    stores ||--o{ invoice_refunds : store_id
+    customers ||--o{ invoice_refunds : customer_id
+    employees ||--o{ invoice_refunds : requested_by
+    employees o|--o{ invoice_refunds : decided_by
+    account_transactions o|--o{ invoice_refunds : refund_transaction_id
+    stores ||--o| store_payment_accounts : store_id
+    employees o|--o{ store_payment_accounts : updated_by
+    stores ||--o{ payment_intents : store_id
+    customers o|--o{ payment_intents : customer_id
+    accounts o|--o{ payment_intents : account_id
+    menu_orders o|--o{ payment_intents : pos_order_id
+    employees o|--o{ payment_intents : created_by_employee_id
+    employees o|--o{ payment_intents : settled_by_employee_id
+    payment_intents o|--o{ payment_webhook_events : intent_id
 ```
 
 Quan hệ còn lại (đặc biệt nhiều FK tới `employees`, `stores`, `accounts` và các FK nullable) xem trực tiếp SQL tương ứng. Các sơ đồ con tách theo nghiệp vụ để dễ đọc; một bảng có thể xuất hiện ở nhiều sơ đồ khi là bảng cha chung.

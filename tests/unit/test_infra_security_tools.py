@@ -381,3 +381,37 @@ def test_layer4_and_layer5_waf_mysql_roles_server_hardening_and_ci_security_gate
     gitleaks_cfg = (REPO_ROOT / ".gitleaks.toml").read_text(encoding="utf-8")
     assert "useDefault = true" in gitleaks_cfg
 
+
+def test_compose_workers_receive_pii_key_and_prod_env_enforces_2fa_and_dlp():
+    compose_dev = (REPO_ROOT / "docker-compose.yml").read_text(encoding="utf-8")
+    compose_tls = (REPO_ROOT / "docker-compose.prod-tls.yml").read_text(encoding="utf-8")
+
+    # Both worker & email-worker must receive CYBERHUB_PII_ENCRYPTION_KEY in mysql mode
+    assert compose_dev.count("CYBERHUB_PII_ENCRYPTION_KEY:") >= 4
+    assert compose_tls.count("CYBERHUB_PII_ENCRYPTION_KEY:") >= 3
+    assert "${REDIS_URL:-redis://redis:6379/0}" in compose_dev
+    for token in (
+        "CYBERHUB_PHONE_REVEAL_LIMIT",
+        "CYBERHUB_DLP_AUTO_REVOKE_ON_SCRAPING",
+        "CYBERHUB_WEBHOOK_RATE_LIMIT",
+        "CYBERHUB_AI_CHAT_LIMIT",
+        "CYBERHUB_ALERT_COOLDOWN_SECONDS",
+    ):
+        assert token in compose_tls
+
+    values = env_cli.generate_production_env_dict("app.cyberhub.vn")
+    assert values["CYBERHUB_REQUIRE_PRIVILEGED_2FA"] == "true"
+    assert values["CYBERHUB_DLP_AUTO_REVOKE_ON_SCRAPING"] == "true"
+    assert env_cli.audit_production_env(values) == []
+
+    values["CYBERHUB_REQUIRE_PRIVILEGED_2FA"] = "false"
+    values["CYBERHUB_DLP_AUTO_REVOKE_ON_SCRAPING"] = "false"
+    joined = "\n".join(env_cli.audit_production_env(values))
+    assert "CYBERHUB_REQUIRE_PRIVILEGED_2FA" in joined
+    assert "CYBERHUB_DLP_AUTO_REVOKE_ON_SCRAPING" in joined
+
+    from cyberhub_manager.infrastructure.security_alerts import _default_http_post
+
+    with pytest.raises(ValueError, match="http:// or https://"):
+        _default_http_post("file:///etc/passwd", {}, {})
+

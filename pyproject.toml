@@ -4,8 +4,8 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cyberhub-manager"
-version = "0.1.0"
-description = "Ứng dụng desktop và web quản lý quán net"
+version = "2.0.0a1"
+description = "Nền tảng vận hành đa chi nhánh cho chuỗi Gaming Center & Cybercafe (FastAPI v2, React 19 SPA, Desktop, MySQL 8.4, Redis 7)"
 readme = "README.md"
 requires-python = ">=3.11" # Hỗ trợ Python từ 3.11 trở lên
 dependencies = [

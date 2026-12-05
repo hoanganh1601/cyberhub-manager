@@ -281,6 +281,298 @@
         }
       }
     },
+    "/api/v1/auth/me/profile": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "View current employee's own HR profile (self-service, without internal HR notes)",
+        "operationId": "get_my_employee_profile_api_v1_auth_me_profile_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelfEmployeeProfileDTO"
+                }
+              }
+            }
+          }
+        }
+      },
+      "patch": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Self-update current employee's personal contact & emergency contact details",
+        "operationId": "update_my_employee_profile_api_v1_auth_me_profile_patch",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/UpdateSelfEmployeeProfileRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SelfEmployeeProfileDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "List active login sessions & devices for the current employee or customer",
+        "operationId": "list_active_sessions_api_v1_auth_sessions_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/ActiveSessionDeviceDTO"
+                  },
+                  "type": "array",
+                  "title": "Response List Active Sessions Api V1 Auth Sessions Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/{session_id}": {
+      "delete": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Revoke a single device login session owned by the current principal",
+        "operationId": "revoke_single_session_api_v1_auth_sessions__session_id__delete",
+        "parameters": [
+          {
+            "name": "session_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "string",
+              "title": "Session Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeSessionsResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/sessions/revoke-others": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Sign out all other devices/sessions except the current active browser session",
+        "operationId": "revoke_other_sessions_api_v1_auth_sessions_revoke_others_post",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/RevokeSessionsResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/2fa/status": {
+      "get": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Inspect 2FA status for current employee",
+        "operationId": "get_2fa_status_api_v1_auth_2fa_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorStatusDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/2fa/setup": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Start TOTP 2FA enrollment and generate QR",
+        "operationId": "setup_2fa_api_v1_auth_2fa_setup_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFactorSetupRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorSetupDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/2fa/enable": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Verify 6-digit OTP and activate 2FA",
+        "operationId": "enable_2fa_api_v1_auth_2fa_enable_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFactorCodeRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorStatusDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/auth/2fa/disable": {
+      "post": {
+        "tags": [
+          "auth"
+        ],
+        "summary": "Verify password + OTP and disable 2FA",
+        "operationId": "disable_2fa_api_v1_auth_2fa_disable_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/TwoFactorDisableRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TwoFactorStatusDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/customer-email/activate": {
       "post": {
         "tags": [
@@ -1143,6 +1435,48 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/CustomerDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/customers/{customer_id}/reveal-phone": {
+      "post": {
+        "tags": [
+          "customers-wallet"
+        ],
+        "summary": "Reveal a customer's full phone number with mandatory audit log and DLP rate limit",
+        "operationId": "reveal_customer_phone_api_v1_customers__customer_id__reveal_phone_post",
+        "parameters": [
+          {
+            "name": "customer_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Customer Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPhoneRevealDTO"
                 }
               }
             }
@@ -3545,6 +3879,62 @@
         }
       }
     },
+    "/api/v1/portal/game/leaderboard": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Game Center weekly & all-time coin leaderboard",
+        "operationId": "portal_game_leaderboard_api_v1_portal_game_leaderboard_get",
+        "parameters": [
+          {
+            "name": "period",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "pattern": "^(week|all)$",
+              "default": "week",
+              "title": "Period"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 50,
+              "minimum": 1,
+              "default": 10,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/PortalGameLeaderboardResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/portal/game/redeem": {
       "post": {
         "tags": [
@@ -3820,6 +4210,87 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AvatarUpdateResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/privacy/status": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Read Decree 13 privacy consent status for the current customer",
+        "operationId": "portal_privacy_status_api_v1_portal_privacy_status_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CustomerPrivacyStatusDTO"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/privacy/export": {
+      "get": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Download personal data bundle as JSON (Decree 13 Right of Access & Portability)",
+        "operationId": "portal_privacy_export_api_v1_portal_privacy_export_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/privacy/close-account": {
+      "post": {
+        "tags": [
+          "portal"
+        ],
+        "summary": "Anonymize personal data & close customer account (Decree 13 Right to Erasure)",
+        "operationId": "portal_close_and_anonymize_api_v1_portal_privacy_close_account_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CloseCustomerAccountRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CloseCustomerAccountResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
                 }
               }
             }
@@ -4130,6 +4601,67 @@
         }
       }
     },
+    "/api/v1/backoffice/employees/suggest-credentials": {
+      "get": {
+        "tags": [
+          "organization-admin"
+        ],
+        "summary": "Suggest collision-free Vietnamese slug username & CSPRNG temporary password",
+        "operationId": "suggest_employee_credentials_api_v1_backoffice_employees_suggest_credentials_get",
+        "parameters": [
+          {
+            "name": "profile_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "minimum": 1
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Profile Id"
+            }
+          },
+          {
+            "name": "full_name",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 100,
+              "default": "",
+              "title": "Full Name"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/EmployeeCredentialSuggestionDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/backoffice/employees/{employee_id}": {
       "patch": {
         "tags": [
@@ -4217,6 +4749,50 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/EmployeeDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/employees/{employee_id}/reset-2fa": {
+      "post": {
+        "tags": [
+          "organization-admin"
+        ],
+        "summary": "Emergency reset of an employee's 2FA TOTP & revoke all sessions (ADMIN)",
+        "operationId": "reset_employee_2fa_api_v1_backoffice_employees__employee_id__reset_2fa_post",
+        "parameters": [
+          {
+            "name": "employee_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Employee Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Reset Employee 2Fa Api V1 Backoffice Employees  Employee Id  Reset 2Fa Post"
                 }
               }
             }
@@ -4436,6 +5012,62 @@
                   "type": "object",
                   "additionalProperties": true,
                   "title": "Response Update Employee Profile Api V1 Backoffice Employee Profiles  Profile Id  Patch"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/audit-logs": {
+      "get": {
+        "tags": [
+          "organization-admin"
+        ],
+        "summary": "Inspect security & management audit trail with anomaly detection (DIRECTOR / MANAGER / ADMIN)",
+        "operationId": "list_audit_logs_api_v1_backoffice_audit_logs_get",
+        "parameters": [
+          {
+            "name": "action",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "maxLength": 60,
+              "default": "",
+              "title": "Action"
+            }
+          },
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 300,
+              "minimum": 1,
+              "default": 100,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AuditLogListResponse"
                 }
               }
             }
@@ -6673,6 +7305,403 @@
         }
       }
     },
+    "/api/v1/payments/banks": {
+      "get": {
+        "tags": [
+          "vietqr-payments"
+        ],
+        "summary": "List Vietnamese NAPAS 247 banks supported for VietQR",
+        "operationId": "list_vietqr_banks_api_v1_payments_banks_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "additionalProperties": {
+                      "type": "string"
+                    },
+                    "type": "object"
+                  },
+                  "type": "array",
+                  "title": "Response List Vietqr Banks Api V1 Payments Banks Get"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/store-account": {
+      "get": {
+        "tags": [
+          "vietqr-payments"
+        ],
+        "summary": "Get active VietQR receiving bank configuration for a store",
+        "operationId": "get_store_payment_account_api_v1_payments_store_account_get",
+        "parameters": [
+          {
+            "name": "store_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Store Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Store Payment Account Api V1 Payments Store Account Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "put": {
+        "tags": [
+          "vietqr-payments"
+        ],
+        "summary": "Configure or update a store's VietQR receiving bank account",
+        "operationId": "save_store_payment_account_api_v1_payments_store_account_put",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SaveStorePaymentAccountRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Save Store Payment Account Api V1 Payments Store Account Put"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/intents": {
+      "post": {
+        "tags": [
+          "vietqr-payments"
+        ],
+        "summary": "Create a dynamic NAPAS VietQR payment intent",
+        "operationId": "create_payment_intent_api_v1_payments_intents_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePaymentIntentRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "201": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Create Payment Intent Api V1 Payments Intents Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "get": {
+        "tags": [
+          "vietqr-payments"
+        ],
+        "summary": "List recent VietQR payment intents for current store or customer",
+        "operationId": "list_payment_intents_api_v1_payments_intents_get",
+        "parameters": [
+          {
+            "name": "limit",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "integer",
+              "maximum": 100,
+              "minimum": 1,
+              "default": 25,
+              "title": "Limit"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "type": "object",
+                    "additionalProperties": true
+                  },
+                  "title": "Response List Payment Intents Api V1 Payments Intents Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/intents/{intent_id}": {
+      "get": {
+        "tags": [
+          "vietqr-payments"
+        ],
+        "summary": "Get current status & QR data of a VietQR payment intent",
+        "operationId": "get_payment_intent_api_v1_payments_intents__intent_id__get",
+        "parameters": [
+          {
+            "name": "intent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Intent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Get Payment Intent Api V1 Payments Intents  Intent Id  Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/intents/{intent_id}/confirm-manual": {
+      "post": {
+        "tags": [
+          "vietqr-payments"
+        ],
+        "summary": "Cashier manual confirmation fallback after visually verifying bank transfer",
+        "operationId": "confirm_payment_intent_manual_api_v1_payments_intents__intent_id__confirm_manual_post",
+        "parameters": [
+          {
+            "name": "intent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Intent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Confirm Payment Intent Manual Api V1 Payments Intents  Intent Id  Confirm Manual Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/intents/{intent_id}/cancel": {
+      "post": {
+        "tags": [
+          "vietqr-payments"
+        ],
+        "summary": "Cancel a pending VietQR payment intent",
+        "operationId": "cancel_payment_intent_api_v1_payments_intents__intent_id__cancel_post",
+        "parameters": [
+          {
+            "name": "intent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Intent Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Cancel Payment Intent Api V1 Payments Intents  Intent Id  Cancel Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/payments/intents/{intent_id}/simulate-webhook": {
+      "post": {
+        "tags": [
+          "vietqr-payments"
+        ],
+        "summary": "Demo-only bank webhook simulator (disabled in production MySQL mode)",
+        "operationId": "simulate_vietqr_webhook_api_v1_payments_intents__intent_id__simulate_webhook_post",
+        "parameters": [
+          {
+            "name": "intent_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Intent Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SimulateWebhookRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Simulate Vietqr Webhook Api V1 Payments Intents  Intent Id  Simulate Webhook Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/backoffice/assistant/context": {
       "get": {
         "tags": [
@@ -6764,7 +7793,7 @@
         "tags": [
           "realtime"
         ],
-        "summary": "Real-time SSE event stream (supports Last-Event-ID replay & Web/Mobile auth)",
+        "summary": "Real-time SSE event stream (RBAC-filtered, supports Last-Event-ID replay & Web/Mobile auth)",
         "operationId": "event_stream_api_v1_events_stream_get",
         "parameters": [
           {
@@ -6984,10 +8013,103 @@
           }
         }
       }
+    },
+    "/api/v1/webhooks/vietqr": {
+      "post": {
+        "tags": [
+          "webhooks"
+        ],
+        "summary": "Signed VietQR bank credit webhook (SePay / PayOS / Generic HMAC-SHA256)",
+        "operationId": "vietqr_bank_webhook_api_v1_webhooks_vietqr_post",
+        "parameters": [
+          {
+            "name": "Authorization",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "Authorization"
+            }
+          },
+          {
+            "name": "X-CyberHub-Signature",
+            "in": "header",
+            "required": false,
+            "schema": {
+              "type": "string",
+              "default": "",
+              "title": "X-Cyberhub-Signature"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Vietqr Bank Webhook Api V1 Webhooks Vietqr Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
     }
   },
   "components": {
     "schemas": {
+      "ActiveSessionDeviceDTO": {
+        "properties": {
+          "session_id": {
+            "type": "string",
+            "title": "Session Id"
+          },
+          "client_type": {
+            "type": "string",
+            "title": "Client Type"
+          },
+          "device_label": {
+            "type": "string",
+            "title": "Device Label"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          },
+          "expires_at": {
+            "type": "string",
+            "title": "Expires At"
+          },
+          "is_current": {
+            "type": "boolean",
+            "title": "Is Current",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "session_id",
+          "client_type",
+          "device_label",
+          "created_at",
+          "expires_at"
+        ],
+        "title": "ActiveSessionDeviceDTO"
+      },
       "ActiveSessionEstimateDTO": {
         "properties": {
           "session": {
@@ -7258,6 +8380,144 @@
         ],
         "title": "AssistantCitationDTO"
       },
+      "AuditAnomalyDTO": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "INFO"
+            ],
+            "title": "Severity",
+            "default": "HIGH"
+          },
+          "message": {
+            "type": "string",
+            "title": "Message"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code",
+          "message"
+        ],
+        "title": "AuditAnomalyDTO"
+      },
+      "AuditLogEntryDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "employee_id": {
+            "type": "integer",
+            "title": "Employee Id"
+          },
+          "actor_name": {
+            "type": "string",
+            "title": "Actor Name"
+          },
+          "actor_username": {
+            "type": "string",
+            "title": "Actor Username"
+          },
+          "actor_role": {
+            "type": "string",
+            "title": "Actor Role"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "store_name": {
+            "type": "string",
+            "title": "Store Name"
+          },
+          "action": {
+            "type": "string",
+            "title": "Action"
+          },
+          "action_label": {
+            "type": "string",
+            "title": "Action Label"
+          },
+          "severity": {
+            "type": "string",
+            "enum": [
+              "HIGH",
+              "MEDIUM",
+              "INFO"
+            ],
+            "title": "Severity",
+            "default": "INFO"
+          },
+          "entity_id": {
+            "type": "integer",
+            "title": "Entity Id"
+          },
+          "created_at": {
+            "type": "string",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "employee_id",
+          "actor_name",
+          "actor_username",
+          "actor_role",
+          "store_id",
+          "store_name",
+          "action",
+          "action_label",
+          "entity_id",
+          "created_at"
+        ],
+        "title": "AuditLogEntryDTO"
+      },
+      "AuditLogListResponse": {
+        "properties": {
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/AuditLogEntryDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "anomalies": {
+            "items": {
+              "$ref": "#/components/schemas/AuditAnomalyDTO"
+            },
+            "type": "array",
+            "title": "Anomalies"
+          },
+          "summary": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Summary"
+          },
+          "scope": {
+            "type": "string",
+            "enum": [
+              "CHAIN",
+              "STORE",
+              "IAM_ONLY"
+            ],
+            "title": "Scope",
+            "default": "CHAIN"
+          }
+        },
+        "type": "object",
+        "title": "AuditLogListResponse"
+      },
       "AuthTokenResponse": {
         "properties": {
           "actor": {
@@ -7418,13 +8678,13 @@
           "new_password": {
             "type": "string",
             "maxLength": 72,
-            "minLength": 6,
+            "minLength": 8,
             "title": "New Password"
           },
           "confirmation": {
             "type": "string",
             "maxLength": 72,
-            "minLength": 6,
+            "minLength": 8,
             "title": "Confirmation"
           }
         },
@@ -7582,6 +8842,56 @@
           "balance_after"
         ],
         "title": "CheckoutResultDTO"
+      },
+      "CloseCustomerAccountRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password"
+          },
+          "confirmation_text": {
+            "type": "string",
+            "maxLength": 40,
+            "minLength": 3,
+            "title": "Confirmation Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "confirmation_text"
+        ],
+        "title": "CloseCustomerAccountRequest"
+      },
+      "CloseCustomerAccountResponse": {
+        "properties": {
+          "anonymized": {
+            "type": "boolean",
+            "title": "Anonymized",
+            "default": true
+          },
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "closed_at": {
+            "type": "string",
+            "title": "Closed At"
+          },
+          "csrf_token": {
+            "type": "string",
+            "title": "Csrf Token"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "closed_at",
+          "csrf_token"
+        ],
+        "title": "CloseCustomerAccountResponse"
       },
       "CloseShiftRequest": {
         "properties": {
@@ -7972,7 +9282,7 @@
           "password": {
             "type": "string",
             "maxLength": 72,
-            "minLength": 6,
+            "minLength": 8,
             "title": "Password"
           }
         },
@@ -8055,6 +9365,79 @@
           "hourly_rate"
         ],
         "title": "CreateMachineRequest"
+      },
+      "CreatePaymentIntentRequest": {
+        "properties": {
+          "purpose": {
+            "type": "string",
+            "enum": [
+              "TOP_UP",
+              "POS_ORDER"
+            ],
+            "title": "Purpose"
+          },
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50000000.0,
+                "minimum": 10000.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "customer_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
+          },
+          "pos_order_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Pos Order Id"
+          },
+          "store_id": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "exclusiveMinimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Store Id"
+          },
+          "ttl_minutes": {
+            "type": "integer",
+            "maximum": 60.0,
+            "minimum": 5.0,
+            "title": "Ttl Minutes",
+            "default": 15
+          }
+        },
+        "type": "object",
+        "required": [
+          "purpose"
+        ],
+        "title": "CreatePaymentIntentRequest"
       },
       "CreatePurchaseOrderPayload": {
         "properties": {
@@ -8171,6 +9554,11 @@
             "type": "string",
             "title": "Phone"
           },
+          "phone_masked": {
+            "type": "boolean",
+            "title": "Phone Masked",
+            "default": false
+          },
           "customer_status": {
             "type": "string",
             "title": "Customer Status"
@@ -8247,13 +9635,13 @@
           "password": {
             "type": "string",
             "maxLength": 72,
-            "minLength": 6,
+            "minLength": 8,
             "title": "Password"
           },
           "confirmation": {
             "type": "string",
             "maxLength": 72,
-            "minLength": 6,
+            "minLength": 8,
             "title": "Confirmation"
           }
         },
@@ -8264,6 +9652,53 @@
           "confirmation"
         ],
         "title": "CustomerEmailTokenPasswordRequest"
+      },
+      "CustomerPhoneRevealDTO": {
+        "properties": {
+          "customer_id": {
+            "type": "integer",
+            "title": "Customer Id"
+          },
+          "phone": {
+            "type": "string",
+            "title": "Phone"
+          }
+        },
+        "type": "object",
+        "required": [
+          "customer_id",
+          "phone"
+        ],
+        "title": "CustomerPhoneRevealDTO"
+      },
+      "CustomerPrivacyStatusDTO": {
+        "properties": {
+          "version": {
+            "type": "string",
+            "title": "Version"
+          },
+          "consented_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Consented At"
+          },
+          "regulation": {
+            "type": "string",
+            "title": "Regulation",
+            "default": "Nghị định 13/2023/NĐ-CP"
+          }
+        },
+        "type": "object",
+        "required": [
+          "version"
+        ],
+        "title": "CustomerPrivacyStatusDTO"
       },
       "CustomerSessionDTO": {
         "properties": {
@@ -8432,6 +9867,40 @@
         ],
         "title": "DecideRefundRequest"
       },
+      "EmployeeCredentialSuggestionDTO": {
+        "properties": {
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "temporary_password": {
+            "type": "string",
+            "title": "Temporary Password"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "profile_code": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Profile Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "username",
+          "temporary_password",
+          "full_name"
+        ],
+        "title": "EmployeeCredentialSuggestionDTO"
+      },
       "EmployeeDTO": {
         "properties": {
           "id": {
@@ -8466,6 +9935,17 @@
             "type": "boolean",
             "title": "Credential Update Required",
             "default": false
+          },
+          "issued_temporary_password": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Issued Temporary Password"
           }
         },
         "type": "object",
@@ -8873,6 +10353,60 @@
           "prizes"
         ],
         "title": "GameConfigDTO"
+      },
+      "GameLeaderboardEntryDTO": {
+        "properties": {
+          "rank": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Rank"
+          },
+          "display_name": {
+            "type": "string",
+            "title": "Display Name"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "coins_earned": {
+            "type": "integer",
+            "title": "Coins Earned"
+          },
+          "sessions": {
+            "type": "integer",
+            "title": "Sessions"
+          },
+          "best_prize": {
+            "type": "integer",
+            "title": "Best Prize"
+          },
+          "current_balance": {
+            "type": "integer",
+            "title": "Current Balance"
+          },
+          "is_me": {
+            "type": "boolean",
+            "title": "Is Me",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "display_name",
+          "username",
+          "coins_earned",
+          "sessions",
+          "best_prize",
+          "current_balance"
+        ],
+        "title": "GameLeaderboardEntryDTO"
       },
       "GamePrizeDTO": {
         "properties": {
@@ -9489,6 +11023,18 @@
             "maxLength": 120,
             "title": "Device Label",
             "default": ""
+          },
+          "totp_code": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 24
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Totp Code"
           }
         },
         "type": "object",
@@ -10654,6 +12200,41 @@
           "member"
         ],
         "title": "PortalDashboardResponse"
+      },
+      "PortalGameLeaderboardResponse": {
+        "properties": {
+          "period": {
+            "type": "string",
+            "enum": [
+              "week",
+              "all"
+            ],
+            "title": "Period"
+          },
+          "items": {
+            "items": {
+              "$ref": "#/components/schemas/GameLeaderboardEntryDTO"
+            },
+            "type": "array",
+            "title": "Items"
+          },
+          "me": {
+            "$ref": "#/components/schemas/GameLeaderboardEntryDTO"
+          },
+          "as_of": {
+            "type": "string",
+            "format": "date-time",
+            "title": "As Of"
+          }
+        },
+        "type": "object",
+        "required": [
+          "period",
+          "items",
+          "me",
+          "as_of"
+        ],
+        "title": "PortalGameLeaderboardResponse"
       },
       "PortalGameResponse": {
         "properties": {
@@ -12301,14 +13882,19 @@
           "password": {
             "type": "string",
             "maxLength": 72,
-            "minLength": 6,
+            "minLength": 8,
             "title": "Password"
           },
           "confirmation": {
             "type": "string",
             "maxLength": 72,
-            "minLength": 6,
+            "minLength": 8,
             "title": "Confirmation"
+          },
+          "privacy_consent": {
+            "type": "boolean",
+            "title": "Privacy Consent",
+            "default": true
           },
           "client_type": {
             "type": "string",
@@ -12404,14 +13990,11 @@
           "temporary_password": {
             "type": "string",
             "maxLength": 72,
-            "minLength": 8,
-            "title": "Temporary Password"
+            "title": "Temporary Password",
+            "default": ""
           }
         },
         "type": "object",
-        "required": [
-          "temporary_password"
-        ],
         "title": "ResetEmployeePasswordRequest"
       },
       "RevenueResponse": {
@@ -12528,6 +14111,19 @@
           "note"
         ],
         "title": "ReviewShiftRequest"
+      },
+      "RevokeSessionsResponse": {
+        "properties": {
+          "revoked_count": {
+            "type": "integer",
+            "title": "Revoked Count"
+          }
+        },
+        "type": "object",
+        "required": [
+          "revoked_count"
+        ],
+        "title": "RevokeSessionsResponse"
       },
       "RevokeVoucherRequest": {
         "properties": {
@@ -12718,6 +14314,176 @@
             ],
             "title": "Employment Status",
             "default": "ACTIVE"
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "national_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "National Id"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "MALE",
+                  "FEMALE",
+                  "OTHER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "job_title": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 80
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Title"
+          },
+          "recommended_role": {
+            "type": "string",
+            "enum": [
+              "STAFF",
+              "KITCHEN",
+              "INVENTORY",
+              "MANAGER",
+              "DIRECTOR",
+              "ADMIN"
+            ],
+            "title": "Recommended Role",
+            "default": "STAFF"
+          },
+          "employment_type": {
+            "type": "string",
+            "enum": [
+              "FULL_TIME",
+              "PART_TIME",
+              "PROBATION"
+            ],
+            "title": "Employment Type",
+            "default": "FULL_TIME"
+          },
+          "primary_shift": {
+            "type": "string",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "NIGHT",
+              "ROTATING"
+            ],
+            "title": "Primary Shift",
+            "default": "ROTATING"
+          },
+          "hire_date": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hire Date"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "emergency_contact_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Contact Name"
+          },
+          "emergency_contact_phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Contact Phone"
+          },
+          "hr_notes": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 500
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hr Notes"
           }
         },
         "type": "object",
@@ -12743,8 +14509,8 @@
           "username": {
             "type": "string",
             "maxLength": 30,
-            "minLength": 4,
-            "title": "Username"
+            "title": "Username",
+            "default": ""
           },
           "role": {
             "type": "string",
@@ -12791,8 +14557,7 @@
         "type": "object",
         "required": [
           "store_id",
-          "full_name",
-          "username"
+          "full_name"
         ],
         "title": "SaveEmployeeRequest"
       },
@@ -13132,6 +14897,53 @@
         ],
         "title": "SaveRewardCatalogRequest"
       },
+      "SaveStorePaymentAccountRequest": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Store Id"
+          },
+          "bank_bin": {
+            "type": "string",
+            "maxLength": 10,
+            "minLength": 6,
+            "title": "Bank Bin"
+          },
+          "account_number": {
+            "type": "string",
+            "maxLength": 32,
+            "minLength": 4,
+            "title": "Account Number"
+          },
+          "account_holder": {
+            "type": "string",
+            "maxLength": 100,
+            "minLength": 2,
+            "title": "Account Holder"
+          },
+          "transfer_prefix": {
+            "type": "string",
+            "maxLength": 16,
+            "minLength": 2,
+            "title": "Transfer Prefix",
+            "default": "CYBERHUB"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id",
+          "bank_bin",
+          "account_number",
+          "account_holder"
+        ],
+        "title": "SaveStorePaymentAccountRequest"
+      },
       "SaveStoreRequest": {
         "properties": {
           "code": {
@@ -13315,6 +15127,214 @@
           "ends_at"
         ],
         "title": "SaveTopUpPromotionRequest"
+      },
+      "SelfEmployeeProfileDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "employee_id": {
+            "type": "integer",
+            "title": "Employee Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "username": {
+            "type": "string",
+            "title": "Username"
+          },
+          "role": {
+            "type": "string",
+            "title": "Role"
+          },
+          "home_store_id": {
+            "type": "integer",
+            "title": "Home Store Id"
+          },
+          "home_store_code": {
+            "type": "string",
+            "title": "Home Store Code"
+          },
+          "home_store_name": {
+            "type": "string",
+            "title": "Home Store Name"
+          },
+          "full_name": {
+            "type": "string",
+            "title": "Full Name"
+          },
+          "employment_status": {
+            "type": "string",
+            "enum": [
+              "ACTIVE",
+              "INACTIVE"
+            ],
+            "title": "Employment Status",
+            "default": "ACTIVE"
+          },
+          "job_title": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Job Title"
+          },
+          "employment_type": {
+            "type": "string",
+            "enum": [
+              "FULL_TIME",
+              "PART_TIME",
+              "PROBATION"
+            ],
+            "title": "Employment Type",
+            "default": "FULL_TIME"
+          },
+          "primary_shift": {
+            "type": "string",
+            "enum": [
+              "MORNING",
+              "AFTERNOON",
+              "NIGHT",
+              "ROTATING"
+            ],
+            "title": "Primary Shift",
+            "default": "ROTATING"
+          },
+          "hire_date": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Hire Date"
+          },
+          "date_of_birth": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Date Of Birth"
+          },
+          "gender": {
+            "anyOf": [
+              {
+                "type": "string",
+                "enum": [
+                  "MALE",
+                  "FEMALE",
+                  "OTHER"
+                ]
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Gender"
+          },
+          "national_id_masked": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "National Id Masked"
+          },
+          "has_national_id": {
+            "type": "boolean",
+            "title": "Has National Id",
+            "default": false
+          },
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "emergency_contact_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Contact Name"
+          },
+          "emergency_contact_phone": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Contact Phone"
+          },
+          "credential_update_required": {
+            "type": "boolean",
+            "title": "Credential Update Required",
+            "default": false
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "employee_id",
+          "code",
+          "username",
+          "role",
+          "home_store_id",
+          "home_store_code",
+          "home_store_name",
+          "full_name"
+        ],
+        "title": "SelfEmployeeProfileDTO"
       },
       "SessionSegmentDTO": {
         "properties": {
@@ -13651,6 +15671,37 @@
           "note"
         ],
         "title": "ShiftEntryRequest"
+      },
+      "SimulateWebhookRequest": {
+        "properties": {
+          "amount": {
+            "anyOf": [
+              {
+                "type": "integer",
+                "maximum": 50000000.0,
+                "minimum": 1.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Amount"
+          },
+          "external_tx_id": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "External Tx Id"
+          }
+        },
+        "type": "object",
+        "title": "SimulateWebhookRequest"
       },
       "StoreDTO": {
         "properties": {
@@ -14127,6 +16178,144 @@
         ],
         "title": "TransitionIncidentRequest"
       },
+      "TwoFactorCodeRequest": {
+        "properties": {
+          "code": {
+            "type": "string",
+            "maxLength": 12,
+            "minLength": 6,
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "code"
+        ],
+        "title": "TwoFactorCodeRequest"
+      },
+      "TwoFactorDisableRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password"
+          },
+          "code": {
+            "type": "string",
+            "maxLength": 12,
+            "minLength": 6,
+            "title": "Code"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password",
+          "code"
+        ],
+        "title": "TwoFactorDisableRequest"
+      },
+      "TwoFactorSetupDTO": {
+        "properties": {
+          "secret": {
+            "type": "string",
+            "title": "Secret"
+          },
+          "otpauth_uri": {
+            "type": "string",
+            "title": "Otpauth Uri"
+          },
+          "qr_size": {
+            "type": "integer",
+            "title": "Qr Size"
+          },
+          "qr_path": {
+            "type": "string",
+            "title": "Qr Path"
+          }
+        },
+        "type": "object",
+        "required": [
+          "secret",
+          "otpauth_uri",
+          "qr_size",
+          "qr_path"
+        ],
+        "title": "TwoFactorSetupDTO"
+      },
+      "TwoFactorSetupRequest": {
+        "properties": {
+          "current_password": {
+            "type": "string",
+            "maxLength": 128,
+            "minLength": 1,
+            "title": "Current Password"
+          }
+        },
+        "type": "object",
+        "required": [
+          "current_password"
+        ],
+        "title": "TwoFactorSetupRequest"
+      },
+      "TwoFactorStatusDTO": {
+        "properties": {
+          "enabled": {
+            "type": "boolean",
+            "title": "Enabled"
+          },
+          "supported": {
+            "type": "boolean",
+            "title": "Supported"
+          },
+          "recommended": {
+            "type": "boolean",
+            "title": "Recommended",
+            "default": false
+          },
+          "required": {
+            "type": "boolean",
+            "title": "Required",
+            "default": false
+          },
+          "recovery_codes_remaining": {
+            "type": "integer",
+            "title": "Recovery Codes Remaining",
+            "default": 0
+          },
+          "recovery_codes": {
+            "anyOf": [
+              {
+                "items": {
+                  "type": "string"
+                },
+                "type": "array"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Recovery Codes"
+          },
+          "enabled_at": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Enabled At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "enabled",
+          "supported"
+        ],
+        "title": "TwoFactorStatusDTO"
+      },
       "UnsettledPosOrderDTO": {
         "properties": {
           "order_id": {
@@ -14280,6 +16469,73 @@
           "status"
         ],
         "title": "UpdatePosOrderStatusRequest"
+      },
+      "UpdateSelfEmployeeProfileRequest": {
+        "properties": {
+          "phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Phone"
+          },
+          "email": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 120
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Email"
+          },
+          "address": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Address"
+          },
+          "emergency_contact_name": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 100
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Contact Name"
+          },
+          "emergency_contact_phone": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 20
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Emergency Contact Phone"
+          }
+        },
+        "additionalProperties": false,
+        "type": "object",
+        "title": "UpdateSelfEmployeeProfileRequest"
       },
       "ValidationError": {
         "properties": {

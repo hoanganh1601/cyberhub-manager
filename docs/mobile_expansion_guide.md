@@ -8,7 +8,7 @@ CyberHub Manager v2 đã được thiết kế sẵn theo kiến trúc **API-Fir
 
 | Hạng mục | Đã triển khai trong v2 | Cách Mobile App sử dụng |
 | :--- | :--- | :--- |
-| **Hợp đồng OpenAPI 3.1** | `packages/api-contract/openapi.json` (**131 endpoints**) | Sinh client TypeScript trực tiếp cho React Native (`@cyberhub/api-contract`), hoặc dùng `openapi-generator` cho Dart/Flutter. |
+| **Hợp đồng OpenAPI 3.1** | `packages/api-contract/openapi.json` (**170 endpoints**) | Sinh client TypeScript trực tiếp cho React Native (`@cyberhub/api-contract`), hoặc dùng `openapi-generator` cho Dart/Flutter. |
 | **Xác thực Bearer JWT** | `POST /api/v1/auth/login` với `client_type: "MOBILE"` | Trả `access_token` (15 phút) + `refresh_token` (14 ngày); **không yêu cầu cookie hay CSRF**. |
 | **Xoay vòng Refresh Token & Chống trộm** | `POST /api/v1/auth/refresh` (SHA-256 + `token_family_id`) | Tự động thu hồi toàn bộ chuỗi thiết bị nếu phát hiện token cũ bị phát lại (reuse detection) hoặc khi đổi mật khẩu (`auth_version`). |
 | **Single-Flight 401 Dedup** | `createCyberHubClient({ mode: "mobile", tokenStore })` | Nhiều request song song bị 401 chỉ kích hoạt đúng 1 lần gọi `/auth/refresh`. |

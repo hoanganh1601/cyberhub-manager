@@ -72,6 +72,7 @@ services:
       mysql:
         condition: service_healthy
     environment:
+      CYBERHUB_PII_ENCRYPTION_KEY: "${CYBERHUB_PII_ENCRYPTION_KEY:-change-this-pii-key-distinct-from-jwt-32chars}"
       MYSQL_HOST: mysql
       MYSQL_PORT: "3306"
       MYSQL_DATABASE: "${MYSQL_DATABASE:-cyberhub_manager}"
@@ -145,12 +146,13 @@ services:
         condition: service_completed_successfully
     environment:
       CYBERHUB_API_MODE: "${CYBERHUB_API_MODE:-mysql}"
+      CYBERHUB_PII_ENCRYPTION_KEY: "${CYBERHUB_PII_ENCRYPTION_KEY:-change-this-pii-key-distinct-from-jwt-32chars}"
       MYSQL_HOST: mysql
       MYSQL_PORT: "3306"
       MYSQL_DATABASE: "${MYSQL_DATABASE:-cyberhub_manager}"
       MYSQL_USER: "${MYSQL_USER:-cyberhub_app}"
       MYSQL_PASSWORD: "${MYSQL_PASSWORD:-cyberhub_app_dev}"
-      REDIS_URL: "redis://redis:6379/0"
+      REDIS_URL: "${REDIS_URL:-redis://redis:6379/0}"
       LOG_LEVEL: "${LOG_LEVEL:-INFO}"
     command:
       [
@@ -173,6 +175,7 @@ services:
       migrate:
         condition: service_completed_successfully
     environment:
+      CYBERHUB_PII_ENCRYPTION_KEY: "${CYBERHUB_PII_ENCRYPTION_KEY:-change-this-pii-key-distinct-from-jwt-32chars}"
       MYSQL_HOST: mysql
       MYSQL_PORT: "3306"
       MYSQL_DATABASE: "${MYSQL_DATABASE:-cyberhub_manager}"

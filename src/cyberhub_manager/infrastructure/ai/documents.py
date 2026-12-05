@@ -68,7 +68,8 @@ def _metadata(text: str) -> dict:
                 raise ValueError("nested metadata collections are not supported")
         elif isinstance(event, CollectionEndEvent):
             depth -= 1
-    fields = yaml.load(text, Loader=_MetadataLoader)
+    # _MetadataLoader inherits yaml.SafeLoader with duplicate-key rejection.
+    fields = yaml.load(text, Loader=_MetadataLoader)  # nosec B506
     if type(fields) is not dict or set(fields) != _FIELDS:
         raise ValueError("metadata must contain exactly the eight documented fields")
     for field in ("audience", "tags"):

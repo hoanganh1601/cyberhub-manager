@@ -97,6 +97,8 @@ SenderFunc = Callable[[str, dict[str, Any], dict[str, str]], None]
 
 
 def _default_http_post(url: str, body: dict[str, Any], headers: dict[str, str]) -> None:
+    if not url.startswith(("https://", "http://")):
+        raise ValueError("Alert destination URL must use http:// or https://")
     raw = json.dumps(body, ensure_ascii=False).encode("utf-8")
     req = urllib_request.Request(
         url,
@@ -104,7 +106,7 @@ def _default_http_post(url: str, body: dict[str, Any], headers: dict[str, str]) 
         method="POST",
         headers={"Content-Type": "application/json; charset=utf-8", **headers},
     )
-    with urllib_request.urlopen(req, timeout=3.0) as resp:  # noqa: S310
+    with urllib_request.urlopen(req, timeout=3.0) as resp:  # noqa: S310  # nosec B310
         resp.read(256)
 
 

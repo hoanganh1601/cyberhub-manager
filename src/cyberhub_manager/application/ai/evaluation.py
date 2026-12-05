@@ -64,7 +64,7 @@ class ExtractiveEvaluationLLM:
     """
 
     def generate(self, *, system_prompt: str, user_prompt: str) -> str:
-        node = ET.fromstring(user_prompt).find("authorized_context/document")
+        node = ET.fromstring(user_prompt).find("authorized_context/document")  # nosec B314
         if node is None or not node.text:
             raise ValueError("evaluation requires authorized context")
         paragraphs = node.text.split("\n\n")

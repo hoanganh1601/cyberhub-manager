@@ -71,7 +71,7 @@ class GroundedJSONLLMProvider:
         return "\nCitations are encoded in the JSON claim ref fields; the backend renders the final [S1] markers.\n"
 
     def generate(self, *, system_prompt, user_prompt):
-        request = ET.fromstring(user_prompt)
+        request = ET.fromstring(user_prompt)  # nosec B314
         language = request.attrib.get("language", "vi")
         passages = {}
         for node in request.findall("authorized_context/*"):

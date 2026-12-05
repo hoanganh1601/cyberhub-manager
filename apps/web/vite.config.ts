@@ -26,7 +26,8 @@ export default defineConfig({
       output: {
         manualChunks(id) {
           if (!id.includes("node_modules")) return undefined;
-          if (id.includes("echarts") || id.includes("zrender")) return "echarts-vendor";
+          if (id.includes("zrender")) return "zrender-vendor";
+          if (id.includes("echarts")) return "echarts-vendor";
           if (id.includes("framer-motion")) return "motion";
           if (
             id.includes("react-dom") ||

@@ -615,14 +615,14 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         return data;
       },
       register: async (
-        payload: Omit<RegisterCustomerPayload, "client_type"> & {
+        payload: Omit<RegisterCustomerPayload, "client_type" | "privacy_consent"> & {
           client_type?: "WEB" | "MOBILE";
           privacy_consent?: boolean;
         },
       ) => {
         const clientType = payload.client_type ?? (mode === "mobile" ? "MOBILE" : "WEB");
         const data = await request<AuthTokens>("POST", "/api/v1/auth/register", {
-          body: { privacy_consent: true, ...payload, client_type: clientType },
+          body: { ...payload, privacy_consent: payload.privacy_consent ?? true, client_type: clientType },
           skipAuthRetry: true,
         });
         setCsrfToken(data.csrf_token);

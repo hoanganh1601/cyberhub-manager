@@ -140,6 +140,143 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/auth/me/profile": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** View current employee's own HR profile (self-service, without internal HR notes) */
+        get: operations["get_my_employee_profile_api_v1_auth_me_profile_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        /** Self-update current employee's personal contact & emergency contact details */
+        patch: operations["update_my_employee_profile_api_v1_auth_me_profile_patch"];
+        trace?: never;
+    };
+    "/api/v1/auth/sessions": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List active login sessions & devices for the current employee or customer */
+        get: operations["list_active_sessions_api_v1_auth_sessions_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions/{session_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        post?: never;
+        /** Revoke a single device login session owned by the current principal */
+        delete: operations["revoke_single_session_api_v1_auth_sessions__session_id__delete"];
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/sessions/revoke-others": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Sign out all other devices/sessions except the current active browser session */
+        post: operations["revoke_other_sessions_api_v1_auth_sessions_revoke_others_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/2fa/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect 2FA status for current employee */
+        get: operations["get_2fa_status_api_v1_auth_2fa_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/2fa/setup": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Start TOTP 2FA enrollment and generate QR */
+        post: operations["setup_2fa_api_v1_auth_2fa_setup_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/2fa/enable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify 6-digit OTP and activate 2FA */
+        post: operations["enable_2fa_api_v1_auth_2fa_enable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/auth/2fa/disable": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Verify password + OTP and disable 2FA */
+        post: operations["disable_2fa_api_v1_auth_2fa_disable_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/customer-email/activate": {
         parameters: {
             query?: never;
@@ -442,6 +579,23 @@ export interface paths {
         put?: never;
         /** Create a new customer and prepaid wallet account */
         post: operations["create_customer_api_v1_customers_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/customers/{customer_id}/reveal-phone": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Reveal a customer's full phone number with mandatory audit log and DLP rate limit */
+        post: operations["reveal_customer_phone_api_v1_customers__customer_id__reveal_phone_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1266,6 +1420,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/game/leaderboard": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Game Center weekly & all-time coin leaderboard */
+        get: operations["portal_game_leaderboard_api_v1_portal_game_leaderboard_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/game/redeem": {
         parameters: {
             query?: never;
@@ -1388,6 +1559,57 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/portal/privacy/status": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Read Decree 13 privacy consent status for the current customer */
+        get: operations["portal_privacy_status_api_v1_portal_privacy_status_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/privacy/export": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Download personal data bundle as JSON (Decree 13 Right of Access & Portability) */
+        get: operations["portal_privacy_export_api_v1_portal_privacy_export_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/privacy/close-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Anonymize personal data & close customer account (Decree 13 Right to Erasure) */
+        post: operations["portal_close_and_anonymize_api_v1_portal_privacy_close_account_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/portal/commercial/games": {
         parameters: {
             query?: never;
@@ -1491,6 +1713,23 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/backoffice/employees/suggest-credentials": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Suggest collision-free Vietnamese slug username & CSPRNG temporary password */
+        get: operations["suggest_employee_credentials_api_v1_backoffice_employees_suggest_credentials_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backoffice/employees/{employee_id}": {
         parameters: {
             query?: never;
@@ -1519,6 +1758,23 @@ export interface paths {
         put?: never;
         /** Reset employee password & revoke sessions (ADMIN) */
         post: operations["reset_employee_password_api_v1_backoffice_employees__employee_id__reset_password_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backoffice/employees/{employee_id}/reset-2fa": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Emergency reset of an employee's 2FA TOTP & revoke all sessions (ADMIN) */
+        post: operations["reset_employee_2fa_api_v1_backoffice_employees__employee_id__reset_2fa_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -1576,6 +1832,23 @@ export interface paths {
         head?: never;
         /** Update HR employee profile */
         patch: operations["update_employee_profile_api_v1_backoffice_employee_profiles__profile_id__patch"];
+        trace?: never;
+    };
+    "/api/v1/backoffice/audit-logs": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Inspect security & management audit trail with anomaly detection (DIRECTOR / MANAGER / ADMIN) */
+        get: operations["list_audit_logs_api_v1_backoffice_audit_logs_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
         trace?: never;
     };
     "/api/v1/backoffice/promotions": {
@@ -2397,6 +2670,127 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/payments/banks": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List Vietnamese NAPAS 247 banks supported for VietQR */
+        get: operations["list_vietqr_banks_api_v1_payments_banks_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/store-account": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get active VietQR receiving bank configuration for a store */
+        get: operations["get_store_payment_account_api_v1_payments_store_account_get"];
+        /** Configure or update a store's VietQR receiving bank account */
+        put: operations["save_store_payment_account_api_v1_payments_store_account_put"];
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/intents": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List recent VietQR payment intents for current store or customer */
+        get: operations["list_payment_intents_api_v1_payments_intents_get"];
+        put?: never;
+        /** Create a dynamic NAPAS VietQR payment intent */
+        post: operations["create_payment_intent_api_v1_payments_intents_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/intents/{intent_id}": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Get current status & QR data of a VietQR payment intent */
+        get: operations["get_payment_intent_api_v1_payments_intents__intent_id__get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/intents/{intent_id}/confirm-manual": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cashier manual confirmation fallback after visually verifying bank transfer */
+        post: operations["confirm_payment_intent_manual_api_v1_payments_intents__intent_id__confirm_manual_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/intents/{intent_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel a pending VietQR payment intent */
+        post: operations["cancel_payment_intent_api_v1_payments_intents__intent_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/payments/intents/{intent_id}/simulate-webhook": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Demo-only bank webhook simulator (disabled in production MySQL mode) */
+        post: operations["simulate_vietqr_webhook_api_v1_payments_intents__intent_id__simulate_webhook_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backoffice/assistant/context": {
         parameters: {
             query?: never;
@@ -2438,7 +2832,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Real-time SSE event stream (supports Last-Event-ID replay & Web/Mobile auth) */
+        /** Real-time SSE event stream (RBAC-filtered, supports Last-Event-ID replay & Web/Mobile auth) */
         get: operations["event_stream_api_v1_events_stream_get"];
         put?: never;
         post?: never;
@@ -2499,10 +2893,45 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/webhooks/vietqr": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Signed VietQR bank credit webhook (SePay / PayOS / Generic HMAC-SHA256) */
+        post: operations["vietqr_bank_webhook_api_v1_webhooks_vietqr_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
 }
 export type webhooks = Record<string, never>;
 export interface components {
     schemas: {
+        /** ActiveSessionDeviceDTO */
+        ActiveSessionDeviceDTO: {
+            /** Session Id */
+            session_id: string;
+            /** Client Type */
+            client_type: string;
+            /** Device Label */
+            device_label: string;
+            /** Created At */
+            created_at: string;
+            /** Expires At */
+            expires_at: string;
+            /**
+             * Is Current
+             * @default false
+             */
+            is_current: boolean;
+        };
         /** ActiveSessionEstimateDTO */
         ActiveSessionEstimateDTO: {
             session: components["schemas"]["SessionSummaryDTO"];
@@ -2621,6 +3050,67 @@ export interface components {
             title: string;
             /** Section */
             section: string;
+        };
+        /** AuditAnomalyDTO */
+        AuditAnomalyDTO: {
+            /** Code */
+            code: string;
+            /**
+             * Severity
+             * @default HIGH
+             * @enum {string}
+             */
+            severity: "HIGH" | "MEDIUM" | "INFO";
+            /** Message */
+            message: string;
+        };
+        /** AuditLogEntryDTO */
+        AuditLogEntryDTO: {
+            /** Id */
+            id: number;
+            /** Employee Id */
+            employee_id: number;
+            /** Actor Name */
+            actor_name: string;
+            /** Actor Username */
+            actor_username: string;
+            /** Actor Role */
+            actor_role: string;
+            /** Store Id */
+            store_id: number;
+            /** Store Name */
+            store_name: string;
+            /** Action */
+            action: string;
+            /** Action Label */
+            action_label: string;
+            /**
+             * Severity
+             * @default INFO
+             * @enum {string}
+             */
+            severity: "HIGH" | "MEDIUM" | "INFO";
+            /** Entity Id */
+            entity_id: number;
+            /** Created At */
+            created_at: string;
+        };
+        /** AuditLogListResponse */
+        AuditLogListResponse: {
+            /** Items */
+            items?: components["schemas"]["AuditLogEntryDTO"][];
+            /** Anomalies */
+            anomalies?: components["schemas"]["AuditAnomalyDTO"][];
+            /** Summary */
+            summary?: {
+                [key: string]: number;
+            };
+            /**
+             * Scope
+             * @default CHAIN
+             * @enum {string}
+             */
+            scope: "CHAIN" | "STORE" | "IAM_ONLY";
         };
         /** AuthTokenResponse */
         AuthTokenResponse: {
@@ -2753,6 +3243,27 @@ export interface components {
              * @default 0
              */
             bonus_balance_after: number;
+        };
+        /** CloseCustomerAccountRequest */
+        CloseCustomerAccountRequest: {
+            /** Current Password */
+            current_password: string;
+            /** Confirmation Text */
+            confirmation_text: string;
+        };
+        /** CloseCustomerAccountResponse */
+        CloseCustomerAccountResponse: {
+            /**
+             * Anonymized
+             * @default true
+             */
+            anonymized: boolean;
+            /** Customer Id */
+            customer_id: number;
+            /** Closed At */
+            closed_at: string;
+            /** Csrf Token */
+            csrf_token: string;
         };
         /** CloseShiftRequest */
         CloseShiftRequest: {
@@ -2948,6 +3459,27 @@ export interface components {
              */
             room_type: "STANDARD" | "VIP" | "COUPLE" | "SUPER_VIP";
         };
+        /** CreatePaymentIntentRequest */
+        CreatePaymentIntentRequest: {
+            /**
+             * Purpose
+             * @enum {string}
+             */
+            purpose: "TOP_UP" | "POS_ORDER";
+            /** Amount */
+            amount?: number | null;
+            /** Customer Id */
+            customer_id?: number | null;
+            /** Pos Order Id */
+            pos_order_id?: number | null;
+            /** Store Id */
+            store_id?: number | null;
+            /**
+             * Ttl Minutes
+             * @default 15
+             */
+            ttl_minutes: number;
+        };
         /** CreatePurchaseOrderPayload */
         CreatePurchaseOrderPayload: {
             /** Request Id */
@@ -2989,6 +3521,11 @@ export interface components {
             full_name: string;
             /** Phone */
             phone: string;
+            /**
+             * Phone Masked
+             * @default false
+             */
+            phone_masked: boolean;
             /** Customer Status */
             customer_status: string;
             /** Account Id */
@@ -3025,6 +3562,25 @@ export interface components {
             password: string;
             /** Confirmation */
             confirmation: string;
+        };
+        /** CustomerPhoneRevealDTO */
+        CustomerPhoneRevealDTO: {
+            /** Customer Id */
+            customer_id: number;
+            /** Phone */
+            phone: string;
+        };
+        /** CustomerPrivacyStatusDTO */
+        CustomerPrivacyStatusDTO: {
+            /** Version */
+            version: string;
+            /** Consented At */
+            consented_at?: string | null;
+            /**
+             * Regulation
+             * @default Nghị định 13/2023/NĐ-CP
+             */
+            regulation: string;
         };
         /** CustomerSessionDTO */
         CustomerSessionDTO: {
@@ -3114,6 +3670,17 @@ export interface components {
              */
             decision_note: string;
         };
+        /** EmployeeCredentialSuggestionDTO */
+        EmployeeCredentialSuggestionDTO: {
+            /** Username */
+            username: string;
+            /** Temporary Password */
+            temporary_password: string;
+            /** Full Name */
+            full_name: string;
+            /** Profile Code */
+            profile_code?: string | null;
+        };
         /** EmployeeDTO */
         EmployeeDTO: {
             /** Id */
@@ -3135,6 +3702,8 @@ export interface components {
              * @default false
              */
             credential_update_required: boolean;
+            /** Issued Temporary Password */
+            issued_temporary_password?: string | null;
         };
         /** EmployeeSessionDTO */
         EmployeeSessionDTO: {
@@ -3308,6 +3877,28 @@ export interface components {
             min_interval_seconds: number;
             /** Prizes */
             prizes: components["schemas"]["GamePrizeDTO"][];
+        };
+        /** GameLeaderboardEntryDTO */
+        GameLeaderboardEntryDTO: {
+            /** Rank */
+            rank?: number | null;
+            /** Display Name */
+            display_name: string;
+            /** Username */
+            username: string;
+            /** Coins Earned */
+            coins_earned: number;
+            /** Sessions */
+            sessions: number;
+            /** Best Prize */
+            best_prize: number;
+            /** Current Balance */
+            current_balance: number;
+            /**
+             * Is Me
+             * @default false
+             */
+            is_me: boolean;
         };
         /** GamePrizeDTO */
         GamePrizeDTO: {
@@ -3576,6 +4167,8 @@ export interface components {
              * @default
              */
             device_label: string;
+            /** Totp Code */
+            totp_code?: string | null;
         };
         /** LogoutResponse */
         LogoutResponse: {
@@ -4024,6 +4617,22 @@ export interface components {
             member: components["schemas"]["PortalLoyaltySummaryDTO"];
             /** Avatar Version */
             avatar_version?: string | null;
+        };
+        /** PortalGameLeaderboardResponse */
+        PortalGameLeaderboardResponse: {
+            /**
+             * Period
+             * @enum {string}
+             */
+            period: "week" | "all";
+            /** Items */
+            items: components["schemas"]["GameLeaderboardEntryDTO"][];
+            me: components["schemas"]["GameLeaderboardEntryDTO"];
+            /**
+             * As Of
+             * Format: date-time
+             */
+            as_of: string;
         };
         /** PortalGameResponse */
         PortalGameResponse: {
@@ -4695,6 +5304,11 @@ export interface components {
             /** Confirmation */
             confirmation: string;
             /**
+             * Privacy Consent
+             * @default true
+             */
+            privacy_consent: boolean;
+            /**
              * Client Type
              * @default WEB
              * @enum {string}
@@ -4734,7 +5348,10 @@ export interface components {
         };
         /** ResetEmployeePasswordRequest */
         ResetEmployeePasswordRequest: {
-            /** Temporary Password */
+            /**
+             * Temporary Password
+             * @default
+             */
             temporary_password: string;
         };
         /** RevenueResponse */
@@ -4795,6 +5412,11 @@ export interface components {
         ReviewShiftRequest: {
             /** Note */
             note: string;
+        };
+        /** RevokeSessionsResponse */
+        RevokeSessionsResponse: {
+            /** Revoked Count */
+            revoked_count: number;
         };
         /** RevokeVoucherRequest */
         RevokeVoucherRequest: {
@@ -4892,6 +5514,46 @@ export interface components {
              * @enum {string}
              */
             employment_status: "ACTIVE" | "INACTIVE";
+            /** Phone */
+            phone?: string | null;
+            /** Email */
+            email?: string | null;
+            /** National Id */
+            national_id?: string | null;
+            /** Date Of Birth */
+            date_of_birth?: string | null;
+            /** Gender */
+            gender?: ("MALE" | "FEMALE" | "OTHER") | null;
+            /** Job Title */
+            job_title?: string | null;
+            /**
+             * Recommended Role
+             * @default STAFF
+             * @enum {string}
+             */
+            recommended_role: "STAFF" | "KITCHEN" | "INVENTORY" | "MANAGER" | "DIRECTOR" | "ADMIN";
+            /**
+             * Employment Type
+             * @default FULL_TIME
+             * @enum {string}
+             */
+            employment_type: "FULL_TIME" | "PART_TIME" | "PROBATION";
+            /**
+             * Primary Shift
+             * @default ROTATING
+             * @enum {string}
+             */
+            primary_shift: "MORNING" | "AFTERNOON" | "NIGHT" | "ROTATING";
+            /** Hire Date */
+            hire_date?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Emergency Contact Name */
+            emergency_contact_name?: string | null;
+            /** Emergency Contact Phone */
+            emergency_contact_phone?: string | null;
+            /** Hr Notes */
+            hr_notes?: string | null;
         };
         /** SaveEmployeeRequest */
         SaveEmployeeRequest: {
@@ -4899,7 +5561,10 @@ export interface components {
             store_id: number;
             /** Full Name */
             full_name: string;
-            /** Username */
+            /**
+             * Username
+             * @default
+             */
             username: string;
             /**
              * Role
@@ -5072,6 +5737,27 @@ export interface components {
              */
             all_stores: boolean;
         };
+        /** SaveStorePaymentAccountRequest */
+        SaveStorePaymentAccountRequest: {
+            /** Store Id */
+            store_id: number;
+            /** Bank Bin */
+            bank_bin: string;
+            /** Account Number */
+            account_number: string;
+            /** Account Holder */
+            account_holder: string;
+            /**
+             * Transfer Prefix
+             * @default CYBERHUB
+             */
+            transfer_prefix: string;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+        };
         /** SaveStoreRequest */
         SaveStoreRequest: {
             /** Code */
@@ -5159,6 +5845,75 @@ export interface components {
             minimum_points: number;
             /** Target Customer Id */
             target_customer_id?: number | null;
+        };
+        /** SelfEmployeeProfileDTO */
+        SelfEmployeeProfileDTO: {
+            /** Id */
+            id: number;
+            /** Employee Id */
+            employee_id: number;
+            /** Code */
+            code: string;
+            /** Username */
+            username: string;
+            /** Role */
+            role: string;
+            /** Home Store Id */
+            home_store_id: number;
+            /** Home Store Code */
+            home_store_code: string;
+            /** Home Store Name */
+            home_store_name: string;
+            /** Full Name */
+            full_name: string;
+            /**
+             * Employment Status
+             * @default ACTIVE
+             * @enum {string}
+             */
+            employment_status: "ACTIVE" | "INACTIVE";
+            /** Job Title */
+            job_title?: string | null;
+            /**
+             * Employment Type
+             * @default FULL_TIME
+             * @enum {string}
+             */
+            employment_type: "FULL_TIME" | "PART_TIME" | "PROBATION";
+            /**
+             * Primary Shift
+             * @default ROTATING
+             * @enum {string}
+             */
+            primary_shift: "MORNING" | "AFTERNOON" | "NIGHT" | "ROTATING";
+            /** Hire Date */
+            hire_date?: string | null;
+            /** Date Of Birth */
+            date_of_birth?: string | null;
+            /** Gender */
+            gender?: ("MALE" | "FEMALE" | "OTHER") | null;
+            /** National Id Masked */
+            national_id_masked?: string | null;
+            /**
+             * Has National Id
+             * @default false
+             */
+            has_national_id: boolean;
+            /** Phone */
+            phone?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Emergency Contact Name */
+            emergency_contact_name?: string | null;
+            /** Emergency Contact Phone */
+            emergency_contact_phone?: string | null;
+            /**
+             * Credential Update Required
+             * @default false
+             */
+            credential_update_required: boolean;
         };
         /** SessionSegmentDTO */
         SessionSegmentDTO: {
@@ -5307,6 +6062,13 @@ export interface components {
             amount: number;
             /** Note */
             note: string;
+        };
+        /** SimulateWebhookRequest */
+        SimulateWebhookRequest: {
+            /** Amount */
+            amount?: number | null;
+            /** External Tx Id */
+            external_tx_id?: string | null;
         };
         /** StoreDTO */
         StoreDTO: {
@@ -5504,6 +6266,60 @@ export interface components {
             /** Parts */
             parts?: components["schemas"]["IncidentPartItem"][];
         };
+        /** TwoFactorCodeRequest */
+        TwoFactorCodeRequest: {
+            /** Code */
+            code: string;
+        };
+        /** TwoFactorDisableRequest */
+        TwoFactorDisableRequest: {
+            /** Current Password */
+            current_password: string;
+            /** Code */
+            code: string;
+        };
+        /** TwoFactorSetupDTO */
+        TwoFactorSetupDTO: {
+            /** Secret */
+            secret: string;
+            /** Otpauth Uri */
+            otpauth_uri: string;
+            /** Qr Size */
+            qr_size: number;
+            /** Qr Path */
+            qr_path: string;
+        };
+        /** TwoFactorSetupRequest */
+        TwoFactorSetupRequest: {
+            /** Current Password */
+            current_password: string;
+        };
+        /** TwoFactorStatusDTO */
+        TwoFactorStatusDTO: {
+            /** Enabled */
+            enabled: boolean;
+            /** Supported */
+            supported: boolean;
+            /**
+             * Recommended
+             * @default false
+             */
+            recommended: boolean;
+            /**
+             * Required
+             * @default false
+             */
+            required: boolean;
+            /**
+             * Recovery Codes Remaining
+             * @default 0
+             */
+            recovery_codes_remaining: number;
+            /** Recovery Codes */
+            recovery_codes?: string[] | null;
+            /** Enabled At */
+            enabled_at?: string | null;
+        };
         /** UnsettledPosOrderDTO */
         UnsettledPosOrderDTO: {
             /** Order Id */
@@ -5554,6 +6370,19 @@ export interface components {
             status: "PREPARING" | "SERVED" | "CANCELLED";
             /** Reason */
             reason?: string | null;
+        };
+        /** UpdateSelfEmployeeProfileRequest */
+        UpdateSelfEmployeeProfileRequest: {
+            /** Phone */
+            phone?: string | null;
+            /** Email */
+            email?: string | null;
+            /** Address */
+            address?: string | null;
+            /** Emergency Contact Name */
+            emergency_contact_name?: string | null;
+            /** Emergency Contact Phone */
+            emergency_contact_phone?: string | null;
         };
         /** ValidationError */
         ValidationError: {
@@ -5826,6 +6655,249 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AuthTokenResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_my_employee_profile_api_v1_auth_me_profile_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfEmployeeProfileDTO"];
+                };
+            };
+        };
+    };
+    update_my_employee_profile_api_v1_auth_me_profile_patch: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["UpdateSelfEmployeeProfileRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SelfEmployeeProfileDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_active_sessions_api_v1_auth_sessions_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["ActiveSessionDeviceDTO"][];
+                };
+            };
+        };
+    };
+    revoke_single_session_api_v1_auth_sessions__session_id__delete: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                session_id: string;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeSessionsResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    revoke_other_sessions_api_v1_auth_sessions_revoke_others_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["RevokeSessionsResponse"];
+                };
+            };
+        };
+    };
+    get_2fa_status_api_v1_auth_2fa_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorStatusDTO"];
+                };
+            };
+        };
+    };
+    setup_2fa_api_v1_auth_2fa_setup_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorSetupRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorSetupDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    enable_2fa_api_v1_auth_2fa_enable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorCodeRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorStatusDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    disable_2fa_api_v1_auth_2fa_disable_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["TwoFactorDisableRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["TwoFactorStatusDTO"];
                 };
             };
             /** @description Validation Error */
@@ -6478,6 +7550,37 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["CustomerDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reveal_customer_phone_api_v1_customers__customer_id__reveal_phone_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                customer_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPhoneRevealDTO"];
                 };
             };
             /** @description Validation Error */
@@ -8064,6 +9167,38 @@ export interface operations {
             };
         };
     };
+    portal_game_leaderboard_api_v1_portal_game_leaderboard_get: {
+        parameters: {
+            query?: {
+                period?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["PortalGameLeaderboardResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     redeem_coin_reward_api_v1_portal_game_redeem_post: {
         parameters: {
             query?: never;
@@ -8316,6 +9451,79 @@ export interface operations {
             };
         };
     };
+    portal_privacy_status_api_v1_portal_privacy_status_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CustomerPrivacyStatusDTO"];
+                };
+            };
+        };
+    };
+    portal_privacy_export_api_v1_portal_privacy_export_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": unknown;
+                };
+            };
+        };
+    };
+    portal_close_and_anonymize_api_v1_portal_privacy_close_account_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CloseCustomerAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CloseCustomerAccountResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     portal_commercial_games_api_v1_portal_commercial_games_get: {
         parameters: {
             query?: {
@@ -8542,6 +9750,38 @@ export interface operations {
             };
         };
     };
+    suggest_employee_credentials_api_v1_backoffice_employees_suggest_credentials_get: {
+        parameters: {
+            query?: {
+                profile_id?: number | null;
+                full_name?: string;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["EmployeeCredentialSuggestionDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     update_employee_api_v1_backoffice_employees__employee_id__patch: {
         parameters: {
             query?: never;
@@ -8599,6 +9839,39 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["EmployeeDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    reset_employee_2fa_api_v1_backoffice_employees__employee_id__reset_2fa_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                employee_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
                 };
             };
             /** @description Validation Error */
@@ -8761,6 +10034,38 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_audit_logs_api_v1_backoffice_audit_logs_get: {
+        parameters: {
+            query?: {
+                action?: string;
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AuditLogListResponse"];
                 };
             };
             /** @description Validation Error */
@@ -10464,6 +11769,300 @@ export interface operations {
             };
         };
     };
+    list_vietqr_banks_api_v1_payments_banks_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: string;
+                    }[];
+                };
+            };
+        };
+    };
+    get_store_payment_account_api_v1_payments_store_account_get: {
+        parameters: {
+            query?: {
+                store_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    save_store_payment_account_api_v1_payments_store_account_put: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["SaveStorePaymentAccountRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_payment_intents_api_v1_payments_intents_get: {
+        parameters: {
+            query?: {
+                limit?: number;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    }[];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_payment_intent_api_v1_payments_intents_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePaymentIntentRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            201: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    get_payment_intent_api_v1_payments_intents__intent_id__get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intent_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    confirm_payment_intent_manual_api_v1_payments_intents__intent_id__confirm_manual_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intent_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_payment_intent_api_v1_payments_intents__intent_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intent_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    simulate_vietqr_webhook_api_v1_payments_intents__intent_id__simulate_webhook_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                intent_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["SimulateWebhookRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
     assistant_context_api_v1_backoffice_assistant_context_get: {
         parameters: {
             query?: {
@@ -10644,6 +12243,40 @@ export interface operations {
                 sig?: string;
             };
             header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    vietqr_bank_webhook_api_v1_webhooks_vietqr_post: {
+        parameters: {
+            query?: never;
+            header?: {
+                Authorization?: string;
+                "X-CyberHub-Signature"?: string;
+            };
             path?: never;
             cookie?: never;
         };
