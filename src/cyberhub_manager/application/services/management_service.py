@@ -528,6 +528,7 @@ class ManagementService:
         "DLP_SESSION_AUTO_REVOKED": ("Chặn DLP: tự động cắt phiên nghi hút dữ liệu", "HIGH"),
         "CUSTOMER_SEARCH_RATE_LIMITED": ("Chặn DLP: quét danh sách khách vượt ngưỡng", "HIGH"),
         "INVOICE_EXPORT_RATE_LIMITED": ("Chặn DLP: xuất CSV hóa đơn vượt ngưỡng", "HIGH"),
+        "AI_ASSISTANT_RATE_LIMITED": ("Chặn giới hạn tần suất Trợ lý Gemini AI", "MEDIUM"),
         "CUSTOMER_UPDATE": ("Cập nhật hồ sơ khách hàng", "MEDIUM"),
         "CUSTOMER_STATUS_CHANGE": ("Khóa / mở khóa tài khoản khách", "HIGH"),
         "CUSTOMER_STORE_LINK": ("Liên kết khách hàng với cơ sở", "INFO"),

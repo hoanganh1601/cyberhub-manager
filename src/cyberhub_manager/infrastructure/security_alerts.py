@@ -50,6 +50,8 @@ ALERT_EVENT_CATALOG: dict[str, tuple[str, str]] = {
     "MANAGER_STORE_ASSIGN": ("HIGH", "Phân công Quản lý thêm cơ sở"),
     "MANAGER_STORE_REVOKE": ("HIGH", "Thu hồi phân công cơ sở của Quản lý"),
     "BACKOFFICE_IP_BLOCKED": ("HIGH", "Chặn Zero-Trust: Truy cập Backoffice từ IP lạ ngoài VLAN/VPN"),
+    "WEBHOOK_AUTH_FAILED_BURST": ("HIGH", "Phát hiện spam giả mạo chữ ký Webhook liên tiếp"),
+    "AI_ASSISTANT_RATE_LIMITED": ("MEDIUM", "Tài khoản vượt giới hạn tần suất gọi Trợ lý Gemini AI"),
 }
 
 _CRITICAL_NO_COOLDOWN: frozenset[str] = frozenset(

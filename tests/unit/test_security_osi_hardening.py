@@ -1165,6 +1165,78 @@ def test_store_switch_revokes_previous_session_immediately_without_bloating_devi
     asyncio.run(scenario())
 
 
+def test_webhook_signature_spam_and_ai_assistant_quota_rate_limits() -> None:
+    """Verify application-layer rate limits & real-time alerts on public Webhooks (/vietqr, /ads/callback)
+    and Gemini AI Assistant (/backoffice/assistant/chat)."""
+    app = create_api_app(
+        {
+            "mode": "demo",
+            "jwt_secret": TEST_SECRET,
+            "rate_limit_enabled": True,
+            "webhook_rate_limit_attempts": 10,
+            "webhook_rate_limit_window_seconds": 60,
+            "webhook_invalid_sig_limit": 2,
+            "ai_chat_rate_limit_attempts": 2,
+            "ai_chat_rate_limit_window_seconds": 600,
+            "alert_cooldown_seconds": 0,
+        }
+    )
+
+    async def scenario() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            # 1) Spoofed VietQR webhook signatures: first 2 -> 401, 3rd -> 429 + WEBHOOK_AUTH_FAILED_BURST alert
+            for _ in range(2):
+                bad = await client.post(
+                    "/api/v1/webhooks/vietqr",
+                    json={"amount": 50000, "content": "FAKE"},
+                    headers={"Authorization": "Apikey wrong-key"},
+                )
+                assert bad.status_code == 401
+            blocked_wh = await client.post(
+                "/api/v1/webhooks/vietqr",
+                json={"amount": 50000, "content": "FAKE"},
+                headers={"Authorization": "Apikey wrong-key"},
+            )
+            assert blocked_wh.status_code == 429
+            assert blocked_wh.json()["error"]["code"] == "WEBHOOK_RATE_LIMITED"
+            assert "Retry-After" in blocked_wh.headers
+
+            # Ads SSV callback with invalid signature from same attacking IP is also blocked 429 immediately
+            blocked_ads = await client.get("/api/v1/webhooks/ads/callback?token=bad&txn=1&sig=bad")
+            assert blocked_ads.status_code == 429
+            assert blocked_ads.json()["error"]["code"] == "WEBHOOK_RATE_LIMITED"
+
+            # 2) Gemini AI Assistant per-employee quota protection (2 allowed, 3rd -> 429 + audit + alert)
+            dir_h = await _login(client, "giamdoc01", kind="staff")
+            for q in ("Tóm tắt doanh thu hôm nay", "Tình trạng máy hiện tại"):
+                ok_ai = await client.post(
+                    "/api/v1/backoffice/assistant/chat",
+                    json={"question": q, "days": 7},
+                    headers=dir_h,
+                )
+                assert ok_ai.status_code == 200, ok_ai.text
+            blocked_ai = await client.post(
+                "/api/v1/backoffice/assistant/chat",
+                json={"question": "Spam prompt #3", "days": 7},
+                headers=dir_h,
+            )
+            assert blocked_ai.status_code == 429
+            assert blocked_ai.json()["error"]["code"] == "AI_RATE_LIMITED"
+            assert "Retry-After" in blocked_ai.headers
+
+            emitted = {ev.code for ev in app.state.runtime.security_alerts.recent_alerts()}
+            assert "WEBHOOK_AUTH_FAILED_BURST" in emitted
+            assert "AI_ASSISTANT_RATE_LIMITED" in emitted
+
+            audit = (await client.get("/api/v1/backoffice/audit-logs?limit=20", headers=dir_h)).json()
+            assert any(item["action"] == "AI_ASSISTANT_RATE_LIMITED" for item in audit["items"])
+
+    asyncio.run(scenario())
+
+
+
 
 
 

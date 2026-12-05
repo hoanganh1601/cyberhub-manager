@@ -2,7 +2,7 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Query
+from fastapi import APIRouter, Depends, HTTPException, Query, status
 
 from cyberhub_manager.application.services.ai_assistant_service import AiAssistantService
 from cyberhub_manager.domain.dtos import EmployeeSession
@@ -10,6 +10,7 @@ from cyberhub_manager.domain.enums import Role
 from cyberhub_manager.domain.exceptions import PermissionDeniedError
 from cyberhub_manager.domain.policies import separated_rbac
 from cyberhub_manager.presentation.api.dependencies import get_runtime, require_employee
+from cyberhub_manager.presentation.api.routers._serializers import record_security_audit
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
 from cyberhub_manager.presentation.api.schemas import AssistantChatRequest, AssistantChatResponse
 
@@ -41,6 +42,28 @@ def assistant_chat(
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> AssistantChatResponse:
     _require_operational_assistant_actor(actor)
+    if runtime.settings.rate_limit_enabled:
+        decision = runtime.rate_limiter.check(
+            f"ai:chat:emp:{actor.employee_id}",
+            limit=runtime.settings.ai_chat_rate_limit_attempts,
+            window_seconds=runtime.settings.ai_chat_rate_limit_window_seconds,
+        )
+        if not decision.allowed:
+            record_security_audit(
+                runtime,
+                actor,
+                "AI_ASSISTANT_RATE_LIMITED",
+                actor.store_id,
+                details={"retry_after_seconds": decision.retry_after_seconds},
+            )
+            raise HTTPException(
+                status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+                detail={
+                    "code": "AI_RATE_LIMITED",
+                    "message": "Bạn đã đạt giới hạn tần suất hỏi Trợ lý Gemini AI. Vui lòng thử lại sau ít phút.",
+                },
+                headers={"Retry-After": str(decision.retry_after_seconds)},
+            )
     res = _assistant.ask(
         actor,
         question=payload.question,

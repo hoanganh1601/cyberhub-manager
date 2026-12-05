@@ -106,6 +106,12 @@ class ApiSettings:
     alert_webhook_url: str = ""
     alert_webhook_secret: str = ""
     alert_cooldown_seconds: int = 15
+    # Public Webhook & Gemini AI Assistant Quota Rate Limits
+    webhook_rate_limit_attempts: int = 60
+    webhook_rate_limit_window_seconds: int = 60
+    webhook_invalid_sig_limit: int = 10
+    ai_chat_rate_limit_attempts: int = 20
+    ai_chat_rate_limit_window_seconds: int = 600
 
 
 def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
@@ -314,6 +320,36 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
             ov.get(
                 "alert_cooldown_seconds",
                 _int_env("CYBERHUB_ALERT_COOLDOWN_SECONDS", 15, minimum=0),
+            )
+        ),
+        webhook_rate_limit_attempts=int(
+            ov.get(
+                "webhook_rate_limit_attempts",
+                _int_env("CYBERHUB_WEBHOOK_RATE_LIMIT", 60),
+            )
+        ),
+        webhook_rate_limit_window_seconds=int(
+            ov.get(
+                "webhook_rate_limit_window_seconds",
+                _int_env("CYBERHUB_WEBHOOK_WINDOW_SECONDS", 60),
+            )
+        ),
+        webhook_invalid_sig_limit=int(
+            ov.get(
+                "webhook_invalid_sig_limit",
+                _int_env("CYBERHUB_WEBHOOK_INVALID_SIG_LIMIT", 10),
+            )
+        ),
+        ai_chat_rate_limit_attempts=int(
+            ov.get(
+                "ai_chat_rate_limit_attempts",
+                _int_env("CYBERHUB_AI_CHAT_LIMIT", 20),
+            )
+        ),
+        ai_chat_rate_limit_window_seconds=int(
+            ov.get(
+                "ai_chat_rate_limit_window_seconds",
+                _int_env("CYBERHUB_AI_CHAT_WINDOW_SECONDS", 600),
             )
         ),
     )

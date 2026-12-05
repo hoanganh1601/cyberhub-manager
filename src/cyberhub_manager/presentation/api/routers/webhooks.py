@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
-from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
+from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request, status
 
-from cyberhub_manager.presentation.api.dependencies import get_runtime
+from cyberhub_manager.domain.exceptions import PermissionDeniedError
+from cyberhub_manager.presentation.api.dependencies import get_runtime, resolve_client_ip
 from cyberhub_manager.presentation.api.routers._serializers import json_safe, require_service
 from cyberhub_manager.presentation.api.routers.vietqr_payments import (
     publish_vietqr_events,
@@ -19,6 +20,51 @@ from cyberhub_manager.presentation.api.schemas import (
 router = APIRouter(prefix="/api/v1/webhooks", tags=["webhooks"])
 
 
+def _enforce_webhook_rate_limit(request: Request, runtime: ApiRuntime, endpoint: str) -> str:
+    ip = resolve_client_ip(request, runtime)
+    if not runtime.settings.rate_limit_enabled:
+        return ip
+    decision = runtime.rate_limiter.check(
+        f"webhook:req:{endpoint}:{ip}",
+        limit=runtime.settings.webhook_rate_limit_attempts,
+        window_seconds=runtime.settings.webhook_rate_limit_window_seconds,
+    )
+    if not decision.allowed:
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "code": "WEBHOOK_RATE_LIMITED",
+                "message": "Quá nhiều yêu cầu webhook từ địa chỉ IP này. Vui lòng thử lại sau.",
+            },
+            headers={"Retry-After": str(decision.retry_after_seconds)},
+        )
+    return ip
+
+
+def _record_invalid_webhook_signature(runtime: ApiRuntime, ip: str, endpoint: str) -> None:
+    if not runtime.settings.rate_limit_enabled:
+        return
+    decision = runtime.rate_limiter.check(
+        f"webhook:bad_sig:{ip}",
+        limit=runtime.settings.webhook_invalid_sig_limit,
+        window_seconds=600,
+    )
+    if not decision.allowed:
+        runtime.security_alerts.emit(
+            code="WEBHOOK_AUTH_FAILED_BURST",
+            client_ip=ip,
+            details={"endpoint": endpoint, "retry_after_seconds": decision.retry_after_seconds},
+        )
+        raise HTTPException(
+            status_code=status.HTTP_429_TOO_MANY_REQUESTS,
+            detail={
+                "code": "WEBHOOK_RATE_LIMITED",
+                "message": "Phát hiện quá nhiều chữ ký webhook không hợp lệ. IP tạm thời bị chặn.",
+            },
+            headers={"Retry-After": str(decision.retry_after_seconds)},
+        )
+
+
 @router.post(
     "/commercial/game-callback",
     response_model=dict,
@@ -26,16 +72,22 @@ router = APIRouter(prefix="/api/v1/webhooks", tags=["webhooks"])
 )
 def commercial_game_callback(
     payload: CommercialGameCallbackPayload,
+    request: Request,
     x_cyberhub_signature: str = Header(default="", alias="X-CyberHub-Signature"),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> dict:
+    ip = _enforce_webhook_rate_limit(request, runtime, "commercial_game")
     svc = require_service(runtime.services.commercial, "Đối tác thương mại")
-    result = svc.verify_game_callback(
-        payload.token,
-        payload.provider_event_id,
-        payload.outcome,
-        x_cyberhub_signature[:128],
-    )
+    try:
+        result = svc.verify_game_callback(
+            payload.token,
+            payload.provider_event_id,
+            payload.outcome,
+            x_cyberhub_signature[:128],
+        )
+    except PermissionDeniedError:
+        _record_invalid_webhook_signature(runtime, ip, "commercial_game")
+        raise
     return json_safe({"ok": True, **result})
 
 
@@ -46,16 +98,22 @@ def commercial_game_callback(
 )
 def commercial_partner_event_callback(
     payload: CommercialPartnerEventCallbackPayload,
+    request: Request,
     x_cyberhub_signature: str = Header(default="", alias="X-CyberHub-Signature"),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> dict:
+    ip = _enforce_webhook_rate_limit(request, runtime, "commercial_event")
     svc = require_service(runtime.services.commercial, "Đối tác thương mại")
-    result = svc.verify_partner_event_callback(
-        payload.placement_code,
-        payload.provider_event_id,
-        payload.event_type,
-        x_cyberhub_signature[:128],
-    )
+    try:
+        result = svc.verify_partner_event_callback(
+            payload.placement_code,
+            payload.provider_event_id,
+            payload.event_type,
+            x_cyberhub_signature[:128],
+        )
+    except PermissionDeniedError:
+        _record_invalid_webhook_signature(runtime, ip, "commercial_event")
+        raise
     return json_safe({"ok": True, **result})
 
 
@@ -65,12 +123,18 @@ def commercial_partner_event_callback(
     summary="Signed SSV callback from external Rewarded Ad network",
 )
 def ads_network_callback(
+    request: Request,
     token: str = Query(default="", max_length=64),
     txn: str = Query(default="", max_length=100),
     sig: str = Query(default="", max_length=128),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> dict:
-    result = runtime.services.ads.verify_network_callback(token, txn, sig)
+    ip = _enforce_webhook_rate_limit(request, runtime, "ads_callback")
+    try:
+        result = runtime.services.ads.verify_network_callback(token, txn, sig)
+    except PermissionDeniedError:
+        _record_invalid_webhook_signature(runtime, ip, "ads_callback")
+        raise
     return json_safe({"ok": True, "reward_type": result["reward_type"], "reward_amount": result["reward_amount"]})
 
 
@@ -85,12 +149,14 @@ async def vietqr_bank_webhook(
     x_cyberhub_signature: str = Header(default="", alias="X-CyberHub-Signature"),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> dict:
+    ip = _enforce_webhook_rate_limit(request, runtime, "vietqr")
     raw_body = await request.body()
     if not runtime.vietqr.verify_webhook_auth(
         authorization=authorization,
         signature=x_cyberhub_signature,
         raw_body=raw_body,
     ):
+        _record_invalid_webhook_signature(runtime, ip, "vietqr")
         raise HTTPException(
             status_code=401,
             detail={
