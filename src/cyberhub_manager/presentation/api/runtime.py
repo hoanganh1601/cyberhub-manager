@@ -12,6 +12,7 @@ from cyberhub_manager.application.events import (
     InMemoryRateLimiter,
     create_event_broker,
     create_rate_limiter,
+    create_security_alert_dispatcher,
 )
 from cyberhub_manager.application.services.auth_session_service import AuthSessionService
 from cyberhub_manager.application.services.bootstrap import create_service_bundle
@@ -19,7 +20,6 @@ from cyberhub_manager.application.services.security_p2_service import SecurityP2
 from cyberhub_manager.application.services.vietqr_payment_service import VietQrPaymentService
 from cyberhub_manager.domain.dtos import EmployeeSession
 from cyberhub_manager.domain.policies import CustomerSession
-from cyberhub_manager.infrastructure.security_alerts import SecurityAlertDispatcher
 from cyberhub_manager.presentation.api.config import ApiSettings
 from cyberhub_manager.presentation.api.demo_seeder import seed_rich_demo_workspace
 
@@ -67,7 +67,7 @@ class ApiRuntime:
         self.rate_limiter: InMemoryRateLimiter = create_rate_limiter(
             None if self.demo else settings.redis_url
         )
-        self.security_alerts = SecurityAlertDispatcher(
+        self.security_alerts = create_security_alert_dispatcher(
             telegram_bot_token=settings.alert_telegram_bot_token,
             telegram_chat_id=settings.alert_telegram_chat_id,
             webhook_url=settings.alert_webhook_url,

@@ -45,12 +45,13 @@ jobs:
         run: bandit -r src scripts -ll -ii --exclude tests
       - name: Run pip-audit CVE vulnerability scan
         run: pip-audit --strict --progress-spinner off
-      - name: Run CyberHub OSI, PII Encryption, DLP & Zero-Trust security tests
+      - name: Run CyberHub OSI, PII Encryption, DLP, Zero-Trust & 4-Layer Architecture tests
         run: |
           pytest tests/unit/test_security_osi_hardening.py \
                  tests/unit/test_customer_pii_encryption.py \
                  tests/unit/test_infra_security_tools.py \
                  tests/unit/test_api_auth_and_realtime.py \
+                 tests/unit/test_layered_architecture.py \
                  -v
 
   node-dependency-audit:

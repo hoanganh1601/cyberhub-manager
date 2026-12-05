@@ -29,6 +29,8 @@ from cyberhub_manager.domain.vietqr import (
     generate_intent_code,
     sanitize_ascii_upper,
 )
+from cyberhub_manager.infrastructure.database.transaction import transaction
+from cyberhub_manager.infrastructure.repositories.vietqr_repository import MySqlVietQrRepository
 
 
 def _utc_now() -> datetime:
@@ -119,6 +121,7 @@ class VietQrPaymentService:
         lock: RLock | None = None,
         actor_setter: Any = None,
         actor_resetter: Any = None,
+        repository: MySqlVietQrRepository | None = None,
     ) -> None:
         self._services = services
         self._webhook_secret = (webhook_secret or "").strip()
@@ -126,6 +129,7 @@ class VietQrPaymentService:
         self._lock = lock or RLock()
         self._actor_setter = actor_setter
         self._actor_resetter = actor_resetter
+        self._repo = repository if repository is not None else MySqlVietQrRepository()
 
         # In-memory tables for Demo / unit-test mode
         self._store_accounts: dict[int, StorePaymentAccount] = {}
@@ -917,62 +921,25 @@ class VietQrPaymentService:
         )
 
     def _mysql_get_store_account(self, store_id: int) -> StorePaymentAccount | None:
-        from cyberhub_manager.infrastructure.database.transaction import transaction
-
         with transaction() as conn:
-            cur = conn.cursor(dictionary=True)
-            try:
-                cur.execute(
-                    "SELECT * FROM store_payment_accounts WHERE store_id = %s",
-                    (store_id,),
-                )
-                row = cur.fetchone()
-                return self._row_to_store_account(row) if row else None
-            finally:
-                cur.close()
+            row = self._repo.get_store_account(conn, store_id)
+            return self._row_to_store_account(row) if row else None
 
     def _mysql_upsert_store_account(self, rec: StorePaymentAccount) -> StorePaymentAccount:
-        from cyberhub_manager.infrastructure.database.transaction import transaction
-
         with transaction() as conn:
-            cur = conn.cursor(dictionary=True)
-            try:
-                cur.execute(
-                    """
-                    INSERT INTO store_payment_accounts (
-                        store_id, bank_bin, bank_short_name, bank_name,
-                        account_number, account_holder, transfer_prefix,
-                        is_active, updated_by
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    ON DUPLICATE KEY UPDATE
-                        bank_bin = VALUES(bank_bin),
-                        bank_short_name = VALUES(bank_short_name),
-                        bank_name = VALUES(bank_name),
-                        account_number = VALUES(account_number),
-                        account_holder = VALUES(account_holder),
-                        transfer_prefix = VALUES(transfer_prefix),
-                        is_active = VALUES(is_active),
-                        updated_by = VALUES(updated_by)
-                    """,
-                    (
-                        rec.store_id,
-                        rec.bank_bin,
-                        rec.bank_short_name,
-                        rec.bank_name,
-                        rec.account_number,
-                        rec.account_holder,
-                        rec.transfer_prefix,
-                        1 if rec.is_active else 0,
-                        rec.updated_by,
-                    ),
-                )
-                cur.execute(
-                    "SELECT * FROM store_payment_accounts WHERE store_id = %s",
-                    (rec.store_id,),
-                )
-                return self._row_to_store_account(cur.fetchone())
-            finally:
-                cur.close()
+            row = self._repo.upsert_store_account(
+                conn,
+                store_id=rec.store_id,
+                bank_bin=rec.bank_bin,
+                bank_short_name=rec.bank_short_name,
+                bank_name=rec.bank_name,
+                account_number=rec.account_number,
+                account_holder=rec.account_holder,
+                transfer_prefix=rec.transfer_prefix,
+                is_active=rec.is_active,
+                updated_by=rec.updated_by,
+            )
+            return self._row_to_store_account(row)
 
     def _mysql_create_intent(
         self,
@@ -989,8 +956,6 @@ class VietQrPaymentService:
         bank: StorePaymentAccount,
         expires_at: datetime,
     ) -> PaymentIntentRecord:
-        from cyberhub_manager.infrastructure.database.transaction import transaction
-
         code = generate_intent_code()
         transfer_content = f"{bank.transfer_prefix} {code}"
         qr_payload = build_vietqr_payload(
@@ -999,87 +964,46 @@ class VietQrPaymentService:
             amount=expected_amount,
             transfer_content=transfer_content,
         )
-        naive_exp = expires_at.astimezone(timezone.utc).replace(tzinfo=None)
 
         with transaction() as conn:
-            cur = conn.cursor(dictionary=True)
-            try:
-                if purpose == "POS_ORDER" and pos_order_id is not None:
-                    cur.execute(
-                        "UPDATE payment_intents SET status = 'CANCELLED' WHERE pos_order_id = %s AND status = 'PENDING'",
-                        (pos_order_id,),
-                    )
-                cur.execute(
-                    """
-                    INSERT INTO payment_intents (
-                        code, store_id, purpose, customer_id, account_id, pos_order_id,
-                        created_by_employee_id, expected_amount, bank_bin, bank_short_name,
-                        bank_name, account_number, account_holder, transfer_content,
-                        qr_payload, expires_at
-                    ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                    """,
-                    (
-                        code,
-                        store_id,
-                        purpose,
-                        customer_id,
-                        account_id,
-                        pos_order_id,
-                        created_by_employee_id,
-                        expected_amount,
-                        bank.bank_bin,
-                        bank.bank_short_name,
-                        bank.bank_name,
-                        bank.account_number,
-                        bank.account_holder,
-                        transfer_content,
-                        qr_payload,
-                        naive_exp,
-                    ),
-                )
-                intent_id = int(cur.lastrowid)
-                row = self._mysql_fetch_intent_row(cur, intent_id)
-                row["customer_name"] = row.get("customer_name") or customer_name
-                row["pos_order_code"] = row.get("pos_order_code") or pos_order_code
-                return self._row_to_intent(row)
-            finally:
-                cur.close()
-
-    @staticmethod
-    def _mysql_fetch_intent_row(cur: Any, intent_id: int, *, for_update: bool = False) -> dict[str, Any] | None:
-        suffix = " FOR UPDATE" if for_update else ""
-        cur.execute(
-            f"""
-            SELECT pi.*, c.full_name AS customer_name, mo.code AS pos_order_code
-            FROM payment_intents AS pi
-            LEFT JOIN customers AS c ON c.id = pi.customer_id
-            LEFT JOIN menu_orders AS mo ON mo.id = pi.pos_order_id
-            WHERE pi.id = %s{suffix}
-            """,
-            (intent_id,),
-        )
-        return cur.fetchone()
+            if purpose == "POS_ORDER" and pos_order_id is not None:
+                self._repo.cancel_pending_pos_intents(conn, pos_order_id)
+            intent_id = self._repo.insert_intent(
+                conn,
+                code=code,
+                store_id=store_id,
+                purpose=purpose,
+                customer_id=customer_id,
+                account_id=account_id,
+                pos_order_id=pos_order_id,
+                created_by_employee_id=created_by_employee_id,
+                expected_amount=expected_amount,
+                bank_bin=bank.bank_bin,
+                bank_short_name=bank.bank_short_name,
+                bank_name=bank.bank_name,
+                account_number=bank.account_number,
+                account_holder=bank.account_holder,
+                transfer_content=transfer_content,
+                qr_payload=qr_payload,
+                expires_at=expires_at,
+            )
+            row = self._repo.fetch_intent_row(conn, intent_id)
+            assert row is not None
+            row["customer_name"] = row.get("customer_name") or customer_name
+            row["pos_order_code"] = row.get("pos_order_code") or pos_order_code
+            return self._row_to_intent(row)
 
     def _mysql_get_intent(self, intent_id: int) -> PaymentIntentRecord:
-        from cyberhub_manager.infrastructure.database.transaction import transaction
-
         now = _utc_now()
         with transaction() as conn:
-            cur = conn.cursor(dictionary=True)
-            try:
-                row = self._mysql_fetch_intent_row(cur, intent_id)
-                if row is None:
-                    raise NotFoundError("Không tìm thấy giao dịch VietQR")
-                intent = self._row_to_intent(row)
-                if intent.status == "PENDING" and now > intent.expires_at:
-                    cur.execute(
-                        "UPDATE payment_intents SET status = 'EXPIRED' WHERE id = %s AND status = 'PENDING'",
-                        (intent_id,),
-                    )
-                    intent.status = "EXPIRED"
-                return intent
-            finally:
-                cur.close()
+            row = self._repo.fetch_intent_row(conn, intent_id)
+            if row is None:
+                raise NotFoundError("Không tìm thấy giao dịch VietQR")
+            intent = self._row_to_intent(row)
+            if intent.status == "PENDING" and now > intent.expires_at:
+                self._repo.mark_intent_expired(conn, intent_id, only_if_pending=True)
+                intent.status = "EXPIRED"
+            return intent
 
     def _mysql_list_intents(
         self,
@@ -1088,36 +1012,14 @@ class VietQrPaymentService:
         account_id: int | None,
         limit: int,
     ) -> list[PaymentIntentRecord]:
-        from cyberhub_manager.infrastructure.database.transaction import transaction
-
-        clauses: list[str] = []
-        params: list[Any] = []
-        if store_id is not None:
-            clauses.append("pi.store_id = %s")
-            params.append(store_id)
-        if account_id is not None:
-            clauses.append("pi.account_id = %s")
-            params.append(account_id)
-        where_sql = f"WHERE {' AND '.join(clauses)}" if clauses else ""
-        params.append(max(1, min(100, limit)))
         with transaction() as conn:
-            cur = conn.cursor(dictionary=True)
-            try:
-                cur.execute(
-                    f"""
-                    SELECT pi.*, c.full_name AS customer_name, mo.code AS pos_order_code
-                    FROM payment_intents AS pi
-                    LEFT JOIN customers AS c ON c.id = pi.customer_id
-                    LEFT JOIN menu_orders AS mo ON mo.id = pi.pos_order_id
-                    {where_sql}
-                    ORDER BY pi.created_at DESC
-                    LIMIT %s
-                    """,
-                    tuple(params),
-                )
-                return [self._row_to_intent(r) for r in cur.fetchall()]
-            finally:
-                cur.close()
+            rows = self._repo.list_intent_rows(
+                conn,
+                store_id=store_id,
+                account_id=account_id,
+                limit=limit,
+            )
+            return [self._row_to_intent(r) for r in rows]
 
     def _mysql_cancel_intent(
         self,
@@ -1126,83 +1028,25 @@ class VietQrPaymentService:
         actor: EmployeeSession | None,
         customer_account_id: int | None,
     ) -> PaymentIntentRecord:
-        from cyberhub_manager.infrastructure.database.transaction import transaction
-
         with transaction() as conn:
-            cur = conn.cursor(dictionary=True)
-            try:
-                row = self._mysql_fetch_intent_row(cur, intent_id, for_update=True)
-                if row is None:
-                    raise NotFoundError("Không tìm thấy giao dịch VietQR")
-                intent = self._row_to_intent(row)
-                self._check_intent_access(intent, actor=actor, customer_account_id=customer_account_id)
-                if intent.status == "PAID":
-                    raise ConflictError("Giao dịch đã thanh toán thành công, không thể hủy")
-                if intent.status in ("PENDING", "UNDERPAID"):
-                    cur.execute("UPDATE payment_intents SET status = 'CANCELLED' WHERE id = %s", (intent_id,))
-                    intent.status = "CANCELLED"
-                return intent
-            finally:
-                cur.close()
+            row = self._repo.fetch_intent_row(conn, intent_id, for_update=True)
+            if row is None:
+                raise NotFoundError("Không tìm thấy giao dịch VietQR")
+            intent = self._row_to_intent(row)
+            self._check_intent_access(intent, actor=actor, customer_account_id=customer_account_id)
+            if intent.status == "PAID":
+                raise ConflictError("Giao dịch đã thanh toán thành công, không thể hủy")
+            if intent.status in ("PENDING", "UNDERPAID"):
+                self._repo.mark_intent_cancelled(conn, intent_id)
+                intent.status = "CANCELLED"
+            return intent
 
     def _mysql_resolve_store_cashier(self, store_id: int, preferred_employee_id: int | None) -> EmployeeSession:
-        from cyberhub_manager.infrastructure.database.transaction import transaction
-
         with transaction() as conn:
-            cur = conn.cursor(dictionary=True)
-            try:
-                if preferred_employee_id:
-                    cur.execute(
-                        """
-                        SELECT e.id, e.code, e.full_name, e.username, e.role,
-                               s.id AS store_id, s.code AS store_code, s.name AS store_name
-                        FROM employees e
-                        JOIN stores s ON s.id = %s
-                        WHERE e.id = %s AND e.status = 'ACTIVE'
-                        """,
-                        (store_id, preferred_employee_id),
-                    )
-                    row = cur.fetchone()
-                    if row:
-                        return EmployeeSession(
-                            employee_id=int(row["id"]),
-                            employee_code=str(row["code"]),
-                            full_name=str(row["full_name"]),
-                            username=str(row["username"]),
-                            store_id=int(row["store_id"]),
-                            store_code=str(row["store_code"]),
-                            store_name=str(row["store_name"]),
-                            role=Role(str(row["role"])),
-                        )
-
-                cur.execute(
-                    """
-                    SELECT e.id, e.code, e.full_name, e.username, e.role,
-                           s.id AS store_id, s.code AS store_code, s.name AS store_name
-                    FROM employees e
-                    JOIN stores s ON s.id = %s
-                    WHERE e.status = 'ACTIVE'
-                      AND ((e.store_id = %s AND e.role IN ('STAFF', 'MANAGER')) OR e.role = 'DIRECTOR')
-                    ORDER BY FIELD(e.role, 'STAFF', 'MANAGER', 'DIRECTOR'), e.id ASC
-                    LIMIT 1
-                    """,
-                    (store_id, store_id),
-                )
-                row = cur.fetchone()
-                if not row:
-                    raise ValidationError("Không tìm thấy thu ngân hoạt động tại cơ sở để hạch toán webhook")
-                return EmployeeSession(
-                    employee_id=int(row["id"]),
-                    employee_code=str(row["code"]),
-                    full_name=str(row["full_name"]),
-                    username=str(row["username"]),
-                    store_id=int(row["store_id"]),
-                    store_code=str(row["store_code"]),
-                    store_name=str(row["store_name"]),
-                    role=Role(str(row["role"])),
-                )
-            finally:
-                cur.close()
+            session = self._repo.resolve_store_cashier(conn, store_id, preferred_employee_id)
+            if session is None:
+                raise ValidationError("Không tìm thấy thu ngân hoạt động tại cơ sở để hạch toán webhook")
+            return session
 
     def _mysql_confirm_manual(
         self,
@@ -1210,48 +1054,36 @@ class VietQrPaymentService:
         *,
         actor: EmployeeSession,
     ) -> tuple[PaymentIntentRecord, dict[str, Any]]:
-        from cyberhub_manager.infrastructure.database.transaction import transaction
-
         perms = permissions_for(actor.role)
         now = _utc_now()
-        naive_now = now.replace(tzinfo=None)
         with transaction() as conn:
-            cur = conn.cursor(dictionary=True)
-            try:
-                row = self._mysql_fetch_intent_row(cur, intent_id, for_update=True)
-                if row is None:
-                    raise NotFoundError("Không tìm thấy giao dịch VietQR")
-                intent = self._row_to_intent(row)
-                self._check_intent_access(intent, actor=actor, customer_account_id=None)
-                if intent.purpose == "TOP_UP" and Permission.OPERATE_WALLET not in perms:
-                    raise PermissionDeniedError("Bạn không có quyền xác nhận nạp ví hội viên")
-                if intent.purpose == "POS_ORDER" and Permission.POS_COLLECT_PAYMENT not in perms:
-                    raise PermissionDeniedError("Bạn không có quyền thu tiền đơn POS")
-                if intent.status == "PAID":
-                    raise ConflictError("Giao dịch VietQR này đã được xác nhận thanh toán trước đó")
-                if intent.status == "CANCELLED":
-                    raise ConflictError("Giao dịch VietQR đã bị hủy")
-                if intent.status == "PENDING" and now > intent.expires_at:
-                    cur.execute("UPDATE payment_intents SET status = 'EXPIRED' WHERE id = %s", (intent_id,))
-                    raise ConflictError("Mã VietQR đã hết hạn, vui lòng tạo mã mới")
+            row = self._repo.fetch_intent_row(conn, intent_id, for_update=True)
+            if row is None:
+                raise NotFoundError("Không tìm thấy giao dịch VietQR")
+            intent = self._row_to_intent(row)
+            self._check_intent_access(intent, actor=actor, customer_account_id=None)
+            if intent.purpose == "TOP_UP" and Permission.OPERATE_WALLET not in perms:
+                raise PermissionDeniedError("Bạn không có quyền xác nhận nạp ví hội viên")
+            if intent.purpose == "POS_ORDER" and Permission.POS_COLLECT_PAYMENT not in perms:
+                raise PermissionDeniedError("Bạn không có quyền thu tiền đơn POS")
+            if intent.status == "PAID":
+                raise ConflictError("Giao dịch VietQR này đã được xác nhận thanh toán trước đó")
+            if intent.status == "CANCELLED":
+                raise ConflictError("Giao dịch VietQR đã bị hủy")
+            if intent.status == "PENDING" and now > intent.expires_at:
+                self._repo.mark_intent_expired(conn, intent_id)
+                raise ConflictError("Mã VietQR đã hết hạn, vui lòng tạo mã mới")
 
-                meta = self._settle_domain_operation(intent, cashier=actor)
-                cur.execute(
-                    """
-                    UPDATE payment_intents
-                    SET status = 'PAID',
-                        received_amount = expected_amount,
-                        settled_via = 'MANUAL_STAFF',
-                        settled_by_employee_id = %s,
-                        paid_at = %s
-                    WHERE id = %s
-                    """,
-                    (actor.employee_id, naive_now, intent_id),
-                )
-                updated = self._row_to_intent(self._mysql_fetch_intent_row(cur, intent_id))
-                return updated, meta
-            finally:
-                cur.close()
+            meta = self._settle_domain_operation(intent, cashier=actor)
+            self._repo.mark_intent_paid_manual(
+                conn,
+                intent_id=intent_id,
+                settled_by_employee_id=actor.employee_id,
+                paid_at=now,
+            )
+            updated_row = self._repo.fetch_intent_row(conn, intent_id)
+            assert updated_row is not None
+            return self._row_to_intent(updated_row), meta
 
     def _mysql_process_webhook(
         self,
@@ -1264,119 +1096,95 @@ class VietQrPaymentService:
         matched_code: str | None,
         raw_payload: dict[str, Any],
     ) -> WebhookProcessResult:
-        from mysql.connector import IntegrityError
-        from cyberhub_manager.infrastructure.database.transaction import transaction
-
         now = _utc_now()
-        naive_now = now.replace(tzinfo=None)
         raw_json = json.dumps(raw_payload, ensure_ascii=False, default=str)
 
         with transaction() as conn:
-            cur = conn.cursor(dictionary=True)
-            try:
-                cur.execute(
-                    "SELECT id FROM payment_webhook_events WHERE provider = %s AND external_tx_id = %s",
-                    (provider, external_tx_id),
+            if self._repo.has_webhook_event(conn, provider=provider, external_tx_id=external_tx_id):
+                return WebhookProcessResult("DUPLICATE", provider, external_tx_id, matched_code, None, {})
+
+            intent: PaymentIntentRecord | None = None
+            if matched_code:
+                row = self._repo.fetch_intent_row_by_code(conn, matched_code, for_update=True)
+                if row is not None:
+                    intent = self._row_to_intent(row)
+
+            def insert_log(outcome: str, intent_id: int | None) -> bool:
+                return self._repo.insert_webhook_event(
+                    conn,
+                    provider=provider,
+                    external_tx_id=external_tx_id,
+                    intent_id=intent_id,
+                    matched_code=matched_code,
+                    amount=amount,
+                    transfer_content=transfer_content,
+                    account_number=account_number,
+                    outcome=outcome,
+                    raw_json=raw_json,
                 )
-                if cur.fetchone() is not None:
+
+            if intent is None:
+                if not insert_log("UNMATCHED", None):
                     return WebhookProcessResult("DUPLICATE", provider, external_tx_id, matched_code, None, {})
+                return WebhookProcessResult("UNMATCHED", provider, external_tx_id, matched_code, None, {})
 
-                intent: PaymentIntentRecord | None = None
-                if matched_code:
-                    cur.execute(
-                        """
-                        SELECT pi.*, c.full_name AS customer_name, mo.code AS pos_order_code
-                        FROM payment_intents AS pi
-                        LEFT JOIN customers AS c ON c.id = pi.customer_id
-                        LEFT JOIN menu_orders AS mo ON mo.id = pi.pos_order_id
-                        WHERE pi.code = %s
-                        FOR UPDATE
-                        """,
-                        (matched_code,),
-                    )
-                    row = cur.fetchone()
-                    if row is not None:
-                        intent = self._row_to_intent(row)
-
-                def insert_log(outcome: str, intent_id: int | None) -> bool:
-                    try:
-                        cur.execute(
-                            """
-                            INSERT INTO payment_webhook_events (
-                                provider, external_tx_id, intent_id, matched_code,
-                                amount, transfer_content, account_number, outcome, raw_payload
-                            ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s)
-                            """,
-                            (
-                                provider,
-                                external_tx_id,
-                                intent_id,
-                                matched_code,
-                                amount,
-                                transfer_content,
-                                account_number,
-                                outcome,
-                                raw_json,
-                            ),
-                        )
-                        return True
-                    except IntegrityError:
-                        return False
-
-                if intent is None:
-                    if not insert_log("UNMATCHED", None):
-                        return WebhookProcessResult("DUPLICATE", provider, external_tx_id, matched_code, None, {})
-                    return WebhookProcessResult("UNMATCHED", provider, external_tx_id, matched_code, None, {})
-
-                if intent.status == "PAID":
-                    if not insert_log("ALREADY_PAID", intent.id):
-                        return WebhookProcessResult("DUPLICATE", provider, external_tx_id, matched_code, intent, {})
-                    return WebhookProcessResult("ALREADY_PAID", provider, external_tx_id, matched_code, intent, {})
-
-                if intent.status in ("CANCELLED", "EXPIRED") or (
-                    intent.status == "PENDING" and now > intent.expires_at
-                ):
-                    if intent.status == "PENDING":
-                        cur.execute("UPDATE payment_intents SET status = 'EXPIRED' WHERE id = %s", (intent.id,))
-                        intent.status = "EXPIRED"
-                    if not insert_log("EXPIRED", intent.id):
-                        return WebhookProcessResult("DUPLICATE", provider, external_tx_id, matched_code, intent, {})
-                    return WebhookProcessResult("EXPIRED", provider, external_tx_id, matched_code, intent, {})
-
-                if amount < intent.expected_amount:
-                    cur.execute(
-                        """
-                        UPDATE payment_intents
-                        SET status = 'UNDERPAID', received_amount = %s, external_tx_id = %s
-                        WHERE id = %s
-                        """,
-                        (amount, external_tx_id, intent.id),
-                    )
-                    if not insert_log("UNDERPAID", intent.id):
-                        return WebhookProcessResult("DUPLICATE", provider, external_tx_id, matched_code, intent, {})
-                    updated = self._row_to_intent(self._mysql_fetch_intent_row(cur, intent.id))
-                    return WebhookProcessResult("UNDERPAID", provider, external_tx_id, matched_code, updated, {})
-
-                cashier = self._resolve_store_cashier(intent.store_id, intent.created_by_employee_id)
-                if not insert_log("SETTLED", intent.id):
+            if intent.status == "PAID":
+                if not insert_log("ALREADY_PAID", intent.id):
                     return WebhookProcessResult("DUPLICATE", provider, external_tx_id, matched_code, intent, {})
+                return WebhookProcessResult("ALREADY_PAID", provider, external_tx_id, matched_code, intent, {})
 
-                meta = self._settle_domain_operation(intent, cashier=cashier)
-                settled_via = f"WEBHOOK_{provider}"
-                cur.execute(
-                    """
-                    UPDATE payment_intents
-                    SET status = 'PAID',
-                        received_amount = %s,
-                        settled_via = %s,
-                        external_tx_id = %s,
-                        settled_by_employee_id = %s,
-                        paid_at = %s
-                    WHERE id = %s
-                    """,
-                    (amount, settled_via, external_tx_id, cashier.employee_id, naive_now, intent.id),
+            if intent.status in ("CANCELLED", "EXPIRED") or (
+                intent.status == "PENDING" and now > intent.expires_at
+            ):
+                if intent.status == "PENDING":
+                    self._repo.mark_intent_expired(conn, intent.id)
+                    intent.status = "EXPIRED"
+                if not insert_log("EXPIRED", intent.id):
+                    return WebhookProcessResult("DUPLICATE", provider, external_tx_id, matched_code, intent, {})
+                return WebhookProcessResult("EXPIRED", provider, external_tx_id, matched_code, intent, {})
+
+            if amount < intent.expected_amount:
+                self._repo.mark_intent_underpaid(
+                    conn,
+                    intent_id=intent.id,
+                    received_amount=amount,
+                    external_tx_id=external_tx_id,
                 )
-                updated = self._row_to_intent(self._mysql_fetch_intent_row(cur, intent.id))
-                return WebhookProcessResult("SETTLED", provider, external_tx_id, matched_code, updated, meta)
-            finally:
-                cur.close()
+                if not insert_log("UNDERPAID", intent.id):
+                    return WebhookProcessResult("DUPLICATE", provider, external_tx_id, matched_code, intent, {})
+                updated_row = self._repo.fetch_intent_row(conn, intent.id)
+                assert updated_row is not None
+                return WebhookProcessResult(
+                    "UNDERPAID",
+                    provider,
+                    external_tx_id,
+                    matched_code,
+                    self._row_to_intent(updated_row),
+                    {},
+                )
+
+            cashier = self._resolve_store_cashier(intent.store_id, intent.created_by_employee_id)
+            if not insert_log("SETTLED", intent.id):
+                return WebhookProcessResult("DUPLICATE", provider, external_tx_id, matched_code, intent, {})
+
+            meta = self._settle_domain_operation(intent, cashier=cashier)
+            settled_via = f"WEBHOOK_{provider}"
+            self._repo.mark_intent_paid_webhook(
+                conn,
+                intent_id=intent.id,
+                received_amount=amount,
+                settled_via=settled_via,
+                external_tx_id=external_tx_id,
+                settled_by_employee_id=cashier.employee_id,
+                paid_at=now,
+            )
+            updated_row = self._repo.fetch_intent_row(conn, intent.id)
+            assert updated_row is not None
+            return WebhookProcessResult(
+                "SETTLED",
+                provider,
+                external_tx_id,
+                matched_code,
+                self._row_to_intent(updated_row),
+                meta,
+            )

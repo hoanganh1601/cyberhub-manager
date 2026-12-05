@@ -20,11 +20,15 @@ from cyberhub_manager.domain.exceptions import (
     ValidationError,
 )
 from cyberhub_manager.domain.policies import CustomerSession
+from cyberhub_manager.infrastructure.database.transaction import transaction
 from cyberhub_manager.infrastructure.pii_crypto import (
     blind_index_phone,
     decrypt_pii,
     encrypt_pii,
     extract_phone_last4,
+)
+from cyberhub_manager.infrastructure.repositories.security_p2_repository import (
+    MySqlSecurityP2Repository,
 )
 from cyberhub_manager.infrastructure.security import verify_password
 from cyberhub_manager.infrastructure.totp import (
@@ -83,11 +87,13 @@ class SecurityP2Service:
         auth_sessions: Any,
         memory: bool = True,
         lock: RLock | None = None,
+        repository: MySqlSecurityP2Repository | None = None,
     ) -> None:
         self._services = services
         self._auth_sessions = auth_sessions
         self._memory = memory
         self._lock = lock or RLock()
+        self._repo = repository if repository is not None else MySqlSecurityP2Repository()
 
         # In-memory state for Demo mode (also tracks anti-replay last accepted TOTP time step)
         self._totp_records: dict[int, dict[str, Any]] = {}
@@ -116,19 +122,8 @@ class SecurityP2Service:
                     "recovery_hashes": list(rec.get("recovery_hashes") or []),
                 }
 
-        from cyberhub_manager.infrastructure.database.transaction import transaction
-
         with transaction() as conn:
-            cursor = conn.cursor(dictionary=True)
-            try:
-                cursor.execute(
-                    "SELECT totp_secret, totp_enabled, totp_enabled_at, totp_recovery_hashes "
-                    "FROM employees WHERE id=%s",
-                    (employee_id,),
-                )
-                row = cursor.fetchone()
-            finally:
-                cursor.close()
+            row = self._repo.load_totp_record(conn, employee_id)
         if not row:
             return {"enabled": False, "secret_enc": None, "enabled_at": None, "recovery_hashes": []}
         enabled_at = row.get("totp_enabled_at")
@@ -161,20 +156,16 @@ class SecurityP2Service:
                 }
             return
 
-        from cyberhub_manager.infrastructure.database.transaction import transaction
-
-        db_ts = enabled_at.astimezone(timezone.utc).replace(tzinfo=None) if enabled_at else None
         db_hashes = json.dumps(hashes) if hashes else None
         with transaction() as conn:
-            cursor = conn.cursor()
-            try:
-                cursor.execute(
-                    "UPDATE employees SET totp_secret=%s, totp_enabled=%s, totp_enabled_at=%s, "
-                    "totp_recovery_hashes=%s WHERE id=%s",
-                    (secret_enc, bool(enabled), db_ts, db_hashes, employee_id),
-                )
-            finally:
-                cursor.close()
+            self._repo.save_totp_record(
+                conn,
+                employee_id,
+                secret_enc=secret_enc,
+                enabled=bool(enabled),
+                enabled_at=enabled_at,
+                recovery_hashes_json=db_hashes,
+            )
 
     def is_2fa_enabled(self, employee_id: int) -> bool:
         return bool(self._load_totp_record(employee_id).get("enabled"))
@@ -364,17 +355,13 @@ class SecurityP2Service:
                 }
             return self._customer_consents[customer_id]
 
-        from cyberhub_manager.infrastructure.database.transaction import transaction
-
         with transaction() as conn:
-            cursor = conn.cursor()
-            try:
-                cursor.execute(
-                    "UPDATE customers SET privacy_consent_version=%s, privacy_consent_at=%s WHERE id=%s",
-                    (version, now.astimezone(timezone.utc).replace(tzinfo=None), customer_id),
-                )
-            finally:
-                cursor.close()
+            self._repo.record_customer_consent(
+                conn,
+                customer_id,
+                version=version,
+                consented_at=now,
+            )
         return {"version": version, "consented_at": now.isoformat()}
 
     def get_customer_consent(self, customer_id: int) -> dict[str, Any]:
@@ -385,18 +372,8 @@ class SecurityP2Service:
                 return dict(rec)
             return {"version": PRIVACY_CONSENT_VERSION, "consented_at": None}
 
-        from cyberhub_manager.infrastructure.database.transaction import transaction
-
         with transaction() as conn:
-            cursor = conn.cursor(dictionary=True)
-            try:
-                cursor.execute(
-                    "SELECT privacy_consent_version, privacy_consent_at FROM customers WHERE id=%s",
-                    (customer_id,),
-                )
-                row = cursor.fetchone()
-            finally:
-                cursor.close()
+            row = self._repo.get_customer_consent(conn, customer_id)
         if not row or not row.get("privacy_consent_version"):
             return {"version": PRIVACY_CONSENT_VERSION, "consented_at": None}
         ts = row.get("privacy_consent_at")
@@ -493,33 +470,16 @@ class SecurityP2Service:
                         mgmt_repo.auth_versions.get(customer.account_id, 0) + 1
                     )
         else:
-            from cyberhub_manager.infrastructure.database.transaction import transaction
-
             with transaction() as conn:
-                cursor = conn.cursor()
-                try:
-                    cursor.execute(
-                        "UPDATE customers SET full_name=%s, phone=%s, phone_hash=%s, phone_last4=%s, "
-                        "email=NULL, email_hash=NULL, status='INACTIVE' WHERE id=%s",
-                        (
-                            anon_name,
-                            encrypt_pii(anon_phone),
-                            blind_index_phone(anon_phone),
-                            extract_phone_last4(anon_phone),
-                            customer.customer_id,
-                        ),
-                    )
-                    cursor.execute(
-                        "UPDATE accounts SET status='LOCKED', web_login_enabled=FALSE, "
-                        "auth_version=auth_version+1 WHERE id=%s",
-                        (customer.account_id,),
-                    )
-                    cursor.execute(
-                        "DELETE FROM customer_avatars WHERE account_id=%s",
-                        (customer.account_id,),
-                    )
-                finally:
-                    cursor.close()
+                self._repo.anonymize_customer_account(
+                    conn,
+                    customer_id=customer.customer_id,
+                    account_id=customer.account_id,
+                    anon_name=anon_name,
+                    encrypted_phone=encrypt_pii(anon_phone),
+                    phone_hash=blind_index_phone(anon_phone),
+                    phone_last4=extract_phone_last4(anon_phone),
+                )
 
         self._auth_sessions.revoke_all("CUSTOMER", customer.account_id)
         return {

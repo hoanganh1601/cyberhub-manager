@@ -43,8 +43,7 @@ from cyberhub_manager.domain.models import (
 from cyberhub_manager.domain.policies import Promotion
 from cyberhub_manager.domain.vietqr import build_vietqr_svg_data
 from cyberhub_manager.domain.voucher import VoucherSource
-from cyberhub_manager.infrastructure.pii_crypto import encrypt_pii
-from cyberhub_manager.infrastructure.security import hash_password
+from cyberhub_manager.application.runtime import encrypt_pii, hash_password
 
 if TYPE_CHECKING:
     from cyberhub_manager.presentation.api.runtime import ApiRuntime

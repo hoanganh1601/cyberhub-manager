@@ -14,6 +14,7 @@ from cyberhub_manager.infrastructure.rate_limiter import (
     RateLimitDecision,
     RedisRateLimiter,
 )
+from cyberhub_manager.infrastructure.security_alerts import SecurityAlertDispatcher
 
 __all__ = [
     "BrokerEvent",
@@ -22,8 +23,10 @@ __all__ = [
     "RateLimitDecision",
     "RedisEventBroker",
     "RedisRateLimiter",
+    "SecurityAlertDispatcher",
     "create_event_broker",
     "create_rate_limiter",
+    "create_security_alert_dispatcher",
     "publish_customer_event",
     "publish_store_event",
 ]
@@ -39,6 +42,23 @@ def create_rate_limiter(redis_url: str | None = None) -> InMemoryRateLimiter:
     if redis_url and redis_url.strip():
         return RedisRateLimiter(redis_url.strip())
     return InMemoryRateLimiter()
+
+
+def create_security_alert_dispatcher(
+    *,
+    telegram_bot_token: str = "",
+    telegram_chat_id: str = "",
+    webhook_url: str = "",
+    webhook_secret: str = "",
+    cooldown_seconds: int = 15,
+) -> SecurityAlertDispatcher:
+    return SecurityAlertDispatcher(
+        telegram_bot_token=telegram_bot_token,
+        telegram_chat_id=telegram_chat_id,
+        webhook_url=webhook_url,
+        webhook_secret=webhook_secret,
+        cooldown_seconds=cooldown_seconds,
+    )
 
 
 def publish_store_event(

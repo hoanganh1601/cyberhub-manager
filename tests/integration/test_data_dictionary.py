@@ -50,8 +50,11 @@ def test_every_business_table_and_foreign_key_is_documented(db_conn):
                   "commercial_reward_grants", "commercial_settlements",
                   "commercial_settlement_lines", "employee_profiles", "employee_store_assignments",
                   "customer_store_links", "supplier_payable_approvals", "customer_email_tokens",
-                  "customer_mail_outbox", "customer_security_audit"):
+                  "customer_mail_outbox", "customer_security_audit",
+                  "employee_refresh_tokens", "customer_refresh_tokens",
+                  "session_segments", "invoice_refunds",
+                  "store_payment_accounts", "payment_intents", "payment_webhook_events"):
         assert f"### {table}" in content
-    # 149 khóa ngoại đến 031 - 1 FK (account_transactions.session_id) + 2 FK (session_transactions) ở 032 = 150.
-    assert content.count(" — 0..") == 150
+    # 150 khóa ngoại đến 032 + 20 khóa ngoại v2 ở 033..035 (2 + 3 + 6 + 2 + 6 + 1) = 170.
+    assert content.count(" — 0..") == 170
     assert "password_hash" in content and "bcrypt" in content

@@ -3,7 +3,7 @@
 <!-- File sinh tự động bởi scripts/gen_data_dictionary.py từ schema MySQL. Không sửa tay;
      sửa DESCRIPTIONS trong script rồi chạy lại. -->
 
-Nguồn: các migration `sql/001_*.sql` đến `sql/032_*.sql` (MySQL 8.4, InnoDB, utf8mb4, chuẩn 3NF nghiêm ngặt — 75 bảng nghiệp vụ, 18 view `v_*`, 28 trigger). Quy ước:
+Nguồn: các migration `sql/001_*.sql` đến `sql/040_*.sql` (MySQL 8.4, InnoDB, utf8mb4, chuẩn 3NF nghiêm ngặt — 82 bảng nghiệp vụ, 18 view `v_*`, 31 trigger). Quy ước:
 tiền là `BIGINT` đơn vị VND, thời gian là `DATETIME` lưu UTC. Lịch sử nghiệp vụ dùng `RESTRICT`; chỉ ánh xạ phân phòng và ảnh đại diện dùng `CASCADE` khi entity cha được phép xóa.
 
 ## 1. Danh sách bảng
@@ -11,10 +11,10 @@ tiền là `BIGINT` đơn vị VND, thời gian là `DATETIME` lưu UTC. Lịch 
 | Bảng | Mục đích | Số cột |
 |---|---|---:|
 | [`stores`](#stores) | Cửa hàng net. Nhân viên, máy và hóa đơn đều thuộc một cửa hàng. | 7 |
-| [`employees`](#employees) | Thông tin xác thực và phân quyền đăng nhập của nhân viên; thông tin nhân sự thuộc `employee_profiles` (chuẩn 3NF NF-03). | 11 |
-| [`employee_profiles`](#employee_profiles) | Nguồn sự thật duy nhất về hồ sơ nhân sự (mã, tên, cơ sở chính, trạng thái làm việc); độc lập với thông tin đăng nhập tại `employees` (chuẩn 3NF NF-03). | 7 |
+| [`employees`](#employees) | Thông tin xác thực và phân quyền đăng nhập của nhân viên; thông tin nhân sự thuộc `employee_profiles` (chuẩn 3NF NF-03). | 15 |
+| [`employee_profiles`](#employee_profiles) | Nguồn sự thật duy nhất về hồ sơ nhân sự (mã, tên, cơ sở chính, thông tin HR mở rộng và CCCD mã hóa AES-256); độc lập với thông tin đăng nhập tại `employees` (chuẩn 3NF NF-03). | 21 |
 | [`employee_store_assignments`](#employee_store_assignments) | Phân công bổ sung cho MANAGER được vận hành tại nhiều cơ sở; không thay đổi cơ sở chính trong hồ sơ. | 4 |
-| [`customers`](#customers) | Thông tin cá nhân của khách chơi. | 8 |
+| [`customers`](#customers) | Thông tin cá nhân của khách chơi; SĐT và email lưu dạng ciphertext AES-256-CTR + HMAC-SHA256 kèm Blind Index (`phone_hash`, `email_hash`, `phone_last4`). | 13 |
 | [`customer_store_links`](#customer_store_links) | Phạm vi khách hàng tại từng cơ sở, suy ra từ giao dịch/phiên hoặc liên kết được xác minh tại quầy. | 4 |
 | [`accounts`](#accounts) | Tài khoản đăng nhập máy trạm và ví tiền của khách; mỗi khách đúng một tài khoản. | 13 |
 | [`machines`](#machines) | Máy trạm của cửa hàng và trạng thái hiện tại. | 9 |
@@ -85,6 +85,13 @@ tiền là `BIGINT` đơn vị VND, thời gian là `DATETIME` lưu UTC. Lịch 
 | [`customer_email_tokens`](#customer_email_tokens) | Token kích hoạt/đặt lại mật khẩu khách; chỉ lưu hash và nonce dẫn xuất, token thô không được lưu. | 8 |
 | [`customer_mail_outbox`](#customer_mail_outbox) | Transactional outbox gửi email khách sau khi transaction đăng ký/reset đã commit. | 7 |
 | [`customer_security_audit`](#customer_security_audit) | Audit bất biến cho thao tác kích hoạt, đặt lại mật khẩu và các sự kiện bảo mật khách. | 6 |
+| [`employee_refresh_tokens`](#employee_refresh_tokens) | Chuỗi phiên Refresh Token xoay vòng (Rotation + Family Reuse Detection) cho nhân sự trên Web Cookie và Mobile Bearer JWT; dùng kiểm tra thu hồi 0 giây qua `token_family_id`. | 11 |
+| [`customer_refresh_tokens`](#customer_refresh_tokens) | Chuỗi phiên Refresh Token xoay vòng cho tài khoản khách hàng (Customer Portal & Mobile App); tách bảng riêng để giữ khóa ngoại chặt tới `accounts.id` (chuẩn 3NF). | 11 |
+| [`session_segments`](#session_segments) | Lịch sử các phân đoạn máy đã đóng khi khách đổi máy trong cùng một phiên chơi (bất biến qua trigger `trg_session_segments_bu`), lưu chụp đơn giá riêng từng máy. | 11 |
+| [`invoice_refunds`](#invoice_refunds) | Yêu cầu hoàn tiền hóa đơn có quy trình Maker–Checker và tách nhiệm vụ (SoD: `decided_by <> requested_by`), chặn hoàn trùng qua cột sinh `active_invoice_id`. | 16 |
+| [`store_payment_accounts`](#store_payment_accounts) | Cấu hình tài khoản ngân hàng nhận tiền NAPAS VietQR theo từng cơ sở (quan hệ 1–1 với `stores`); chỉ `DIRECTOR` được quyền thay đổi. | 10 |
+| [`payment_intents`](#payment_intents) | Lệnh thanh toán VietQR động (nạp ví `TOP_UP` hoặc thu tiền đơn `POS_ORDER`) lưu bất biến snapshot tài khoản ngân hàng và mã QR tại thời điểm tạo. | 25 |
+| [`payment_webhook_events`](#payment_webhook_events) | Sổ cái bất biến ghi nhận toàn bộ sự kiện webhook ngân hàng (SePay/PayOS) kèm khóa chống xử lý trùng `UNIQUE(provider, external_tx_id)`. | 11 |
 
 ## 2. Quan hệ và cardinality
 
@@ -114,6 +121,9 @@ phía con là `0..1` khi bộ cột FK có UNIQUE, ngược lại `0..n`.
 | `stores` | 1 — 0..n | `purchase_requests` | `purchase_requests.store_id` → `stores.id` | Cơ sở đề nghị. |
 | `stores` | 0..1 — 0..n | `commercial_placements` | `commercial_placements.store_id` → `stores.id` | Cửa hàng áp dụng; NULL = toàn hệ thống. |
 | `stores` | 0..1 — 0..n | `customer_security_audit` | `customer_security_audit.store_id` → `stores.id` | Cơ sở liên quan nếu có; NULL với luồng web tự phục vụ. |
+| `stores` | 1 — 0..n | `invoice_refunds` | `invoice_refunds.store_id` → `stores.id` | Cơ sở phát sinh hóa đơn (khớp `invoices.store_id` qua trigger `trg_invoice_refunds_bi`). |
+| `stores` | 1 — 0..1 | `store_payment_accounts` | `store_payment_accounts.store_id` → `stores.id` | Cơ sở sở hữu cấu hình tài khoản ngân hàng (PK & FK → `stores.id`). |
+| `stores` | 1 — 0..n | `payment_intents` | `payment_intents.store_id` → `stores.id` | Cơ sở phát hành mã VietQR (`stores.id`). |
 | `employees` | 1 — 0..n | `employee_store_assignments` | `employee_store_assignments.employee_id` → `employees.id` | Nhân viên được phân công; phần thứ nhất của khóa chính. |
 | `employees` | 1 — 0..n | `employee_store_assignments` | `employee_store_assignments.granted_by` → `employees.id` | ADMIN đã cấp quyền phân công. |
 | `employees` | 0..1 — 0..n | `usage_sessions` | `usage_sessions.closed_by` → `employees.id` | Nhân viên checkout; NULL khi phiên đang chạy. |
@@ -153,6 +163,13 @@ phía con là `0..1` khi bộ cột FK có UNIQUE, ngược lại `0..n`.
 | `employees` | 0..1 — 0..n | `commercial_settlements` | `commercial_settlements.reviewed_by` → `employees.id` | Người duyệt (khác `generated_by` nhờ CHECK SoD). |
 | `employees` | 1 — 0..n | `supplier_payable_approvals` | `supplier_payable_approvals.approved_by` → `employees.id` | Nhân viên phê duyệt, phải khác người thanh toán theo service trong chính sách tách quyền. |
 | `employees` | 0..1 — 0..n | `customer_security_audit` | `customer_security_audit.employee_id` → `employees.id` | Nhân viên liên quan nếu thao tác tại quầy; NULL với luồng email tự phục vụ. |
+| `employees` | 1 — 0..n | `employee_refresh_tokens` | `employee_refresh_tokens.employee_id` → `employees.id` | Nhân sự sở hữu phiên đăng nhập (`employees.id`). |
+| `employees` | 1 — 0..n | `session_segments` | `session_segments.transferred_by` → `employees.id` | Nhân viên thao tác đổi máy (`employees.id`). |
+| `employees` | 0..1 — 0..n | `invoice_refunds` | `invoice_refunds.decided_by` → `employees.id` | Quản lý/Giám đốc phê duyệt hoặc từ chối (bắt buộc khác `requested_by`). |
+| `employees` | 1 — 0..n | `invoice_refunds` | `invoice_refunds.requested_by` → `employees.id` | Nhân viên lập yêu cầu hoàn tiền (`employees.id`). |
+| `employees` | 0..1 — 0..n | `store_payment_accounts` | `store_payment_accounts.updated_by` → `employees.id` | Giám đốc/nhân sự cập nhật cấu hình gần nhất (`employees.id`). |
+| `employees` | 0..1 — 0..n | `payment_intents` | `payment_intents.created_by_employee_id` → `employees.id` | Nhân viên tạo lệnh tại quầy; NULL nếu khách tự tạo trên Customer Portal. |
+| `employees` | 0..1 — 0..n | `payment_intents` | `payment_intents.settled_by_employee_id` → `employees.id` | Nhân viên xác nhận thủ công hoặc thu ngân hạch toán tự động (`employees.id`). |
 | `employee_profiles` | 1 — 0..1 | `employees` | `employees.profile_id` → `employee_profiles.id` | Hồ sơ nhân sự duy nhất (`employee_profiles.id`); UNIQUE nên mỗi hồ sơ gắn tối đa một tài khoản đăng nhập. |
 | `customers` | 1 — 0..n | `customer_store_links` | `customer_store_links.customer_id` → `customers.id` | Khách hàng; phần thứ nhất của khóa chính. |
 | `customers` | 1 — 0..1 | `accounts` | `accounts.customer_id` → `customers.id` | Khách sở hữu tài khoản; UNIQUE nên mỗi khách tối đa một tài khoản. |
@@ -161,6 +178,8 @@ phía con là `0..1` khi bộ cột FK có UNIQUE, ngược lại `0..n`.
 | `customers` | 1 — 0..n | `invoices` | `invoices.customer_id` → `customers.id` | Khách (khớp `usage_sessions.customer_id` nhờ trigger `trg_invoices_bi/bu`). |
 | `customers` | 0..1 — 0..n | `promotions` | `promotions.target_customer_id` → `customers.id` | Khách nhận riêng; NULL áp dụng cho mọi khách đủ các điều kiện còn lại. |
 | `customers` | 1 — 0..n | `loyalty_point_grants` | `loyalty_point_grants.customer_id` → `customers.id` | Khách nhận điểm. |
+| `customers` | 1 — 0..n | `invoice_refunds` | `invoice_refunds.customer_id` → `customers.id` | Khách hàng nhận hoàn tiền (khớp `invoices.customer_id` qua trigger). |
+| `customers` | 0..1 — 0..n | `payment_intents` | `payment_intents.customer_id` → `customers.id` | Khách hàng nạp ví/đặt món (`customers.id`); bắt buộc khi `purpose = TOP_UP`. |
 | `accounts` | 1 — 0..n | `account_transactions` | `account_transactions.account_id` → `accounts.id` | Tài khoản bị thay đổi số dư. |
 | `accounts` | 1 — 0..n | `customer_notification_reads` | `customer_notification_reads.account_id` → `accounts.id` | Tài khoản sở hữu trạng thái đọc; phần thứ nhất của khóa chính. |
 | `accounts` | 1 — 0..1 | `customer_avatars` | `customer_avatars.account_id` → `accounts.id` | Tài khoản sở hữu ảnh; PK/FK, CASCADE chỉ dọn ảnh khi tài khoản được phép xóa. |
@@ -176,15 +195,21 @@ phía con là `0..1` khi bộ cột FK có UNIQUE, ngược lại `0..n`.
 | `accounts` | 1 — 0..n | `commercial_reward_grants` | `commercial_reward_grants.account_id` → `accounts.id` | Tài khoản nhận thưởng (khớp sự kiện nhờ trigger `trg_commercial_reward_grants_bi`). |
 | `accounts` | 1 — 0..n | `customer_email_tokens` | `customer_email_tokens.account_id` → `accounts.id` | Tài khoản khách nhận token. |
 | `accounts` | 1 — 0..n | `customer_security_audit` | `customer_security_audit.account_id` → `accounts.id` | Tài khoản khách chịu tác động. |
+| `accounts` | 1 — 0..n | `customer_refresh_tokens` | `customer_refresh_tokens.account_id` → `accounts.id` | Tài khoản khách hàng sở hữu phiên (`accounts.id`). |
+| `accounts` | 0..1 — 0..n | `payment_intents` | `payment_intents.account_id` → `accounts.id` | Tài khoản ví được cộng tiền (`accounts.id`); bắt buộc khi `purpose = TOP_UP`. |
 | `machines` | 1 — 0..n | `usage_sessions` | `usage_sessions.machine_id` → `machines.id` | Máy được dùng. |
 | `machines` | 1 — 0..1 | `active_usage_sessions` | `active_usage_sessions.machine_id` → `machines.id` | Máy đang bị chiếm dụng; UNIQUE ⇒ mỗi máy tối đa một phiên ACTIVE. |
 | `machines` | 1 — 0..1 | `machine_room_types` | `machine_room_types.machine_id` → `machines.id` | Máy được phân loại; khóa chính và khóa ngoại; CASCADE chỉ xóa ánh xạ khi máy được phép xóa. |
 | `machines` | 1 — 0..n | `machine_incidents` | `machine_incidents.machine_id` → `machines.id` | Máy gặp sự cố. |
+| `machines` | 1 — 0..n | `session_segments` | `session_segments.machine_id` → `machines.id` | Máy trạm của phân đoạn đã đóng (cùng cơ sở với phiên nhờ trigger `trg_session_segments_bi`). |
 | `usage_sessions` | 1 — 0..1 | `active_usage_sessions` | `active_usage_sessions.session_id` → `usage_sessions.id` | Phiên đang ACTIVE; PK/FK tới `usage_sessions.id` (tự đồng bộ qua trigger khi mở/đóng phiên). |
 | `usage_sessions` | 1 — 0..n | `session_transactions` | `session_transactions.session_id` → `usage_sessions.id` | Phiên sử dụng máy tương ứng (`usage_sessions.id`); khớp `account_id` và `store_id` qua trigger `trg_session_transactions_bi/bu`. |
 | `usage_sessions` | 1 — 0..1 | `invoices` | `invoices.session_id` → `usage_sessions.id` | Phiên được thanh toán; UNIQUE ⇒ mỗi phiên tối đa một hóa đơn. |
 | `usage_sessions` | 1 — 0..n | `menu_orders` | `menu_orders.session_id` → `usage_sessions.id` | Phiên ACTIVE lúc đặt (xác định khách, máy và cơ sở phục vụ). |
+| `usage_sessions` | 1 — 0..n | `session_segments` | `session_segments.session_id` → `usage_sessions.id` | Phiên chơi máy chứa phân đoạn (`usage_sessions.id`). |
 | `account_transactions` | 1 — 0..1 | `session_transactions` | `session_transactions.transaction_id` → `account_transactions.id` | Giao dịch sổ cái gắn với phiên; PK và FK tới `account_transactions.id`. |
+| `account_transactions` | 0..1 — 0..n | `invoice_refunds` | `invoice_refunds.refund_transaction_id` → `account_transactions.id` | Giao dịch sổ cái `INVOICE_REFUND` (`account_transactions.id`) khi hoàn về `WALLET`; NULL với `CASH`/`TRANSFER`. |
+| `invoices` | 1 — 0..n | `invoice_refunds` | `invoice_refunds.invoice_id` → `invoices.id` | Hóa đơn gốc được yêu cầu hoàn (`invoices.id`). |
 | `promotions` | 0..1 — 0..n | `account_transactions` | `account_transactions.promotion_id` → `promotions.id` | Chính sách thưởng đã áp dụng, NULL với giao dịch thường. |
 | `loyalty_policy_versions` | 1 — 0..n | `invoices` | `invoices.loyalty_rule_version` → `loyalty_policy_versions.version` | FK tới `loyalty_policy_versions.version` chụp bất biến tại lúc lập hóa đơn. |
 | `loyalty_policy_versions` | 1 — 0..n | `loyalty_settings` | `loyalty_settings.current_version` → `loyalty_policy_versions.version` | FK tới `loyalty_policy_versions.version` đang áp dụng. |
@@ -200,6 +225,7 @@ phía con là `0..1` khi bộ cột FK có UNIQUE, ngược lại `0..n`.
 | `menu_orders` | 1 — 0..1 | `pos_order_reversals` | `pos_order_reversals.order_id` → `menu_orders.id` | Đơn POS; UNIQUE nên mỗi đơn có tối đa một yêu cầu hoàn/hủy. |
 | `menu_orders` | 1 — 0..1 | `menu_order_pricing` | `menu_order_pricing.order_id` → `menu_orders.id` | Đơn POS; khóa chính/FK. |
 | `menu_orders` | 0..1 — 0..1 | `customer_vouchers` | `customer_vouchers.used_order_id` → `menu_orders.id` | Yêu cầu gọi món được áp (voucher đồ ăn); UNIQUE. |
+| `menu_orders` | 0..1 — 0..n | `payment_intents` | `payment_intents.pos_order_id` → `menu_orders.id` | Đơn POS F&B được thanh toán (`menu_orders.id`); bắt buộc khi `purpose = POS_ORDER`. |
 | `menu_order_items` | 1 — 0..n | `menu_order_recipe_snapshots` | `menu_order_recipe_snapshots.order_id,item_id` → `menu_order_items.order_id,item_id` | Đơn chứa dòng món; thuộc khóa chính và FK ghép tới `menu_order_items`.; Món trong đơn; thuộc khóa chính và FK ghép tới `menu_order_items`. |
 | `inventory_ingredients` | 1 — 0..n | `menu_item_recipes` | `menu_item_recipes.ingredient_id` → `inventory_ingredients.id` | Nguyên liệu; phần thứ hai của khóa chính. |
 | `inventory_ingredients` | 1 — 0..n | `menu_order_recipe_snapshots` | `menu_order_recipe_snapshots.ingredient_id` → `inventory_ingredients.id` | Nguyên liệu đã được chụp cho dòng món. |
@@ -243,6 +269,7 @@ phía con là `0..1` khi bộ cột FK có UNIQUE, ngược lại `0..n`.
 | `commercial_events` | 1 — 0..1 | `commercial_reward_grants` | `commercial_reward_grants.event_id` → `commercial_events.id` | COMPLETE event đã xác minh; duy nhất. |
 | `commercial_settlements` | 1 — 0..n | `commercial_settlement_lines` | `commercial_settlement_lines.settlement_id` → `commercial_settlements.id` | Kỳ đối soát. |
 | `customer_email_tokens` | 1 — 0..1 | `customer_mail_outbox` | `customer_mail_outbox.token_id` → `customer_email_tokens.id` | Token cần gửi; UNIQUE để tránh gửi trùng outbox. |
+| `payment_intents` | 0..1 — 0..n | `payment_webhook_events` | `payment_webhook_events.intent_id` → `payment_intents.id` | Lệnh thanh toán khớp được (`payment_intents.id`); NULL nếu `UNMATCHED`. |
 
 ## 3. Chi tiết từng bảng
 
@@ -285,6 +312,10 @@ Thông tin xác thực và phân quyền đăng nhập của nhân viên; thông
 | `updated_at` | `datetime` | Không | `CURRENT_TIMESTAMP`, tự cập nhật khi sửa | — | Thời điểm sửa gần nhất (UTC). |
 | `auth_version` | `int unsigned` | Không | `0` | — | Phiên bản xác thực; tăng khi đổi/đặt lại mật khẩu để thu hồi phiên cũ. |
 | `must_change_password` | `tinyint(1)` | Không | `0` | — | TRUE khi tài khoản đang dùng mật khẩu tạm và phải đổi trước khi thao tác. |
+| `totp_secret` | `varchar(255)` | Có | — | — | Khóa bí mật RFC 6238 TOTP 2FA đã mã hóa AES-256-CTR + HMAC-SHA256 (`enc:v1:...`); NULL nếu chưa thiết lập. |
+| `totp_enabled` | `tinyint(1)` | Không | `0` | — | TRUE khi tài khoản nhân sự đang kích hoạt xác thực 2 lớp (2FA TOTP). |
+| `totp_enabled_at` | `datetime` | Có | — | — | Thời điểm kích hoạt 2FA TOTP gần nhất (UTC); NULL nếu chưa bật. |
+| `totp_recovery_hashes` | `text` | Có | — | — | Mảng JSON mã băm SHA-256 của 8 mã khôi phục 2FA dùng một lần (không lưu plaintext); NULL nếu chưa bật. |
 | `password_changed_at` | `datetime` | Có | — | — | Thời điểm đổi hoặc đặt lại mật khẩu gần nhất (UTC), có thể NULL với dữ liệu cũ. |
 
 Ràng buộc:
@@ -300,7 +331,7 @@ Ràng buộc:
 
 ### employee_profiles
 
-Nguồn sự thật duy nhất về hồ sơ nhân sự (mã, tên, cơ sở chính, trạng thái làm việc); độc lập với thông tin đăng nhập tại `employees` (chuẩn 3NF NF-03).
+Nguồn sự thật duy nhất về hồ sơ nhân sự (mã, tên, cơ sở chính, thông tin HR mở rộng và CCCD mã hóa AES-256); độc lập với thông tin đăng nhập tại `employees` (chuẩn 3NF NF-03).
 
 | Cột | Kiểu | NULL | Mặc định | Khóa | Ý nghĩa |
 |---|---|:---:|---|---|---|
@@ -308,6 +339,20 @@ Nguồn sự thật duy nhất về hồ sơ nhân sự (mã, tên, cơ sở ch�
 | `code` | `varchar(20)` | Không | — | UK | Mã hồ sơ nhân sự, duy nhất. |
 | `home_store_id` | `bigint unsigned` | Không | — | FK → `stores.id` | Cơ sở công tác chính. |
 | `full_name` | `varchar(100)` | Không | — | — | Họ tên nhân sự. |
+| `phone` | `varchar(20)` | Có | — | — | Số điện thoại liên hệ nội bộ của nhân sự; có thể NULL. |
+| `email` | `varchar(120)` | Có | — | — | Email làm việc của nhân sự; có thể NULL. |
+| `national_id` | `varchar(255)` | Có | — | — | Số CCCD/CMND nhân sự được mã hóa AES-256-CTR + HMAC-SHA256 (`enc:v1:...`); ẩn khỏi phiên `ADMIN` ở chế độ `separated`. |
+| `date_of_birth` | `date` | Có | — | — | Ngày sinh nhân sự; có thể NULL. |
+| `gender` | `varchar(10)` | Có | — | — | Giới tính (`MALE` / `FEMALE` / `OTHER`); có thể NULL. |
+| `job_title` | `varchar(80)` | Có | — | — | Chức danh công việc hiển thị trong hồ sơ nhân sự. |
+| `recommended_role` | `varchar(20)` | Không | `STAFF` | — | Vai trò đề xuất (`STAFF` / `KITCHEN` / `INVENTORY` / `MANAGER` / `DIRECTOR` / `ADMIN`) làm căn cứ cấp quyền. |
+| `employment_type` | `varchar(20)` | Không | `FULL_TIME` | — | Hình thức lao động (`FULL_TIME` / `PART_TIME` / `PROBATION`). |
+| `primary_shift` | `varchar(20)` | Không | `ROTATING` | — | Ca làm việc chính (`MORNING` / `AFTERNOON` / `NIGHT` / `ROTATING`). |
+| `hire_date` | `date` | Có | — | — | Ngày nhận việc; có thể NULL. |
+| `address` | `varchar(255)` | Có | — | — | Địa chỉ liên hệ của nhân sự; dữ liệu nhạy cảm được che khỏi `ADMIN`. |
+| `emergency_contact_name` | `varchar(100)` | Có | — | — | Họ tên người liên hệ khẩn cấp. |
+| `emergency_contact_phone` | `varchar(20)` | Có | — | — | Số điện thoại người liên hệ khẩn cấp. |
+| `hr_notes` | `varchar(500)` | Có | — | — | Ghi chú nhân sự nội bộ (chỉ `DIRECTOR`/`MANAGER` xem được). |
 | `employment_status` | `varchar(10)` | Không | `ACTIVE` | — | `ACTIVE` / `INACTIVE`, tách khỏi trạng thái khóa đăng nhập. |
 | `created_at` | `datetime` | Không | `CURRENT_TIMESTAMP` | — | Thời điểm tạo (UTC). |
 | `updated_at` | `datetime` | Không | `CURRENT_TIMESTAMP`, tự cập nhật khi sửa | — | Thời điểm sửa gần nhất (UTC). |
@@ -318,7 +363,11 @@ Ràng buộc:
 - UNIQUE `uq_employee_profiles_code` (`code`)
 - FOREIGN KEY `fk_employee_profiles_store` (`home_store_id`) → `stores` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION
 - CHECK `chk_employee_profiles_code_not_blank`: `(char_length(trim(code)) > 0)`
+- CHECK `chk_employee_profiles_emp_type`: `(employment_type in ('FULL_TIME','PART_TIME','PROBATION'))`
 - CHECK `chk_employee_profiles_full_name_not_blank`: `(char_length(trim(full_name)) > 0)`
+- CHECK `chk_employee_profiles_gender`: `((gender is null) or (gender in ('MALE','FEMALE','OTHER')))`
+- CHECK `chk_employee_profiles_rec_role`: `(recommended_role in ('STAFF','KITCHEN','INVENTORY','MANAGER','DIRECTOR','ADMIN'))`
+- CHECK `chk_employee_profiles_shift`: `(primary_shift in ('MORNING','AFTERNOON','NIGHT','ROTATING'))`
 - CHECK `chk_employee_profiles_status`: `(employment_status in ('ACTIVE','INACTIVE'))`
 
 Index bổ sung:
@@ -345,33 +394,39 @@ Ràng buộc:
 
 ### customers
 
-Thông tin cá nhân của khách chơi.
+Thông tin cá nhân của khách chơi; SĐT và email lưu dạng ciphertext AES-256-CTR + HMAC-SHA256 kèm Blind Index (`phone_hash`, `email_hash`, `phone_last4`).
 
 | Cột | Kiểu | NULL | Mặc định | Khóa | Ý nghĩa |
 |---|---|:---:|---|---|---|
 | `id` | `bigint unsigned` | Không | AUTO_INCREMENT | PK | Khóa chính. |
 | `code` | `varchar(20)` | Không | — | UK | Mã khách hàng, duy nhất (`CUS-` + hex). |
 | `full_name` | `varchar(100)` | Không | — | — | Họ tên, 2–100 ký tự. |
-| `phone` | `char(10)` | Không | — | UK | Số điện thoại 10 số bắt đầu bằng 0, duy nhất. |
+| `phone` | `varchar(255)` | Không | — | — | Số điện thoại khách hàng được mã hóa AES-256-CTR + HMAC-SHA256 (`enc:v1:...`); tương thích đọc tạm dữ liệu cũ 10 số trước khi backfill. |
+| `phone_hash` | `char(64)` | Có | — | UK | Blind Index HMAC-SHA256 (64 hex) của SĐT chuẩn hóa — đảm bảo UNIQUE toàn hệ thống và tra cứu chính xác mà không cần giải mã. |
+| `phone_last4` | `char(4)` | Có | — | — | 4 chữ số cuối của SĐT phục vụ tìm kiếm nhanh tại quầy mà không lộ plaintext trong SQL. |
 | `status` | `varchar(20)` | Không | `ACTIVE` | — | `ACTIVE` / `INACTIVE`. Khách INACTIVE không được mở phiên mới. |
+| `privacy_consent_version` | `varchar(32)` | Có | — | — | Phiên bản chính sách bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP) mà khách đã xác nhận đồng ý. |
+| `privacy_consent_at` | `datetime` | Có | — | — | Thời điểm khách xác nhận đồng ý xử lý dữ liệu cá nhân (UTC). |
 | `created_at` | `datetime` | Không | `CURRENT_TIMESTAMP` | — | Thời điểm tạo (UTC). |
 | `updated_at` | `datetime` | Không | `CURRENT_TIMESTAMP`, tự cập nhật khi sửa | — | Thời điểm sửa gần nhất (UTC). |
-| `email` | `varchar(254)` | Có | — | UK | Email đăng ký/kích hoạt tài khoản; NULL với tài khoản cũ chưa xác minh, UNIQUE nếu có. |
+| `email` | `varchar(512)` | Có | — | — | Email khách hàng được mã hóa AES-256-CTR + HMAC-SHA256 (`enc:v1:...`); NULL với tài khoản cũ chưa xác minh. |
+| `email_hash` | `char(64)` | Có | — | UK | Blind Index HMAC-SHA256 (64 hex) của email chuẩn hóa — đảm bảo UNIQUE và kiểm tra trùng mà không cần giải mã. |
 
 Ràng buộc:
 
 - PRIMARY KEY (`id`)
 - UNIQUE `uq_customers_code` (`code`)
-- UNIQUE `uq_customers_email` (`email`)
-- UNIQUE `uq_customers_phone` (`phone`)
+- UNIQUE `uq_customers_email_hash` (`email_hash`)
+- UNIQUE `uq_customers_phone_hash` (`phone_hash`)
 - CHECK `chk_customers_code_not_blank`: `(char_length(trim(code)) > 0)`
 - CHECK `chk_customers_full_name_length`: `(char_length(trim(full_name)) between 2 and 100)`
-- CHECK `chk_customers_phone_format`: `regexp_like(phone,'^0[0-9]{9}$','c')`
+- CHECK `chk_customers_phone_value`: `((phone like 'enc:v1:%') or regexp_like(phone,'^0[0-9]{9}$','c'))`
 - CHECK `chk_customers_status`: `(status in ('ACTIVE','INACTIVE'))`
 
 Index bổ sung:
 
 - INDEX `idx_customers_full_name` (`full_name`)
+- INDEX `idx_customers_phone_last4` (`phone_last4`)
 
 ### customer_store_links
 
@@ -523,7 +578,7 @@ Sổ cái biến động số dư bất biến (chuẩn 3NF, bảo vệ qua trig
 | `code` | `varchar(20)` | Không | — | UK | Mã giao dịch, duy nhất (`TX-` + hex). |
 | `account_id` | `bigint unsigned` | Không | — | FK → `accounts.id` | Tài khoản bị thay đổi số dư. |
 | `employee_id` | `bigint unsigned` | Không | — | FK → `employees.id` | Nhân viên thực hiện. |
-| `type` | `varchar(20)` | Không | — | — | `TOP_UP` / `PROMOTION` / `USAGE_PAYMENT` / `DEBT_SETTLEMENT`. |
+| `type` | `varchar(20)` | Không | — | — | `TOP_UP` / `PROMOTION` / `USAGE_PAYMENT` / `DEBT_SETTLEMENT` / `INVOICE_REFUND`. |
 | `amount` | `bigint` | Không | — | — | Số tiền có dấu (VND): dương khi cộng, âm khi `USAGE_PAYMENT`. |
 | `method` | `varchar(20)` | Không | — | — | `CASH` / `TRANSFER` / `ACCOUNT_BALANCE` / `PROMOTION`, phải hợp với `type`. |
 | `created_at` | `datetime` | Không | `CURRENT_TIMESTAMP` | — | Thời điểm ghi (UTC). |
@@ -538,11 +593,11 @@ Ràng buộc:
 - FOREIGN KEY `fk_account_transactions_employee` (`employee_id`) → `employees` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
 - FOREIGN KEY `fk_transactions_promotion` (`promotion_id`) → `promotions` (`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
 - FOREIGN KEY `fk_transactions_store` (`store_id`) → `stores` (`id`) ON UPDATE NO ACTION ON DELETE RESTRICT
-- CHECK `chk_account_transactions_amount`: `(((type in ('TOP_UP','PROMOTION','DEBT_SETTLEMENT')) and (amount > 0)) or ((type = 'USAGE_PAYMENT') and (amount < 0)))`
+- CHECK `chk_account_transactions_amount`: `(((type in ('TOP_UP','PROMOTION','DEBT_SETTLEMENT','INVOICE_REFUND')) and (amount > 0)) or ((type = 'USAGE_PAYMENT') and (amount < 0)))`
 - CHECK `chk_account_transactions_code_not_blank`: `(char_length(trim(code)) > 0)`
 - CHECK `chk_account_transactions_method`: `(method in ('CASH','TRANSFER','ACCOUNT_BALANCE','PROMOTION'))`
-- CHECK `chk_account_transactions_type`: `(type in ('TOP_UP','PROMOTION','USAGE_PAYMENT','DEBT_SETTLEMENT'))`
-- CHECK `chk_account_transactions_type_method`: `(((type in ('TOP_UP','DEBT_SETTLEMENT')) and (method in ('CASH','TRANSFER'))) or ((type = 'USAGE_PAYMENT') and (method = 'ACCOUNT_BALANCE')) or ((type = 'PROMOTION') and (method = 'PROMOTION')))`
+- CHECK `chk_account_transactions_type`: `(type in ('TOP_UP','PROMOTION','USAGE_PAYMENT','DEBT_SETTLEMENT','INVOICE_REFUND'))`
+- CHECK `chk_account_transactions_type_method`: `(((type in ('TOP_UP','DEBT_SETTLEMENT')) and (method in ('CASH','TRANSFER'))) or ((type in ('USAGE_PAYMENT','INVOICE_REFUND')) and (method = 'ACCOUNT_BALANCE')) or ((type = 'PROMOTION') and (method = 'PROMOTION')))`
 
 Index bổ sung:
 
@@ -1913,7 +1968,7 @@ Hợp đồng thương mại có maker-checker và mô hình tính doanh thu.
 | `status` | `varchar(12)` | Không | `DRAFT` | — | `DRAFT` / `ACTIVE` / `SUSPENDED` / `EXPIRED` / `TERMINATED`. |
 | `revenue_model` | `varchar(8)` | Không | — | — | `CPM` / `CPC` / `CPA` / `FIXED`. |
 | `rate_amount` | `bigint unsigned` | Không | — | — | Đơn giá nguyên theo VND; CPM tính trên 1.000 impression. |
-| `currency` | `char(3)` | Không | `VND` | — | Tiền tệ; P1 chỉ hỗ trợ `VND`. |
+| `currency` | `char(3)` | Không | `VND` | — | Tiền tệ; hiện chỉ hỗ trợ `VND`. |
 | `starts_on` | `date` | Không | — | — | Ngày bắt đầu hiệu lực. |
 | `ends_on` | `date` | Không | — | — | Ngày kết thúc hiệu lực. |
 | `created_by` | `bigint unsigned` | Không | — | FK → `employees.id` | Nhân viên lập hợp đồng. |
@@ -2240,3 +2295,262 @@ Ràng buộc:
 - FOREIGN KEY `fk_customer_security_account` (`account_id`) → `accounts` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION
 - FOREIGN KEY `fk_customer_security_employee` (`employee_id`) → `employees` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION
 - FOREIGN KEY `fk_customer_security_store` (`store_id`) → `stores` (`id`) ON UPDATE NO ACTION ON DELETE NO ACTION
+
+### employee_refresh_tokens
+
+Chuỗi phiên Refresh Token xoay vòng (Rotation + Family Reuse Detection) cho nhân sự trên Web Cookie và Mobile Bearer JWT; dùng kiểm tra thu hồi 0 giây qua `token_family_id`.
+
+| Cột | Kiểu | NULL | Mặc định | Khóa | Ý nghĩa |
+|---|---|:---:|---|---|---|
+| `id` | `bigint unsigned` | Không | AUTO_INCREMENT | PK | Khóa chính. |
+| `employee_id` | `bigint unsigned` | Không | — | FK → `employees.id` | Nhân sự sở hữu phiên đăng nhập (`employees.id`). |
+| `token_hash` | `char(64)` | Không | — | UK | SHA-256 (64 hex) của Refresh Token; không lưu token thô. |
+| `token_family_id` | `char(36)` | Không | — | — | UUID chuỗi phiên thiết bị (36 ký tự); thu hồi cả chuỗi khi phát hiện tái sử dụng token cũ hoặc đá thiết bị. |
+| `auth_version` | `bigint unsigned` | Không | `0` | — | Phiên bản xác thực chụp tại thời điểm cấp token. |
+| `client_type` | `varchar(16)` | Không | `WEB` | — | Kênh đăng nhập: `WEB` (HttpOnly Cookie + CSRF) hoặc `MOBILE` (Bearer JWT). |
+| `device_label` | `varchar(120)` | Không | `` | — | Nhãn thiết bị/User-Agent rút gọn hiển thị ở mục Thiết bị đang đăng nhập. |
+| `expires_at` | `datetime` | Không | — | — | Thời điểm hết hạn của Refresh Token (UTC). |
+| `rotated_at` | `datetime` | Có | — | — | Thời điểm token đã được xoay sang token kế tiếp (UTC); NULL nếu là token hiện hành. |
+| `revoked_at` | `datetime` | Có | — | — | Thời điểm thu hồi phiên (UTC); NULL nếu phiên còn hiệu lực. |
+| `created_at` | `datetime` | Không | `CURRENT_TIMESTAMP` | — | Thời điểm tạo phiên (UTC). |
+
+Ràng buộc:
+
+- PRIMARY KEY (`id`)
+- UNIQUE `uq_emp_refresh_token_hash` (`token_hash`)
+- FOREIGN KEY `fk_emp_refresh_employee` (`employee_id`) → `employees` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- CHECK `chk_emp_refresh_client_type`: `(client_type in ('WEB','MOBILE'))`
+- CHECK `chk_emp_refresh_expiry`: `(expires_at > created_at)`
+- CHECK `chk_emp_refresh_family_len`: `(char_length(token_family_id) = 36)`
+- CHECK `chk_emp_refresh_hash_len`: `(char_length(token_hash) = 64)`
+
+Index bổ sung:
+
+- INDEX `idx_emp_refresh_employee` (`employee_id, revoked_at`)
+- INDEX `idx_emp_refresh_expires` (`expires_at`)
+- INDEX `idx_emp_refresh_family` (`token_family_id`)
+
+### customer_refresh_tokens
+
+Chuỗi phiên Refresh Token xoay vòng cho tài khoản khách hàng (Customer Portal & Mobile App); tách bảng riêng để giữ khóa ngoại chặt tới `accounts.id` (chuẩn 3NF).
+
+| Cột | Kiểu | NULL | Mặc định | Khóa | Ý nghĩa |
+|---|---|:---:|---|---|---|
+| `id` | `bigint unsigned` | Không | AUTO_INCREMENT | PK | Khóa chính. |
+| `account_id` | `bigint unsigned` | Không | — | FK → `accounts.id` | Tài khoản khách hàng sở hữu phiên (`accounts.id`). |
+| `token_hash` | `char(64)` | Không | — | UK | SHA-256 (64 hex) của Refresh Token; không lưu token thô. |
+| `token_family_id` | `char(36)` | Không | — | — | UUID chuỗi phiên thiết bị (36 ký tự) dùng cho thu hồi 0 giây và chống tái sử dụng token. |
+| `auth_version` | `bigint unsigned` | Không | `0` | — | Phiên bản xác thực của tài khoản khách chụp lúc cấp token. |
+| `client_type` | `varchar(16)` | Không | `WEB` | — | Kênh đăng nhập: `WEB` hoặc `MOBILE`. |
+| `device_label` | `varchar(120)` | Không | `` | — | Nhãn thiết bị hiển thị cho khách tự quản lý thiết bị đăng nhập. |
+| `expires_at` | `datetime` | Không | — | — | Thời điểm hết hạn của Refresh Token (UTC). |
+| `rotated_at` | `datetime` | Có | — | — | Thời điểm xoay token (UTC); NULL nếu đang hiệu lực. |
+| `revoked_at` | `datetime` | Có | — | — | Thời điểm thu hồi phiên (UTC); NULL nếu đang hiệu lực. |
+| `created_at` | `datetime` | Không | `CURRENT_TIMESTAMP` | — | Thời điểm tạo phiên (UTC). |
+
+Ràng buộc:
+
+- PRIMARY KEY (`id`)
+- UNIQUE `uq_cus_refresh_token_hash` (`token_hash`)
+- FOREIGN KEY `fk_cus_refresh_account` (`account_id`) → `accounts` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- CHECK `chk_cus_refresh_client_type`: `(client_type in ('WEB','MOBILE'))`
+- CHECK `chk_cus_refresh_expiry`: `(expires_at > created_at)`
+- CHECK `chk_cus_refresh_family_len`: `(char_length(token_family_id) = 36)`
+- CHECK `chk_cus_refresh_hash_len`: `(char_length(token_hash) = 64)`
+
+Index bổ sung:
+
+- INDEX `idx_cus_refresh_account` (`account_id, revoked_at`)
+- INDEX `idx_cus_refresh_expires` (`expires_at`)
+- INDEX `idx_cus_refresh_family` (`token_family_id`)
+
+### session_segments
+
+Lịch sử các phân đoạn máy đã đóng khi khách đổi máy trong cùng một phiên chơi (bất biến qua trigger `trg_session_segments_bu`), lưu chụp đơn giá riêng từng máy.
+
+| Cột | Kiểu | NULL | Mặc định | Khóa | Ý nghĩa |
+|---|---|:---:|---|---|---|
+| `id` | `bigint unsigned` | Không | AUTO_INCREMENT | PK | Khóa chính. |
+| `session_id` | `bigint unsigned` | Không | — | FK → `usage_sessions.id` | Phiên chơi máy chứa phân đoạn (`usage_sessions.id`). |
+| `seq_no` | `int unsigned` | Không | — | — | Số thứ tự phân đoạn trong phiên (>= 1), duy nhất theo `(session_id, seq_no)`. |
+| `machine_id` | `bigint unsigned` | Không | — | FK → `machines.id` | Máy trạm của phân đoạn đã đóng (cùng cơ sở với phiên nhờ trigger `trg_session_segments_bi`). |
+| `hourly_rate` | `bigint` | Không | — | — | Đơn giá giờ (VND) chụp tại phân đoạn máy đó. |
+| `started_at` | `datetime` | Không | — | — | Thời điểm bắt đầu ngồi phân đoạn máy (UTC). |
+| `ended_at` | `datetime` | Không | — | — | Thời điểm kết thúc phân đoạn khi đổi máy (UTC). |
+| `billed_minutes` | `int unsigned` | Không | — | — | Số phút tính phí của phân đoạn. |
+| `segment_cost` | `bigint` | Không | — | — | Tiền giờ chốt cho phân đoạn (VND). |
+| `transferred_by` | `bigint unsigned` | Không | — | FK → `employees.id` | Nhân viên thao tác đổi máy (`employees.id`). |
+| `created_at` | `datetime` | Không | `CURRENT_TIMESTAMP` | — | Thời điểm ghi nhận phân đoạn (UTC). |
+
+Ràng buộc:
+
+- PRIMARY KEY (`id`)
+- UNIQUE `uq_session_segments_seq` (`session_id,seq_no`)
+- FOREIGN KEY `fk_session_segments_employee` (`transferred_by`) → `employees` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- FOREIGN KEY `fk_session_segments_machine` (`machine_id`) → `machines` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- FOREIGN KEY `fk_session_segments_session` (`session_id`) → `usage_sessions` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- CHECK `chk_session_segments_cost`: `(segment_cost >= 0)`
+- CHECK `chk_session_segments_rate`: `(hourly_rate > 0)`
+- CHECK `chk_session_segments_seq`: `(seq_no >= 1)`
+- CHECK `chk_session_segments_time`: `(ended_at >= started_at)`
+
+Index bổ sung:
+
+- INDEX `idx_session_segments_machine` (`machine_id, started_at`)
+
+### invoice_refunds
+
+Yêu cầu hoàn tiền hóa đơn có quy trình Maker–Checker và tách nhiệm vụ (SoD: `decided_by <> requested_by`), chặn hoàn trùng qua cột sinh `active_invoice_id`.
+
+| Cột | Kiểu | NULL | Mặc định | Khóa | Ý nghĩa |
+|---|---|:---:|---|---|---|
+| `id` | `bigint unsigned` | Không | AUTO_INCREMENT | PK | Khóa chính. |
+| `code` | `varchar(24)` | Không | — | UK | Mã phiếu hoàn tiền, duy nhất (`RF-...`). |
+| `invoice_id` | `bigint unsigned` | Không | — | FK → `invoices.id` | Hóa đơn gốc được yêu cầu hoàn (`invoices.id`). |
+| `store_id` | `bigint unsigned` | Không | — | FK → `stores.id` | Cơ sở phát sinh hóa đơn (khớp `invoices.store_id` qua trigger `trg_invoice_refunds_bi`). |
+| `customer_id` | `bigint unsigned` | Không | — | FK → `customers.id` | Khách hàng nhận hoàn tiền (khớp `invoices.customer_id` qua trigger). |
+| `amount` | `bigint` | Không | — | — | Số tiền hoàn (VND, > 0 và không vượt `invoices.usage_cost`). |
+| `refund_method` | `varchar(20)` | Không | — | — | Phương thức hoàn: `WALLET` / `CASH` / `TRANSFER`. |
+| `reason` | `varchar(255)` | Không | — | — | Lý do hoàn tiền bắt buộc (>= 5 ký tự). |
+| `status` | `varchar(20)` | Không | `PENDING` | — | Trạng thái duyệt: `PENDING` / `APPROVED` / `REJECTED`. |
+| `requested_by` | `bigint unsigned` | Không | — | FK → `employees.id` | Nhân viên lập yêu cầu hoàn tiền (`employees.id`). |
+| `requested_at` | `datetime` | Không | `CURRENT_TIMESTAMP` | — | Thời điểm lập yêu cầu (UTC). |
+| `decided_by` | `bigint unsigned` | Có | — | FK → `employees.id` | Quản lý/Giám đốc phê duyệt hoặc từ chối (bắt buộc khác `requested_by`). |
+| `decided_at` | `datetime` | Có | — | — | Thời điểm phê duyệt/từ chối (UTC). |
+| `decision_note` | `varchar(255)` | Có | — | — | Ghi chú quyết định của người duyệt. |
+| `refund_transaction_id` | `bigint unsigned` | Có | — | FK → `account_transactions.id` | Giao dịch sổ cái `INVOICE_REFUND` (`account_transactions.id`) khi hoàn về `WALLET`; NULL với `CASH`/`TRANSFER`. |
+| `active_invoice_id` | `bigint unsigned` | Có | — | UK | Cột sinh giữ `invoice_id` khi trạng thái `PENDING`/`APPROVED` để ràng buộc UNIQUE chống lập 2 yêu cầu hoàn đang hiệu lực cho cùng 1 hóa đơn. Biểu thức: `(case when (status in ('PENDING','APPROVED')) then invoice_id else NULL end)` (STORED). |
+
+Ràng buộc:
+
+- PRIMARY KEY (`id`)
+- UNIQUE `uq_invoice_refunds_active_invoice` (`active_invoice_id`)
+- UNIQUE `uq_invoice_refunds_code` (`code`)
+- FOREIGN KEY `fk_invoice_refunds_customer` (`customer_id`) → `customers` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- FOREIGN KEY `fk_invoice_refunds_decider` (`decided_by`) → `employees` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- FOREIGN KEY `fk_invoice_refunds_invoice` (`invoice_id`) → `invoices` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- FOREIGN KEY `fk_invoice_refunds_requester` (`requested_by`) → `employees` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- FOREIGN KEY `fk_invoice_refunds_store` (`store_id`) → `stores` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- FOREIGN KEY `fk_invoice_refunds_tx` (`refund_transaction_id`) → `account_transactions` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- CHECK `chk_invoice_refunds_amount`: `(amount > 0)`
+- CHECK `chk_invoice_refunds_lifecycle`: `(((status = 'PENDING') and (decided_by is null) and (decided_at is null) and (refund_transaction_id is null)) or ((status = 'APPROVED') and (decided_by is not null) and (decided_at is not null) and (decided_at >= requested_at) and (((refund_method = 'WALLET') and (refund_transaction_id is not null)) or ((refund_method in ('CASH','TRANSFER')) and (refund_transaction_id is null)))) or ((status = 'REJECTED') and (decided_by is not null) and (decided_at is not null) and (decided_at >= requested_at) and (refund_transaction_id is null)))`
+- CHECK `chk_invoice_refunds_method`: `(refund_method in ('WALLET','CASH','TRANSFER'))`
+- CHECK `chk_invoice_refunds_reason`: `(char_length(trim(reason)) >= 5)`
+- CHECK `chk_invoice_refunds_sod`: `((decided_by is null) or (decided_by <> requested_by))`
+- CHECK `chk_invoice_refunds_status`: `(status in ('PENDING','APPROVED','REJECTED'))`
+
+Index bổ sung:
+
+- INDEX `idx_invoice_refunds_store_status` (`store_id, status, requested_at`)
+
+### store_payment_accounts
+
+Cấu hình tài khoản ngân hàng nhận tiền NAPAS VietQR theo từng cơ sở (quan hệ 1–1 với `stores`); chỉ `DIRECTOR` được quyền thay đổi.
+
+| Cột | Kiểu | NULL | Mặc định | Khóa | Ý nghĩa |
+|---|---|:---:|---|---|---|
+| `store_id` | `bigint unsigned` | Không | — | PK, FK → `stores.id` | Cơ sở sở hữu cấu hình tài khoản ngân hàng (PK & FK → `stores.id`). |
+| `bank_bin` | `varchar(10)` | Không | — | — | Mã BIN ngân hàng NAPAS (6–10 chữ số). |
+| `bank_short_name` | `varchar(24)` | Không | — | — | Tên viết tắt ngân hàng (vd. `MB`, `VCB`). |
+| `bank_name` | `varchar(100)` | Không | — | — | Tên đầy đủ của ngân hàng nhận tiền. |
+| `account_number` | `varchar(32)` | Không | — | — | Số tài khoản ngân hàng nhận chuyển khoản VietQR (4–32 ký tự). |
+| `account_holder` | `varchar(100)` | Không | — | — | Tên chủ tài khoản không dấu in hoa. |
+| `transfer_prefix` | `varchar(16)` | Không | `CYBERHUB` | — | Tiền tố nội dung chuyển khoản tự động đối soát (2–16 ký tự chữ/số in hoa, mặc định `CYBERHUB`). |
+| `is_active` | `tinyint(1)` | Không | `1` | — | Cờ bật/tắt nhận thanh toán VietQR tại cơ sở (`1` = đang bật, `0` = tạm tắt). |
+| `updated_by` | `bigint unsigned` | Có | — | FK → `employees.id` | Giám đốc/nhân sự cập nhật cấu hình gần nhất (`employees.id`). |
+| `updated_at` | `datetime` | Không | `CURRENT_TIMESTAMP`, tự cập nhật khi sửa | — | Thời điểm cập nhật cấu hình gần nhất (UTC). |
+
+Ràng buộc:
+
+- PRIMARY KEY (`store_id`)
+- FOREIGN KEY `fk_store_payment_accounts_employee` (`updated_by`) → `employees` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- FOREIGN KEY `fk_store_payment_accounts_store` (`store_id`) → `stores` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- CHECK `chk_spa_account_holder`: `(char_length(trim(account_holder)) between 2 and 100)`
+- CHECK `chk_spa_account_number`: `(char_length(trim(account_number)) between 4 and 32)`
+- CHECK `chk_spa_bank_bin`: `regexp_like(bank_bin,'^[0-9]{6,10}$')`
+- CHECK `chk_spa_is_active`: `(is_active in (0,1))`
+- CHECK `chk_spa_transfer_prefix`: `regexp_like(transfer_prefix,'^[A-Z0-9]{2,16}$')`
+
+### payment_intents
+
+Lệnh thanh toán VietQR động (nạp ví `TOP_UP` hoặc thu tiền đơn `POS_ORDER`) lưu bất biến snapshot tài khoản ngân hàng và mã QR tại thời điểm tạo.
+
+| Cột | Kiểu | NULL | Mặc định | Khóa | Ý nghĩa |
+|---|---|:---:|---|---|---|
+| `id` | `bigint unsigned` | Không | AUTO_INCREMENT | PK | Khóa chính. |
+| `code` | `varchar(24)` | Không | — | UK | Mã định danh lệnh chuyển khoản duy nhất dùng khớp nội dung ngân hàng. |
+| `store_id` | `bigint unsigned` | Không | — | FK → `stores.id` | Cơ sở phát hành mã VietQR (`stores.id`). |
+| `purpose` | `varchar(20)` | Không | — | — | Mục đích thanh toán: `TOP_UP` (nạp ví) hoặc `POS_ORDER` (thanh toán đơn F&B). |
+| `customer_id` | `bigint unsigned` | Có | — | FK → `customers.id` | Khách hàng nạp ví/đặt món (`customers.id`); bắt buộc khi `purpose = TOP_UP`. |
+| `account_id` | `bigint unsigned` | Có | — | FK → `accounts.id` | Tài khoản ví được cộng tiền (`accounts.id`); bắt buộc khi `purpose = TOP_UP`. |
+| `pos_order_id` | `bigint unsigned` | Có | — | FK → `menu_orders.id` | Đơn POS F&B được thanh toán (`menu_orders.id`); bắt buộc khi `purpose = POS_ORDER`. |
+| `created_by_employee_id` | `bigint unsigned` | Có | — | FK → `employees.id` | Nhân viên tạo lệnh tại quầy; NULL nếu khách tự tạo trên Customer Portal. |
+| `expected_amount` | `bigint unsigned` | Không | — | — | Số tiền cần thanh toán (VND, > 0). |
+| `received_amount` | `bigint unsigned` | Không | `0` | — | Số tiền thực nhận từ ngân hàng hoặc xác nhận thủ công (VND). |
+| `status` | `varchar(16)` | Không | `PENDING` | — | Trạng thái lệnh: `PENDING` / `PAID` / `UNDERPAID` / `EXPIRED` / `CANCELLED`. |
+| `bank_bin` | `varchar(10)` | Không | — | — | Snapshot mã BIN ngân hàng tại thời điểm tạo mã QR. |
+| `bank_short_name` | `varchar(24)` | Không | — | — | Snapshot tên ngắn ngân hàng. |
+| `bank_name` | `varchar(100)` | Không | — | — | Snapshot tên đầy đủ ngân hàng. |
+| `account_number` | `varchar(32)` | Không | — | — | Snapshot số tài khoản nhận tiền. |
+| `account_holder` | `varchar(100)` | Không | — | — | Snapshot tên chủ tài khoản nhận tiền. |
+| `transfer_content` | `varchar(64)` | Không | — | — | Nội dung chuyển khoản chuẩn hóa nhúng trong mã QR. |
+| `qr_payload` | `text` | Không | — | — | Chuỗi EMVCo NAPAS VietQR đầy đủ (kèm CRC16). |
+| `settled_via` | `varchar(24)` | Có | — | — | Nguồn hạch toán: `WEBHOOK_SEPAY`, `WEBHOOK_PAYOS`, `WEBHOOK_GENERIC`, `MANUAL_STAFF`... |
+| `external_tx_id` | `varchar(120)` | Có | — | — | Mã giao dịch ngân hàng/cổng webhook đối soát thành công. |
+| `settled_by_employee_id` | `bigint unsigned` | Có | — | FK → `employees.id` | Nhân viên xác nhận thủ công hoặc thu ngân hạch toán tự động (`employees.id`). |
+| `expires_at` | `datetime` | Không | — | — | Thời điểm hết hạn của mã VietQR (UTC). |
+| `paid_at` | `datetime` | Có | — | — | Thời điểm thanh toán thành công (UTC). |
+| `created_at` | `datetime` | Không | `CURRENT_TIMESTAMP` | — | Thời điểm tạo lệnh (UTC). |
+| `updated_at` | `datetime` | Không | `CURRENT_TIMESTAMP`, tự cập nhật khi sửa | — | Thời điểm cập nhật gần nhất (UTC). |
+
+Ràng buộc:
+
+- PRIMARY KEY (`id`)
+- UNIQUE `uq_payment_intents_code` (`code`)
+- FOREIGN KEY `fk_payment_intents_account` (`account_id`) → `accounts` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- FOREIGN KEY `fk_payment_intents_created_by` (`created_by_employee_id`) → `employees` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- FOREIGN KEY `fk_payment_intents_customer` (`customer_id`) → `customers` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- FOREIGN KEY `fk_payment_intents_pos_order` (`pos_order_id`) → `menu_orders` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- FOREIGN KEY `fk_payment_intents_settled_by` (`settled_by_employee_id`) → `employees` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- FOREIGN KEY `fk_payment_intents_store` (`store_id`) → `stores` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- CHECK `chk_pi_expected_amount`: `(expected_amount > 0)`
+- CHECK `chk_pi_purpose`: `(purpose in ('TOP_UP','POS_ORDER'))`
+- CHECK `chk_pi_status`: `(status in ('PENDING','PAID','UNDERPAID','EXPIRED','CANCELLED'))`
+- CHECK `chk_pi_target`: `(((purpose = 'TOP_UP') and (customer_id is not null) and (account_id is not null) and (pos_order_id is null)) or ((purpose = 'POS_ORDER') and (pos_order_id is not null)))`
+
+Index bổ sung:
+
+- INDEX `idx_payment_intents_account_status` (`account_id, status, created_at`)
+- INDEX `idx_payment_intents_expires` (`status, expires_at`)
+- INDEX `idx_payment_intents_order_status` (`pos_order_id, status`)
+- INDEX `idx_payment_intents_store_status` (`store_id, status, created_at`)
+
+### payment_webhook_events
+
+Sổ cái bất biến ghi nhận toàn bộ sự kiện webhook ngân hàng (SePay/PayOS) kèm khóa chống xử lý trùng `UNIQUE(provider, external_tx_id)`.
+
+| Cột | Kiểu | NULL | Mặc định | Khóa | Ý nghĩa |
+|---|---|:---:|---|---|---|
+| `id` | `bigint unsigned` | Không | AUTO_INCREMENT | PK | Khóa chính. |
+| `provider` | `varchar(24)` | Không | — | — | Cổng đối soát gửi webhook: `SEPAY` / `PAYOS` / `GENERIC` / `DEMO`. |
+| `external_tx_id` | `varchar(120)` | Không | — | — | Mã giao dịch phía ngân hàng/cổng webhook; kết hợp `provider` tạo khóa idempotency duy nhất. |
+| `intent_id` | `bigint unsigned` | Có | — | FK → `payment_intents.id` | Lệnh thanh toán khớp được (`payment_intents.id`); NULL nếu `UNMATCHED`. |
+| `matched_code` | `varchar(24)` | Có | — | — | Mã lệnh trích xuất được từ nội dung chuyển khoản; NULL nếu không có. |
+| `amount` | `bigint unsigned` | Không | — | — | Số tiền chuyển khoản nhận từ webhook (VND). |
+| `transfer_content` | `varchar(255)` | Không | `` | — | Nội dung chuyển khoản gốc từ ngân hàng. |
+| `account_number` | `varchar(32)` | Không | `` | — | Số tài khoản nhận báo cáo từ webhook. |
+| `outcome` | `varchar(24)` | Không | — | — | Kết quả xử lý: `SETTLED` / `DUPLICATE` / `UNDERPAID` / `UNMATCHED` / `EXPIRED` / `ALREADY_PAID`. |
+| `raw_payload` | `json` | Không | — | — | Bản chụp JSON đầy đủ của payload webhook phục vụ kiểm toán và đối soát. |
+| `received_at` | `datetime` | Không | `CURRENT_TIMESTAMP` | — | Thời điểm hệ thống tiếp nhận webhook (UTC). |
+
+Ràng buộc:
+
+- PRIMARY KEY (`id`)
+- UNIQUE `uq_payment_webhook_provider_tx` (`provider,external_tx_id`)
+- FOREIGN KEY `fk_payment_webhook_intent` (`intent_id`) → `payment_intents` (`id`) ON UPDATE RESTRICT ON DELETE RESTRICT
+- CHECK `chk_pwe_outcome`: `(outcome in ('SETTLED','DUPLICATE','UNDERPAID','UNMATCHED','EXPIRED','ALREADY_PAID'))`
+- CHECK `chk_pwe_provider`: `(provider in ('SEPAY','PAYOS','GENERIC','DEMO'))`
+
+Index bổ sung:
+
+- INDEX `idx_payment_webhook_intent` (`intent_id, received_at`)

@@ -107,6 +107,14 @@ TABLES = (
     "customer_email_tokens",
     "customer_mail_outbox",
     "customer_security_audit",
+    # Nền tảng v2 — Dual Auth, phân đoạn phiên, hoàn hóa đơn và VietQR
+    "employee_refresh_tokens",
+    "customer_refresh_tokens",
+    "session_segments",
+    "invoice_refunds",
+    "store_payment_accounts",
+    "payment_intents",
+    "payment_webhook_events",
 )
 
 DESCRIPTIONS: dict[str, tuple[str, dict[str, str]]] = {
@@ -133,20 +141,29 @@ DESCRIPTIONS: dict[str, tuple[str, dict[str, str]]] = {
             "status": "`ACTIVE` / `INACTIVE` / `LOCKED`. Chỉ ACTIVE đăng nhập được.",
             "auth_version": "Phiên bản xác thực; tăng khi đổi/đặt lại mật khẩu để thu hồi phiên cũ.",
             "must_change_password": "TRUE khi tài khoản đang dùng mật khẩu tạm và phải đổi trước khi thao tác.",
+            "totp_secret": "Khóa bí mật RFC 6238 TOTP 2FA đã mã hóa AES-256-CTR + HMAC-SHA256 (`enc:v1:...`); NULL nếu chưa thiết lập.",
+            "totp_enabled": "TRUE khi tài khoản nhân sự đang kích hoạt xác thực 2 lớp (2FA TOTP).",
+            "totp_enabled_at": "Thời điểm kích hoạt 2FA TOTP gần nhất (UTC); NULL nếu chưa bật.",
+            "totp_recovery_hashes": "Mảng JSON mã băm SHA-256 của 8 mã khôi phục 2FA dùng một lần (không lưu plaintext); NULL nếu chưa bật.",
             "password_changed_at": "Thời điểm đổi hoặc đặt lại mật khẩu gần nhất (UTC), có thể NULL với dữ liệu cũ.",
             "created_at": "Thời điểm tạo (UTC).",
             "updated_at": "Thời điểm sửa gần nhất (UTC).",
         },
     ),
     "customers": (
-        "Thông tin cá nhân của khách chơi.",
+        "Thông tin cá nhân của khách chơi; SĐT và email lưu dạng ciphertext AES-256-CTR + HMAC-SHA256 kèm Blind Index (`phone_hash`, `email_hash`, `phone_last4`).",
         {
             "id": "Khóa chính.",
             "code": "Mã khách hàng, duy nhất (`CUS-` + hex).",
             "full_name": "Họ tên, 2–100 ký tự.",
-            "phone": "Số điện thoại 10 số bắt đầu bằng 0, duy nhất.",
-            "email": "Email đăng ký/kích hoạt tài khoản; NULL với tài khoản cũ chưa xác minh, UNIQUE nếu có.",
+            "phone": "Số điện thoại khách hàng được mã hóa AES-256-CTR + HMAC-SHA256 (`enc:v1:...`); tương thích đọc tạm dữ liệu cũ 10 số trước khi backfill.",
+            "phone_hash": "Blind Index HMAC-SHA256 (64 hex) của SĐT chuẩn hóa — đảm bảo UNIQUE toàn hệ thống và tra cứu chính xác mà không cần giải mã.",
+            "phone_last4": "4 chữ số cuối của SĐT phục vụ tìm kiếm nhanh tại quầy mà không lộ plaintext trong SQL.",
+            "email": "Email khách hàng được mã hóa AES-256-CTR + HMAC-SHA256 (`enc:v1:...`); NULL với tài khoản cũ chưa xác minh.",
+            "email_hash": "Blind Index HMAC-SHA256 (64 hex) của email chuẩn hóa — đảm bảo UNIQUE và kiểm tra trùng mà không cần giải mã.",
             "status": "`ACTIVE` / `INACTIVE`. Khách INACTIVE không được mở phiên mới.",
+            "privacy_consent_version": "Phiên bản chính sách bảo vệ dữ liệu cá nhân (Nghị định 13/2023/NĐ-CP) mà khách đã xác nhận đồng ý.",
+            "privacy_consent_at": "Thời điểm khách xác nhận đồng ý xử lý dữ liệu cá nhân (UTC).",
             "created_at": "Thời điểm tạo (UTC).",
             "updated_at": "Thời điểm sửa gần nhất (UTC).",
         },
@@ -212,7 +229,7 @@ DESCRIPTIONS: dict[str, tuple[str, dict[str, str]]] = {
             "code": "Mã giao dịch, duy nhất (`TX-` + hex).",
             "account_id": "Tài khoản bị thay đổi số dư.",
             "employee_id": "Nhân viên thực hiện.",
-            "type": "`TOP_UP` / `PROMOTION` / `USAGE_PAYMENT` / `DEBT_SETTLEMENT`.",
+            "type": "`TOP_UP` / `PROMOTION` / `USAGE_PAYMENT` / `DEBT_SETTLEMENT` / `INVOICE_REFUND`.",
             "amount": "Số tiền có dấu (VND): dương khi cộng, âm khi `USAGE_PAYMENT`.",
             "method": "`CASH` / `TRANSFER` / `ACCOUNT_BALANCE` / `PROMOTION`, phải hợp với `type`.",
             "created_at": "Thời điểm ghi (UTC).",
@@ -248,12 +265,26 @@ DESCRIPTIONS: dict[str, tuple[str, dict[str, str]]] = {
 DESCRIPTIONS["accounts"][1]["bonus_balance"] = "Số dư khuyến mãi (VND), dùng trước, không quy đổi tiền mặt. Số dư chính `cash_balance` tính qua view `v_accounts`."
 DESCRIPTIONS["accounts"][1]["auth_version"] = "Phiên bản xác thực khách hàng; tăng khi đổi mật khẩu để thu hồi các phiên cũ."
 DESCRIPTIONS["employee_profiles"] = (
-    "Nguồn sự thật duy nhất về hồ sơ nhân sự (mã, tên, cơ sở chính, trạng thái làm việc); độc lập với thông tin đăng nhập tại `employees` (chuẩn 3NF NF-03).",
+    "Nguồn sự thật duy nhất về hồ sơ nhân sự (mã, tên, cơ sở chính, thông tin HR mở rộng và CCCD mã hóa AES-256); độc lập với thông tin đăng nhập tại `employees` (chuẩn 3NF NF-03).",
     {
         "id": "Khóa chính.",
         "code": "Mã hồ sơ nhân sự, duy nhất.",
         "home_store_id": "Cơ sở công tác chính.",
         "full_name": "Họ tên nhân sự.",
+        "phone": "Số điện thoại liên hệ nội bộ của nhân sự; có thể NULL.",
+        "email": "Email làm việc của nhân sự; có thể NULL.",
+        "national_id": "Số CCCD/CMND nhân sự được mã hóa AES-256-CTR + HMAC-SHA256 (`enc:v1:...`); ẩn khỏi phiên `ADMIN` ở chế độ `separated`.",
+        "date_of_birth": "Ngày sinh nhân sự; có thể NULL.",
+        "gender": "Giới tính (`MALE` / `FEMALE` / `OTHER`); có thể NULL.",
+        "job_title": "Chức danh công việc hiển thị trong hồ sơ nhân sự.",
+        "recommended_role": "Vai trò đề xuất (`STAFF` / `KITCHEN` / `INVENTORY` / `MANAGER` / `DIRECTOR` / `ADMIN`) làm căn cứ cấp quyền.",
+        "employment_type": "Hình thức lao động (`FULL_TIME` / `PART_TIME` / `PROBATION`).",
+        "primary_shift": "Ca làm việc chính (`MORNING` / `AFTERNOON` / `NIGHT` / `ROTATING`).",
+        "hire_date": "Ngày nhận việc; có thể NULL.",
+        "address": "Địa chỉ liên hệ của nhân sự; dữ liệu nhạy cảm được che khỏi `ADMIN`.",
+        "emergency_contact_name": "Họ tên người liên hệ khẩn cấp.",
+        "emergency_contact_phone": "Số điện thoại người liên hệ khẩn cấp.",
+        "hr_notes": "Ghi chú nhân sự nội bộ (chỉ `DIRECTOR`/`MANAGER` xem được).",
         "employment_status": "`ACTIVE` / `INACTIVE`, tách khỏi trạng thái khóa đăng nhập.",
         "created_at": "Thời điểm tạo (UTC).",
         "updated_at": "Thời điểm sửa gần nhất (UTC).",
@@ -734,6 +765,136 @@ DESCRIPTIONS["commercial_settlement_lines"] = ("Dòng snapshot đối soát theo
     "event_type": "`IMPRESSION` / `CLICK` / `COMPLETE` / `FIXED`.",
     "units": "Số đơn vị hợp lệ.", "unit_rate": "Đơn giá VND chụp từ hợp đồng.",
 })
+DESCRIPTIONS["employee_refresh_tokens"] = (
+    "Chuỗi phiên Refresh Token xoay vòng (Rotation + Family Reuse Detection) cho nhân sự trên Web Cookie và Mobile Bearer JWT; dùng kiểm tra thu hồi 0 giây qua `token_family_id`.",
+    {
+        "id": "Khóa chính.",
+        "employee_id": "Nhân sự sở hữu phiên đăng nhập (`employees.id`).",
+        "token_hash": "SHA-256 (64 hex) của Refresh Token; không lưu token thô.",
+        "token_family_id": "UUID chuỗi phiên thiết bị (36 ký tự); thu hồi cả chuỗi khi phát hiện tái sử dụng token cũ hoặc đá thiết bị.",
+        "auth_version": "Phiên bản xác thực chụp tại thời điểm cấp token.",
+        "client_type": "Kênh đăng nhập: `WEB` (HttpOnly Cookie + CSRF) hoặc `MOBILE` (Bearer JWT).",
+        "device_label": "Nhãn thiết bị/User-Agent rút gọn hiển thị ở mục Thiết bị đang đăng nhập.",
+        "expires_at": "Thời điểm hết hạn của Refresh Token (UTC).",
+        "rotated_at": "Thời điểm token đã được xoay sang token kế tiếp (UTC); NULL nếu là token hiện hành.",
+        "revoked_at": "Thời điểm thu hồi phiên (UTC); NULL nếu phiên còn hiệu lực.",
+        "created_at": "Thời điểm tạo phiên (UTC).",
+    },
+)
+DESCRIPTIONS["customer_refresh_tokens"] = (
+    "Chuỗi phiên Refresh Token xoay vòng cho tài khoản khách hàng (Customer Portal & Mobile App); tách bảng riêng để giữ khóa ngoại chặt tới `accounts.id` (chuẩn 3NF).",
+    {
+        "id": "Khóa chính.",
+        "account_id": "Tài khoản khách hàng sở hữu phiên (`accounts.id`).",
+        "token_hash": "SHA-256 (64 hex) của Refresh Token; không lưu token thô.",
+        "token_family_id": "UUID chuỗi phiên thiết bị (36 ký tự) dùng cho thu hồi 0 giây và chống tái sử dụng token.",
+        "auth_version": "Phiên bản xác thực của tài khoản khách chụp lúc cấp token.",
+        "client_type": "Kênh đăng nhập: `WEB` hoặc `MOBILE`.",
+        "device_label": "Nhãn thiết bị hiển thị cho khách tự quản lý thiết bị đăng nhập.",
+        "expires_at": "Thời điểm hết hạn của Refresh Token (UTC).",
+        "rotated_at": "Thời điểm xoay token (UTC); NULL nếu đang hiệu lực.",
+        "revoked_at": "Thời điểm thu hồi phiên (UTC); NULL nếu đang hiệu lực.",
+        "created_at": "Thời điểm tạo phiên (UTC).",
+    },
+)
+DESCRIPTIONS["session_segments"] = (
+    "Lịch sử các phân đoạn máy đã đóng khi khách đổi máy trong cùng một phiên chơi (bất biến qua trigger `trg_session_segments_bu`), lưu chụp đơn giá riêng từng máy.",
+    {
+        "id": "Khóa chính.",
+        "session_id": "Phiên chơi máy chứa phân đoạn (`usage_sessions.id`).",
+        "seq_no": "Số thứ tự phân đoạn trong phiên (>= 1), duy nhất theo `(session_id, seq_no)`.",
+        "machine_id": "Máy trạm của phân đoạn đã đóng (cùng cơ sở với phiên nhờ trigger `trg_session_segments_bi`).",
+        "hourly_rate": "Đơn giá giờ (VND) chụp tại phân đoạn máy đó.",
+        "started_at": "Thời điểm bắt đầu ngồi phân đoạn máy (UTC).",
+        "ended_at": "Thời điểm kết thúc phân đoạn khi đổi máy (UTC).",
+        "billed_minutes": "Số phút tính phí của phân đoạn.",
+        "segment_cost": "Tiền giờ chốt cho phân đoạn (VND).",
+        "transferred_by": "Nhân viên thao tác đổi máy (`employees.id`).",
+        "created_at": "Thời điểm ghi nhận phân đoạn (UTC).",
+    },
+)
+DESCRIPTIONS["invoice_refunds"] = (
+    "Yêu cầu hoàn tiền hóa đơn có quy trình Maker–Checker và tách nhiệm vụ (SoD: `decided_by <> requested_by`), chặn hoàn trùng qua cột sinh `active_invoice_id`.",
+    {
+        "id": "Khóa chính.",
+        "code": "Mã phiếu hoàn tiền, duy nhất (`RF-...`).",
+        "invoice_id": "Hóa đơn gốc được yêu cầu hoàn (`invoices.id`).",
+        "store_id": "Cơ sở phát sinh hóa đơn (khớp `invoices.store_id` qua trigger `trg_invoice_refunds_bi`).",
+        "customer_id": "Khách hàng nhận hoàn tiền (khớp `invoices.customer_id` qua trigger).",
+        "amount": "Số tiền hoàn (VND, > 0 và không vượt `invoices.usage_cost`).",
+        "refund_method": "Phương thức hoàn: `WALLET` / `CASH` / `TRANSFER`.",
+        "reason": "Lý do hoàn tiền bắt buộc (>= 5 ký tự).",
+        "status": "Trạng thái duyệt: `PENDING` / `APPROVED` / `REJECTED`.",
+        "requested_by": "Nhân viên lập yêu cầu hoàn tiền (`employees.id`).",
+        "requested_at": "Thời điểm lập yêu cầu (UTC).",
+        "decided_by": "Quản lý/Giám đốc phê duyệt hoặc từ chối (bắt buộc khác `requested_by`).",
+        "decided_at": "Thời điểm phê duyệt/từ chối (UTC).",
+        "decision_note": "Ghi chú quyết định của người duyệt.",
+        "refund_transaction_id": "Giao dịch sổ cái `INVOICE_REFUND` (`account_transactions.id`) khi hoàn về `WALLET`; NULL với `CASH`/`TRANSFER`.",
+        "active_invoice_id": "Cột sinh giữ `invoice_id` khi trạng thái `PENDING`/`APPROVED` để ràng buộc UNIQUE chống lập 2 yêu cầu hoàn đang hiệu lực cho cùng 1 hóa đơn.",
+    },
+)
+DESCRIPTIONS["store_payment_accounts"] = (
+    "Cấu hình tài khoản ngân hàng nhận tiền NAPAS VietQR theo từng cơ sở (quan hệ 1–1 với `stores`); chỉ `DIRECTOR` được quyền thay đổi.",
+    {
+        "store_id": "Cơ sở sở hữu cấu hình tài khoản ngân hàng (PK & FK → `stores.id`).",
+        "bank_bin": "Mã BIN ngân hàng NAPAS (6–10 chữ số).",
+        "bank_short_name": "Tên viết tắt ngân hàng (vd. `MB`, `VCB`).",
+        "bank_name": "Tên đầy đủ của ngân hàng nhận tiền.",
+        "account_number": "Số tài khoản ngân hàng nhận chuyển khoản VietQR (4–32 ký tự).",
+        "account_holder": "Tên chủ tài khoản không dấu in hoa.",
+        "transfer_prefix": "Tiền tố nội dung chuyển khoản tự động đối soát (2–16 ký tự chữ/số in hoa, mặc định `CYBERHUB`).",
+        "is_active": "Cờ bật/tắt nhận thanh toán VietQR tại cơ sở (`1` = đang bật, `0` = tạm tắt).",
+        "updated_by": "Giám đốc/nhân sự cập nhật cấu hình gần nhất (`employees.id`).",
+        "updated_at": "Thời điểm cập nhật cấu hình gần nhất (UTC).",
+    },
+)
+DESCRIPTIONS["payment_intents"] = (
+    "Lệnh thanh toán VietQR động (nạp ví `TOP_UP` hoặc thu tiền đơn `POS_ORDER`) lưu bất biến snapshot tài khoản ngân hàng và mã QR tại thời điểm tạo.",
+    {
+        "id": "Khóa chính.",
+        "code": "Mã định danh lệnh chuyển khoản duy nhất dùng khớp nội dung ngân hàng.",
+        "store_id": "Cơ sở phát hành mã VietQR (`stores.id`).",
+        "purpose": "Mục đích thanh toán: `TOP_UP` (nạp ví) hoặc `POS_ORDER` (thanh toán đơn F&B).",
+        "customer_id": "Khách hàng nạp ví/đặt món (`customers.id`); bắt buộc khi `purpose = TOP_UP`.",
+        "account_id": "Tài khoản ví được cộng tiền (`accounts.id`); bắt buộc khi `purpose = TOP_UP`.",
+        "pos_order_id": "Đơn POS F&B được thanh toán (`menu_orders.id`); bắt buộc khi `purpose = POS_ORDER`.",
+        "created_by_employee_id": "Nhân viên tạo lệnh tại quầy; NULL nếu khách tự tạo trên Customer Portal.",
+        "expected_amount": "Số tiền cần thanh toán (VND, > 0).",
+        "received_amount": "Số tiền thực nhận từ ngân hàng hoặc xác nhận thủ công (VND).",
+        "status": "Trạng thái lệnh: `PENDING` / `PAID` / `UNDERPAID` / `EXPIRED` / `CANCELLED`.",
+        "bank_bin": "Snapshot mã BIN ngân hàng tại thời điểm tạo mã QR.",
+        "bank_short_name": "Snapshot tên ngắn ngân hàng.",
+        "bank_name": "Snapshot tên đầy đủ ngân hàng.",
+        "account_number": "Snapshot số tài khoản nhận tiền.",
+        "account_holder": "Snapshot tên chủ tài khoản nhận tiền.",
+        "transfer_content": "Nội dung chuyển khoản chuẩn hóa nhúng trong mã QR.",
+        "qr_payload": "Chuỗi EMVCo NAPAS VietQR đầy đủ (kèm CRC16).",
+        "settled_via": "Nguồn hạch toán: `WEBHOOK_SEPAY`, `WEBHOOK_PAYOS`, `WEBHOOK_GENERIC`, `MANUAL_STAFF`...",
+        "external_tx_id": "Mã giao dịch ngân hàng/cổng webhook đối soát thành công.",
+        "settled_by_employee_id": "Nhân viên xác nhận thủ công hoặc thu ngân hạch toán tự động (`employees.id`).",
+        "expires_at": "Thời điểm hết hạn của mã VietQR (UTC).",
+        "paid_at": "Thời điểm thanh toán thành công (UTC).",
+        "created_at": "Thời điểm tạo lệnh (UTC).",
+        "updated_at": "Thời điểm cập nhật gần nhất (UTC).",
+    },
+)
+DESCRIPTIONS["payment_webhook_events"] = (
+    "Sổ cái bất biến ghi nhận toàn bộ sự kiện webhook ngân hàng (SePay/PayOS) kèm khóa chống xử lý trùng `UNIQUE(provider, external_tx_id)`.",
+    {
+        "id": "Khóa chính.",
+        "provider": "Cổng đối soát gửi webhook: `SEPAY` / `PAYOS` / `GENERIC` / `DEMO`.",
+        "external_tx_id": "Mã giao dịch phía ngân hàng/cổng webhook; kết hợp `provider` tạo khóa idempotency duy nhất.",
+        "intent_id": "Lệnh thanh toán khớp được (`payment_intents.id`); NULL nếu `UNMATCHED`.",
+        "matched_code": "Mã lệnh trích xuất được từ nội dung chuyển khoản; NULL nếu không có.",
+        "amount": "Số tiền chuyển khoản nhận từ webhook (VND).",
+        "transfer_content": "Nội dung chuyển khoản gốc từ ngân hàng.",
+        "account_number": "Số tài khoản nhận báo cáo từ webhook.",
+        "outcome": "Kết quả xử lý: `SETTLED` / `DUPLICATE` / `UNDERPAID` / `UNMATCHED` / `EXPIRED` / `ALREADY_PAID`.",
+        "raw_payload": "Bản chụp JSON đầy đủ của payload webhook phục vụ kiểm toán và đối soát.",
+        "received_at": "Thời điểm hệ thống tiếp nhận webhook (UTC).",
+    },
+)
 
 _KIND_ORDER = {"PRIMARY KEY": 0, "UNIQUE": 1, "FOREIGN KEY": 2, "CHECK": 3}
 
@@ -839,6 +1000,19 @@ def build_markdown(conn: Any) -> str:
     constraint_names = {k["name"] for k in keys}
     nullable = {(c["t"], c["c"]): c["nullable"] == "YES" for c in columns}
 
+    view_count = int(
+        _rows(
+            conn,
+            "SELECT COUNT(*) AS cnt FROM information_schema.VIEWS WHERE TABLE_SCHEMA = DATABASE()",
+        )[0]["cnt"]
+    )
+    trigger_count = int(
+        _rows(
+            conn,
+            "SELECT COUNT(*) AS cnt FROM information_schema.TRIGGERS WHERE TRIGGER_SCHEMA = DATABASE()",
+        )[0]["cnt"]
+    )
+
     out: list[str] = []
     w = out.append
     w("# Data dictionary — CyberHub Manager")
@@ -846,7 +1020,10 @@ def build_markdown(conn: Any) -> str:
     w("<!-- File sinh tự động bởi scripts/gen_data_dictionary.py từ schema MySQL. Không sửa tay;")
     w("     sửa DESCRIPTIONS trong script rồi chạy lại. -->")
     w("")
-    w("Nguồn: các migration `sql/001_*.sql` đến `sql/032_*.sql` (MySQL 8.4, InnoDB, utf8mb4, chuẩn 3NF nghiêm ngặt — 75 bảng nghiệp vụ, 18 view `v_*`, 28 trigger). Quy ước:")
+    w(
+        f"Nguồn: các migration `sql/001_*.sql` đến `sql/040_*.sql` (MySQL 8.4, InnoDB, utf8mb4, "
+        f"chuẩn 3NF nghiêm ngặt — {len(TABLES)} bảng nghiệp vụ, {view_count} view `v_*`, {trigger_count} trigger). Quy ước:"
+    )
     w("tiền là `BIGINT` đơn vị VND, thời gian là `DATETIME` lưu UTC. Lịch sử nghiệp vụ dùng `RESTRICT`; chỉ ánh xạ phân phòng và ảnh đại diện dùng `CASCADE` khi entity cha được phép xóa.")
     w("")
     w("## 1. Danh sách bảng")
