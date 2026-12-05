@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import secrets
 
-from fastapi import APIRouter, Depends, Response
+from fastapi import APIRouter, Depends, Request, Response
 
 from cyberhub_manager.application.events import publish_store_event
 from cyberhub_manager.domain.dtos import EmployeeSession
@@ -12,6 +12,7 @@ from cyberhub_manager.domain.enums import MachineStatus, PaymentMethod
 from cyberhub_manager.domain.exceptions import PermissionDeniedError
 from cyberhub_manager.domain.policies import Permission, can, permissions_for
 from cyberhub_manager.presentation.api.dependencies import (
+    REFRESH_COOKIE,
     AuthContext,
     get_runtime,
     optional_auth_context,
@@ -63,13 +64,25 @@ def list_stores(
 @router.post("/stores/switch", response_model=AuthTokenResponse, summary="Switch active operating store")
 def switch_store(
     payload: SwitchStoreRequest,
+    request: Request,
     response: Response,
     actor: EmployeeSession = Depends(require_employee),
     auth: AuthContext = Depends(optional_auth_context),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> AuthTokenResponse:
     switched = runtime.services.management.switch_store(actor, payload.store_id)
-    pair = runtime.auth_sessions.issue_for_employee(switched, client_type=auth.client_type)
+    device_label = request.headers.get("User-Agent", "")[:120]
+    pair = runtime.auth_sessions.issue_for_employee(
+        switched, client_type=auth.client_type, device_label=device_label
+    )
+    # Revoke the previous session family immediately so the old store-scoped token cannot replay
+    # and switching stores never bloats the active sessions list (other devices remain unaffected).
+    if auth.session_id and auth.session_id != pair.claims.session_id:
+        runtime.auth_sessions.revoke_session("EMPLOYEE", actor.employee_id, auth.session_id)
+    else:
+        old_refresh = request.cookies.get(REFRESH_COOKIE)
+        if old_refresh:
+            runtime.auth_sessions.revoke_refresh(old_refresh)
     csrf = secrets.token_urlsafe(32)
     if auth.client_type == "WEB":
         set_auth_cookies(

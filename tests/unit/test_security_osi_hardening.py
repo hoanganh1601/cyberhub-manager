@@ -1100,6 +1100,72 @@ def test_sse_stream_terminates_with_stream_revoked_when_session_is_revoked_midst
     asyncio.run(scenario())
 
 
+def test_store_switch_revokes_previous_session_immediately_without_bloating_devices() -> None:
+    """Verify POST /api/v1/stores/switch revokes the old session family in 0s (killing old access
+    and refresh tokens), prevents session-list bloat, preserves other devices, and keeps the
+    current session intact if an invalid store switch fails."""
+    app = create_api_app({"mode": "demo", "jwt_secret": TEST_SECRET, "rate_limit_enabled": False})
+
+    async def scenario() -> None:
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            # Login Director on two independent devices (Device A & Device B)
+            login_a = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "giamdoc01", "password": "demo123", "kind": "staff", "client_type": "MOBILE"},
+            )
+            assert login_a.status_code == 200
+            old_access_a = login_a.json()["access_token"]
+            old_refresh_a = login_a.json()["refresh_token"]
+            dev_a_old = {"Authorization": f"Bearer {old_access_a}"}
+            dev_b = await _login(client, "giamdoc01", kind="staff")
+
+            stores = (await client.get("/api/v1/stores", headers=dev_a_old)).json()
+            assert len(stores) >= 2
+            cur_store_id = (await client.get("/api/v1/auth/session", headers=dev_a_old)).json()["actor"]["store_id"]
+            other_store_id = next(s["id"] for s in stores if s["id"] != cur_store_id)
+
+            sessions_before = (await client.get("/api/v1/auth/sessions", headers=dev_a_old)).json()
+            assert len(sessions_before) == 2
+
+            # Failed/invalid store switch MUST NOT revoke the current session
+            bad_switch = await client.post(
+                "/api/v1/stores/switch",
+                json={"store_id": 99999},
+                headers=dev_a_old,
+            )
+            assert bad_switch.status_code in (403, 404, 409, 422)
+            assert (await client.get("/api/v1/auth/sessions", headers=dev_a_old)).status_code == 200
+
+            # Valid switch on Device A -> issues new token pair & kills old session family in 0 seconds
+            sw = await client.post(
+                "/api/v1/stores/switch",
+                json={"store_id": other_store_id},
+                headers=dev_a_old,
+            )
+            assert sw.status_code == 200, sw.text
+            new_access_a = sw.json()["access_token"]
+            assert new_access_a and new_access_a != old_access_a
+            dev_a_new = {"Authorization": f"Bearer {new_access_a}"}
+
+            # Old Device A Access JWT & Refresh Token are both dead IMMEDIATELY (401)
+            assert (await client.get("/api/v1/auth/sessions", headers=dev_a_old)).status_code == 401
+            assert (
+                await client.post("/api/v1/auth/refresh", json={"refresh_token": old_refresh_a})
+            ).status_code == 401
+
+            # New Device A token operates on target store, active session count stays 2 (no bloat), Device B untouched
+            new_state = (await client.get("/api/v1/auth/session", headers=dev_a_new)).json()
+            assert new_state["actor"]["store_id"] == other_store_id
+            sessions_after = (await client.get("/api/v1/auth/sessions", headers=dev_a_new)).json()
+            assert len(sessions_after) == 2
+            assert (await client.get("/api/v1/stores", headers=dev_b)).status_code == 200
+
+    asyncio.run(scenario())
+
+
+
 
 
 
