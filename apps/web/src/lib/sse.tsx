@@ -1,7 +1,7 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
-import { useAuth } from "./auth";
+import { AUTH_SESSION_KEY, useAuth } from "./auth";
 import { playCustomerChime, playKitchenBell } from "./sound";
 
 export type SseStatus = "idle" | "connecting" | "live" | "reconnecting";
@@ -82,7 +82,14 @@ export function SseProvider({ children }: { children: ReactNode }) {
     const source = new EventSource("/api/v1/events/stream", { withCredentials: true });
 
     const onConnected = () => setStatus("live");
+    const onRevoked = () => {
+      setStatus("idle");
+      source.close();
+      toast.error("Phiên đăng nhập đã bị thu hồi hoặc hết hiệu lực. Vui lòng đăng nhập lại.");
+      void queryClient.invalidateQueries({ queryKey: AUTH_SESSION_KEY });
+    };
     source.addEventListener("stream.connected", onConnected);
+    source.addEventListener("stream.revoked", onRevoked);
     source.onopen = () => setStatus("live");
     source.onerror = () => {
       setStatus(source.readyState === EventSource.CLOSED ? "idle" : "reconnecting");
@@ -262,6 +269,7 @@ export function SseProvider({ children }: { children: ReactNode }) {
 
     return () => {
       source.removeEventListener("stream.connected", onConnected);
+      source.removeEventListener("stream.revoked", onRevoked);
       for (const evtName of TRACKED_EVENTS) {
         source.removeEventListener(evtName, handleDomainEvent);
       }

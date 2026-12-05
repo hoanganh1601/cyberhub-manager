@@ -928,5 +928,178 @@ def test_realtime_security_alerts_triggered_on_bruteforce_export_vietqr_and_role
     asyncio.run(scenario())
 
 
+def test_sse_stream_terminates_with_stream_revoked_when_session_is_revoked_midstream() -> None:
+    """Verify open SSE connections terminate immediately with `event: stream.revoked` (and leak ZERO
+    subsequent store/customer events) when a staff, separated-ADMIN, or customer session is revoked mid-stream."""
+    import json
+
+    from cyberhub_manager.application.events import publish_customer_event, publish_store_event
+    from cyberhub_manager.domain.policies import reset_rbac_policy_override, set_rbac_policy_override
+    from cyberhub_manager.presentation.api.dependencies import AuthContext
+    from cyberhub_manager.presentation.api.routers.realtime_events import event_stream
+
+    app = create_api_app(
+        {
+            "mode": "demo",
+            "jwt_secret": TEST_SECRET,
+            "rate_limit_enabled": False,
+            "sse_heartbeat_seconds": 0.08,
+        }
+    )
+    runtime = app.state.runtime
+
+    class _FakeReq:
+        def __init__(self) -> None:
+            self.disconnected = False
+
+        async def is_disconnected(self) -> bool:
+            return self.disconnected
+
+    async def next_frame(body_iter) -> tuple[str | None, dict | None]:
+        try:
+            raw = await asyncio.wait_for(body_iter.__anext__(), timeout=3.0)
+        except StopAsyncIteration:
+            return None, None
+        chunk = raw.decode("utf-8") if isinstance(raw, bytes) else str(raw)
+        if chunk.startswith(": ping"):
+            return ":ping", None
+        evt_name: str | None = None
+        evt_payload: dict | None = None
+        for line in chunk.splitlines():
+            if line.startswith("event:"):
+                evt_name = line.split(":", 1)[1].strip()
+            elif line.startswith("data:"):
+                evt_payload = json.loads(line.split(":", 1)[1].strip())
+        return evt_name, evt_payload
+
+    async def open_stream(auth_ctx: AuthContext):
+        req = _FakeReq()
+        tok = set_rbac_policy_override("separated")
+        try:
+            resp = await event_stream(
+                request=req,  # type: ignore[arg-type]
+                last_event_id=None,
+                auth=auth_ctx,
+                runtime=runtime,
+            )
+        finally:
+            reset_rbac_policy_override(tok)
+        return req, resp.body_iterator
+
+    async def scenario() -> None:
+        # 1) Staff SSE stream: delivers event before revocation, then emits stream.revoked (ZERO leak) after revoke-others
+        staff = runtime.services.auth.login("nhanvien01", "demo123")
+        pair_a = runtime.auth_sessions.issue_for_employee(staff, client_type="MOBILE")
+        pair_b = runtime.auth_sessions.issue_for_employee(staff, client_type="MOBILE")
+        auth_b = AuthContext(
+            actor=staff,
+            customer=None,
+            auth_scheme="bearer",
+            client_type="MOBILE",
+            session_id=pair_b.claims.session_id,
+        )
+        _req_b, it_b = await open_stream(auth_b)
+        try:
+            evt0, _ = await next_frame(it_b)
+            assert evt0 == "stream.connected"
+            # Wait for first heartbeat ping so broker.subscribe() is actively registered
+            evt_ping, _ = await next_frame(it_b)
+            assert evt_ping == ":ping"
+
+            publish_store_event(runtime.broker, staff.store_id, "wallet.topped_up", {"amount": 50000})
+            evt1, _ = await next_frame(it_b)
+            assert evt1 == "wallet.topped_up"
+
+            # Revoke Device B from Device A, then publish a sensitive event on store:1
+            revoked_cnt = runtime.auth_sessions.revoke_other_sessions(
+                "EMPLOYEE", staff.employee_id, current_session_id=pair_a.claims.session_id
+            )
+            assert revoked_cnt >= 1
+            publish_store_event(runtime.broker, staff.store_id, "wallet.topped_up", {"amount": 999999})
+
+            # Device B MUST NOT receive wallet.topped_up — immediately gets stream.revoked & closes
+            evt2, data2 = await next_frame(it_b)
+            assert evt2 == "stream.revoked"
+            assert data2 is not None and data2["reason"] == "SESSION_REVOKED"
+            evt_end, _ = await next_frame(it_b)
+            assert evt_end is None
+        finally:
+            await it_b.aclose()
+
+        # 2) Idle heartbeat revocation (no domain events published -> killed on next heartbeat tick)
+        pair_idle = runtime.auth_sessions.issue_for_employee(staff, client_type="MOBILE")
+        auth_idle = AuthContext(
+            actor=staff,
+            customer=None,
+            auth_scheme="bearer",
+            client_type="MOBILE",
+            session_id=pair_idle.claims.session_id,
+        )
+        _req_i, it_idle = await open_stream(auth_idle)
+        try:
+            evt0, _ = await next_frame(it_idle)
+            assert evt0 == "stream.connected"
+            assert runtime.auth_sessions.revoke_session(
+                "EMPLOYEE", staff.employee_id, pair_idle.claims.session_id or ""
+            )
+            evt_rev, _ = await next_frame(it_idle)
+            assert evt_rev == "stream.revoked"
+            evt_end, _ = await next_frame(it_idle)
+            assert evt_end is None
+        finally:
+            await it_idle.aclose()
+
+        # 3) Separated ADMIN (empty channels / heartbeat-only loop) terminates with stream.revoked on revoke_all
+        admin = runtime.services.auth.login("admin01", "demo123")
+        pair_adm = runtime.auth_sessions.issue_for_employee(admin, client_type="MOBILE")
+        auth_adm = AuthContext(
+            actor=admin,
+            customer=None,
+            auth_scheme="bearer",
+            client_type="MOBILE",
+            session_id=pair_adm.claims.session_id,
+        )
+        _req_a, it_adm = await open_stream(auth_adm)
+        try:
+            evt0, _ = await next_frame(it_adm)
+            assert evt0 == "stream.connected"
+            runtime.auth_sessions.revoke_all("EMPLOYEE", admin.employee_id)
+            evt_rev, _ = await next_frame(it_adm)
+            assert evt_rev == "stream.revoked"
+            evt_end, _ = await next_frame(it_adm)
+            assert evt_end is None
+        finally:
+            await it_adm.aclose()
+
+        # 4) Customer SSE stream terminates immediately with stream.revoked on session revocation (ZERO leak)
+        cust = runtime.services.portal.login("nguyenvanan", "demo123")
+        pair_cust = runtime.auth_sessions.issue_for_customer(cust, client_type="MOBILE")
+        auth_cust = AuthContext(
+            actor=None,
+            customer=cust,
+            auth_scheme="bearer",
+            client_type="MOBILE",
+            session_id=pair_cust.claims.session_id,
+        )
+        _req_c, it_cust = await open_stream(auth_cust)
+        try:
+            evt0, _ = await next_frame(it_cust)
+            assert evt0 == "stream.connected"
+            assert runtime.auth_sessions.revoke_session(
+                "CUSTOMER", cust.account_id, pair_cust.claims.session_id or ""
+            )
+            publish_customer_event(runtime.broker, cust.account_id, "wallet.updated", {"balance": 123456})
+            evt_rev, data_rev = await next_frame(it_cust)
+            assert evt_rev == "stream.revoked"
+            assert data_rev is not None and data_rev["reason"] == "SESSION_REVOKED"
+            evt_end, _ = await next_frame(it_cust)
+            assert evt_end is None
+        finally:
+            await it_cust.aclose()
+
+    asyncio.run(scenario())
+
+
+
 
 

@@ -6,6 +6,7 @@ import asyncio
 import json
 from typing import Any, AsyncIterator
 
+import anyio
 from fastapi import APIRouter, Depends, Header, Request
 from fastapi.responses import StreamingResponse
 
@@ -94,6 +95,56 @@ def staff_can_receive_event(
     return bool(perms & required)
 
 
+def _is_stream_principal_still_valid(auth: AuthContext, runtime: ApiRuntime) -> bool:
+    """Re-verify that an open SSE stream's principal and session family remain active and authorized."""
+    if auth.actor is not None:
+        if not runtime.auth_sessions.is_session_active(
+            "EMPLOYEE", auth.actor.employee_id, auth.session_id
+        ):
+            return False
+        current = runtime.resolve_employee(
+            auth.actor.employee_id, auth.actor.auth_version, auth.actor.store_id
+        )
+        if current is None:
+            return False
+        if (
+            current.role != auth.actor.role
+            or current.store_id != auth.actor.store_id
+            or current.credential_update_required
+        ):
+            return False
+        if (
+            runtime.settings.require_privileged_2fa
+            and runtime.security_p2.role_supports_2fa(current.role)
+            and not runtime.security_p2.is_2fa_enabled(current.employee_id)
+        ):
+            return False
+        return True
+
+    if auth.customer is not None:
+        if not runtime.auth_sessions.is_session_active(
+            "CUSTOMER", auth.customer.account_id, auth.session_id
+        ):
+            return False
+        current_cust = runtime.resolve_customer(
+            auth.customer.customer_id, auth.customer.account_id, auth.customer.auth_version
+        )
+        return current_cust is not None
+
+    return False
+
+
+def _revoked_sse_frame() -> str:
+    payload = json.dumps(
+        {
+            "reason": "SESSION_REVOKED",
+            "message": "Phiên đăng nhập đã bị thu hồi hoặc hết hiệu lực.",
+        },
+        ensure_ascii=False,
+    )
+    return f"event: stream.revoked\ndata: {payload}\n\n"
+
+
 @router.get(
     "/stream",
     summary="Real-time SSE event stream (RBAC-filtered, supports Last-Event-ID replay & Web/Mobile auth)",
@@ -137,6 +188,12 @@ async def event_stream(
                 await asyncio.sleep(runtime.settings.sse_heartbeat_seconds)
                 if await request.is_disconnected():
                     break
+                still_valid = await anyio.to_thread.run_sync(
+                    _is_stream_principal_still_valid, auth, runtime
+                )
+                if not still_valid:
+                    yield _revoked_sse_frame()
+                    return
                 yield ": ping\n\n"
             return
 
@@ -147,6 +204,12 @@ async def event_stream(
         ):
             if await request.is_disconnected():
                 break
+            still_valid = await anyio.to_thread.run_sync(
+                _is_stream_principal_still_valid, auth, runtime
+            )
+            if not still_valid:
+                yield _revoked_sse_frame()
+                return
             if item is None:
                 yield ": ping\n\n"
             elif staff_perms is not None and not staff_can_receive_event(staff_perms, item.event, item.payload):
