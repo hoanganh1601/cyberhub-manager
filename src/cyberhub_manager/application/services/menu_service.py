@@ -113,7 +113,7 @@ class MenuService(MenuCatalogMixin, MenuInventoryMixin, MenuOrderMixin):
         return errors(self._memory)
 
     # ----- Xác thực --------------------------------------------------------------
-    def _actor(self, conn, actor, permission: Permission):
+    def _actor(self, conn, actor, permission: Permission | tuple[Permission, ...]):
         """Đọc lại nhân viên từ DB/kho demo; không tin role/store do client gửi."""
         if actor is None:
             raise PermissionDeniedError()
@@ -130,7 +130,8 @@ class MenuService(MenuCatalogMixin, MenuInventoryMixin, MenuOrderMixin):
             ):
                 raise PermissionDeniedError()
             current = operating_actor(conn, self._auth, actor)
-        if not can(current.role, permission):
+        required = permission if isinstance(permission, tuple) else (permission,)
+        if not any(can(current.role, perm) for perm in required):
             raise PermissionDeniedError()
         return current
 

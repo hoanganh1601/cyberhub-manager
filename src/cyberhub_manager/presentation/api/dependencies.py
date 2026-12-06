@@ -372,3 +372,12 @@ def require_permission(permission: Permission):
         return actor
 
     return _guard
+
+
+def require_any_permission(*permissions: Permission):
+    def _guard(actor: EmployeeSession = Depends(require_employee)) -> EmployeeSession:
+        if not any(can(actor.role, perm) for perm in permissions):
+            raise PermissionDeniedError()
+        return actor
+
+    return _guard

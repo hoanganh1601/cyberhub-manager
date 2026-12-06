@@ -78,7 +78,7 @@ export function PosKitchenPage() {
   const [tab, setTab] = useState<PosTab>("kds");
   const [muted, setMuted] = useState(() => isSoundMuted());
   const [search, setSearch] = useState("");
-  const [menuFilter, setMenuFilter] = useState<"ALL" | "FOOD" | "DRINK">("ALL");
+  const [menuFilter, setMenuFilter] = useState<"ALL" | "FOOD" | "DRINK" | "UNAVAILABLE">("ALL");
   const [reversalFilter, setReversalFilter] = useState<"PENDING" | "APPROVED" | "REJECTED">("PENDING");
   const [nowMs, setNowMs] = useState(() => Date.now());
 
@@ -236,20 +236,22 @@ export function PosKitchenPage() {
   const caps = menuQuery.data;
   const categories = caps?.categories ?? [];
   const items = caps?.items ?? [];
+  const soldOutCount = useMemo(() => items.filter((it) => !it.is_available).length, [items]);
 
   const visibleCategories = useMemo(() => {
     const q = search.trim().toLowerCase();
     return categories
-      .filter((c) => menuFilter === "ALL" || c.page === menuFilter)
+      .filter((c) => menuFilter === "ALL" || menuFilter === "UNAVAILABLE" || c.page === menuFilter)
       .map((cat) => ({
         category: cat,
         items: items.filter(
           (it) =>
             it.category_id === cat.id &&
+            (menuFilter !== "UNAVAILABLE" || !it.is_available) &&
             (!q || it.name.toLowerCase().includes(q) || cat.name.toLowerCase().includes(q)),
         ),
       }))
-      .filter((g) => !q || g.items.length > 0);
+      .filter((g) => (!q && menuFilter !== "UNAVAILABLE") || g.items.length > 0);
   }, [categories, items, menuFilter, search]);
 
   if (!canViewPos) {
@@ -695,13 +697,33 @@ export function PosKitchenPage() {
       {/* TAB 2: MENU CATALOG & AVAILABILITY */}
       {tab === "menu" && (
         <div className="space-y-5">
+          {caps?.can_set_availability && (
+            <div className="flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.06] px-4 py-3 text-xs text-fg-muted">
+              <div className="flex items-center gap-2">
+                <ChefHat className="h-4 w-4 shrink-0 text-cyan-500" />
+                <span>
+                  Bếp &amp; Quầy nhấn trực tiếp nút{" "}
+                  <strong className="text-fg">Còn món / Tạm hết</strong> trên từng món khi hết nguyên liệu —
+                  thực đơn trên Cổng Khách hàng sẽ khóa gọi món tức thì.
+                </span>
+              </div>
+              <span className="font-mono text-xs font-semibold text-fg">
+                {items.length - soldOutCount} đang phục vụ ·{" "}
+                <span className={soldOutCount > 0 ? "text-rose-500 dark:text-rose-400" : "text-emerald-500"}>
+                  {soldOutCount} tạm hết
+                </span>
+              </span>
+            </div>
+          )}
+
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div className="flex gap-1.5">
+            <div className="flex flex-wrap gap-1.5">
               {(
                 [
                   { id: "ALL", label: "Tất cả món" },
                   { id: "FOOD", label: "Đồ ăn (FOOD)" },
                   { id: "DRINK", label: "Đồ uống (DRINK)" },
+                  { id: "UNAVAILABLE", label: `Đang tạm hết (${soldOutCount})` },
                 ] as const
               ).map((f) => (
                 <button
@@ -711,7 +733,9 @@ export function PosKitchenPage() {
                   className={cn(
                     "rounded-xl border px-3.5 py-1.5 text-xs font-semibold transition cursor-pointer",
                     menuFilter === f.id
-                      ? "border-cyan-500/45 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300"
+                      ? f.id === "UNAVAILABLE"
+                        ? "border-rose-500/45 bg-rose-500/12 text-rose-600 dark:text-rose-300"
+                        : "border-cyan-500/45 bg-cyan-500/12 text-cyan-700 dark:text-cyan-300"
                       : "border-border bg-surface text-fg-muted hover:text-fg",
                   )}
                 >
@@ -739,6 +763,12 @@ export function PosKitchenPage() {
 
           {menuQuery.isLoading ? (
             <Skeleton className="h-72 rounded-2xl" />
+          ) : visibleCategories.length === 0 ? (
+            <div className="rounded-2xl border border-dashed border-border-strong bg-surface p-10 text-center text-sm text-fg-muted">
+              {menuFilter === "UNAVAILABLE"
+                ? "Hiện không có món nào đang tạm hết — toàn bộ thực đơn đang sẵn sàng phục vụ."
+                : "Không tìm thấy món nào phù hợp với từ khóa lọc."}
+            </div>
           ) : (
             <div className="space-y-6">
               {visibleCategories.map(({ category, items: catItems }) => (
@@ -801,7 +831,14 @@ export function PosKitchenPage() {
                           )}
                           <div className="min-w-0">
                             <div className="flex items-center gap-1.5">
-                              <span className="truncate text-sm font-semibold text-fg">{it.name}</span>
+                              <span
+                                className={cn(
+                                  "truncate text-sm font-semibold text-fg",
+                                  !it.is_available && "line-through text-fg-muted",
+                                )}
+                              >
+                                {it.name}
+                              </span>
                               {!it.is_visible && (
                                 <span className="rounded bg-slate-500/20 px-1.5 py-0.5 text-xs text-fg-muted">
                                   Ẩn
@@ -818,17 +855,32 @@ export function PosKitchenPage() {
                           {caps?.can_set_availability && (
                             <button
                               type="button"
+                              disabled={
+                                toggleAvailMutation.isPending &&
+                                toggleAvailMutation.variables?.itemId === it.id
+                              }
                               onClick={() =>
                                 toggleAvailMutation.mutate({ itemId: it.id, available: !it.is_available })
                               }
+                              title={
+                                it.is_available
+                                  ? "Nhấn để báo tạm hết món (hết nguyên liệu)"
+                                  : "Nhấn để mở bán lại món này"
+                              }
                               className={cn(
-                                "rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer",
+                                "inline-flex items-center gap-1.5 rounded-lg border px-2.5 py-1.5 text-xs font-semibold transition cursor-pointer disabled:opacity-50",
                                 it.is_available
                                   ? "border-emerald-500/35 bg-emerald-500/12 text-emerald-700 dark:text-emerald-300 hover:bg-emerald-500/20"
-                                  : "border-rose-500/35 bg-rose-500/12 text-rose-600 dark:text-rose-300 hover:bg-rose-500/20",
+                                  : "border-rose-500/40 bg-rose-500/15 text-rose-600 dark:text-rose-300 hover:bg-rose-500/25",
                               )}
                             >
-                              {it.is_available ? "Còn món" : "Hết món"}
+                              <span
+                                className={cn(
+                                  "h-1.5 w-1.5 rounded-full",
+                                  it.is_available ? "bg-emerald-400" : "bg-rose-400",
+                                )}
+                              />
+                              {it.is_available ? "Còn món" : "Tạm hết"}
                             </button>
                           )}
                           {canManageMenu && (

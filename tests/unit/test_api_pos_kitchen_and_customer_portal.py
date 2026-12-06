@@ -418,3 +418,76 @@ def test_portal_game_ads_vouchers_counter_redeem_and_password_rotation() -> None
             assert fresh.status_code == 200
 
     _run(scenario())
+
+
+def test_kitchen_can_toggle_sold_out_and_blocks_customer_portal_order() -> None:
+    app = _make_app()
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            kitchen_headers = await _bearer(client, "bep01", kind="staff")
+            inv_headers = await _bearer(client, "thukho01", kind="staff")
+            cust_headers = await _bearer(client, "hoangvanem", kind="customer")
+
+            # 1) KITCHEN sees can_set_availability=True on /api/v1/pos/menu
+            menu_res = await client.get("/api/v1/pos/menu", headers=kitchen_headers)
+            assert menu_res.status_code == 200, menu_res.text
+            menu_body = menu_res.json()
+            assert menu_body["can_set_availability"] is True
+            assert menu_body["can_manage"] is False
+            assert menu_body["can_collect_payment"] is False
+
+            target = next(it for it in menu_body["items"] if it["is_available"])
+
+            # 2) KITCHEN pauses the dish due to out-of-stock ingredient -> 200 & is_available=False
+            pause = await client.post(
+                f"/api/v1/pos/items/{target['id']}/availability",
+                json={"available": False},
+                headers=kitchen_headers,
+            )
+            assert pause.status_code == 200, pause.text
+            assert pause.json()["is_available"] is False
+
+            # 3) Customer Portal immediately blocks ordering the paused dish (409 Conflict)
+            order_blocked = await client.post(
+                "/api/v1/portal/orders",
+                json={"lines": [{"item_id": target["id"], "quantity": 1}], "note": ""},
+                headers=cust_headers,
+            )
+            assert order_blocked.status_code == 409, order_blocked.text
+
+            # 4) KITCHEN restores the dish once ingredients are restocked -> 200 & is_available=True
+            restore = await client.post(
+                f"/api/v1/pos/items/{target['id']}/availability",
+                json={"available": True},
+                headers=kitchen_headers,
+            )
+            assert restore.status_code == 200, restore.text
+            assert restore.json()["is_available"] is True
+
+            # 5) KITCHEN still cannot edit price (403) and INVENTORY still cannot toggle availability (403)
+            edit_denied = await client.patch(
+                f"/api/v1/pos/items/{target['id']}",
+                json={
+                    "category_id": target["category_id"],
+                    "name": target["name"],
+                    "description": target["description"],
+                    "price": 1000,
+                    "sort_order": target["sort_order"],
+                    "is_visible": True,
+                    "is_available": True,
+                },
+                headers=kitchen_headers,
+            )
+            assert edit_denied.status_code == 403
+
+            inv_denied = await client.post(
+                f"/api/v1/pos/items/{target['id']}/availability",
+                json={"available": False},
+                headers=inv_headers,
+            )
+            assert inv_denied.status_code == 403
+
+    _run(scenario())

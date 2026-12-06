@@ -10,6 +10,7 @@ from cyberhub_manager.domain.exceptions import ValidationError
 from cyberhub_manager.domain.policies import Permission
 from cyberhub_manager.presentation.api.dependencies import (
     get_runtime,
+    require_any_permission,
     require_permission,
 )
 from cyberhub_manager.presentation.api.runtime import ApiRuntime
@@ -233,12 +234,12 @@ def update_item(
 @router.post(
     "/items/{item_id}/availability",
     response_model=MenuItemDTO,
-    summary="Quick-toggle item availability (in-stock / sold-out)",
+    summary="Quick-toggle item availability (in-stock / sold-out) for Kitchen & Staff",
 )
 def set_item_availability(
     item_id: int,
     payload: SetMenuItemAvailabilityRequest,
-    actor: EmployeeSession = Depends(require_permission(Permission.OPERATE)),
+    actor: EmployeeSession = Depends(require_any_permission(Permission.OPERATE, Permission.POS_PREPARE_ORDERS)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> MenuItemDTO:
     item = runtime.services.menu.set_item_available(actor, item_id, payload.available)
@@ -247,15 +248,15 @@ def set_item_availability(
         runtime.broker,
         actor.store_id,
         "pos.menu_updated",
-        {"item_id": dto.id, "is_available": dto.is_available},
+        {"item_id": dto.id, "item_name": dto.name, "is_available": dto.is_available},
     )
     return dto
 
 
-@router.get("/items/{item_id}/image", summary="Download menu item image (staff)")
+@router.get("/items/{item_id}/image", summary="Download menu item image (staff & kitchen)")
 def get_item_image(
     item_id: int,
-    actor: EmployeeSession = Depends(require_permission(Permission.OPERATE)),
+    actor: EmployeeSession = Depends(require_permission(Permission.POS_VIEW_ORDERS)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> Response:
     data = runtime.services.menu.item_image(actor, item_id)

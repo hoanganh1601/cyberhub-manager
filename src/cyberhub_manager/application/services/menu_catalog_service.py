@@ -30,7 +30,10 @@ class MenuCatalogMixin:
             return dict(
                 store_id=current.store_id,
                 can_manage=can(current.role, Permission.MANAGE_MENU),
-                can_set_availability=can(current.role, Permission.OPERATE),
+                can_set_availability=(
+                    can(current.role, Permission.OPERATE)
+                    or can(current.role, Permission.POS_PREPARE_ORDERS)
+                ),
                 can_prepare=can(current.role, Permission.POS_PREPARE_ORDERS),
                 can_serve=can(current.role, Permission.POS_SERVE_ORDERS),
                 can_cancel=can(current.role, Permission.POS_CANCEL_ORDERS),
@@ -148,10 +151,10 @@ class MenuCatalogMixin:
 
     @retry_on_transient
     def set_item_available(self, actor, item_id, available):
-        """Mọi nhân viên được đánh dấu còn/hết món ngay tại quầy."""
+        """Nhân viên quầy và bếp được đánh dấu còn/tạm hết món tức thì khi hết nguyên liệu."""
         available = _flag(available, "available")
         with self._errors(), self._transaction() as conn:
-            current = self._actor(conn, actor, Permission.OPERATE)
+            current = self._actor(conn, actor, (Permission.OPERATE, Permission.POS_PREPARE_ORDERS))
             item = self._item_in_store(conn, item_id, current.store_id, lock=True)
             if item.is_available != available:
                 self._repo.set_item_available(conn, item.id, available)
@@ -177,7 +180,7 @@ class MenuCatalogMixin:
 
     def item_image(self, actor, item_id):
         with self._errors(), self._transaction() as conn:
-            current = self._actor(conn, actor, Permission.OPERATE)
+            current = self._actor(conn, actor, Permission.POS_VIEW_ORDERS)
             return self._image(conn, self._item_in_store(conn, item_id, current.store_id))
 
     def item_history(self, actor, item_id):

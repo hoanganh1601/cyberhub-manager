@@ -60,3 +60,25 @@ def test_demo_inventory_role_has_a_working_stock_ledger():
     after = bundle.menu.inventory_overview(stock)
     assert updated["on_hand"] == ingredient["on_hand"] + 5
     assert after["movements"][0]["kind"] == "RECEIVE"
+
+
+def test_kitchen_can_toggle_item_availability_but_cannot_edit_menu_or_collect_payment():
+    bundle = build_mock_services(include_chain_admin=True)
+    kitchen = bundle.auth.login("bep01", "demo123")
+    stock = bundle.auth.login("thukho01", "demo123")
+
+    view = bundle.menu.manage_menu(kitchen)
+    assert view["can_set_availability"] is True
+    assert view["can_manage"] is False
+    assert view["can_collect_payment"] is False
+
+    target = next(i for i in view["items"] if i.is_available)
+    paused = bundle.menu.set_item_available(kitchen, target.id, False)
+    assert paused.is_available is False
+
+    restored = bundle.menu.set_item_available(kitchen, target.id, True)
+    assert restored.is_available is True
+
+    # Inventory role remains strictly blocked from toggling POS menu availability
+    with pytest.raises(PermissionDeniedError):
+        bundle.menu.set_item_available(stock, target.id, False)
