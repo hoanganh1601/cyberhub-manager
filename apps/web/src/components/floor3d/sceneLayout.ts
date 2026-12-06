@@ -234,7 +234,9 @@ export function computeStationPlacements(machines: Floor3DMachine[]): StationPla
     });
   });
 
-  // 3C. ESPORT TOURNAMENT STAGE 5v5 (Full 10 seats = 5 Team Gold vs 5 Team Cyan facing each other!)
+  // 3C. ESPORT TOURNAMENT STAGE 5v5 (True FACE-TO-FACE soundproof booths separated by central glass at z=-7.8!)
+  // Team Gold (North Booth, z=-9.6, rotY=Math.PI): players sit at z=-10.6 looking SOUTH (+Z) at Team Cyan
+  // Team Cyan (South Booth, z=-6.0, rotY=0): players sit at z=-5.0 looking NORTH (-Z) at Team Gold
   const stageCols = [-14.3, -11.85, -9.4, -6.95, -4.5];
   sortByCode(esportStage).forEach((m, idx) => {
     const isTeamCyan = idx >= 5;
@@ -242,8 +244,8 @@ export function computeStationPlacements(machines: Floor3DMachine[]): StationPla
     placements.push({
       machine: m,
       x: stageCols[col] ?? -9.4,
-      z: isTeamCyan ? -4.7 : -10.8,
-      rotY: isTeamCyan ? Math.PI : 0,
+      z: isTeamCyan ? -6.0 : -9.6,
+      rotY: isTeamCyan ? 0 : Math.PI,
       elev: 0.42,
       deskW: 1.95,
       accentHex: isTeamCyan ? 0x22d3ee : 0xf59e0b,
@@ -297,7 +299,7 @@ export function getCameraPresets(opts: {
     VIP: { pos: [23.5, 12.2, 18.5], target: [12.9, 0.9, 7.6] },
     COUPLE: { pos: [22.5, 11.2, 4.5], target: [13.0, 0.9, -7.8] },
     SUPER_VIP: { pos: [-28.0, 9.2, 3.2], target: [-20.9, 1.0, -5.2] },
-    ESPORT_STAGE: { pos: [-16.2, 9.2, 4.8], target: [-9.4, 1.2, -7.8] },
+    ESPORT_STAGE: { pos: [-17.4, 9.4, 4.4], target: [-9.4, 1.3, -7.8] },
     STREAMER_STUDIO: { pos: [-27.5, 7.8, -3.5], target: [-20.9, 1.1, -10.8] },
     KITCHEN: { pos: [21.5, 10.8, -7.0], target: [12.9, 1.0, -17.8] },
     INVENTORY: { pos: [-21.5, 10.8, -7.0], target: [-12.9, 1.0, -17.8] },

@@ -549,9 +549,16 @@ export function CyberHubArena3D({
       addGlassPartition(worldGroup, -20.9, -7.6, -20.9, -2.5, 2.15, 0.22, 0xfbbf24, disposables);
       addExecutiveSofa(worldGroup, -20.9, 0.22, -6.75, 4.8, 0xfbbf24, disposables);
 
-      // Esport Tournament Stage 5v5 (Elevated 14.4m slate podium + 13.2m 3D Steel Lighting Truss!)
+      // Esport Tournament Stage 5v5 (Elevated 14.4m podium + TWO Soundproof Face-to-Face Glass Booths + 3D Truss!)
       addFloorDeck(-9.4, -7.8, 14.4, 11.4, 0.42, 0x141926, 0xf59e0b);
+      // North back glass enclosure (Team Gold Booth) & South front partial glass enclosure (Team Cyan Booth)
       addGlassPartition(worldGroup, -16.6, -13.5, -2.2, -13.5, 2.7, 0.42, 0xf59e0b, disposables);
+      addGlassPartition(worldGroup, -16.6, -2.1, -4.4, -2.1, 2.55, 0.42, 0x22d3ee, disposables);
+      // West & East acoustic booth side walls (leaving entry doors on east rear corners for each squad)
+      addGlassPartition(worldGroup, -16.6, -13.5, -16.6, -2.1, 2.6, 0.42, 0x94a3b8, disposables);
+      addGlassPartition(worldGroup, -2.2, -11.4, -2.2, -4.2, 2.6, 0.42, 0x94a3b8, disposables);
+      // CENTRAL CRYSTAL-CLEAR SOUNDPROOF GLASS DIVIDER between Team Gold & Team Cyan (Face-to-Face Comms Isolation!)
+      addGlassPartition(worldGroup, -16.55, -7.8, -2.25, -7.8, 2.65, 0.42, 0xe0f2fe, disposables);
       addEsportStageTruss(worldGroup, -9.4, -7.8, 13.2, 8.8, 0.42, disposables);
 
       // 2D. NORTH-EAST WING: 3 Spacious Frosted-Glass Acoustic Couple Pods (with Plush Twin Lounge Sofas!)
