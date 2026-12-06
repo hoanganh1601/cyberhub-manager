@@ -1178,6 +1178,8 @@ def test_webhook_signature_spam_and_ai_assistant_quota_rate_limits() -> None:
             "webhook_invalid_sig_limit": 2,
             "ai_chat_rate_limit_attempts": 2,
             "ai_chat_rate_limit_window_seconds": 600,
+            "portal_ai_chat_rate_limit_attempts": 2,
+            "portal_ai_chat_rate_limit_window_seconds": 600,
             "alert_cooldown_seconds": 0,
         }
     )
@@ -1232,6 +1234,24 @@ def test_webhook_signature_spam_and_ai_assistant_quota_rate_limits() -> None:
 
             audit = (await client.get("/api/v1/backoffice/audit-logs?limit=20", headers=dir_h)).json()
             assert any(item["action"] == "AI_ASSISTANT_RATE_LIMITED" for item in audit["items"])
+
+            # 3) Customer Portal AI Assistant per-customer quota protection (2 allowed, 3rd -> 429)
+            cust_h = await _login(client, "nguyenvanan", kind="customer")
+            for q in ("Xin chào", "VietQR nạp tối đa bao nhiêu?"):
+                ok_c = await client.post(
+                    "/api/v1/portal/assistant/chat",
+                    json={"question": q},
+                    headers=cust_h,
+                )
+                assert ok_c.status_code == 200, ok_c.text
+            blocked_c = await client.post(
+                "/api/v1/portal/assistant/chat",
+                json={"question": "Spam prompt #3"},
+                headers=cust_h,
+            )
+            assert blocked_c.status_code == 429
+            assert blocked_c.json()["error"]["code"] == "PORTAL_AI_RATE_LIMITED"
+            assert "Retry-After" in blocked_c.headers
 
     asyncio.run(scenario())
 

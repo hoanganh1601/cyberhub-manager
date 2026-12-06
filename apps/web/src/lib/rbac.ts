@@ -30,7 +30,7 @@ export function canAccessStaffRoute(
 ): boolean {
   if (!actor) return false;
   if (isSeparatedAdminSession(actor, session)) {
-    return path === "/admin";
+    return path === "/admin" || path === "/assistant";
   }
 
   switch (path) {

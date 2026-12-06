@@ -368,8 +368,13 @@ export type TopUpPromotion = ApiSchemas["TopUpPromotionDTO"];
 export type SaveTopUpPromotionPayload = ApiSchemas["SaveTopUpPromotionRequest"];
 export type LoyaltySettings = ApiSchemas["LoyaltySettingsDTO"];
 export type SaveRewardCatalogPayload = ApiSchemas["SaveRewardCatalogRequest"];
+export type AssistantHistoryTurn = ApiSchemas["AssistantHistoryTurnDTO"];
 export type AssistantChatPayload = ApiSchemas["AssistantChatRequest"];
+export type PortalAssistantChatPayload = ApiSchemas["PortalAssistantChatRequest"];
 export type AssistantChatResponse = ApiSchemas["AssistantChatResponse"];
+export type AssistantFeedbackPayload = ApiSchemas["AssistantFeedbackRequest"];
+export type AssistantFeedbackResponse = ApiSchemas["AssistantFeedbackResponse"];
+export type AssistantFeedbackSummary = ApiSchemas["AssistantFeedbackSummaryResponse"];
 
 export interface MobileTokenStore {
   getAccessToken(): Promise<string | null> | string | null;
@@ -946,6 +951,10 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         event_type: "IMPRESSION" | "START" | "CLICK";
         event_key: string;
       }) => request<Record<string, unknown>>("POST", "/api/v1/portal/commercial/events", { body: payload }),
+      assistantChat: (payload: PortalAssistantChatPayload) =>
+        request<AssistantChatResponse>("POST", "/api/v1/portal/assistant/chat", { body: payload }),
+      assistantFeedback: (payload: AssistantFeedbackPayload) =>
+        request<AssistantFeedbackResponse>("POST", "/api/v1/portal/assistant/feedback", { body: payload }),
     },
 
     backoffice: {
@@ -1177,6 +1186,10 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         request<Record<string, unknown>>("GET", "/api/v1/backoffice/assistant/context", { query: { days } }),
       assistantChat: (payload: AssistantChatPayload) =>
         request<AssistantChatResponse>("POST", "/api/v1/backoffice/assistant/chat", { body: payload }),
+      assistantFeedback: (payload: AssistantFeedbackPayload) =>
+        request<AssistantFeedbackResponse>("POST", "/api/v1/backoffice/assistant/feedback", { body: payload }),
+      assistantFeedbackSummary: () =>
+        request<AssistantFeedbackSummary>("GET", "/api/v1/backoffice/assistant/feedback/summary"),
     },
 
     payments: {

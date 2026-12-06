@@ -76,6 +76,24 @@ def main(argv: list[str] | None = None) -> int:
     parser.add_argument("--min-similarity", type=float, default=0.2)
     parser.add_argument("--output", type=Path, help="Write full JSON benchmark report to this path")
     parser.add_argument("--json", action="store_true", help="Print JSON summary instead of formatted table")
+    parser.add_argument(
+        "--min-accuracy",
+        type=float,
+        default=None,
+        help="CI gate: fail with exit code 1 if overall_accuracy < threshold (e.g. 0.85)",
+    )
+    parser.add_argument(
+        "--max-permission-leaks",
+        type=int,
+        default=None,
+        help="CI gate: fail with exit code 1 if permission_leaks > threshold (e.g. 0)",
+    )
+    parser.add_argument(
+        "--min-recall-at-3",
+        type=float,
+        default=None,
+        help="CI gate: fail with exit code 1 if retrieval_hit_at_3 < threshold (e.g. 0.95)",
+    )
     args = parser.parse_args(argv)
 
     question_path = args.questions if args.questions is not None else _SUITES[args.suite]
@@ -87,6 +105,33 @@ def main(argv: list[str] | None = None) -> int:
         print(json.dumps({key: value for key, value in report.items() if key != "cases"}, ensure_ascii=False, indent=2))
     else:
         print(format_summary_table(report))
+
+    failures: list[str] = []
+    if args.min_accuracy is not None and float(report["overall_accuracy"]) < args.min_accuracy:
+        failures.append(
+            f"overall_accuracy {_pct(report['overall_accuracy'])} < required {_pct(args.min_accuracy)}"
+        )
+    if args.max_permission_leaks is not None and int(report["permission_leaks"]) > args.max_permission_leaks:
+        failures.append(
+            f"permission_leaks {report['permission_leaks']} > allowed {args.max_permission_leaks}"
+        )
+    if (
+        args.min_recall_at_3 is not None
+        and report.get("retrieval_hit_at_3") is not None
+        and float(report["retrieval_hit_at_3"]) < args.min_recall_at_3
+    ):
+        failures.append(
+            f"retrieval_hit_at_3 {_pct(report['retrieval_hit_at_3'])} < required {_pct(args.min_recall_at_3)}"
+        )
+
+    if failures:
+        print("CI GATE: FAIL — " + "; ".join(failures), file=sys.stderr)
+        return 1
+    if args.min_accuracy is not None or args.max_permission_leaks is not None or args.min_recall_at_3 is not None:
+        print(
+            f"CI GATE: PASS (overall_accuracy={_pct(report['overall_accuracy'])}, "
+            f"recall@3={_pct(report['retrieval_hit_at_3'])}, permission_leaks={report['permission_leaks']})"
+        )
     return 0
 
 

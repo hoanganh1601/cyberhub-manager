@@ -153,3 +153,10 @@ def test_duplicate_case_ids_are_rejected(tmp_path):
 def test_empty_evaluation_is_not_reported_as_perfect():
     with pytest.raises(ValueError):
         evaluate([])
+
+
+def test_evaluate_rag_cli_ci_gate_passes_and_enforces_thresholds():
+    from scripts.evaluate_rag import main as eval_main
+
+    assert eval_main(["--suite", "v2", "--min-accuracy", "0.85", "--max-permission-leaks", "0"]) == 0
+    assert eval_main(["--suite", "v2", "--min-accuracy", "0.99", "--max-permission-leaks", "0"]) == 1

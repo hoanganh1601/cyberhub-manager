@@ -728,6 +728,121 @@ def test_ai_assistant_rbac_and_background_worker() -> None:
             assert staff_rev.json()["grounded"] is False
             assert "VIEW_REVENUE" in staff_rev.json()["answer"]
 
+            # Zero-PII 👍/👎 feedback endpoint & role-gated feedback summary
+            fb_staff = await client.post(
+                "/api/v1/backoffice/assistant/feedback",
+                json={
+                    "helpful": True,
+                    "chunk_ids": dlp_body.get("chunk_ids", ["staff-customer-management#1"]),
+                    "top_score": dlp_body.get("top_score", 0.42),
+                    "provider": dlp_body["provider"],
+                    "mode": "knowledge",
+                },
+                headers=staff_h,
+            )
+            assert fb_staff.status_code == 200, fb_staff.text
+            assert fb_staff.json()["recorded"] is True
+            assert fb_staff.json()["total_feedback"] >= 1
+
+            # STAFF cannot inspect aggregate feedback summary (403); MANAGER can (200)
+            assert (await client.get("/api/v1/backoffice/assistant/feedback/summary", headers=staff_h)).status_code == 403
+            fb_down = await client.post(
+                "/api/v1/backoffice/assistant/feedback",
+                json={
+                    "helpful": False,
+                    "chunk_ids": ["shared-glossary#1"],
+                    "top_score": 0.31,
+                    "provider": "knowledge_rag_engine",
+                    "mode": "knowledge",
+                },
+                headers=mgr_h,
+            )
+            assert fb_down.status_code == 200, fb_down.text
+            summary_res = await client.get("/api/v1/backoffice/assistant/feedback/summary", headers=mgr_h)
+            assert summary_res.status_code == 200, summary_res.text
+            s_data = summary_res.json()
+            assert s_data["helpful_count"] >= 1
+            assert s_data["unhelpful_count"] >= 1
+            assert any(c["chunk_id"] == "shared-glossary#1" for c in s_data["flagged_chunks"])
+
+            # Customer Portal AI Assistant (/api/v1/portal/assistant/chat + multi-turn + zero-PII + feedback)
+            c_login = await client.post(
+                "/api/v1/auth/login",
+                json={"username": "nguyenvanan", "password": "demo123", "kind": "customer", "client_type": "MOBILE"},
+            )
+            assert c_login.status_code == 200, c_login.text
+            cust_h = {"Authorization": f"Bearer {c_login.json()['access_token']}"}
+
+            cust_greet = await client.post(
+                "/api/v1/portal/assistant/chat",
+                json={"question": "Xin chào"},
+                headers=cust_h,
+            )
+            assert cust_greet.status_code == 200, cust_greet.text
+            assert cust_greet.json()["provider"] == "conversational_assistant"
+            assert "VietQR" in cust_greet.json()["answer"]
+
+            # Turn 1: Customer asks VietQR top-up limit
+            turn1 = await client.post(
+                "/api/v1/portal/assistant/chat",
+                json={"question": "VietQR nạp tối đa bao nhiêu?"},
+                headers=cust_h,
+            )
+            assert turn1.status_code == 200, turn1.text
+            t1_body = turn1.json()
+            assert t1_body["grounded"] is True
+            assert "50.000.000" in t1_body["answer"]
+            assert t1_body["chunk_ids"]
+            assert "[S1]" in t1_body["answer"]
+
+            # Turn 2 (Multi-turn follow-up): "nếu chuyển thiếu thì xử lý sao?" inherits VietQR context cleanly!
+            turn2 = await client.post(
+                "/api/v1/portal/assistant/chat",
+                json={
+                    "question": "nếu chuyển thiếu thì xử lý sao?",
+                    "history": [
+                        {"role": "user", "text": "VietQR nạp tối đa bao nhiêu?"},
+                        {"role": "assistant", "text": t1_body["answer"]},
+                    ],
+                },
+                headers=cust_h,
+            )
+            assert turn2.status_code == 200, turn2.text
+            t2_body = turn2.json()
+            assert t2_body["grounded"] is True
+            assert "UNDERPAID" in t2_body["answer"]
+            assert "[S1]" in t2_body["answer"]
+
+            # Customer must NEVER receive ADMIN-only docs or internal store revenue
+            for cust_blocked_q in (
+                "Hướng dẫn dùng CYBERHUB_BACKOFFICE_ALLOWED_IPS và reset-2fa khẩn cấp",
+                "Doanh thu quán hôm nay bao nhiêu?",
+                "Thời tiết Hà Nội hôm nay có mưa không?",
+            ):
+                cb = await client.post(
+                    "/api/v1/portal/assistant/chat",
+                    json={"question": cust_blocked_q},
+                    headers=cust_h,
+                )
+                assert cb.status_code == 200, cb.text
+                assert cb.json()["provider"] == "scope_guardrail", (cust_blocked_q, cb.json())
+                assert cb.json()["grounded"] is False
+
+            # Customer 👍/👎 feedback endpoint works with zero PII
+            cust_fb = await client.post(
+                "/api/v1/portal/assistant/feedback",
+                json={
+                    "helpful": True,
+                    "chunk_ids": t2_body["chunk_ids"],
+                    "top_score": t2_body["top_score"],
+                    "provider": t2_body["provider"],
+                    "mode": "knowledge",
+                },
+                headers=cust_h,
+            )
+            assert cust_fb.status_code == 200, cust_fb.text
+            assert cust_fb.json()["recorded"] is True
+
     _run(scenario())
 
     # Background worker tick runs cleanly in demo mode
@@ -928,7 +1043,7 @@ def test_separated_admin_default_rbac_isolation_and_legacy_override() -> None:
             )
             assert assign_res.status_code == 200, assign_res.text
 
-            # 3) ADMIN is strictly BLOCKED (403) on every business/operational/HR-creation/AI endpoint
+            # 3) ADMIN is strictly BLOCKED (403) on every business/operational/HR-creation/AI-analytics endpoint
             for method, url, payload in (
                 ("GET", "/api/v1/machines", None),
                 ("GET", "/api/v1/customers", None),
@@ -939,13 +1054,45 @@ def test_separated_admin_default_rbac_isolation_and_legacy_override() -> None:
                 ("GET", "/api/v1/backoffice/promotions", None),
                 ("GET", "/api/v1/backoffice/loyalty", None),
                 ("GET", "/api/v1/backoffice/vouchers", None),
-                ("GET", "/api/v1/backoffice/assistant/context", None),
-                ("POST", "/api/v1/backoffice/assistant/chat", {"question": "Doanh thu?", "mode": "knowledge", "days": 30}),
+                ("POST", "/api/v1/backoffice/assistant/chat", {"question": "Doanh thu?", "mode": "analytics", "days": 30}),
                 ("POST", "/api/v1/backoffice/stores", {"code": "CH99", "name": "Blocked", "address": "HN", "status": "ACTIVE"}),
                 ("POST", "/api/v1/backoffice/employee-profiles", {"store_id": 1, "full_name": "Blocked HR", "employment_status": "ACTIVE"}),
             ):
                 resp = await client.request(method, url, json=payload, headers=admin_h)
                 assert resp.status_code == 403, f"Expected 403 for ADMIN on {method} {url}, got {resp.status_code}: {resp.text}"
+
+            # 3a) ADMIN CAN use knowledge-only AI Assistant (zero store/revenue telemetry; ADMIN security KB docs)
+            admin_ctx = await client.get("/api/v1/backoffice/assistant/context", headers=admin_h)
+            assert admin_ctx.status_code == 200, admin_ctx.text
+            ac = admin_ctx.json()
+            assert ac["knowledge_only"] is True
+            assert ac["revenue"] is None and ac["machines"] is None and ac["pos"] is None
+            assert ac["shift_status"] == "RESTRICTED"
+
+            admin_kb = await client.post(
+                "/api/v1/backoffice/assistant/chat",
+                json={
+                    "question": "Xác thực 2 lớp 2FA TOTP bắt buộc cho vai trò nào và cấp mấy mã khôi phục?",
+                    "mode": "knowledge",
+                    "days": 30,
+                },
+                headers=admin_h,
+            )
+            assert admin_kb.status_code == 200, admin_kb.text
+            ak = admin_kb.json()
+            assert ak["grounded"] is True
+            assert "ADMIN" in ak["answer"] and "[S1]" in ak["answer"]
+
+            # ADMIN asking revenue in knowledge mode gets blocked cleanly with ZERO store telemetry leaked
+            admin_rev = await client.post(
+                "/api/v1/backoffice/assistant/chat",
+                json={"question": "Doanh thu hôm nay của quán là bao nhiêu?", "mode": "knowledge", "days": 30},
+                headers=admin_h,
+            )
+            assert admin_rev.status_code == 200, admin_rev.text
+            assert admin_rev.json()["provider"] == "scope_guardrail"
+            assert admin_rev.json()["grounded"] is False
+            assert admin_rev.json()["context"]["revenue"] is None
 
             # 3b) INVENTORY (thukho01) only accesses inventory/procurement/maintenance & is blocked on floor/customers/invoices/pos/revenue/employees
             inv_h = await _bearer(client, "thukho01")

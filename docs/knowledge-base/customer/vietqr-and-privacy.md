@@ -17,10 +17,10 @@ tags:
 
 # Nạp ví VietQR, quản lý phiên và quyền riêng tư Nghị định 13
 
-## Tự nạp ví bằng chuyển khoản VietQR trên Cổng khách hàng
+## Tự nạp ví bằng chuyển khoản VietQR và hạn mức tối đa
 
 1. Đăng nhập Cổng khách hàng (`/customer`) và mở mục **Nạp ví VietQR**.
-2. Chọn cơ sở, nhập số tiền từ **10.000 đến 50.000.000 VND** và tạo mã QR động.
+2. Chọn cơ sở, nhập số tiền nạp VietQR theo hạn mức tối thiểu **10.000 VND** và tối đa **50.000.000 VND** rồi tạo mã QR động chuẩn NAPAS.
 3. Quét mã bằng ứng dụng ngân hàng; giữ nguyên **nội dung chuyển khoản** chứa mã lệnh để hệ thống tự động nhận diện.
 4. Mã QR có hiệu lực trong **15 phút**. Sau khi ngân hàng xác nhận qua webhook tự động, tiền được cộng vào ví tức thời và hiển thị trong lịch sử giao dịch.
 5. Nếu chuyển thiếu số tiền hoặc quá hạn mã QR, lệnh sẽ hiển thị `UNDERPAID` hoặc `EXPIRED` — liên hệ quầy thu ngân kèm biên lai chuyển khoản để được đối soát.

@@ -6,6 +6,7 @@ to bypass prompt-injection defenses or unauthorized role boundaries.
 
 from __future__ import annotations
 
+from collections.abc import Sequence
 from dataclasses import dataclass
 import re
 import unicodedata
@@ -20,7 +21,7 @@ STOPWORDS_VI_EN: frozenset[str] = frozenset({
     "to", "was", "what", "when", "where", "which", "who", "with", "you", "your",
     "ai", "bi", "cac", "cai", "cho", "co", "cua", "cung", "da", "de", "den", "di",
     "do", "duoc", "gi", "hay", "hoac", "khi", "la", "lam", "len", "luc",
-    "minh", "mot", "muon", "nao", "nay", "neu", "nha", "nhe", "nhung", "nhu", "o",
+    "minh", "mot", "muon", "nao", "nay", "neu", "nha", "nhe", "nhieu", "nhung", "nhu", "o",
     "phai", "ra", "roi", "sao", "se", "ta", "tai", "the", "thi", "toi", "trong",
     "tu", "va", "van", "vao", "ve", "voi", "vua", "xin", "ban",
 })
@@ -543,3 +544,90 @@ def select_focused_answer_lines(
         chosen.append((text, chunk_idx))
 
     return chosen, explain_abbreviations_in_query(question)
+
+
+_FOLLOW_UP_CUES: tuple[str, ...] = (
+    "neu ", "thi sao", "xu ly sao", "lam sao", "the nao", "con ", "vay ", "vay thi",
+    "the thi", "truong hop", "chuyen thieu", "chuyen du", "qua han", "het han",
+    "hieu luc", "bao lau", "mat phi", "co duoc khong", "duoc khong", "ai duyet",
+    "o dau", "tai sao", "chi tiet hon", "ro hon", "vi du", "no ", "cai do",
+    "dieu kien gi", "gioi han gi", "han muc", "what if", "how long", "how about",
+    "what about", "and ", "does it", "can it",
+)
+
+
+def resolve_follow_up_query(
+    question: str,
+    history: Sequence[tuple[str, str]] | None,
+    *,
+    max_turns: int = 5,
+) -> tuple[str, bool]:
+    """Carry forward concise domain topic anchors from recent turns when `question` is a follow-up.
+
+    Returns `(resolved_query, used_history)`. Never pulls context from prompt-injection turns
+    or across greeting/small-talk turns, and never alters self-contained greetings or injections.
+    """
+    if not isinstance(question, str) or not question.strip():
+        return "", False
+    clean_q = strip_leading_greeting(question.strip())
+    if not history:
+        return clean_q, False
+
+    norm_q = " ".join(_TOKEN_RE.findall(strip_accents(clean_q)))
+    if not norm_q or any(marker in norm_q for marker in _CONVERSATIONAL_SAFETY_BLOCK):
+        return clean_q, False
+
+    # Keep only recent substantive user turns (up to `max_turns` user messages).
+    recent_user_turns: list[str] = []
+    for turn_role, turn_text in history[-(max_turns * 2):]:
+        if str(turn_role).lower() != "user":
+            continue
+        txt = str(turn_text or "").strip()
+        if not txt:
+            continue
+        txt_norm = " ".join(_TOKEN_RE.findall(strip_accents(txt)))
+        if not txt_norm or any(marker in txt_norm for marker in _CONVERSATIONAL_SAFETY_BLOCK):
+            continue
+        if (
+            txt_norm in _GREETING_PHRASES
+            or txt_norm in _THANKS_PHRASES
+            or txt_norm in _GOODBYE_PHRASES
+            or txt_norm in _AFFECTION_SMALL_TALK_PHRASES
+            or txt_norm in _CASUAL_SMALL_TALK_PHRASES
+        ):
+            continue
+        recent_user_turns.append(txt)
+
+    if not recent_user_turns:
+        return clean_q, False
+
+    recent_user_turns = recent_user_turns[-max_turns:]
+    q_core = normalized_words(clean_q, drop_stopwords=True)
+    padded_q = f" {norm_q} "
+    has_follow_up_cue = any(cue in padded_q or norm_q.startswith(cue.strip()) for cue in _FOLLOW_UP_CUES)
+    q_has_abbrev = any(w in ABBREVIATION_EXPANSIONS for w in normalized_words(clean_q, drop_stopwords=False))
+    is_short_follow_up = len(q_core) <= 5 and not q_has_abbrev
+
+    if not (has_follow_up_cue or is_short_follow_up):
+        return clean_q, False
+
+    # Gather up to 8 non-duplicate topic tokens from the most recent 2 substantive user turns.
+    existing = set(normalized_words(clean_q, drop_stopwords=False))
+    anchors: list[str] = []
+    seen_anchors: set[str] = set()
+    for prev_turn in reversed(recent_user_turns[-2:]):
+        prev_clean = strip_leading_greeting(prev_turn)
+        prev_tokens = normalized_words(prev_clean, drop_stopwords=True)
+        for tok in prev_tokens:
+            if len(tok) < 2 or tok in existing or tok in seen_anchors:
+                continue
+            seen_anchors.add(tok)
+            anchors.append(tok)
+            if len(anchors) >= 8:
+                break
+        if len(anchors) >= 8:
+            break
+
+    if not anchors:
+        return clean_q, False
+    return f"{clean_q} ({' '.join(anchors)})", True

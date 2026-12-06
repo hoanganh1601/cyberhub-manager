@@ -275,6 +275,7 @@ def create_api_app(settings_overrides: dict[str, Any] | None = None) -> FastAPI:
     app.include_router(store_logistics.router)
     app.include_router(vietqr_payments.router)
     app.include_router(ai_assistant.router)
+    app.include_router(ai_assistant.portal_router)
     app.include_router(realtime_events.router)
     app.include_router(webhooks.router)
 

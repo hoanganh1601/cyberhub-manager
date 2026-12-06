@@ -248,3 +248,135 @@ class KnowledgeRetriever:
     def expand_context(self, chunks, access):
         """Default keeps the selected evidence unchanged; local runtime may expand it."""
         return self.authorize_context(chunks, access)
+
+
+class HybridRRFKnowledgeRetriever:
+    """Reciprocal Rank Fusion (RRF) combining Abbreviation-aware Lexical + Dense Semantic retrieval.
+
+    Lexical retrieval is always available offline (exact codes, abbreviations, numbers like 10.000,
+    2FA, NĐ13, KDS). When a dense retriever (e.g. Gemini Embedding) is configured and healthy, both
+    role-filtered rankings are fused with RRF; if dense fails or is offline, it degrades seamlessly
+    to lexical-only with zero downtime and zero permission leaks.
+    """
+
+    def __init__(
+        self,
+        lexical: KnowledgeRetriever,
+        dense: KnowledgeRetriever | None = None,
+        *,
+        rrf_k: int = 60,
+        lexical_weight: float = 0.50,
+        dense_weight: float = 0.50,
+    ) -> None:
+        if type(rrf_k) is not int or rrf_k < 1:
+            raise ValueError("rrf_k must be a positive integer")
+        if lexical_weight <= 0 or dense_weight <= 0:
+            raise ValueError("RRF weights must be positive")
+        self._lexical = lexical
+        self._dense = dense
+        self._rrf_k = rrf_k
+        self._lexical_weight = float(lexical_weight)
+        self._dense_weight = float(dense_weight)
+        self._dense_ready = False
+        self._lock = RLock()
+
+    @property
+    def dense_enabled(self) -> bool:
+        with self._lock:
+            return self._dense is not None and self._dense_ready
+
+    def rebuild(self, documents: Iterable[KnowledgeDocument]) -> None:
+        doc_list = list(documents)
+        with self._lock:
+            self._lexical.rebuild(doc_list)
+            self._dense_ready = False
+            if self._dense is not None:
+                try:
+                    self._dense.rebuild(doc_list)
+                    self._dense_ready = True
+                except Exception:  # noqa: BLE001
+                    # Fail safely to lexical-only if dense embedding API is unreachable.
+                    self._dense_ready = False
+
+    def search_scored_hybrid(
+        self,
+        *,
+        question: str,
+        access: AIAccessContext,
+        limit: int = 5,
+    ) -> tuple[list[RetrievalMatch], str]:
+        """Return `(matches, retrieval_mode)` where `retrieval_mode` is `'hybrid_rrf'` or `'lexical_only'`."""
+        candidate_limit = min(20, max(limit * 3, 10))
+        lex_matches = self._lexical.search_scored(question=question, access=access, limit=candidate_limit)
+
+        dense_matches: list[RetrievalMatch] = []
+        with self._lock:
+            dense_retriever = self._dense if self._dense_ready else None
+        if dense_retriever is not None:
+            try:
+                dense_matches = dense_retriever.search_scored(
+                    question=question, access=access, limit=candidate_limit,
+                )
+            except Exception:  # noqa: BLE001
+                dense_matches = []
+
+        if not dense_matches:
+            return lex_matches[:limit], "lexical_only"
+
+        lex_positive = [m for m in lex_matches if m.score > 0.0]
+        dense_positive = [m for m in dense_matches if m.score > 0.0]
+        if not dense_positive:
+            return lex_matches[:limit], "lexical_only"
+
+        lex_ranks: dict[str, tuple[int, RetrievalMatch]] = {
+            m.chunk.chunk_id: (rank, m) for rank, m in enumerate(lex_positive, start=1)
+        }
+        dense_ranks: dict[str, tuple[int, RetrievalMatch]] = {
+            m.chunk.chunk_id: (rank, m) for rank, m in enumerate(dense_positive, start=1)
+        }
+        all_ids = list(dict.fromkeys([*lex_ranks.keys(), *dense_ranks.keys()]))
+        max_rrf = (self._lexical_weight + self._dense_weight) / (self._rrf_k + 1)
+
+        fused: list[tuple[float, float, str, RetrievalMatch]] = []
+        for cid in all_ids:
+            lex_entry = lex_ranks.get(cid)
+            dense_entry = dense_ranks.get(cid)
+            chunk = lex_entry[1].chunk if lex_entry is not None else dense_entry[1].chunk  # type: ignore[index]
+            if not is_allowed(chunk, access):
+                continue
+            rrf_raw = 0.0
+            lex_score = 0.0
+            dense_score = 0.0
+            if lex_entry is not None:
+                rrf_raw += self._lexical_weight / (self._rrf_k + lex_entry[0])
+                lex_score = max(0.0, lex_entry[1].score)
+            if dense_entry is not None:
+                rrf_raw += self._dense_weight / (self._rrf_k + dense_entry[0])
+                dense_score = max(0.0, dense_entry[1].score)
+            rrf_norm = min(1.0, rrf_raw / max_rrf) if max_rrf > 0 else 0.0
+            # Calibrate cosine evidence with consensus RRF boost without inflating zero-evidence noise.
+            evidence = max(lex_score, dense_score)
+            calibrated = round(min(1.0, evidence * (0.85 + 0.25 * rrf_norm)), 6)
+            fused.append((rrf_raw, calibrated, cid, RetrievalMatch(chunk=chunk, score=calibrated)))
+
+        fused.sort(key=lambda item: (-item[0], -item[1], item[2]))
+        return [item[3] for item in fused[:limit]], "hybrid_rrf"
+
+    def search_scored(
+        self,
+        *,
+        question: str,
+        access: AIAccessContext,
+        limit: int = 5,
+    ) -> list[RetrievalMatch]:
+        matches, _mode = self.search_scored_hybrid(question=question, access=access, limit=limit)
+        return matches
+
+    def search(
+        self,
+        *,
+        question: str,
+        access: AIAccessContext,
+        limit: int = 5,
+    ) -> list[KnowledgeChunk]:
+        return [match.chunk for match in self.search_scored(question=question, access=access, limit=limit)]

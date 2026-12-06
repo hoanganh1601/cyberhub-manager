@@ -2817,8 +2817,76 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Ask Gemini AI Assistant grounded in live store metrics */
+        /** Ask Gemini AI Assistant grounded in live store metrics or approved KB */
         post: operations["assistant_chat_api_v1_backoffice_assistant_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backoffice/assistant/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit zero-PII thumbs-up/thumbs-down feedback for an AI Assistant answer */
+        post: operations["assistant_feedback_api_v1_backoffice_assistant_feedback_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/backoffice/assistant/feedback/summary": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Zero-PII feedback telemetry summary for knowledge-base optimization */
+        get: operations["assistant_feedback_summary_api_v1_backoffice_assistant_feedback_summary_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/assistant/chat": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Customer Portal AI Assistant (strictly CUSTOMER KB audience, multi-turn, zero PII) */
+        post: operations["portal_assistant_chat_api_v1_portal_assistant_chat_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/assistant/feedback": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Submit zero-PII thumbs-up/thumbs-down feedback from Customer Portal AI widget */
+        post: operations["portal_assistant_feedback_api_v1_portal_assistant_feedback_post"];
         delete?: never;
         options?: never;
         head?: never;
@@ -3017,6 +3085,8 @@ export interface components {
              * @enum {integer}
              */
             days: 7 | 30 | 90;
+            /** History */
+            history?: components["schemas"]["AssistantHistoryTurnDTO"][];
         };
         /** AssistantChatResponse */
         AssistantChatResponse: {
@@ -3032,6 +3102,15 @@ export interface components {
             grounded: boolean;
             /** Citations */
             citations: components["schemas"]["AssistantCitationDTO"][];
+            /** Chunk Ids */
+            chunk_ids?: string[];
+            /** Top Score */
+            top_score?: number | null;
+            /**
+             * Retrieval Mode
+             * @default lexical_only
+             */
+            retrieval_mode: string;
             /** Context */
             context: {
                 [key: string]: unknown;
@@ -3050,6 +3129,62 @@ export interface components {
             title: string;
             /** Section */
             section: string;
+            /** Chunk Id */
+            chunk_id?: string | null;
+        };
+        /** AssistantFeedbackRequest */
+        AssistantFeedbackRequest: {
+            /** Helpful */
+            helpful: boolean;
+            /** Chunk Ids */
+            chunk_ids?: string[];
+            /** Top Score */
+            top_score?: number | null;
+            /**
+             * Provider
+             * @default
+             */
+            provider: string;
+            /**
+             * Mode
+             * @default knowledge
+             * @enum {string}
+             */
+            mode: "analytics" | "knowledge";
+        };
+        /** AssistantFeedbackResponse */
+        AssistantFeedbackResponse: {
+            /** Recorded */
+            recorded: boolean;
+            /** Total Feedback */
+            total_feedback: number;
+            /** Helpful Rate */
+            helpful_rate?: number | null;
+        };
+        /** AssistantFeedbackSummaryResponse */
+        AssistantFeedbackSummaryResponse: {
+            /** Total Feedback */
+            total_feedback: number;
+            /** Helpful Count */
+            helpful_count: number;
+            /** Unhelpful Count */
+            unhelpful_count: number;
+            /** Helpful Rate */
+            helpful_rate?: number | null;
+            /** Flagged Chunks */
+            flagged_chunks?: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** AssistantHistoryTurnDTO */
+        AssistantHistoryTurnDTO: {
+            /**
+             * Role
+             * @enum {string}
+             */
+            role: "user" | "assistant";
+            /** Text */
+            text: string;
         };
         /** AuditAnomalyDTO */
         AuditAnomalyDTO: {
@@ -4541,6 +4676,13 @@ export interface components {
             reward_type: string;
             /** Reward Amount */
             reward_amount: number;
+        };
+        /** PortalAssistantChatRequest */
+        PortalAssistantChatRequest: {
+            /** Question */
+            question: string;
+            /** History */
+            history?: components["schemas"]["AssistantHistoryTurnDTO"][];
         };
         /** PortalAvailabilityResponse */
         PortalAvailabilityResponse: {
@@ -12116,6 +12258,125 @@ export interface operations {
                 };
                 content: {
                     "application/json": components["schemas"]["AssistantChatResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_feedback_api_v1_backoffice_assistant_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantFeedbackResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    assistant_feedback_summary_api_v1_backoffice_assistant_feedback_summary_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantFeedbackSummaryResponse"];
+                };
+            };
+        };
+    };
+    portal_assistant_chat_api_v1_portal_assistant_chat_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["PortalAssistantChatRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantChatResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    portal_assistant_feedback_api_v1_portal_assistant_feedback_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["AssistantFeedbackRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["AssistantFeedbackResponse"];
                 };
             };
             /** @description Validation Error */

@@ -1646,16 +1646,28 @@ class GenerateSettlementPayload(ApiModel):
     adjustment_reason: str | None = Field(default=None, max_length=255)
 
 
+class AssistantHistoryTurnDTO(ApiModel):
+    role: Literal["user", "assistant"]
+    text: str = Field(min_length=1, max_length=1000)
+
+
 class AssistantChatRequest(ApiModel):
     question: str = Field(min_length=1, max_length=2000)
     mode: Literal["analytics", "knowledge"] = "analytics"
     days: Literal[7, 30, 90] = 30
+    history: list[AssistantHistoryTurnDTO] = Field(default_factory=list, max_length=10)
+
+
+class PortalAssistantChatRequest(ApiModel):
+    question: str = Field(min_length=1, max_length=1000)
+    history: list[AssistantHistoryTurnDTO] = Field(default_factory=list, max_length=10)
 
 
 class AssistantCitationDTO(ApiModel):
     id: str
     title: str
     section: str
+    chunk_id: str | None = None
 
 
 class AssistantChatResponse(ApiModel):
@@ -1665,8 +1677,33 @@ class AssistantChatResponse(ApiModel):
     model: str
     grounded: bool
     citations: list[AssistantCitationDTO]
+    chunk_ids: list[str] = Field(default_factory=list)
+    top_score: float | None = None
+    retrieval_mode: str = "lexical_only"
     context: dict[str, Any]
     generated_at: datetime
+
+
+class AssistantFeedbackRequest(ApiModel):
+    helpful: bool
+    chunk_ids: list[str] = Field(default_factory=list, max_length=10)
+    top_score: float | None = Field(default=None, ge=0.0, le=1.0)
+    provider: str = Field(default="", max_length=64)
+    mode: Literal["analytics", "knowledge"] = "knowledge"
+
+
+class AssistantFeedbackResponse(ApiModel):
+    recorded: bool
+    total_feedback: int
+    helpful_rate: float | None = None
+
+
+class AssistantFeedbackSummaryResponse(ApiModel):
+    total_feedback: int
+    helpful_count: int
+    unhelpful_count: int
+    helpful_rate: float | None = None
+    flagged_chunks: list[dict[str, Any]] = Field(default_factory=list)
 
 
 # ---------------------------------------------------------------------------

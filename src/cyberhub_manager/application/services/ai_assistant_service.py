@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+from collections import deque
+from collections.abc import Sequence
 from datetime import datetime, timedelta, timezone
 import json
 import os
@@ -15,17 +17,23 @@ from cyberhub_manager.application.ai.query_understanding import (
     detect_conversational_intent,
     explain_abbreviations_in_query,
     normalized_words,
+    resolve_follow_up_query,
     select_focused_answer_lines,
     strip_leading_greeting,
 )
-from cyberhub_manager.application.ai.retrieval import KnowledgeRetriever
+from cyberhub_manager.application.ai.retrieval import HybridRRFKnowledgeRetriever, KnowledgeRetriever
 from cyberhub_manager.domain.ai.models import AIAccessContext, KnowledgeChunk, Role as AIRole
 from cyberhub_manager.domain.dtos import EmployeeSession
 from cyberhub_manager.domain.enums import MachineStatus, Role
 from cyberhub_manager.domain.exceptions import PermissionDeniedError, ValidationError
-from cyberhub_manager.domain.policies import Permission, can, chain_director
+from cyberhub_manager.domain.policies import Permission, can, chain_director, separated_rbac
 from cyberhub_manager.infrastructure.ai.documents import KnowledgeDocumentLoader
-from cyberhub_manager.infrastructure.ai.gemini import DEFAULT_LLM_MODEL, GeminiTransport
+from cyberhub_manager.infrastructure.ai.gemini import (
+    DEFAULT_EMBEDDING_MODEL,
+    DEFAULT_LLM_MODEL,
+    GeminiEmbeddingProvider,
+    GeminiTransport,
+)
 
 VN_TZ = timezone(timedelta(hours=7))
 
@@ -130,26 +138,56 @@ def _to_vn_date(dt: datetime | None):
     return dt.astimezone(VN_TZ).date()
 
 
-def _kb_role_for(role: Role) -> AIRole:
+def _kb_role_for(role: Role | str) -> AIRole:
     """Map operational roles onto KB document audiences without escalating into ADMIN-only docs."""
-    if role == Role.DIRECTOR:
+    if role == Role.DIRECTOR or str(role) == "DIRECTOR":
         return "MANAGER"
-    role_str = str(role)
+    role_str = str(role).upper()
     if role_str in ("CUSTOMER", "STAFF", "KITCHEN", "INVENTORY", "MANAGER", "ADMIN"):
         return role_str  # type: ignore[return-value]
     return "STAFF"
 
 
+def _normalize_history(history: Sequence[Any] | None, *, max_messages: int = 10) -> list[tuple[str, str]]:
+    """Sanitize up to the last 5 user/assistant turns into bounded `(role, text)` tuples."""
+    if not history:
+        return []
+    cleaned: list[tuple[str, str]] = []
+    for item in history[-max_messages:]:
+        if isinstance(item, dict):
+            role = str(item.get("role", "")).strip().lower()
+            text = str(item.get("text", "")).strip()
+        else:
+            role = str(getattr(item, "role", "")).strip().lower()
+            text = str(getattr(item, "text", "")).strip()
+        if role in ("user", "assistant") and text:
+            cleaned.append((role, text[:600]))
+    return cleaned
+
+
+def _format_history_block(history_pairs: Sequence[tuple[str, str]]) -> str:
+    if not history_pairs:
+        return ""
+    lines = [
+        f"- {'Người dùng' if r == 'user' else 'Trợ lý'}: {t}"
+        for r, t in history_pairs[-6:]
+    ]
+    return "\nNgữ cảnh hội thoại gần nhất (tối đa 3–5 lượt, không chứa PII):\n" + "\n".join(lines) + "\n"
+
+
 class _LocalKnowledgeRagCache:
-    """Thread-safe lazy offline RAG index over approved `docs/knowledge-base/` documents."""
+    """Thread-safe lazy Hybrid RRF (Lexical + optional Gemini Dense) RAG index over `docs/knowledge-base/`."""
 
     def __init__(self) -> None:
         self._lock = RLock()
-        self._retriever: KnowledgeRetriever | None = None
+        self._retriever: HybridRRFKnowledgeRetriever | None = None
+        self._dense_api_key: str = ""
 
-    def _ensure_retriever(self) -> KnowledgeRetriever | None:
+    def _ensure_retriever(self) -> HybridRRFKnowledgeRetriever | None:
+        api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+        want_dense = bool(api_key) and os.getenv("CYBERHUB_AI_HYBRID_RRF", "true").strip().lower() != "false"
         with self._lock:
-            if self._retriever is not None:
+            if self._retriever is not None and (not want_dense or self._dense_api_key == api_key):
                 return self._retriever
             try:
                 documents = KnowledgeDocumentLoader().load()
@@ -158,11 +196,24 @@ class _LocalKnowledgeRagCache:
                 chunks = [chunk for doc in documents for chunk in MarkdownChunker().split(doc)]
                 if not chunks:
                     return None
-                provider = LexicalEmbeddingProvider([chunk.content for chunk in chunks])
-                retriever = KnowledgeRetriever(provider)
-                retriever.rebuild(documents)
-                self._retriever = retriever
-                return retriever
+                lexical_provider = LexicalEmbeddingProvider([chunk.content for chunk in chunks])
+                lexical_retriever = KnowledgeRetriever(lexical_provider)
+                dense_retriever: KnowledgeRetriever | None = None
+                if want_dense:
+                    try:
+                        embed_model = os.getenv("CYBERHUB_GEMINI_EMBEDDING_MODEL", DEFAULT_EMBEDDING_MODEL)
+                        dense_provider = GeminiEmbeddingProvider(
+                            GeminiTransport(api_key, timeout=15),
+                            model=embed_model,
+                        )
+                        dense_retriever = KnowledgeRetriever(dense_provider)
+                    except Exception:  # noqa: BLE001
+                        dense_retriever = None
+                hybrid = HybridRRFKnowledgeRetriever(lexical_retriever, dense_retriever)
+                hybrid.rebuild(documents)
+                self._retriever = hybrid
+                self._dense_api_key = api_key if hybrid.dense_enabled else ""
+                return hybrid
             except Exception:  # noqa: BLE001
                 return None
 
@@ -170,14 +221,14 @@ class _LocalKnowledgeRagCache:
         self,
         question: str,
         *,
-        role: Role,
+        role: Role | str,
         actor_id: int,
         store_id: int,
         limit: int = 3,
-    ) -> tuple[list[KnowledgeChunk], float]:
+    ) -> tuple[list[KnowledgeChunk], float, str]:
         retriever = self._ensure_retriever()
         if retriever is None:
-            return [], 0.0
+            return [], 0.0, "lexical_only"
         access = AIAccessContext(
             actor_id=max(1, int(actor_id)),
             role=_kb_role_for(role),
@@ -185,15 +236,92 @@ class _LocalKnowledgeRagCache:
             language="vi",
         )
         search_q = strip_leading_greeting(question)
-        matches = retriever.search_scored(question=search_q, access=access, limit=limit)
+        matches, retrieval_mode = retriever.search_scored_hybrid(
+            question=search_q, access=access, limit=limit,
+        )
         if not matches:
-            return [], 0.0
+            return [], 0.0, retrieval_mode
         top_score = matches[0].score
         accepted = [m.chunk for m in matches if m.score >= _KB_MIN_SIMILARITY]
-        return accepted, top_score
+        return accepted, top_score, retrieval_mode
+
+
+class AssistantFeedbackTracker:
+    """Zero-PII feedback telemetry tracker storing only chunk_ids, scores, and 👍/👎 votes."""
+
+    def __init__(self, *, max_events: int = 1000) -> None:
+        self._lock = RLock()
+        self._events: deque[dict[str, Any]] = deque(maxlen=max_events)
+        self._chunk_votes: dict[str, dict[str, int]] = {}
+        self._helpful_total = 0
+        self._unhelpful_total = 0
+
+    def record(
+        self,
+        *,
+        helpful: bool,
+        chunk_ids: Sequence[str],
+        top_score: float | None,
+        provider: str,
+        mode: str,
+        audience: str,
+    ) -> dict[str, Any]:
+        safe_chunks = tuple(str(cid).strip()[:120] for cid in chunk_ids if str(cid).strip())[:10]
+        safe_score = round(float(top_score), 4) if top_score is not None else None
+        event = {
+            "helpful": bool(helpful),
+            "chunk_ids": safe_chunks,
+            "top_score": safe_score,
+            "provider": str(provider or "")[:64],
+            "mode": str(mode or "knowledge")[:32],
+            "audience": str(audience or "STAFF")[:24],
+            "recorded_at": datetime.now(timezone.utc).isoformat(),
+        }
+        with self._lock:
+            self._events.append(event)
+            if helpful:
+                self._helpful_total += 1
+            else:
+                self._unhelpful_total += 1
+            for cid in safe_chunks:
+                stats = self._chunk_votes.setdefault(cid, {"helpful": 0, "unhelpful": 0})
+                if helpful:
+                    stats["helpful"] += 1
+                else:
+                    stats["unhelpful"] += 1
+            total = self._helpful_total + self._unhelpful_total
+            rate = round(self._helpful_total / total, 4) if total else None
+        return {
+            "recorded": True,
+            "total_feedback": total,
+            "helpful_rate": rate,
+        }
+
+    def summary(self, *, top_flagged: int = 10) -> dict[str, Any]:
+        with self._lock:
+            total = self._helpful_total + self._unhelpful_total
+            rate = round(self._helpful_total / total, 4) if total else None
+            flagged = [
+                {
+                    "chunk_id": cid,
+                    "helpful": counts["helpful"],
+                    "unhelpful": counts["unhelpful"],
+                }
+                for cid, counts in self._chunk_votes.items()
+                if counts["unhelpful"] > 0
+            ]
+            flagged.sort(key=lambda item: (-item["unhelpful"], item["helpful"], item["chunk_id"]))
+            return {
+                "total_feedback": total,
+                "helpful_count": self._helpful_total,
+                "unhelpful_count": self._unhelpful_total,
+                "helpful_rate": rate,
+                "flagged_chunks": flagged[:top_flagged],
+            }
 
 
 _KB_CACHE = _LocalKnowledgeRagCache()
+_FEEDBACK_TRACKER = AssistantFeedbackTracker()
 
 
 class AiAssistantService:
@@ -213,6 +341,33 @@ class AiAssistantService:
         yesterday = today - timedelta(days=1)
         last7_start = today - timedelta(days=6)
         date_from = today - timedelta(days=days - 1)
+        gemini_configured = bool(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY"))
+
+        # Separated ADMIN strictly uses pure knowledge-only mode (zero store/revenue telemetry!).
+        if separated_rbac() and actor.role == Role.ADMIN:
+            return {
+                "store_id": actor.store_id,
+                "store_name": actor.store_name,
+                "role": str(actor.role),
+                "knowledge_only": True,
+                "days": days,
+                "date_from": date_from.isoformat(),
+                "date_to": today.isoformat(),
+                "today_date": today.isoformat(),
+                "yesterday_date": yesterday.isoformat(),
+                "gemini_configured": gemini_configured,
+                "hybrid_rrf_enabled": gemini_configured and os.getenv("CYBERHUB_AI_HYBRID_RRF", "true").strip().lower() != "false",
+                "gemini_model": os.getenv("CYBERHUB_GEMINI_MODEL", DEFAULT_LLM_MODEL),
+                "machines": None,
+                "revenue": None,
+                "today_summary": None,
+                "pos": None,
+                "inventory_alerts": [],
+                "maintenance_open": [],
+                "shift_status": "RESTRICTED",
+                "generated_at": datetime.now(timezone.utc).isoformat(),
+            }
+
         can_revenue = can(actor.role, Permission.VIEW_REVENUE)
 
         # Store list visible to actor
@@ -449,7 +604,22 @@ class AiAssistantService:
         return has_policy and not has_live_status
 
     @staticmethod
-    def _out_of_scope_reply(can_revenue: bool) -> str:
+    def _out_of_scope_reply(can_revenue: bool, *, audience: str = "STAFF") -> str:
+        if audience == "CUSTOMER":
+            return (
+                "Câu hỏi này nằm ngoài phạm vi hỗ trợ của **Trợ lý AI Cổng Hội viên CyberHub**. "
+                "Tôi chỉ hỗ trợ giải đáp các chính sách & hướng dẫn dành cho khách hàng đã phê duyệt "
+                "(tự nạp ví VietQR, điều kiện mở máy 30 phút, tích điểm & hạng thành viên, khuyến mãi, "
+                "Game Center đổi voucher, quản lý thiết bị và quyền riêng tư Nghị định 13). "
+                "Bạn cần hỗ trợ mục nào trong số này không?"
+            )
+        if audience == "ADMIN_KNOWLEDGE_ONLY":
+            return (
+                "Tài khoản **ADMIN** (chế độ phân quyền tách biệt) chỉ sử dụng Trợ lý ở chế độ **tri thức quản trị & bảo mật thuần tài liệu** "
+                "(không truy cập doanh thu, dàn máy, POS hay tồn kho cơ sở). "
+                "Bạn có thể hỏi tôi về quản trị tài khoản nhân sự, 2FA TOTP & `reset-2fa` khẩn cấp, Zero-Trust IP allowlist, "
+                "mã hóa PII AES-256, chống hút dữ liệu DLP hoặc phân quyền RBAC tách biệt."
+            )
         if can_revenue:
             return (
                 "Câu hỏi này nằm ngoài phạm vi hỗ trợ của **Trợ lý AI CyberHub Manager**. "
@@ -465,6 +635,152 @@ class AiAssistantService:
             "Bạn cần tôi hỗ trợ nghiệp vụ nào trong hệ thống không?"
         )
 
+    def record_feedback(
+        self,
+        *,
+        helpful: bool,
+        chunk_ids: Sequence[str],
+        top_score: float | None,
+        provider: str,
+        mode: str,
+        audience: str,
+    ) -> dict[str, Any]:
+        return _FEEDBACK_TRACKER.record(
+            helpful=helpful,
+            chunk_ids=chunk_ids,
+            top_score=top_score,
+            provider=provider,
+            mode=mode,
+            audience=audience,
+        )
+
+    def feedback_summary(self) -> dict[str, Any]:
+        return _FEEDBACK_TRACKER.summary()
+
+    def ask_customer(
+        self,
+        customer_id: int,
+        *,
+        question: str,
+        history: Sequence[Any] | None = None,
+    ) -> dict[str, Any]:
+        """Customer Portal RAG assistant (strictly `CUSTOMER` audience, zero PII, multi-turn)."""
+        clean_q = question.strip() if isinstance(question, str) else ""
+        if not 1 <= len(clean_q) <= 1000:
+            raise ValidationError(field_errors={"question": "Nhập câu hỏi từ 1 đến 1.000 ký tự"})
+
+        api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
+        model = os.getenv("CYBERHUB_GEMINI_MODEL", DEFAULT_LLM_MODEL)
+        ctx = {
+            "audience": "CUSTOMER",
+            "knowledge_only": True,
+            "gemini_configured": bool(api_key),
+            "hybrid_rrf_enabled": bool(api_key) and os.getenv("CYBERHUB_AI_HYBRID_RRF", "true").strip().lower() != "false",
+            "generated_at": datetime.now(timezone.utc).isoformat(),
+        }
+
+        conversational = detect_conversational_intent(clean_q, role="CUSTOMER", language="vi")
+        if conversational is not None:
+            return {
+                "answer": conversational.answer,
+                "mode": "knowledge",
+                "provider": "conversational_assistant",
+                "model": "cyberhub-assistant-v2",
+                "grounded": False,
+                "citations": [],
+                "chunk_ids": [],
+                "top_score": None,
+                "retrieval_mode": "lexical_only",
+                "context": ctx,
+                "generated_at": datetime.now(timezone.utc),
+            }
+
+        if self._is_explicitly_off_topic(clean_q):
+            return {
+                "answer": self._out_of_scope_reply(False, audience="CUSTOMER"),
+                "mode": "knowledge",
+                "provider": "scope_guardrail",
+                "model": "cyberhub-scope-guard-v2",
+                "grounded": False,
+                "citations": [],
+                "chunk_ids": [],
+                "top_score": None,
+                "retrieval_mode": "lexical_only",
+                "context": ctx,
+                "generated_at": datetime.now(timezone.utc),
+            }
+
+        history_pairs = _normalize_history(history)
+        resolved_q, _used_history = resolve_follow_up_query(clean_q, history_pairs)
+        has_domain_anchor = self._has_domain_anchor(resolved_q)
+        kb_chunks, kb_score, retrieval_mode = _KB_CACHE.retrieve(
+            resolved_q,
+            role="CUSTOMER",
+            actor_id=max(1, int(customer_id)),
+            store_id=1,
+            limit=3,
+        )
+        if not (bool(kb_chunks) and (has_domain_anchor or kb_score >= 0.48)):
+            return {
+                "answer": self._out_of_scope_reply(False, audience="CUSTOMER"),
+                "mode": "knowledge",
+                "provider": "scope_guardrail",
+                "model": "cyberhub-scope-guard-v2",
+                "grounded": False,
+                "citations": [],
+                "chunk_ids": [],
+                "top_score": round(kb_score, 4) if kb_score > 0 else None,
+                "retrieval_mode": retrieval_mode,
+                "context": ctx,
+                "generated_at": datetime.now(timezone.utc),
+            }
+
+        kb_citations = [
+            {
+                "id": f"S{idx}",
+                "title": chunk.title,
+                "section": chunk.section,
+                "chunk_id": chunk.chunk_id,
+            }
+            for idx, chunk in enumerate(kb_chunks, start=1)
+        ]
+        chunk_ids = [chunk.chunk_id for chunk in kb_chunks]
+        if api_key:
+            try:
+                answer = self._ask_gemini_knowledge(
+                    api_key, model, clean_q, kb_chunks, history_pairs=history_pairs, audience="CUSTOMER",
+                )
+                return {
+                    "answer": answer,
+                    "mode": "knowledge",
+                    "provider": "gemini_rag",
+                    "model": model,
+                    "grounded": True,
+                    "citations": kb_citations,
+                    "chunk_ids": chunk_ids,
+                    "top_score": round(kb_score, 4),
+                    "retrieval_mode": retrieval_mode,
+                    "context": ctx,
+                    "generated_at": datetime.now(timezone.utc),
+                }
+            except Exception:  # noqa: BLE001
+                pass
+
+        answer = self._focused_kb_answer(clean_q, kb_chunks, fallback_query=resolved_q)
+        return {
+            "answer": answer,
+            "mode": "knowledge",
+            "provider": "knowledge_rag_engine",
+            "model": "cyberhub-rag-focused-v2",
+            "grounded": True,
+            "citations": kb_citations,
+            "chunk_ids": chunk_ids,
+            "top_score": round(kb_score, 4),
+            "retrieval_mode": retrieval_mode,
+            "context": ctx,
+            "generated_at": datetime.now(timezone.utc),
+        }
+
     def ask(
         self,
         actor: EmployeeSession,
@@ -473,18 +789,24 @@ class AiAssistantService:
         mode: str = "analytics",
         days: int = 30,
         services: Any,
+        history: Sequence[Any] | None = None,
     ) -> dict[str, Any]:
         clean_q = question.strip() if isinstance(question, str) else ""
         if not 1 <= len(clean_q) <= 2000:
             raise ValidationError(field_errors={"question": "Nhập câu hỏi từ 1 đến 2.000 ký tự"})
         if mode not in ("analytics", "knowledge"):
             raise ValidationError(field_errors={"mode": "Chọn chế độ analytics hoặc knowledge"})
-        if mode == "analytics" and not can(actor.role, Permission.VIEW_REVENUE):
+        is_separated_admin = separated_rbac() and actor.role == Role.ADMIN
+        if mode == "analytics" and (is_separated_admin or not can(actor.role, Permission.VIEW_REVENUE)):
+            if is_separated_admin:
+                raise PermissionDeniedError(
+                    "Tài khoản ADMIN (chế độ tách quyền bảo mật) chỉ được dùng chế độ tri thức quản trị (knowledge), không truy cập phân tích doanh thu."
+                )
             raise PermissionDeniedError("Vai trò hiện tại chỉ được hỏi ở chế độ vận hành (knowledge)")
 
         ctx = self.collect_context(actor, services=services, days=days)
 
-        # 1. Polite conversational handling (greetings, gratitude, farewells, capabilities)
+        # 1. Polite conversational handling (greetings, gratitude, farewells, capabilities, small talk)
         conversational = detect_conversational_intent(clean_q, role=str(actor.role), language="vi")
         if conversational is not None:
             return {
@@ -494,28 +816,56 @@ class AiAssistantService:
                 "model": "cyberhub-assistant-v2",
                 "grounded": False,
                 "citations": [],
+                "chunk_ids": [],
+                "top_score": None,
+                "retrieval_mode": "lexical_only",
                 "context": ctx,
                 "generated_at": datetime.now(timezone.utc),
             }
 
-        # 2. Scope pre-check & intent classification: Off-topic vs Knowledge-Base RAG vs Live Telemetry
+        # 2. Scope pre-check & multi-turn intent classification
         if self._is_explicitly_off_topic(clean_q):
             return {
-                "answer": self._out_of_scope_reply(can(actor.role, Permission.VIEW_REVENUE)),
+                "answer": self._out_of_scope_reply(
+                    can(actor.role, Permission.VIEW_REVENUE),
+                    audience="ADMIN_KNOWLEDGE_ONLY" if is_separated_admin else "STAFF",
+                ),
                 "mode": mode,
                 "provider": "scope_guardrail",
                 "model": "cyberhub-scope-guard-v2",
                 "grounded": False,
                 "citations": [],
+                "chunk_ids": [],
+                "top_score": None,
+                "retrieval_mode": "lexical_only",
                 "context": ctx,
                 "generated_at": datetime.now(timezone.utc),
             }
 
-        wants_telemetry = self._wants_live_telemetry(clean_q)
-        prefers_kb = self._is_policy_definition_query(clean_q)
-        has_domain_anchor = self._has_domain_anchor(clean_q)
-        kb_chunks, kb_score = _KB_CACHE.retrieve(
-            clean_q,
+        history_pairs = _normalize_history(history)
+        resolved_q, _used_history = resolve_follow_up_query(clean_q, history_pairs)
+
+        # Separated ADMIN strictly operates in knowledge-only mode: refuse live store telemetry queries immediately.
+        if is_separated_admin and self._wants_live_telemetry(resolved_q) and not self._is_policy_definition_query(resolved_q):
+            return {
+                "answer": self._out_of_scope_reply(False, audience="ADMIN_KNOWLEDGE_ONLY"),
+                "mode": mode,
+                "provider": "scope_guardrail",
+                "model": "cyberhub-scope-guard-v2",
+                "grounded": False,
+                "citations": [],
+                "chunk_ids": [],
+                "top_score": None,
+                "retrieval_mode": "lexical_only",
+                "context": ctx,
+                "generated_at": datetime.now(timezone.utc),
+            }
+
+        wants_telemetry = False if is_separated_admin else self._wants_live_telemetry(resolved_q)
+        prefers_kb = True if is_separated_admin else self._is_policy_definition_query(resolved_q)
+        has_domain_anchor = self._has_domain_anchor(resolved_q)
+        kb_chunks, kb_score, retrieval_mode = _KB_CACHE.retrieve(
+            resolved_q,
             role=actor.role,
             actor_id=actor.employee_id,
             store_id=actor.store_id,
@@ -533,12 +883,16 @@ class AiAssistantService:
                     "id": f"S{idx}",
                     "title": chunk.title,
                     "section": chunk.section,
+                    "chunk_id": chunk.chunk_id,
                 }
                 for idx, chunk in enumerate(kb_chunks, start=1)
             ]
+            chunk_ids = [chunk.chunk_id for chunk in kb_chunks]
             if api_key:
                 try:
-                    answer = self._ask_gemini_knowledge(api_key, model, clean_q, kb_chunks)
+                    answer = self._ask_gemini_knowledge(
+                        api_key, model, clean_q, kb_chunks, history_pairs=history_pairs, audience=str(actor.role),
+                    )
                     return {
                         "answer": answer,
                         "mode": mode,
@@ -546,13 +900,16 @@ class AiAssistantService:
                         "model": model,
                         "grounded": True,
                         "citations": kb_citations,
+                        "chunk_ids": chunk_ids,
+                        "top_score": round(kb_score, 4),
+                        "retrieval_mode": retrieval_mode,
                         "context": ctx,
                         "generated_at": datetime.now(timezone.utc),
                     }
                 except Exception:  # noqa: BLE001
                     pass
 
-            answer = self._focused_kb_answer(clean_q, kb_chunks)
+            answer = self._focused_kb_answer(clean_q, kb_chunks, fallback_query=resolved_q)
             return {
                 "answer": answer,
                 "mode": mode,
@@ -560,27 +917,35 @@ class AiAssistantService:
                 "model": "cyberhub-rag-focused-v2",
                 "grounded": True,
                 "citations": kb_citations,
+                "chunk_ids": chunk_ids,
+                "top_score": round(kb_score, 4),
+                "retrieval_mode": retrieval_mode,
                 "context": ctx,
                 "generated_at": datetime.now(timezone.utc),
             }
 
-        # Scope guardrail: if the query matches NEITHER live store telemetry NOR approved KB docs,
-        # politely decline instead of dumping irrelevant dashboard metrics or spending Gemini quota.
-        if not wants_telemetry:
+        # Scope guardrail: separated ADMIN never queries store telemetry; off-topic queries are refused cleanly.
+        if is_separated_admin or not wants_telemetry:
             return {
-                "answer": self._out_of_scope_reply(can(actor.role, Permission.VIEW_REVENUE)),
+                "answer": self._out_of_scope_reply(
+                    can(actor.role, Permission.VIEW_REVENUE),
+                    audience="ADMIN_KNOWLEDGE_ONLY" if is_separated_admin else "STAFF",
+                ),
                 "mode": mode,
                 "provider": "scope_guardrail",
                 "model": "cyberhub-scope-guard-v2",
                 "grounded": False,
                 "citations": [],
+                "chunk_ids": [],
+                "top_score": round(kb_score, 4) if kb_score > 0 else None,
+                "retrieval_mode": retrieval_mode,
                 "context": ctx,
                 "generated_at": datetime.now(timezone.utc),
             }
 
         # 3. Live operational & executive telemetry path (analytics + live store status queries)
         # If a role without VIEW_REVENUE asks purely about revenue in knowledge mode, explain RBAC clearly.
-        q_norm_words = normalized_words(clean_q, drop_stopwords=False)
+        q_norm_words = normalized_words(resolved_q, drop_stopwords=False)
         q_norm = " ".join(q_norm_words)
         q_word_set = set(q_norm_words)
         q_accented = self._accented_words(clean_q)
@@ -601,10 +966,13 @@ class AiAssistantService:
                 "model": "cyberhub-scope-guard-v2",
                 "grounded": False,
                 "citations": [],
+                "chunk_ids": [],
+                "top_score": None,
+                "retrieval_mode": retrieval_mode,
                 "context": ctx,
                 "generated_at": datetime.now(timezone.utc),
             }
-        citations = [
+        citations: list[dict[str, Any]] = [
             {
                 "id": "S1",
                 "title": f"Telemetry dàn máy & POS · {actor.store_name}",
@@ -616,16 +984,21 @@ class AiAssistantService:
                 "section": "Dữ liệu lọc theo quyền RBAC hiện hành",
             },
         ]
+        chunk_ids: list[str] = []
         if kb_chunks:
             citations.append({
                 "id": "S3",
                 "title": kb_chunks[0].title,
                 "section": kb_chunks[0].section,
+                "chunk_id": kb_chunks[0].chunk_id,
             })
+            chunk_ids.append(kb_chunks[0].chunk_id)
 
         if api_key:
             try:
-                answer = self._ask_gemini(api_key, model, clean_q, ctx, kb_chunks=kb_chunks[:1])
+                answer = self._ask_gemini(
+                    api_key, model, clean_q, ctx, kb_chunks=kb_chunks[:1], history_pairs=history_pairs,
+                )
                 return {
                     "answer": answer,
                     "mode": mode,
@@ -633,13 +1006,16 @@ class AiAssistantService:
                     "model": model,
                     "grounded": True,
                     "citations": citations,
+                    "chunk_ids": chunk_ids,
+                    "top_score": round(kb_score, 4) if kb_score > 0 else None,
+                    "retrieval_mode": retrieval_mode,
                     "context": ctx,
                     "generated_at": datetime.now(timezone.utc),
                 }
             except Exception:  # noqa: BLE001
                 pass
 
-        answer = self._grounded_local_answer(clean_q, ctx)
+        answer = self._grounded_local_answer(resolved_q if _used_history else clean_q, ctx)
         return {
             "answer": answer,
             "mode": mode,
@@ -647,6 +1023,9 @@ class AiAssistantService:
             "model": "cyberhub-grounded-analyzer-v2",
             "grounded": True,
             "citations": citations[:2],
+            "chunk_ids": [],
+            "top_score": None,
+            "retrieval_mode": "live_telemetry",
             "context": ctx,
             "generated_at": datetime.now(timezone.utc),
         }
@@ -657,6 +1036,9 @@ class AiAssistantService:
         model: str,
         question: str,
         chunks: list[KnowledgeChunk],
+        *,
+        history_pairs: Sequence[tuple[str, str]] = (),
+        audience: str = "STAFF",
     ) -> str:
         transport = GeminiTransport(api_key, timeout=20)
         abbrev_hints = explain_abbreviations_in_query(question)
@@ -665,10 +1047,17 @@ class AiAssistantService:
             if abbrev_hints
             else ""
         )
+        history_block = _format_history_block(history_pairs)
+        persona = (
+            "Bạn là Trợ lý AI Cổng Hội viên CyberHub Manager v2 (chỉ trả lời chính sách dành cho khách hàng, không tiết lộ quy trình nội bộ)."
+            if audience == "CUSTOMER"
+            else "Bạn là Trợ lý Nghiệp vụ chuyên nghiệp của CyberHub Manager v2."
+        )
         system_prompt = (
-            "Bạn là Trợ lý Nghiệp vụ chuyên nghiệp của CyberHub Manager v2. "
+            f"{persona} "
             "Trả lời bằng tiếng Việt TRỰC TIẾP, ĐÚNG TRỌNG TÂM ngay câu đầu tiên, chỉ dựa trên các trích đoạn tài liệu "
-            "được cấp bên dưới. Hiểu và giải thích chuẩn xác từ viết tắt nếu người dùng hỏi. "
+            "được cấp bên dưới và ngữ cảnh hội thoại gần nhất nếu là câu hỏi nối tiếp. "
+            "Hiểu và giải thích chuẩn xác từ viết tắt nếu người dùng hỏi. "
             "Không bịa chính sách, không thực hiện giao dịch, không đề cập PII. "
             "Cuối mỗi ý chính bắt buộc gắn nguồn [S1], [S2] hoặc [S3]."
         )
@@ -676,7 +1065,7 @@ class AiAssistantService:
             f"[S{idx}] {c.title} ({c.section}):\n{c.content}"
             for idx, c in enumerate(chunks, start=1)
         )
-        user_payload = f"Tài liệu nghiệp vụ đã phê duyệt:\n{docs_text}{hint_block}\n\nCâu hỏi:\n{question}"
+        user_payload = f"Tài liệu nghiệp vụ đã phê duyệt:\n{docs_text}{hint_block}{history_block}\nCâu hỏi hiện tại:\n{question}"
         res = transport.post(
             model,
             "generateContent",
@@ -694,8 +1083,15 @@ class AiAssistantService:
         return text
 
     @staticmethod
-    def _focused_kb_answer(question: str, chunks: list[KnowledgeChunk]) -> str:
+    def _focused_kb_answer(
+        question: str,
+        chunks: list[KnowledgeChunk],
+        *,
+        fallback_query: str | None = None,
+    ) -> str:
         lines, _hints = select_focused_answer_lines(question, chunks, max_lines=3)
+        if not lines and fallback_query and fallback_query != question:
+            lines, _hints = select_focused_answer_lines(fallback_query, chunks, max_lines=3)
         if not lines:
             first_body = next(
                 (p.strip() for p in chunks[0].content.split("\n\n") if p.strip() and not p.lstrip().startswith("#")),
@@ -712,6 +1108,7 @@ class AiAssistantService:
         ctx: dict[str, Any],
         *,
         kb_chunks: list[KnowledgeChunk] | None = None,
+        history_pairs: Sequence[tuple[str, str]] = (),
     ) -> str:
         transport = GeminiTransport(api_key, timeout=20)
         abbrev_hints = explain_abbreviations_in_query(question)
@@ -725,6 +1122,7 @@ class AiAssistantService:
             if kb_chunks
             else ""
         )
+        history_block = _format_history_block(history_pairs)
         system_prompt = (
             "Bạn là Trợ lý Quản trị chuyên nghiệp CyberHub Manager v2. Trả lời bằng tiếng Việt TRỰC TIẾP, ĐÚNG TRỌNG TÂM, "
             "gạch đầu dòng cô đọng, CHỈ dựa trên số liệu JSON và tài liệu được cấp. "
@@ -738,7 +1136,7 @@ class AiAssistantService:
         )
         user_payload = (
             f"Số liệu hiện tại (JSON):\n{json.dumps(ctx, ensure_ascii=False)}"
-            f"{kb_note}{hint_line}\n\nCâu hỏi quản trị:\n{question}"
+            f"{kb_note}{hint_line}{history_block}\nCâu hỏi quản trị:\n{question}"
         )
         res = transport.post(
             model,

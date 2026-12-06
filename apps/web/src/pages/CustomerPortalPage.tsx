@@ -47,6 +47,7 @@ import { EChart } from "@/components/EChart";
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { VietQrPaymentModal } from "@/components/VietQrPaymentModal";
 import { CustomerAccountMenu, type ProfileSection } from "@/components/customer/CustomerAccountMenu";
+import { CustomerAssistantWidget } from "@/components/customer/CustomerAssistantWidget";
 import { CustomerFoodOrderPanel } from "@/components/customer/CustomerFoodOrderPanel";
 import { LuckyWheelCard, MetallicTierCard, NumberTicker, RewardedAdModal } from "@/components/customer/CustomerLoyaltyWidgets";
 import { CustomerProfileCenter } from "@/components/customer/CustomerProfileCenter";
@@ -1728,6 +1729,9 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
           </Suspense>
         </ErrorBoundary>
       )}
+
+      {/* Floating Customer Portal AI Assistant Widget (CUSTOMER KB audience, multi-turn, zero-PII) */}
+      <CustomerAssistantWidget previewMode={previewMode} />
     </div>
   );
 }

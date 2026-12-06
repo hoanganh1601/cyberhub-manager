@@ -112,6 +112,8 @@ class ApiSettings:
     webhook_invalid_sig_limit: int = 10
     ai_chat_rate_limit_attempts: int = 20
     ai_chat_rate_limit_window_seconds: int = 600
+    portal_ai_chat_rate_limit_attempts: int = 15
+    portal_ai_chat_rate_limit_window_seconds: int = 600
 
 
 def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
@@ -350,6 +352,18 @@ def load_api_settings(overrides: dict[str, Any] | None = None) -> ApiSettings:
             ov.get(
                 "ai_chat_rate_limit_window_seconds",
                 _int_env("CYBERHUB_AI_CHAT_WINDOW_SECONDS", 600),
+            )
+        ),
+        portal_ai_chat_rate_limit_attempts=int(
+            ov.get(
+                "portal_ai_chat_rate_limit_attempts",
+                _int_env("CYBERHUB_PORTAL_AI_CHAT_LIMIT", 15),
+            )
+        ),
+        portal_ai_chat_rate_limit_window_seconds=int(
+            ov.get(
+                "portal_ai_chat_rate_limit_window_seconds",
+                _int_env("CYBERHUB_PORTAL_AI_CHAT_WINDOW_SECONDS", 600),
             )
         ),
     )

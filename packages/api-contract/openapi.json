@@ -7752,7 +7752,7 @@
         "tags": [
           "ai-assistant"
         ],
-        "summary": "Ask Gemini AI Assistant grounded in live store metrics",
+        "summary": "Ask Gemini AI Assistant grounded in live store metrics or approved KB",
         "operationId": "assistant_chat_api_v1_backoffice_assistant_chat_post",
         "requestBody": {
           "content": {
@@ -7771,6 +7771,150 @@
               "application/json": {
                 "schema": {
                   "$ref": "#/components/schemas/AssistantChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/assistant/feedback": {
+      "post": {
+        "tags": [
+          "ai-assistant"
+        ],
+        "summary": "Submit zero-PII thumbs-up/thumbs-down feedback for an AI Assistant answer",
+        "operationId": "assistant_feedback_api_v1_backoffice_assistant_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantFeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantFeedbackResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/backoffice/assistant/feedback/summary": {
+      "get": {
+        "tags": [
+          "ai-assistant"
+        ],
+        "summary": "Zero-PII feedback telemetry summary for knowledge-base optimization",
+        "operationId": "assistant_feedback_summary_api_v1_backoffice_assistant_feedback_summary_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantFeedbackSummaryResponse"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/assistant/chat": {
+      "post": {
+        "tags": [
+          "ai-assistant"
+        ],
+        "summary": "Customer Portal AI Assistant (strictly CUSTOMER KB audience, multi-turn, zero PII)",
+        "operationId": "portal_assistant_chat_api_v1_portal_assistant_chat_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/PortalAssistantChatRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantChatResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/assistant/feedback": {
+      "post": {
+        "tags": [
+          "ai-assistant"
+        ],
+        "summary": "Submit zero-PII thumbs-up/thumbs-down feedback from Customer Portal AI widget",
+        "operationId": "portal_assistant_feedback_api_v1_portal_assistant_feedback_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/AssistantFeedbackRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/AssistantFeedbackResponse"
                 }
               }
             }
@@ -8296,6 +8440,14 @@
             ],
             "title": "Days",
             "default": 30
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantHistoryTurnDTO"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "History"
           }
         },
         "type": "object",
@@ -8332,6 +8484,29 @@
             },
             "type": "array",
             "title": "Citations"
+          },
+          "chunk_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Chunk Ids"
+          },
+          "top_score": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Score"
+          },
+          "retrieval_mode": {
+            "type": "string",
+            "title": "Retrieval Mode",
+            "default": "lexical_only"
           },
           "context": {
             "additionalProperties": true,
@@ -8370,6 +8545,17 @@
           "section": {
             "type": "string",
             "title": "Section"
+          },
+          "chunk_id": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Chunk Id"
           }
         },
         "type": "object",
@@ -8379,6 +8565,150 @@
           "section"
         ],
         "title": "AssistantCitationDTO"
+      },
+      "AssistantFeedbackRequest": {
+        "properties": {
+          "helpful": {
+            "type": "boolean",
+            "title": "Helpful"
+          },
+          "chunk_ids": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "Chunk Ids"
+          },
+          "top_score": {
+            "anyOf": [
+              {
+                "type": "number",
+                "maximum": 1.0,
+                "minimum": 0.0
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Top Score"
+          },
+          "provider": {
+            "type": "string",
+            "maxLength": 64,
+            "title": "Provider",
+            "default": ""
+          },
+          "mode": {
+            "type": "string",
+            "enum": [
+              "analytics",
+              "knowledge"
+            ],
+            "title": "Mode",
+            "default": "knowledge"
+          }
+        },
+        "type": "object",
+        "required": [
+          "helpful"
+        ],
+        "title": "AssistantFeedbackRequest"
+      },
+      "AssistantFeedbackResponse": {
+        "properties": {
+          "recorded": {
+            "type": "boolean",
+            "title": "Recorded"
+          },
+          "total_feedback": {
+            "type": "integer",
+            "title": "Total Feedback"
+          },
+          "helpful_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Helpful Rate"
+          }
+        },
+        "type": "object",
+        "required": [
+          "recorded",
+          "total_feedback"
+        ],
+        "title": "AssistantFeedbackResponse"
+      },
+      "AssistantFeedbackSummaryResponse": {
+        "properties": {
+          "total_feedback": {
+            "type": "integer",
+            "title": "Total Feedback"
+          },
+          "helpful_count": {
+            "type": "integer",
+            "title": "Helpful Count"
+          },
+          "unhelpful_count": {
+            "type": "integer",
+            "title": "Unhelpful Count"
+          },
+          "helpful_rate": {
+            "anyOf": [
+              {
+                "type": "number"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Helpful Rate"
+          },
+          "flagged_chunks": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Flagged Chunks"
+          }
+        },
+        "type": "object",
+        "required": [
+          "total_feedback",
+          "helpful_count",
+          "unhelpful_count"
+        ],
+        "title": "AssistantFeedbackSummaryResponse"
+      },
+      "AssistantHistoryTurnDTO": {
+        "properties": {
+          "role": {
+            "type": "string",
+            "enum": [
+              "user",
+              "assistant"
+            ],
+            "title": "Role"
+          },
+          "text": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Text"
+          }
+        },
+        "type": "object",
+        "required": [
+          "role",
+          "text"
+        ],
+        "title": "AssistantHistoryTurnDTO"
       },
       "AuditAnomalyDTO": {
         "properties": {
@@ -12018,6 +12348,29 @@
           "reward_amount"
         ],
         "title": "PortalAdsStatusResponse"
+      },
+      "PortalAssistantChatRequest": {
+        "properties": {
+          "question": {
+            "type": "string",
+            "maxLength": 1000,
+            "minLength": 1,
+            "title": "Question"
+          },
+          "history": {
+            "items": {
+              "$ref": "#/components/schemas/AssistantHistoryTurnDTO"
+            },
+            "type": "array",
+            "maxItems": 10,
+            "title": "History"
+          }
+        },
+        "type": "object",
+        "required": [
+          "question"
+        ],
+        "title": "PortalAssistantChatRequest"
       },
       "PortalAvailabilityResponse": {
         "properties": {

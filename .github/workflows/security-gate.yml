@@ -53,6 +53,13 @@ jobs:
                  tests/unit/test_api_auth_and_realtime.py \
                  tests/unit/test_layered_architecture.py \
                  -v
+      - name: Run RAG Benchmark Quality & Security Gate (Accuracy >= 85%, Permission Leaks = 0)
+        run: |
+          python -m scripts.evaluate_rag \
+            --suite v2 \
+            --min-accuracy 0.85 \
+            --min-recall-at-3 0.95 \
+            --max-permission-leaks 0
 
   node-dependency-audit:
     name: Frontend Dependency Audit (npm audit) & Typecheck
