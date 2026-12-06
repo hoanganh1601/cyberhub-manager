@@ -150,6 +150,20 @@ export function SseProvider({ children }: { children: ReactNode }) {
           if (!isStaff) void queryClient.invalidateQueries({ queryKey: ["portal"] });
         }
 
+        // Keep AI Assistant live-telemetry sidebar synchronized in real time with every DB event
+        if (
+          isStaff &&
+          (parsed.event.startsWith("session.") ||
+            parsed.event.startsWith("machine.") ||
+            parsed.event.startsWith("invoice.") ||
+            parsed.event.startsWith("refund.") ||
+            parsed.event.startsWith("pos.") ||
+            parsed.event === "voucher.redeemed" ||
+            parsed.event === "payment.intent_updated")
+        ) {
+          void queryClient.invalidateQueries({ queryKey: ["backoffice", "assistant-context"] });
+        }
+
         if (parsed.event === "session.opened") {
           if (!isStaff || hasPerm("operate")) {
             toast.info(`Đã mở máy ${String(parsed.payload.machine_code ?? "")}`, {

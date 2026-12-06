@@ -43,6 +43,14 @@ def _vnd(value: int | float) -> str:
     return f"{int(round(value)):,}".replace(",", ".") + " ₫"
 
 
+def _to_vn_date(dt: datetime | None):
+    if dt is None:
+        return None
+    if dt.tzinfo is None:
+        dt = dt.replace(tzinfo=timezone.utc)
+    return dt.astimezone(VN_TZ).date()
+
+
 def _kb_role_for(role: Role) -> AIRole:
     """Map operational roles onto KB document audiences without escalating into ADMIN-only docs."""
     if role == Role.DIRECTOR:
@@ -123,6 +131,8 @@ class AiAssistantService:
             raise ValidationError(field_errors={"days": "Chọn kỳ 7, 30 hoặc 90 ngày"})
 
         today = datetime.now(VN_TZ).date()
+        yesterday = today - timedelta(days=1)
+        last7_start = today - timedelta(days=6)
         date_from = today - timedelta(days=days - 1)
         can_revenue = can(actor.role, Permission.VIEW_REVENUE)
 
@@ -142,41 +152,90 @@ class AiAssistantService:
         avail = sum(1 for m in machines if m.status == MachineStatus.AVAILABLE)
         utilization_pct = round(in_use * 100.0 / total_machines, 1) if total_machines else 0.0
 
-        # Revenue & Top machines (only if VIEW_REVENUE)
+        # Revenue & Top machines (only if VIEW_REVENUE) — includes exact Today / Yesterday / 7d slices
         revenue_block: dict[str, Any] | None = None
+        today_usage_revenue = 0
+        today_usage_invoices = 0
+        yesterday_usage_revenue = 0
+        yesterday_usage_invoices = 0
+        last7_usage_revenue = 0
+        last7_usage_invoices = 0
         if can_revenue and hasattr(services.reports, "assistant_analytics"):
             try:
                 snap = services.reports.assistant_analytics(actor, active_store_ids, date_from, today)
-                revenue_block = {
-                    "total_revenue": int(snap.get("total_revenue", 0)),
-                    "invoice_count": int(snap.get("invoice_count", 0)),
-                    "stores": [
+                store_summaries: list[dict[str, Any]] = []
+                for s in snap.get("stores", []):
+                    daily_rows = s.get("daily") or []
+                    st_today_rev = 0
+                    st_today_cnt = 0
+                    for row in daily_rows:
+                        d_val = row.get("date")
+                        d_iso = d_val.isoformat() if hasattr(d_val, "isoformat") else str(d_val)
+                        rev_val = int(row.get("revenue", 0))
+                        cnt_val = int(row.get("invoice_count", 0))
+                        if d_iso == today.isoformat():
+                            st_today_rev += rev_val
+                            st_today_cnt += cnt_val
+                            today_usage_revenue += rev_val
+                            today_usage_invoices += cnt_val
+                        if d_iso == yesterday.isoformat():
+                            yesterday_usage_revenue += rev_val
+                            yesterday_usage_invoices += cnt_val
+                        if d_iso >= last7_start.isoformat() and d_iso <= today.isoformat():
+                            last7_usage_revenue += rev_val
+                            last7_usage_invoices += cnt_val
+                    store_summaries.append(
                         {
                             "store_name": s.get("store_name"),
                             "total_revenue": int(s.get("total_revenue", 0)),
                             "invoice_count": int(s.get("invoice_count", 0)),
+                            "today_revenue": st_today_rev,
+                            "today_invoice_count": st_today_cnt,
                             "change_percent": s.get("change_percent"),
                             "top_machines": s.get("top_machines", [])[:5],
                             "peak_hours": s.get("peak_hours", [])[:5],
                         }
-                        for s in snap.get("stores", [])
-                    ],
+                    )
+                revenue_block = {
+                    "total_revenue": int(snap.get("total_revenue", 0)),
+                    "invoice_count": int(snap.get("invoice_count", 0)),
+                    "today_revenue": today_usage_revenue,
+                    "today_invoice_count": today_usage_invoices,
+                    "yesterday_revenue": yesterday_usage_revenue,
+                    "yesterday_invoice_count": yesterday_usage_invoices,
+                    "last_7_days_revenue": last7_usage_revenue,
+                    "last_7_days_invoice_count": last7_usage_invoices,
+                    "stores": store_summaries,
                 }
             except Exception:  # noqa: BLE001
                 revenue_block = None
 
-        # POS F&B summary
+        # POS F&B summary (exact Today / Yesterday / Period breakdown in Asia/Ho_Chi_Minh)
         pos_open_orders = 0
         pos_revenue = 0
+        pos_paid_orders = 0
+        pos_today_revenue = 0
+        pos_today_orders = 0
+        pos_yesterday_revenue = 0
+        pos_yesterday_orders = 0
         if services.menu is not None and can(actor.role, Permission.POS_VIEW_ORDERS):
             try:
                 orders = services.menu.list_orders(actor, status="ALL")
                 pos_open_orders = sum(1 for o in orders if str(o.status) in ("NEW", "PREPARING", "SERVED"))
-                pos_revenue = sum(
-                    max(0, o.total_amount - o.discount_amount)
-                    for o in orders
-                    if str(o.status) == "PAID"
-                )
+                for o in orders:
+                    if str(o.status) != "PAID":
+                        continue
+                    net = max(0, int(o.total_amount) - int(o.discount_amount))
+                    order_day = _to_vn_date(getattr(o, "paid_at", None) or getattr(o, "created_at", None))
+                    if order_day is None or date_from <= order_day <= today:
+                        pos_revenue += net
+                        pos_paid_orders += 1
+                    if order_day == today:
+                        pos_today_revenue += net
+                        pos_today_orders += 1
+                    elif order_day == yesterday:
+                        pos_yesterday_revenue += net
+                        pos_yesterday_orders += 1
             except Exception:  # noqa: BLE001
                 pass
 
@@ -235,6 +294,8 @@ class AiAssistantService:
             "days": days,
             "date_from": date_from.isoformat(),
             "date_to": today.isoformat(),
+            "today_date": today.isoformat(),
+            "yesterday_date": yesterday.isoformat(),
             "gemini_configured": bool(os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY")),
             "gemini_model": os.getenv("CYBERHUB_GEMINI_MODEL", DEFAULT_LLM_MODEL),
             "machines": {
@@ -245,9 +306,22 @@ class AiAssistantService:
                 "utilization_percent": utilization_pct,
             },
             "revenue": revenue_block,
+            "today_summary": {
+                "date": today.isoformat(),
+                "usage_revenue": today_usage_revenue if revenue_block is not None else None,
+                "invoice_count": today_usage_invoices if revenue_block is not None else None,
+                "pos_paid_revenue": pos_today_revenue,
+                "pos_paid_orders": pos_today_orders,
+                "combined_revenue": (today_usage_revenue + pos_today_revenue) if revenue_block is not None else None,
+            },
             "pos": {
                 "open_orders": pos_open_orders,
                 "paid_revenue": pos_revenue,
+                "paid_orders": pos_paid_orders,
+                "today_paid_revenue": pos_today_revenue,
+                "today_paid_orders": pos_today_orders,
+                "yesterday_paid_revenue": pos_yesterday_revenue,
+                "yesterday_paid_orders": pos_yesterday_orders,
             },
             "inventory_alerts": low_stock_items,
             "maintenance_open": open_incidents,
@@ -488,6 +562,9 @@ class AiAssistantService:
         system_prompt = (
             "Bạn là Trợ lý Quản trị chuyên nghiệp CyberHub Manager v2. Trả lời bằng tiếng Việt TRỰC TIẾP, ĐÚNG TRỌNG TÂM, "
             "gạch đầu dòng cô đọng, CHỈ dựa trên số liệu JSON và tài liệu được cấp. "
+            "Nếu câu hỏi hỏi về 'hôm nay' hoặc 'hôm qua', BẮT BUỘC báo cáo trực tiếp số liệu từ `today_summary`, "
+            "`revenue.today_revenue`/`revenue.yesterday_revenue` và `pos.today_paid_revenue` trước tiên, "
+            "tuyệt đối không nhầm tổng kỳ 30 ngày thành doanh thu hôm nay. "
             "Hiểu đúng từ viết tắt nghiệp vụ phòng máy (DT, BC, POS, KDS, VietQR, 2FA, DLP...). "
             "Không bịa số liệu, không đề cập thông tin cá nhân khách hàng. Cuối mỗi ý chính gắn nguồn [S1], [S2] hoặc [S3]."
         )
@@ -521,41 +598,97 @@ class AiAssistantService:
         incidents = ctx["maintenance_open"]
         lines: list[str] = []
 
-        ask_rev = any(k in q for k in ("doanh thu", "dt", "lai", "tien", "top", "gio cao diem", "gio vang", "hieu suat", "tong quan", "bao cao", "bc"))
+        q_words = set(q.split())
+        ask_rev = (
+            any(k in q for k in ("doanh thu", "hoa don", "lai", "tien", "top", "gio cao diem", "gio vang", "hieu suat", "tong quan", "bao cao"))
+            or bool(q_words & {"dt", "bc"})
+        )
         ask_stock = any(k in q for k in ("kho", "nguyen lieu", "nhap hang", "ton", "het", "pos", "bep", "kds"))
-        ask_maint = any(k in q for k in ("bao tri", "bt", "su co", "sc", "hong", "may", "phong", "cong suat"))
+        ask_maint = (
+            any(k in q for k in ("bao tri", "su co", "hong", "may", "phong", "cong suat"))
+            or bool(q_words & {"bt", "sc"})
+        )
+        ask_today = any(k in q for k in ("hom nay", "today", "ngay nay", "hien tai", "luc nay", "den gio"))
+        ask_yesterday = any(k in q for k in ("hom qua", "yesterday"))
+        ask_week = any(k in q for k in ("7 ngay", "tuan nay", "tuan qua"))
 
         if not (ask_rev or ask_stock or ask_maint):
             ask_rev = ask_stock = ask_maint = True
 
-        lines.append(
-            f"**Tình hình vận hành tại {ctx['store_name']}** (kỳ {ctx['days']} ngày: {ctx['date_from']} → {ctx['date_to']}):"
-        )
+        today_date = ctx.get("today_date") or ctx["date_to"]
+        yesterday_date = ctx.get("yesterday_date") or ""
 
-        if ask_maint or ask_rev:
+        if ask_rev and ask_today and not ask_yesterday:
+            lines.append(f"**Doanh thu & vận hành trực tiếp hôm nay ({today_date}) tại {ctx['store_name']}:**")
+        elif ask_rev and ask_yesterday and not ask_today:
+            lines.append(f"**Doanh thu ngày hôm qua ({yesterday_date}) tại {ctx['store_name']}:**")
+        else:
             lines.append(
-                f"- **Công suất dàn máy:** Đang chơi **{m['in_use']}/{m['total']} máy** ({m['utilization_percent']}%), "
-                f"sẵn sàng {m['available']} máy, bảo trì {m['maintenance']} máy [S1]."
+                f"**Tình hình vận hành tại {ctx['store_name']}** (kỳ {ctx['days']} ngày: {ctx['date_from']} → {ctx['date_to']}):"
             )
 
         if ask_rev and rev is not None:
-            lines.append(
-                f"- **Doanh thu giờ máy ({ctx['days']} ngày):** **{_vnd(rev['total_revenue'])}** từ {rev['invoice_count']} hóa đơn đã thu; "
-                f"doanh thu POS đã quyết toán ghi nhận **{_vnd(pos['paid_revenue'])}** ({pos['open_orders']} đơn đang xử lý tại bếp) [S1]."
-            )
+            t_usage = int(rev.get("today_revenue", 0))
+            t_inv = int(rev.get("today_invoice_count", 0))
+            t_pos = int(pos.get("today_paid_revenue", 0))
+            t_pos_cnt = int(pos.get("today_paid_orders", 0))
+            t_total = t_usage + t_pos
+            y_usage = int(rev.get("yesterday_revenue", 0))
+            y_inv = int(rev.get("yesterday_invoice_count", 0))
+            y_pos = int(pos.get("yesterday_paid_revenue", 0))
+            y_total = y_usage + y_pos
+
+            if ask_today and not ask_yesterday:
+                lines.append(
+                    f"- **Tổng doanh thu hôm nay ({today_date}):** **{_vnd(t_total)}** — gồm giờ máy **{_vnd(t_usage)}** "
+                    f"({t_inv} hóa đơn đã thu) + POS F&B **{_vnd(t_pos)}** ({t_pos_cnt} đơn đã quyết toán; {pos['open_orders']} đơn đang xử lý tại bếp) [S1]."
+                )
+                lines.append(
+                    f"- **Đối chiếu nhanh:** Hôm qua ({yesterday_date}) đạt **{_vnd(y_total)}** ({y_inv} hóa đơn giờ máy); "
+                    f"lũy kế kỳ {ctx['days']} ngày đạt **{_vnd(rev['total_revenue'])}** giờ máy ({rev['invoice_count']} hóa đơn) + **{_vnd(pos['paid_revenue'])}** POS [S1]."
+                )
+            elif ask_yesterday and not ask_today:
+                lines.append(
+                    f"- **Tổng doanh thu hôm qua ({yesterday_date}):** **{_vnd(y_total)}** — gồm giờ máy **{_vnd(y_usage)}** "
+                    f"({y_inv} hóa đơn) + POS F&B **{_vnd(y_pos)}** [S1]."
+                )
+                lines.append(
+                    f"- **Cập nhật hôm nay ({today_date}):** Đã ghi nhận **{_vnd(t_total)}** ({t_inv} hóa đơn giờ máy + {t_pos_cnt} đơn POS đã thu) [S1]."
+                )
+            elif ask_week:
+                w_rev = int(rev.get("last_7_days_revenue", rev["total_revenue"]))
+                w_inv = int(rev.get("last_7_days_invoice_count", rev["invoice_count"]))
+                lines.append(
+                    f"- **Doanh thu giờ máy 7 ngày gần nhất:** **{_vnd(w_rev)}** ({w_inv} hóa đơn); riêng hôm nay ({today_date}) đạt **{_vnd(t_total)}** (giờ máy {_vnd(t_usage)} + POS {_vnd(t_pos)}) [S1]."
+                )
+            else:
+                lines.append(
+                    f"- **Doanh thu hôm nay ({today_date}):** **{_vnd(t_total)}** (giờ máy **{_vnd(t_usage)}** / {t_inv} hóa đơn + POS **{_vnd(t_pos)}** / {t_pos_cnt} đơn) [S1]."
+                )
+                lines.append(
+                    f"- **Doanh thu kỳ {ctx['days']} ngày:** Giờ máy **{_vnd(rev['total_revenue'])}** ({rev['invoice_count']} hóa đơn đã thu) + "
+                    f"POS đã quyết toán **{_vnd(pos['paid_revenue'])}** ({pos['open_orders']} đơn đang xử lý tại bếp) [S1]."
+                )
+
             if rev.get("stores"):
                 st = rev["stores"][0]
-                if st.get("top_machines"):
+                if st.get("top_machines") and not (ask_today and not any(k in q for k in ("top", "tong quan", "hieu suat"))):
                     top3 = ", ".join(
                         f"{tm['machine_code']} ({_vnd(tm['revenue'])})" for tm in st["top_machines"][:3]
                     )
-                    lines.append(f"- **Top máy tạo doanh thu cao nhất:** {top3} [S1].")
-                if st.get("peak_hours"):
+                    lines.append(f"- **Top máy tạo doanh thu cao nhất ({ctx['days']} ngày):** {top3} [S1].")
+                if st.get("peak_hours") and not (ask_today and not any(k in q for k in ("gio cao diem", "gio vang", "tong quan"))):
                     peak = max(st["peak_hours"], key=lambda h: h.get("revenue", 0))
                     lines.append(
-                        f"- **Khung giờ vàng:** {int(peak['hour']):02d}:00–{(int(peak['hour']) + 1) % 24:02d}:00 "
+                        f"- **Khung giờ vàng ({ctx['days']} ngày):** {int(peak['hour']):02d}:00–{(int(peak['hour']) + 1) % 24:02d}:00 "
                         f"với {_vnd(peak['revenue'])} ({peak['invoice_count']} hóa đơn) — nên ưu tiên trực bếp & kỹ thuật khung giờ này [S1]."
                     )
+
+        if ask_maint or ask_rev:
+            lines.append(
+                f"- **Công suất dàn máy trực tiếp:** Đang chơi **{m['in_use']}/{m['total']} máy** ({m['utilization_percent']}%), "
+                f"sẵn sàng {m['available']} máy, bảo trì {m['maintenance']} máy [S1]."
+            )
 
         if ask_stock:
             if low_stock:

@@ -545,6 +545,81 @@ def test_ai_assistant_rbac_and_background_worker() -> None:
             assert len(body["citations"]) >= 1
             assert "[S1]" in body["answer"]
 
+            # Live today / yesterday revenue accuracy & real-time DB mutation reflection
+            ctx_before_res = await client.get("/api/v1/backoffice/assistant/context?days=30", headers=mgr_h)
+            assert ctx_before_res.status_code == 200, ctx_before_res.text
+            ctx_before = ctx_before_res.json()
+            assert "today_summary" in ctx_before
+            before_today = ctx_before["today_summary"]
+            assert isinstance(before_today["usage_revenue"], int)
+            assert isinstance(before_today["combined_revenue"], int)
+
+            today_chat = await client.post(
+                "/api/v1/backoffice/assistant/chat",
+                json={
+                    "question": "tôi muốn kiểm tra doanh thu của quán tại thời điểm ngày hôm nay",
+                    "mode": "analytics",
+                    "days": 30,
+                },
+                headers=mgr_h,
+            )
+            assert today_chat.status_code == 200, today_chat.text
+            today_ans = today_chat.json()["answer"]
+            assert "Tổng doanh thu hôm nay" in today_ans
+            assert "Đối chiếu nhanh" in today_ans
+            assert "[S1]" in today_ans
+
+            yest_chat = await client.post(
+                "/api/v1/backoffice/assistant/chat",
+                json={"question": "Doanh thu hôm qua của quán là bao nhiêu?", "mode": "analytics", "days": 30},
+                headers=mgr_h,
+            )
+            assert yest_chat.status_code == 200, yest_chat.text
+            assert "Tổng doanh thu hôm qua" in yest_chat.json()["answer"]
+
+            # Check out a live active machine and verify AI context + answer reflect the new revenue immediately
+            machines_res = await client.get("/api/v1/machines", headers=mgr_h)
+            assert machines_res.status_code == 200, machines_res.text
+            target_mid: int | None = None
+            target_preview: dict | None = None
+            for m in machines_res.json()["items"]:
+                if m["status"] != "IN_USE":
+                    continue
+                pv_res = await client.get(f"/api/v1/machines/{m['machine_id']}/checkout-preview", headers=mgr_h)
+                if pv_res.status_code == 200 and pv_res.json().get("can_checkout"):
+                    target_mid = int(m["machine_id"])
+                    target_preview = pv_res.json()
+                    break
+            assert target_mid is not None and target_preview is not None
+            settle = int(target_preview["settlement_required"])
+            co_res = await client.post(
+                f"/api/v1/machines/{target_mid}/checkout",
+                json={"settlement_amount": settle, "method": "CASH" if settle > 0 else None},
+                headers=mgr_h,
+            )
+            assert co_res.status_code == 200, co_res.text
+            added_usage = int(co_res.json()["invoice"]["invoice"]["usage_cost"])
+            assert added_usage > 0
+            # Verify SSE broker emitted session.checked_out (triggers frontend AI sidebar invalidation)
+            store_events = list(app.state.runtime.broker._history.get("store:1", ()))
+            assert any(e.event == "session.checked_out" for e in store_events)
+
+            ctx_after_res = await client.get("/api/v1/backoffice/assistant/context?days=30", headers=mgr_h)
+            assert ctx_after_res.status_code == 200, ctx_after_res.text
+            after_today = ctx_after_res.json()["today_summary"]
+            assert after_today["invoice_count"] == before_today["invoice_count"] + 1
+            assert after_today["usage_revenue"] == before_today["usage_revenue"] + added_usage
+            assert after_today["combined_revenue"] == before_today["combined_revenue"] + added_usage
+
+            today_chat_after = await client.post(
+                "/api/v1/backoffice/assistant/chat",
+                json={"question": "Doanh thu hôm nay đạt bao nhiêu rồi?", "mode": "analytics", "days": 30},
+                headers=mgr_h,
+            )
+            assert today_chat_after.status_code == 200, today_chat_after.text
+            expected_vnd = f"{int(after_today['combined_revenue']):,}".replace(",", ".") + " ₫"
+            assert expected_vnd in today_chat_after.json()["answer"]
+
             # Conversational greetings & gratitude respond politely as a professional assistant
             greet = await client.post(
                 "/api/v1/backoffice/assistant/chat",

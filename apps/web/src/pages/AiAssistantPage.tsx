@@ -1,5 +1,5 @@
 import { useState, type FormEvent } from "react";
-import { useMutation, useQuery } from "@tanstack/react-query";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   Bot,
@@ -32,10 +32,10 @@ interface ChatMessage {
 }
 
 const SUGGESTED_PROMPTS_ANALYTICS = [
+  "Kiểm tra doanh thu hôm nay (giờ máy + POS) của quán tại thời điểm hiện tại?",
   "Tổng hợp nhanh doanh thu, khung giờ vàng và top máy hiệu suất cao nhất?",
   "Kiểm tra các nguyên liệu tồn kho sắp chạm ngưỡng cần đặt hàng?",
   "Có sự cố bảo trì nào đang mở hoặc máy nào cần ưu tiên xử lý không?",
-  "Đề xuất tối ưu vận hành bếp POS & dàn máy trong ca cao điểm hôm nay?",
 ];
 
 const SUGGESTED_PROMPTS_KNOWLEDGE = [
@@ -47,6 +47,7 @@ const SUGGESTED_PROMPTS_KNOWLEDGE = [
 
 export function AiAssistantPage() {
   const { actor, can } = useAuth();
+  const queryClient = useQueryClient();
   const canAnalytics = can("view_revenue");
   const [days, setDays] = useState<7 | 30 | 90>(30);
   const [mode, setMode] = useState<"analytics" | "knowledge">(canAnalytics ? "analytics" : "knowledge");
@@ -80,6 +81,7 @@ export function AiAssistantPage() {
           },
         },
       ]);
+      void queryClient.invalidateQueries({ queryKey: ["backoffice", "assistant-context"] });
     },
     onError: (err) => {
       toast.error(err instanceof CyberHubApiError ? err.message : "Trợ lý AI hiện không phản hồi");
@@ -104,7 +106,20 @@ export function AiAssistantPage() {
         gemini_configured?: boolean;
         gemini_model?: string;
         machines?: { total: number; in_use: number; maintenance: number; utilization_percent: number };
-        revenue?: { total_revenue: number; invoice_count: number } | null;
+        revenue?: {
+          total_revenue: number;
+          invoice_count: number;
+          today_revenue?: number;
+          today_invoice_count?: number;
+        } | null;
+        today_summary?: {
+          date: string;
+          usage_revenue: number | null;
+          invoice_count: number | null;
+          pos_paid_revenue: number;
+          pos_paid_orders: number;
+          combined_revenue: number | null;
+        };
         pos?: { open_orders: number; paid_revenue: number };
         inventory_alerts?: { name: string; available: number; reorder_point: number; unit: string }[];
         maintenance_open?: { code: string; machine_code: string; title: string; severity: string }[];
@@ -190,12 +205,22 @@ export function AiAssistantPage() {
                 </div>
 
                 {ctx?.revenue && (
-                  <div className="flex items-center justify-between rounded-xl bg-surface-elevated/60 p-3.5">
-                    <span className="text-fg-muted">Doanh thu ({days} ngày)</span>
-                    <strong className="font-mono text-emerald-600 dark:text-emerald-300 tabular-nums">
-                      {formatVnd(ctx.revenue.total_revenue)}
-                    </strong>
-                  </div>
+                  <>
+                    <div className="flex items-center justify-between rounded-xl border border-emerald-500/20 bg-emerald-500/8 p-3.5">
+                      <span className="text-fg-muted">
+                        Doanh thu hôm nay ({ctx.today_summary?.date ?? "Live"})
+                      </span>
+                      <strong className="font-mono text-emerald-600 dark:text-emerald-300 tabular-nums">
+                        {formatVnd(ctx.today_summary?.combined_revenue ?? ctx.revenue.today_revenue ?? 0)}
+                      </strong>
+                    </div>
+                    <div className="flex items-center justify-between rounded-xl bg-surface-elevated/60 p-3.5">
+                      <span className="text-fg-muted">Doanh thu ({days} ngày)</span>
+                      <strong className="font-mono text-emerald-600 dark:text-emerald-300 tabular-nums">
+                        {formatVnd(ctx.revenue.total_revenue)}
+                      </strong>
+                    </div>
+                  </>
                 )}
 
                 <div className="flex items-center justify-between rounded-xl bg-surface-elevated/60 p-3.5">
