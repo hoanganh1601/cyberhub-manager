@@ -134,7 +134,7 @@ export function CyberHubArena3D({
           title: "STANDARD & FPS PRO",
           subtitle: `${stdList.filter((m) => m.status === "AVAILABLE").length}/${stdList.length} trống · RTX 4060 / 4060 Ti`,
           accentCss: "#38bdf8",
-          pos: [-11.8, 2.7, 2.2],
+          pos: [-11.8, 1.35, 13.7],
         },
         {
           id: "VIP",
@@ -142,7 +142,7 @@ export function CyberHubArena3D({
           title: "PHÒNG VIP · OLED & 360Hz",
           subtitle: `${vipList.filter((m) => m.status === "AVAILABLE").length}/${vipList.length} trống · RTX 5070 / 5070 Ti`,
           accentCss: "#22d3ee",
-          pos: [11.8, 2.8, 2.2],
+          pos: [11.8, 1.35, 13.7],
         },
         {
           id: "COUPLE",
@@ -150,7 +150,7 @@ export function CyberHubArena3D({
           title: "COUPLE 4K CINEMA PODS",
           subtitle: `${cplList.filter((m) => m.status === "AVAILABLE").length}/${cplList.length} trống · 3 Cabin đôi`,
           accentCss: "#f472b6",
-          pos: [11.8, 3.0, -13.2],
+          pos: [11.8, 3.35, -13.7],
         },
       );
       if (stageList.length > 0) {
@@ -160,7 +160,7 @@ export function CyberHubArena3D({
           title: "SÂN KHẤU ESPORT 5v5 · 540Hz",
           subtitle: `${stageList.filter((m) => m.status === "AVAILABLE").length}/${stageList.length} trống · RTX 5080`,
           accentCss: "#f59e0b",
-          pos: [-8.0, 4.45, -13.2],
+          pos: [-8.0, 4.75, -13.7],
         });
       }
       if (streamList.length > 0) {
@@ -170,7 +170,7 @@ export function CyberHubArena3D({
           title: "STREAMER RTX 5090",
           subtitle: `${streamList.filter((m) => m.status === "AVAILABLE").length}/${streamList.length} phòng trống`,
           accentCss: "#c084fc",
-          pos: [-17.6, 3.1, -13.2],
+          pos: [-17.8, 3.85, -13.7],
         });
       }
       if (svipList.length > 0) {
@@ -180,7 +180,7 @@ export function CyberHubArena3D({
           title: "SUPER VIP SUITE",
           subtitle: `${svipList.filter((m) => m.status === "AVAILABLE").length}/${svipList.length} trống · RTX 4080S`,
           accentCss: "#fbbf24",
-          pos: [-17.6, 2.95, -7.6],
+          pos: [-21.6, 2.75, -4.9],
         });
       }
     }
@@ -367,7 +367,7 @@ export function CyberHubArena3D({
     // -------------------------------------------------------------------------
     // Studio Architectural Lighting Rig (Hemisphere + Soft Shadow Key + Room Accents)
     // -------------------------------------------------------------------------
-    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x0b1220, 0.92);
+    const hemi = new THREE.HemisphereLight(0xe0f2fe, 0x0f172a, 1.15);
     scene.add(hemi);
 
     const keyLight = new THREE.DirectionalLight(0xf8fafc, 1.45);
@@ -1103,167 +1103,169 @@ export function CyberHubArena3D({
         </div>
       </div>
 
-      {/* Expansive Cinema WebGL Viewport */}
+      {/* Expansive Cinema WebGL Viewport (+ Side-by-Side Non-Overlapping Drawer in Fullscreen!) */}
       <div
         className={cn(
-          "relative w-full select-none overscroll-contain",
+          "relative flex w-full min-h-0",
           isFullscreen
-            ? "flex-1 min-h-0"
+            ? "flex-1"
             : compact
               ? "h-[460px] sm:h-[520px]"
-              : "h-[580px] sm:h-[650px] xl:h-[710px]",
+              : "h-[560px] sm:h-[630px] xl:h-[670px]",
         )}
       >
-        <div ref={canvasHostRef} className="h-full w-full touch-none" />
+        <div className="relative min-w-0 flex-1 select-none overscroll-contain">
+          <div ref={canvasHostRef} className="h-full w-full touch-none" />
 
-        {webglError && (
-          <div className="absolute inset-0 flex items-center justify-center bg-[#060c18] p-6 text-center text-sm text-slate-300">
-            {webglError}
-          </div>
-        )}
+          {webglError && (
+            <div className="absolute inset-0 flex items-center justify-center bg-[#060c18] p-6 text-center text-sm text-slate-300">
+              {webglError}
+            </div>
+          )}
 
-        {/* Crisp Projected 3D Room Nameplates */}
-        <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
-          {signposts.map((sp) => (
-            <button
-              key={sp.id}
-              ref={(el) => {
-                if (el) signpostRefs.current.set(sp.id, el);
-                else signpostRefs.current.delete(sp.id);
-              }}
-              type="button"
-              onClick={() => {
-                flyToPreset(sp.preset);
-                if (sp.clickableRoom) onSelect({ kind: "room", room: sp.clickableRoom });
-              }}
-              style={{
-                opacity: 0,
-                borderColor: sp.accentCss,
-              }}
-              className="pointer-events-auto absolute left-0 top-0 rounded-lg border bg-[#07101f]/88 px-2.5 py-1 text-center shadow-lg backdrop-blur-md transition-colors hover:bg-[#0e1c36] cursor-pointer"
-            >
-              <div
-                style={{ color: sp.accentCss }}
-                className="whitespace-nowrap font-mono text-[10px] font-extrabold tracking-wider"
-              >
-                {sp.title}
-              </div>
-              <div className="whitespace-nowrap text-[9.5px] font-medium text-slate-300">
-                {sp.subtitle}
-              </div>
-            </button>
-          ))}
-
-          {/* Crisp Projected 3D Station Code Pills */}
-          {placements.map(({ machine }: { machine: Floor3DMachine }) => {
-            const vs = resolveVisualStatus(machine);
-            const vis = STATUS_VISUALS[vs] ?? STATUS_VISUALS.AVAILABLE;
-            const isSel = selectedMachineId === machine.machine_id;
-            return (
+          {/* Crisp Projected 3D Room Nameplates */}
+          <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+            {signposts.map((sp) => (
               <button
-                key={machine.machine_id}
+                key={sp.id}
                 ref={(el) => {
-                  if (el) labelRefs.current.set(machine.machine_id, el);
-                  else labelRefs.current.delete(machine.machine_id);
+                  if (el) signpostRefs.current.set(sp.id, el);
+                  else signpostRefs.current.delete(sp.id);
                 }}
                 type="button"
-                onClick={() => onSelect({ kind: "machine", machineId: machine.machine_id })}
-                onDoubleClick={() => {
-                  onSelect({ kind: "machine", machineId: machine.machine_id });
-                  flyToMachine(machine.machine_id);
+                onClick={() => {
+                  flyToPreset(sp.preset);
+                  if (sp.clickableRoom) onSelect({ kind: "room", room: sp.clickableRoom });
                 }}
                 style={{
                   opacity: 0,
-                  borderColor: isSel ? "#67e8f9" : vis.colorCss,
+                  borderColor: sp.accentCss,
                 }}
-                className={cn(
-                  "pointer-events-auto absolute left-0 top-0 inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold shadow-md backdrop-blur-sm transition-colors cursor-pointer",
-                  isSel
-                    ? "z-20 bg-cyan-600/95 text-white ring-2 ring-cyan-300/60"
-                    : "bg-[#081020]/88 text-slate-100 hover:bg-[#10203a]",
-                )}
+                className="pointer-events-auto absolute left-0 top-0 rounded-lg border bg-[#07101f]/90 px-2.5 py-1 text-center shadow-lg backdrop-blur-md transition-colors hover:bg-[#0e1c36] cursor-pointer"
               >
-                <span
-                  style={{ backgroundColor: vis.colorCss }}
-                  className="h-1.5 w-1.5 shrink-0 rounded-full"
-                />
-                <span>{machine.machine_code}</span>
-                {machine.active_pos_orders > 0 && (
-                  <span className="ml-0.5 rounded-full bg-orange-400 px-1 text-[8.5px] font-black text-slate-950">
-                    {machine.active_pos_orders}
-                  </span>
-                )}
+                <div
+                  style={{ color: sp.accentCss }}
+                  className="whitespace-nowrap font-mono text-[10px] font-extrabold tracking-wider"
+                >
+                  {sp.title}
+                </div>
+                <div className="whitespace-nowrap text-[9.5px] font-medium text-slate-300">
+                  {sp.subtitle}
+                </div>
               </button>
-            );
-          })}
+            ))}
+
+            {/* Crisp Projected 3D Station Code Pills */}
+            {placements.map(({ machine }: { machine: Floor3DMachine }) => {
+              const vs = resolveVisualStatus(machine);
+              const vis = STATUS_VISUALS[vs] ?? STATUS_VISUALS.AVAILABLE;
+              const isSel = selectedMachineId === machine.machine_id;
+              return (
+                <button
+                  key={machine.machine_id}
+                  ref={(el) => {
+                    if (el) labelRefs.current.set(machine.machine_id, el);
+                    else labelRefs.current.delete(machine.machine_id);
+                  }}
+                  type="button"
+                  onClick={() => onSelect({ kind: "machine", machineId: machine.machine_id })}
+                  onDoubleClick={() => {
+                    onSelect({ kind: "machine", machineId: machine.machine_id });
+                    flyToMachine(machine.machine_id);
+                  }}
+                  style={{
+                    opacity: 0,
+                    borderColor: isSel ? "#67e8f9" : vis.colorCss,
+                  }}
+                  className={cn(
+                    "pointer-events-auto absolute left-0 top-0 inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold shadow-md backdrop-blur-sm transition-colors cursor-pointer",
+                    isSel
+                      ? "z-20 bg-cyan-600/95 text-white ring-2 ring-cyan-300/60"
+                      : "bg-[#081020]/88 text-slate-100 hover:bg-[#10203a]",
+                  )}
+                >
+                  <span
+                    style={{ backgroundColor: vis.colorCss }}
+                    className="h-1.5 w-1.5 shrink-0 rounded-full"
+                  />
+                  <span>{machine.machine_code}</span>
+                  {machine.active_pos_orders > 0 && (
+                    <span className="ml-0.5 rounded-full bg-orange-400 px-1 text-[8.5px] font-black text-slate-950">
+                      {machine.active_pos_orders}
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+          </div>
+
+          {/* Floating Hover Telemetry Tooltip */}
+          {hovered && (
+            <div
+              style={{
+                left: Math.min(hovered.x + 16, Math.max(16, (canvasHostRef.current?.clientWidth ?? 600) - 290)),
+                top: Math.max(14, hovered.y - 68),
+              }}
+              className="pointer-events-none absolute z-30 max-w-xs rounded-xl border border-cyan-400/40 bg-[#07101f]/95 px-3.5 py-2.5 text-xs text-white shadow-2xl backdrop-blur-md"
+            >
+              <div className="font-mono font-bold text-cyan-300">{hovered.title}</div>
+              <div className="mt-0.5 text-[11px] font-medium text-slate-200">{hovered.subtitle}</div>
+              {hovered.gpu && <div className="mt-0.5 text-[10.5px] text-slate-400">{hovered.gpu}</div>}
+            </div>
+          )}
+
+          {/* Bottom Architectural HUD Legend & Controls Guide */}
+          <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#07101f]/88 px-4 py-2 text-[11px] text-slate-300 backdrop-blur-md">
+            <div className="flex flex-wrap items-center gap-3.5">
+              {showMachines && (
+                <>
+                  <span className="font-mono font-extrabold text-white">
+                    {snapshot.counts.total ?? snapshot.machines.length} máy
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400 shadow-[0_0_8px_#34d399]" />
+                    Sẵn sàng ({snapshot.counts.available ?? 0})
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />
+                    Đang chơi ({snapshot.counts.in_use ?? 0})
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-purple-400 shadow-[0_0_8px_#c084fc]" />
+                    Giữ chỗ ({snapshot.counts.reserved ?? 0})
+                  </span>
+                  <span className="inline-flex items-center gap-1.5">
+                    <span className="h-2.5 w-2.5 rounded-sm bg-amber-400" />
+                    Bảo trì ({snapshot.counts.maintenance ?? 0})
+                  </span>
+                </>
+              )}
+              {showKitchen && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-orange-400" />
+                  Phòng Bếp KDS
+                </span>
+              )}
+              {showInventory && (
+                <span className="inline-flex items-center gap-1.5">
+                  <span className="h-2.5 w-2.5 rounded-sm bg-slate-400" />
+                  Phòng Kho
+                </span>
+              )}
+            </div>
+            <div className="hidden items-center gap-3 font-mono text-[10.5px] text-slate-400 lg:flex">
+              <span className="inline-flex items-center gap-1">
+                <Compass className="h-3.5 w-3.5 text-cyan-400" /> Kéo xoay 360° · Chuột phải dịch chuyển
+              </span>
+              <span className="inline-flex items-center gap-1">
+                <Crosshair className="h-3 w-3 text-cyan-400" /> Nhấn đúp máy để phóng cận cảnh
+              </span>
+            </div>
+          </div>
         </div>
 
-        {/* Floating Hover Telemetry Tooltip */}
-        {hovered && (
-          <div
-            style={{
-              left: Math.min(hovered.x + 16, Math.max(16, (viewportRef.current?.clientWidth ?? 600) - 290)),
-              top: Math.max(14, hovered.y - 68),
-            }}
-            className="pointer-events-none absolute z-30 max-w-xs rounded-xl border border-cyan-400/40 bg-[#07101f]/95 px-3.5 py-2.5 text-xs text-white shadow-2xl backdrop-blur-md"
-          >
-            <div className="font-mono font-bold text-cyan-300">{hovered.title}</div>
-            <div className="mt-0.5 text-[11px] font-medium text-slate-200">{hovered.subtitle}</div>
-            {hovered.gpu && <div className="mt-0.5 text-[10.5px] text-slate-400">{hovered.gpu}</div>}
-          </div>
-        )}
-
-        {/* Optional Floating Glass Inspector Slot (used in Fullscreen / Wide Cinema Mode) */}
+        {/* Non-Overlapping Side-by-Side Dock (ONLY rendered in Fullscreen mode when expanded!) */}
         {overlayRightSlot}
-
-        {/* Bottom Architectural HUD Legend & Controls Guide */}
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#07101f]/88 px-4 py-2 text-[11px] text-slate-300 backdrop-blur-md">
-          <div className="flex flex-wrap items-center gap-3.5">
-            {showMachines && (
-              <>
-                <span className="font-mono font-extrabold text-white">
-                  {snapshot.counts.total ?? snapshot.machines.length} máy
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-emerald-400 shadow-[0_0_8px_#34d399]" />
-                  Sẵn sàng ({snapshot.counts.available ?? 0})
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-cyan-400 shadow-[0_0_8px_#22d3ee]" />
-                  Đang chơi ({snapshot.counts.in_use ?? 0})
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-purple-400 shadow-[0_0_8px_#c084fc]" />
-                  Giữ chỗ ({snapshot.counts.reserved ?? 0})
-                </span>
-                <span className="inline-flex items-center gap-1.5">
-                  <span className="h-2.5 w-2.5 rounded-sm bg-amber-400" />
-                  Bảo trì ({snapshot.counts.maintenance ?? 0})
-                </span>
-              </>
-            )}
-            {showKitchen && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-orange-400" />
-                Phòng Bếp KDS
-              </span>
-            )}
-            {showInventory && (
-              <span className="inline-flex items-center gap-1.5">
-                <span className="h-2.5 w-2.5 rounded-sm bg-slate-400" />
-                Phòng Kho
-              </span>
-            )}
-          </div>
-          <div className="hidden items-center gap-3 font-mono text-[10.5px] text-slate-400 lg:flex">
-            <span className="inline-flex items-center gap-1">
-              <Compass className="h-3.5 w-3.5 text-cyan-400" /> Kéo xoay 360° · Chuột phải dịch chuyển
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Crosshair className="h-3 w-3 text-cyan-400" /> Nhấn đúp máy để phóng cận cảnh
-            </span>
-          </div>
-        </div>
       </div>
     </div>
   );

@@ -13,7 +13,6 @@ import {
   CreditCard,
   Crosshair,
   Monitor,
-  PanelRightOpen,
   Play,
   QrCode,
   ShieldCheck,
@@ -84,7 +83,10 @@ const SHOWCASE_CARDS: ShowcaseRoomCard[] = [
     label: "Super VIP Executive Suite",
     image: "/zones/super-vip.jpg",
     tagline: "Ryzen 7 9800X3D · RTX 4080 Super · ZOWIE 400Hz & Sofa Lounge",
-    filter: (m) => m.room_type === "SUPER_VIP" && m.sub_zone !== "ESPORT_STAGE" && m.sub_zone !== "STREAMER_STUDIO",
+    filter: (m) =>
+      m.room_type === "SUPER_VIP" &&
+      m.sub_zone !== "ESPORT_STAGE" &&
+      m.sub_zone !== "STREAMER_STUDIO",
   },
   {
     key: "ESPORT_STAGE",
@@ -140,7 +142,7 @@ export function CyberHubFloor3DPanel({
   const [focusReq, setFocusReq] = useState<{ room: string; nonce: number } | null>(null);
   const [focusMachineReq, setFocusMachineReq] = useState<{ machineId: number; nonce: number } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [inspectorOpen, setInspectorOpen] = useState(true);
+  const [fullscreenDrawerOpen, setFullscreenDrawerOpen] = useState(false);
   const [holdMinutes, setHoldMinutes] = useState<number>(30);
   const [depositMethod, setDepositMethod] = useState<"WALLET" | "VIETQR">("WALLET");
   const [reserveNote, setReserveNote] = useState("");
@@ -165,6 +167,7 @@ export function CyberHubFloor3DPanel({
     if (!snapshot || selection !== null) return;
     if (snapshot.machines.length > 0) {
       const preferred =
+        snapshot.machines.find((m) => m.status === "AVAILABLE" && m.sub_zone === "ESPORT_STAGE") ??
         snapshot.machines.find((m) => m.status === "RESERVED") ??
         snapshot.machines.find((m) => m.status === "AVAILABLE" && m.room_type === "VIP") ??
         snapshot.machines[0];
@@ -261,7 +264,7 @@ export function CyberHubFloor3DPanel({
   }
 
   if (snapshotQuery.isLoading || !snapshot) {
-    return <Skeleton className="h-[520px] rounded-3xl" />;
+    return <Skeleton className="h-[620px] rounded-3xl" />;
   }
 
   const isCustomer = snapshot.viewer_role === "CUSTOMER";
@@ -273,12 +276,11 @@ export function CyberHubFloor3DPanel({
 
   const handleSelect = (sel: Floor3DSelection) => {
     setSelection(sel);
-    setInspectorOpen(true);
+    if (isFullscreen) setFullscreenDrawerOpen(true);
   };
 
   const focusRoom = (preset: string, matcher?: (m: Floor3DMachine) => boolean) => {
     setFocusReq({ room: preset, nonce: Date.now() });
-    setInspectorOpen(true);
     if (preset === "KITCHEN" || preset === "INVENTORY" || preset === "RECEPTION") {
       setSelection({ kind: "room", room: preset });
     } else {
@@ -290,9 +292,420 @@ export function CyberHubFloor3DPanel({
     }
   };
 
+  // Shared Studio Header Thumbnail block
+  const heroImage = selectedMachine
+    ? selectedMachine.zone_image || ZONE_IMAGE[selectedMachine.room_type] || ZONE_IMAGE.STANDARD
+    : selection?.kind === "room"
+      ? ZONE_IMAGE[selection.room] ?? ZONE_IMAGE.VIP
+      : ZONE_IMAGE.VIP;
+
+  const heroCategory = selectedMachine
+    ? selectedMachine.tier_label || (ROOM_META[selectedMachine.room_type]?.label ?? selectedMachine.room_type)
+    : selection?.kind === "room" && selection.room === "KITCHEN"
+      ? "Không gian vận hành Bếp"
+      : selection?.kind === "room" && selection.room === "INVENTORY"
+        ? "Không gian Kho nguyên liệu"
+        : "Quầy Lễ Tân & Thu Ngân";
+
+  const heroTitle = selectedMachine
+    ? selectedMachine.machine_code
+    : selection?.kind === "room" && selection.room === "KITCHEN"
+      ? "Phòng Bếp KDS"
+      : selection?.kind === "room" && selection.room === "INVENTORY"
+        ? "Phòng Kho"
+        : "Lễ Tân Quầy";
+
+  const statusPill = selectedMachine && (
+    <span
+      className={cn(
+        "rounded-full px-2.5 py-0.5 text-[11px] font-bold backdrop-blur-md",
+        selectedMachine.status === "AVAILABLE" && "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/50",
+        selectedMachine.status === "IN_USE" && "bg-cyan-500/25 text-cyan-200 ring-1 ring-cyan-400/50",
+        selectedMachine.status === "RESERVED" && "bg-purple-500/25 text-purple-200 ring-1 ring-purple-400/50",
+        selectedMachine.status === "MAINTENANCE" && "bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/50",
+      )}
+    >
+      {selectedMachine.status === "AVAILABLE"
+        ? "Sẵn sàng"
+        : selectedMachine.status === "IN_USE"
+          ? "Đang chơi"
+          : selectedMachine.status === "RESERVED"
+            ? "Đã giữ chỗ"
+            : "Bảo trì"}
+    </span>
+  );
+
+  // Shared Specs Section
+  const specsBlock = selectedMachine ? (
+    <div className="space-y-2.5">
+      <div className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated/60 px-3.5 py-2">
+        <span className="text-xs font-medium text-fg-muted">{selectedMachine.name}</span>
+        <strong className="font-mono text-base font-bold text-cyan-500">
+          {formatVnd(selectedMachine.hourly_rate)}/giờ
+        </strong>
+      </div>
+      <div className="grid grid-cols-2 gap-2 text-xs">
+        <div className="rounded-xl border border-border bg-surface-elevated/45 p-2.5">
+          <div className="flex items-center gap-1 text-[10.5px] text-fg-subtle">
+            <Cpu className="h-3.5 w-3.5 text-cyan-500" /> Vi xử lý &amp; GPU
+          </div>
+          <div className="mt-1 font-semibold text-fg">{selectedMachine.specs.gpu}</div>
+          <div className="text-[11px] text-fg-muted">{selectedMachine.specs.cpu}</div>
+        </div>
+        <div className="rounded-xl border border-border bg-surface-elevated/45 p-2.5">
+          <div className="flex items-center gap-1 text-[10.5px] text-fg-subtle">
+            <Monitor className="h-3.5 w-3.5 text-cyan-500" /> Màn hình &amp; RAM
+          </div>
+          <div className="mt-1 font-semibold text-fg">{selectedMachine.specs.monitor}</div>
+          <div className="text-[11px] text-fg-muted">{selectedMachine.specs.ram}</div>
+        </div>
+      </div>
+      <div className="rounded-xl border border-border/80 bg-surface-elevated/35 px-3 py-2 text-[11.5px] text-fg-muted">
+        <span className="font-semibold text-fg">Gear &amp; Không gian:</span>{" "}
+        {selectedMachine.specs.peripherals}
+      </div>
+    </div>
+  ) : null;
+
+  // Shared Actions Section (Reservation / Staff Operations / Room Details)
+  const actionsBlock = selectedMachine ? (
+    <div className="space-y-3">
+      {selectedMachine.reservation && (
+        <div className="space-y-1.5 rounded-2xl border border-purple-500/35 bg-purple-500/10 p-3.5 text-xs">
+          <div className="flex items-center justify-between">
+            <span className="font-bold text-purple-500 dark:text-purple-300">
+              Phiếu giữ chỗ {selectedMachine.reservation.code}
+            </span>
+            <span className="font-mono font-bold text-purple-600 dark:text-purple-200">
+              Còn {formatCountdown(selectedMachine.reservation.expires_at, nowMs)}
+            </span>
+          </div>
+          {selectedMachine.reservation.customer_name && (
+            <div className="text-fg">
+              Hội viên: <strong>{selectedMachine.reservation.customer_name}</strong>
+            </div>
+          )}
+          <div className="flex items-center justify-between text-fg-muted">
+            <span>Mức cọc: {formatVnd(selectedMachine.reservation.deposit_amount)}</span>
+            <span className="font-mono">
+              {selectedMachine.reservation.status === "CONFIRMED" ? "ĐÃ XÁC NHẬN" : "CHỜ CỌC VIETQR"}
+            </span>
+          </div>
+          {selectedMachine.reservation.note && (
+            <div className="italic text-fg-muted">“{selectedMachine.reservation.note}”</div>
+          )}
+        </div>
+      )}
+
+      {isCustomer && selectedMachine.status === "AVAILABLE" && (
+        <div className="space-y-2.5 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.06] p-3.5">
+          <div className="flex items-center justify-between text-xs">
+            <span className="font-bold text-fg">Đặt giữ chỗ máy này</span>
+            <span className="font-mono font-bold text-cyan-500">
+              Cọc {formatVnd(selectedMachine.recommended_deposit)}
+            </span>
+          </div>
+
+          <div className="grid grid-cols-4 gap-1.5">
+            {[30, 60, 90, 120].map((mins) => (
+              <button
+                key={mins}
+                type="button"
+                onClick={() => setHoldMinutes(mins)}
+                className={cn(
+                  "rounded-lg border py-1 font-mono text-xs font-semibold transition cursor-pointer",
+                  holdMinutes === mins
+                    ? "border-cyan-400 bg-cyan-500/20 text-cyan-300"
+                    : "border-border bg-surface text-fg-muted hover:text-fg",
+                )}
+              >
+                {mins}p
+              </button>
+            ))}
+          </div>
+
+          <div className="grid grid-cols-2 gap-1.5">
+            <button
+              type="button"
+              onClick={() => setDepositMethod("WALLET")}
+              className={cn(
+                "flex items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs font-semibold transition cursor-pointer",
+                depositMethod === "WALLET"
+                  ? "border-emerald-400 bg-emerald-500/15 text-emerald-500 dark:text-emerald-300"
+                  : "border-border bg-surface text-fg-muted",
+              )}
+            >
+              <Wallet className="h-3.5 w-3.5" /> Ví hội viên
+            </button>
+            <button
+              type="button"
+              onClick={() => setDepositMethod("VIETQR")}
+              className={cn(
+                "flex items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs font-semibold transition cursor-pointer",
+                depositMethod === "VIETQR"
+                  ? "border-cyan-400 bg-cyan-500/15 text-cyan-500 dark:text-cyan-300"
+                  : "border-border bg-surface text-fg-muted",
+              )}
+            >
+              <QrCode className="h-3.5 w-3.5" /> Cọc VietQR
+            </button>
+          </div>
+
+          <input
+            value={reserveNote}
+            onChange={(e) => setReserveNote(e.target.value)}
+            placeholder="Ghi chú (VD: Đánh giải / Đi 2 người)..."
+            className="h-8.5 w-full rounded-xl border border-border bg-surface px-3 text-xs text-fg placeholder:text-fg-subtle focus:border-cyan-400 focus:outline-none"
+          />
+
+          <Button
+            type="button"
+            variant="primary"
+            size="sm"
+            className="w-full"
+            disabled={customerReserveMutation.isPending}
+            onClick={() => customerReserveMutation.mutate(selectedMachine)}
+          >
+            <CalendarClock className="h-4 w-4" />
+            {depositMethod === "VIETQR"
+              ? `Tạo VietQR cọc ${formatVnd(selectedMachine.recommended_deposit)}`
+              : `Giữ máy ${selectedMachine.machine_code} ngay`}
+          </Button>
+          <p className="flex items-start gap-1.5 text-[10.5px] text-fg-subtle">
+            <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
+            Tiền cọc giữ nguyên trong ví để trừ vào giờ chơi khi check-in; tự giải phóng nếu quá hạn.
+          </p>
+        </div>
+      )}
+
+      {isCustomer && selectedMachine.reservation?.is_mine && (
+        <Button
+          type="button"
+          variant="danger"
+          size="sm"
+          className="w-full"
+          disabled={customerCancelMutation.isPending}
+          onClick={() => customerCancelMutation.mutate(selectedMachine.reservation!.id)}
+        >
+          <XCircle className="h-4 w-4" /> Hủy giữ chỗ máy {selectedMachine.machine_code}
+        </Button>
+      )}
+
+      {isCustomer && selectedMachine.status === "IN_USE" && (
+        <div className="rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.06] p-3.5 text-xs text-fg-muted">
+          Máy <strong className="font-mono text-fg">{selectedMachine.machine_code}</strong> hiện đang có hội viên sử dụng. Hãy chọn một máy màu <strong className="text-emerald-500">Xanh lá (Sẵn sàng)</strong> trên sơ đồ 3D để đặt giữ chỗ trước.
+        </div>
+      )}
+
+      {isCustomer && selectedMachine.status === "MAINTENANCE" && (
+        <div className="rounded-2xl border border-amber-500/30 bg-amber-500/[0.08] p-3.5 text-xs text-amber-600 dark:text-amber-300">
+          Máy <strong className="font-mono">{selectedMachine.machine_code}</strong> đang được kỹ thuật viên bảo trì định kỳ.
+        </div>
+      )}
+
+      {canOperateStaff && (
+        <div className="space-y-2">
+          {selectedMachine.status === "RESERVED" && selectedMachine.reservation && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button
+                type="button"
+                size="sm"
+                variant="primary"
+                disabled={
+                  staffCheckInMutation.isPending ||
+                  selectedMachine.reservation.status !== "CONFIRMED"
+                }
+                onClick={() => staffCheckInMutation.mutate(selectedMachine.reservation!.id)}
+              >
+                <CheckCircle2 className="h-3.5 w-3.5" /> Check-in mở máy
+              </Button>
+              <Button
+                type="button"
+                size="sm"
+                variant="danger"
+                disabled={staffCancelMutation.isPending}
+                onClick={() => staffCancelMutation.mutate(selectedMachine.reservation!.id)}
+              >
+                <XCircle className="h-3.5 w-3.5" /> Hủy giữ chỗ
+              </Button>
+            </div>
+          )}
+
+          {selectedMachine.status === "AVAILABLE" && (
+            <div className="grid grid-cols-2 gap-2">
+              {onStaffOpenMachine && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => onStaffOpenMachine(selectedMachine.machine_id)}
+                >
+                  <Play className="h-3.5 w-3.5" /> Mở máy
+                </Button>
+              )}
+              {onStaffReserveMachine && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => onStaffReserveMachine(selectedMachine)}
+                >
+                  <CalendarClock className="h-3.5 w-3.5" /> Giữ chỗ hộ
+                </Button>
+              )}
+            </div>
+          )}
+
+          {selectedMachine.status === "IN_USE" && (
+            <div className="grid grid-cols-2 gap-2">
+              {onStaffTransferMachine && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  onClick={() => onStaffTransferMachine(selectedMachine.machine_id)}
+                >
+                  <ArrowRightLeft className="h-3.5 w-3.5" /> Chuyển máy
+                </Button>
+              )}
+              {onStaffCheckoutMachine && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="primary"
+                  onClick={() => onStaffCheckoutMachine(selectedMachine.machine_id)}
+                >
+                  <CreditCard className="h-3.5 w-3.5" /> Thanh toán
+                </Button>
+              )}
+            </div>
+          )}
+
+          {onStaffToggleMaintenance && selectedMachine.status !== "IN_USE" && (
+            <Button
+              type="button"
+              size="sm"
+              variant="ghost"
+              className="w-full"
+              onClick={() =>
+                onStaffToggleMaintenance(
+                  selectedMachine.machine_id,
+                  selectedMachine.status !== "MAINTENANCE",
+                )
+              }
+            >
+              <Wrench className="h-3.5 w-3.5" />
+              {selectedMachine.status === "MAINTENANCE"
+                ? "Mở lại máy sẵn sàng"
+                : "Chuyển sang bảo trì"}
+            </Button>
+          )}
+        </div>
+      )}
+    </div>
+  ) : selection?.kind === "room" && selection.room === "KITCHEN" ? (
+    <div className="space-y-3">
+      <div className="grid grid-cols-3 gap-2 text-center">
+        <div className="rounded-xl border border-border bg-surface-elevated/60 p-2.5">
+          <div className="font-mono text-lg font-extrabold text-amber-500">
+            {snapshot.back_of_house.kitchen?.new_orders ?? 0}
+          </div>
+          <div className="text-[11px] text-fg-muted">Đơn mới</div>
+        </div>
+        <div className="rounded-xl border border-border bg-surface-elevated/60 p-2.5">
+          <div className="font-mono text-lg font-extrabold text-cyan-500">
+            {snapshot.back_of_house.kitchen?.preparing_orders ?? 0}
+          </div>
+          <div className="text-[11px] text-fg-muted">Đang làm</div>
+        </div>
+        <div className="rounded-xl border border-border bg-surface-elevated/60 p-2.5">
+          <div className="font-mono text-lg font-extrabold text-emerald-500">
+            {snapshot.back_of_house.kitchen?.served_orders ?? 0}
+          </div>
+          <div className="text-[11px] text-fg-muted">Đã giao</div>
+        </div>
+      </div>
+      {(snapshot.back_of_house.kitchen?.active_machine_codes?.length ?? 0) > 0 && (
+        <div>
+          <div className="text-xs font-semibold text-fg-muted">Ghế đang chờ giao đồ ăn / nước uống:</div>
+          <div className="mt-1.5 flex flex-wrap gap-1.5">
+            {(snapshot.back_of_house.kitchen?.active_machine_codes ?? []).map((code) => {
+              const target = snapshot.machines.find((m) => m.machine_code === code);
+              return (
+                <button
+                  key={code}
+                  type="button"
+                  onClick={() => {
+                    if (!target) return;
+                    setSelection({ kind: "machine", machineId: target.machine_id });
+                    setFocusMachineReq({ machineId: target.machine_id, nonce: Date.now() });
+                  }}
+                  className="rounded-lg border border-orange-500/35 bg-orange-500/12 px-2.5 py-1 font-mono text-xs font-bold text-orange-500 dark:text-orange-300 cursor-pointer"
+                >
+                  {code}
+                </button>
+              );
+            })}
+          </div>
+        </div>
+      )}
+      <Button type="button" size="sm" variant="primary" className="w-full" onClick={() => navigate("/pos")}>
+        Mở màn hình Bếp KDS <ArrowRight className="h-4 w-4" />
+      </Button>
+    </div>
+  ) : selection?.kind === "room" && selection.room === "INVENTORY" ? (
+    <div className="space-y-3">
+      <div className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated/60 px-3.5 py-2.5 text-xs">
+        <span className="text-fg-muted">Tổng danh mục nguyên liệu</span>
+        <strong className="font-mono text-base text-fg">
+          {snapshot.back_of_house.inventory?.total_ingredients ?? 0} SKU
+        </strong>
+      </div>
+      {(snapshot.back_of_house.inventory?.low_stock_count ?? 0) > 0 ? (
+        <div className="space-y-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs">
+          <div className="flex items-center gap-1.5 font-bold text-amber-600 dark:text-amber-300">
+            <AlertTriangle className="h-4 w-4" />
+            {snapshot.back_of_house.inventory!.low_stock_count} mặt hàng chạm ngưỡng đặt lại
+          </div>
+          {(snapshot.back_of_house.inventory?.low_stock_items ?? []).slice(0, 5).map((item) => (
+            <div key={String(item.name)} className="flex justify-between text-fg-muted">
+              <span>{String(item.name)}</span>
+              <span className="font-mono font-bold text-fg">
+                {String(item.available)}/{String(item.reorder_point)} {String(item.unit)}
+              </span>
+            </div>
+          ))}
+        </div>
+      ) : (
+        <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/8 p-3 text-xs text-emerald-600 dark:text-emerald-300">
+          Toàn bộ nguyên liệu trong kho đều trên mức an toàn.
+        </div>
+      )}
+      <Button type="button" size="sm" variant="primary" className="w-full" onClick={() => navigate("/backoffice")}>
+        Mở phân hệ Kho &amp; Mua hàng <ArrowRight className="h-4 w-4" />
+      </Button>
+    </div>
+  ) : (
+    <div className="space-y-3 text-xs text-fg-muted">
+      <p>
+        Quầy Lễ Tân &amp; Thu Ngân điều phối check-in phiếu đặt máy trước, nạp ví VietQR và quản lý ca làm việc.
+      </p>
+      <div className="grid grid-cols-2 gap-2 font-mono">
+        <div className="rounded-xl border border-border bg-surface-elevated/60 p-3">
+          <div className="text-lg font-extrabold text-emerald-500">{snapshot.counts.available ?? 0}</div>
+          <div className="text-[11px]">Máy sẵn sàng</div>
+        </div>
+        <div className="rounded-xl border border-border bg-surface-elevated/60 p-3">
+          <div className="text-lg font-extrabold text-purple-500">{snapshot.counts.reserved ?? 0}</div>
+          <div className="text-[11px]">Đang giữ chỗ</div>
+        </div>
+      </div>
+    </div>
+  );
+
   return (
     <div className="space-y-5">
-      {/* Active Customer Reservations Banner (if customer holds a seat) */}
+      {/* Active Customer Reservations Banner */}
       {isCustomer && activeMyReservations.length > 0 && (
         <div className="rounded-2xl border border-purple-500/35 bg-purple-500/10 p-4">
           <div className="flex flex-wrap items-center justify-between gap-2">
@@ -348,7 +761,7 @@ export function CyberHubFloor3DPanel({
         </div>
       )}
 
-      {/* Full-Width Cinema WebGL 3D Arena + Collapsible Floating Glass Inspector */}
+      {/* 100% Unobstructed Full-Width WebGL 3D Arena (Zero Overlapping Panels!) */}
       <CyberHubArena3D
         snapshot={snapshot}
         selection={selection}
@@ -356,889 +769,100 @@ export function CyberHubFloor3DPanel({
         focusRoomRequest={focusReq}
         focusMachineRequest={focusMachineReq}
         isFullscreen={isFullscreen}
-        onToggleFullscreen={() => setIsFullscreen((v) => !v)}
+        onToggleFullscreen={() => {
+          setIsFullscreen((v) => {
+            if (v) setFullscreenDrawerOpen(false);
+            return !v;
+          });
+        }}
         compact={compact}
         overlayRightSlot={
-          inspectorOpen ? (
-            <div className="pointer-events-auto absolute right-3 top-3 z-20 hidden w-[340px] max-h-[calc(100%-64px)] overflow-y-auto rounded-2xl border border-white/15 bg-surface/92 shadow-2xl backdrop-blur-xl xl:block">
-              <button
-                type="button"
-                title="Thu gọn bảng thông tin để xem toàn bộ 3D"
-                onClick={() => setInspectorOpen(false)}
-                className="absolute right-2.5 top-2.5 z-20 inline-flex items-center gap-1 rounded-lg border border-white/20 bg-slate-950/75 px-2 py-1 text-[11px] font-semibold text-slate-200 backdrop-blur-md transition hover:bg-slate-900 hover:text-white cursor-pointer"
-              >
-                Ẩn bảng <ChevronRight className="h-3.5 w-3.5" />
-              </button>
-              {/* Photorealistic Studio Architectural Render Header */}
-              <div className="relative h-36 w-full overflow-hidden bg-slate-950">
-                <img
-                  src={
-                    selectedMachine
-                      ? selectedMachine.zone_image || ZONE_IMAGE[selectedMachine.room_type] || ZONE_IMAGE.STANDARD
-                      : selection?.kind === "room"
-                        ? ZONE_IMAGE[selection.room] ?? ZONE_IMAGE.VIP
-                        : ZONE_IMAGE.VIP
-                  }
-                  alt="Không gian kiến trúc CyberHub"
-                  className="h-full w-full object-cover"
-                />
+          isFullscreen && fullscreenDrawerOpen ? (
+            <aside className="flex w-[360px] shrink-0 flex-col overflow-y-auto border-l border-white/10 bg-surface shadow-2xl">
+              <div className="relative h-40 w-full shrink-0 overflow-hidden bg-slate-950">
+                <img src={heroImage} alt="Không gian kiến trúc CyberHub" className="h-full w-full object-cover" />
                 <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/45 to-transparent" />
-                <div className="absolute inset-x-3.5 bottom-2.5 flex items-end justify-between gap-2">
+                <button
+                  type="button"
+                  onClick={() => setFullscreenDrawerOpen(false)}
+                  className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-lg border border-white/20 bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-slate-200 backdrop-blur-md hover:bg-slate-900 hover:text-white cursor-pointer"
+                >
+                  Đóng bảng <ChevronRight className="h-3.5 w-3.5" />
+                </button>
+                <div className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-2">
                   <div>
                     <div className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-cyan-300">
-                      {selectedMachine
-                        ? selectedMachine.tier_label ||
-                          (ROOM_META[selectedMachine.room_type]?.label ?? selectedMachine.room_type)
-                        : selection?.kind === "room" && selection.room === "KITCHEN"
-                          ? "Không gian vận hành Bếp"
-                          : selection?.kind === "room" && selection.room === "INVENTORY"
-                            ? "Không gian Kho nguyên liệu"
-                            : "Quầy Lễ Tân & Thu Ngân"}
+                      {heroCategory}
                     </div>
-                    <div className="mt-0.5 flex items-center gap-2">
-                      <h3 className="font-mono text-xl font-extrabold text-white">
-                        {selectedMachine
-                          ? selectedMachine.machine_code
-                          : selection?.kind === "room" && selection.room === "KITCHEN"
-                            ? "Phòng Bếp KDS"
-                            : selection?.kind === "room" && selection.room === "INVENTORY"
-                              ? "Phòng Kho"
-                              : "Lễ Tân Quầy"}
-                      </h3>
-                      {selectedMachine && (
-                        <button
-                          type="button"
-                          title="Phóng cận cảnh máy này trong 3D"
-                          onClick={() =>
-                            setFocusMachineReq({ machineId: selectedMachine.machine_id, nonce: Date.now() })
-                          }
-                          className="inline-flex items-center gap-1 rounded-md bg-cyan-500/25 px-2 py-0.5 text-[10.5px] font-semibold text-cyan-200 ring-1 ring-cyan-400/40 transition hover:bg-cyan-500/40 cursor-pointer"
-                        >
-                          <Crosshair className="h-3 w-3" /> Cận cảnh
-                        </button>
-                      )}
-                    </div>
+                    <h3 className="mt-0.5 font-mono text-2xl font-extrabold text-white">{heroTitle}</h3>
                   </div>
-                  {selectedMachine && (
-                    <span
-                      className={cn(
-                        "rounded-full px-2.5 py-0.5 text-[11px] font-bold backdrop-blur-md",
-                        selectedMachine.status === "AVAILABLE" &&
-                          "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/50",
-                        selectedMachine.status === "IN_USE" &&
-                          "bg-cyan-500/25 text-cyan-200 ring-1 ring-cyan-400/50",
-                        selectedMachine.status === "RESERVED" &&
-                          "bg-purple-500/25 text-purple-200 ring-1 ring-purple-400/50",
-                        selectedMachine.status === "MAINTENANCE" &&
-                          "bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/50",
-                      )}
-                    >
-                      {selectedMachine.status === "AVAILABLE"
-                        ? "Sẵn sàng"
-                        : selectedMachine.status === "IN_USE"
-                          ? "Đang chơi"
-                          : selectedMachine.status === "RESERVED"
-                            ? "Đã giữ chỗ"
-                            : "Bảo trì"}
-                    </span>
-                  )}
+                  {statusPill}
                 </div>
               </div>
-
-              {/* Inspector Body (Desktop Floating Glass Drawer) */}
-              <div className="space-y-3.5 p-4 text-sm">
-                {selectedMachine ? (
-                  <>
-                    <div className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated/60 px-3 py-2">
-                      <span className="text-xs text-fg-muted">{selectedMachine.name}</span>
-                      <strong className="font-mono text-sm font-bold text-cyan-500">
-                        {formatVnd(selectedMachine.hourly_rate)}/giờ
-                      </strong>
-                    </div>
-
-                    <div className="grid grid-cols-2 gap-2 text-xs">
-                      <div className="rounded-xl border border-border bg-surface-elevated/45 p-2.5">
-                        <div className="flex items-center gap-1 text-[10.5px] text-fg-subtle">
-                          <Cpu className="h-3.5 w-3.5 text-cyan-500" /> Vi xử lý &amp; GPU
-                        </div>
-                        <div className="mt-1 font-semibold text-fg">{selectedMachine.specs.gpu}</div>
-                        <div className="text-[10.5px] text-fg-muted">{selectedMachine.specs.cpu}</div>
-                      </div>
-                      <div className="rounded-xl border border-border bg-surface-elevated/45 p-2.5">
-                        <div className="flex items-center gap-1 text-[10.5px] text-fg-subtle">
-                          <Monitor className="h-3.5 w-3.5 text-cyan-500" /> Màn hình &amp; RAM
-                        </div>
-                        <div className="mt-1 font-semibold text-fg">{selectedMachine.specs.monitor}</div>
-                        <div className="text-[10.5px] text-fg-muted">{selectedMachine.specs.ram}</div>
-                      </div>
-                    </div>
-                    <div className="rounded-xl border border-border/80 bg-surface-elevated/35 px-3 py-2 text-[11px] text-fg-muted">
-                      <span className="font-semibold text-fg">Gear &amp; Không gian:</span>{" "}
-                      {selectedMachine.specs.peripherals}
-                    </div>
-
-                    {selectedMachine.reservation && (
-                      <div className="space-y-1.5 rounded-2xl border border-purple-500/35 bg-purple-500/10 p-3 text-xs">
-                        <div className="flex items-center justify-between">
-                          <span className="font-bold text-purple-500 dark:text-purple-300">
-                            Phiếu giữ chỗ {selectedMachine.reservation.code}
-                          </span>
-                          <span className="font-mono font-bold text-purple-600 dark:text-purple-200">
-                            Còn {formatCountdown(selectedMachine.reservation.expires_at, nowMs)}
-                          </span>
-                        </div>
-                        {selectedMachine.reservation.customer_name && (
-                          <div className="text-fg">
-                            Hội viên: <strong>{selectedMachine.reservation.customer_name}</strong>
-                          </div>
-                        )}
-                        <div className="flex items-center justify-between text-fg-muted">
-                          <span>Mức cọc: {formatVnd(selectedMachine.reservation.deposit_amount)}</span>
-                          <span className="font-mono">
-                            {selectedMachine.reservation.status === "CONFIRMED"
-                              ? "ĐÃ XÁC NHẬN"
-                              : "CHỜ CỌC VIETQR"}
-                          </span>
-                        </div>
-                        {selectedMachine.reservation.note && (
-                          <div className="italic text-fg-muted">“{selectedMachine.reservation.note}”</div>
-                        )}
-                      </div>
-                    )}
-
-                    {isCustomer && selectedMachine.status === "AVAILABLE" && (
-                      <div className="space-y-2.5 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.06] p-3">
-                        <div className="flex items-center justify-between text-xs">
-                          <span className="font-bold text-fg">Đặt giữ chỗ máy này</span>
-                          <span className="font-mono font-bold text-cyan-500">
-                            Cọc {formatVnd(selectedMachine.recommended_deposit)}
-                          </span>
-                        </div>
-
-                        <div className="grid grid-cols-4 gap-1.5">
-                          {[30, 60, 90, 120].map((mins) => (
-                            <button
-                              key={mins}
-                              type="button"
-                              onClick={() => setHoldMinutes(mins)}
-                              className={cn(
-                                "rounded-lg border py-1 font-mono text-xs font-semibold transition cursor-pointer",
-                                holdMinutes === mins
-                                  ? "border-cyan-400 bg-cyan-500/20 text-cyan-300"
-                                  : "border-border bg-surface text-fg-muted hover:text-fg",
-                              )}
-                            >
-                              {mins}p
-                            </button>
-                          ))}
-                        </div>
-
-                        <div className="grid grid-cols-2 gap-1.5">
-                          <button
-                            type="button"
-                            onClick={() => setDepositMethod("WALLET")}
-                            className={cn(
-                              "flex items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs font-semibold transition cursor-pointer",
-                              depositMethod === "WALLET"
-                                ? "border-emerald-400 bg-emerald-500/15 text-emerald-500 dark:text-emerald-300"
-                                : "border-border bg-surface text-fg-muted",
-                            )}
-                          >
-                            <Wallet className="h-3.5 w-3.5" /> Ví hội viên
-                          </button>
-                          <button
-                            type="button"
-                            onClick={() => setDepositMethod("VIETQR")}
-                            className={cn(
-                              "flex items-center justify-center gap-1.5 rounded-xl border py-1.5 text-xs font-semibold transition cursor-pointer",
-                              depositMethod === "VIETQR"
-                                ? "border-cyan-400 bg-cyan-500/15 text-cyan-500 dark:text-cyan-300"
-                                : "border-border bg-surface text-fg-muted",
-                            )}
-                          >
-                            <QrCode className="h-3.5 w-3.5" /> Cọc VietQR
-                          </button>
-                        </div>
-
-                        <input
-                          value={reserveNote}
-                          onChange={(e) => setReserveNote(e.target.value)}
-                          placeholder="Ghi chú (VD: Đánh giải / Đi 2 người)..."
-                          className="h-8 w-full rounded-xl border border-border bg-surface px-2.5 text-xs text-fg placeholder:text-fg-subtle focus:border-cyan-400 focus:outline-none"
-                        />
-
-                        <Button
-                          type="button"
-                          variant="primary"
-                          size="sm"
-                          className="w-full"
-                          disabled={customerReserveMutation.isPending}
-                          onClick={() => customerReserveMutation.mutate(selectedMachine)}
-                        >
-                          <CalendarClock className="h-4 w-4" />
-                          {depositMethod === "VIETQR"
-                            ? `Tạo VietQR cọc ${formatVnd(selectedMachine.recommended_deposit)}`
-                            : `Giữ máy ${selectedMachine.machine_code} ngay`}
-                        </Button>
-                        <p className="flex items-start gap-1.5 text-[10.5px] text-fg-subtle">
-                          <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                          Tiền cọc giữ nguyên trong ví để trừ giờ chơi khi check-in; tự giải phóng nếu quá hạn.
-                        </p>
-                      </div>
-                    )}
-
-                    {isCustomer && selectedMachine.reservation?.is_mine && (
-                      <Button
-                        type="button"
-                        variant="danger"
-                        size="sm"
-                        className="w-full"
-                        disabled={customerCancelMutation.isPending}
-                        onClick={() => customerCancelMutation.mutate(selectedMachine.reservation!.id)}
-                      >
-                        <XCircle className="h-4 w-4" /> Hủy giữ chỗ máy {selectedMachine.machine_code}
-                      </Button>
-                    )}
-
-                    {canOperateStaff && (
-                      <div className="space-y-2 pt-0.5">
-                        {selectedMachine.status === "RESERVED" && selectedMachine.reservation && (
-                          <div className="grid grid-cols-2 gap-2">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="primary"
-                              disabled={
-                                staffCheckInMutation.isPending ||
-                                selectedMachine.reservation.status !== "CONFIRMED"
-                              }
-                              onClick={() => staffCheckInMutation.mutate(selectedMachine.reservation!.id)}
-                            >
-                              <CheckCircle2 className="h-3.5 w-3.5" /> Check-in mở máy
-                            </Button>
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="danger"
-                              disabled={staffCancelMutation.isPending}
-                              onClick={() => staffCancelMutation.mutate(selectedMachine.reservation!.id)}
-                            >
-                              <XCircle className="h-3.5 w-3.5" /> Hủy giữ chỗ
-                            </Button>
-                          </div>
-                        )}
-
-                        {selectedMachine.status === "AVAILABLE" && (
-                          <div className="grid grid-cols-2 gap-2">
-                            {onStaffOpenMachine && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="primary"
-                                onClick={() => onStaffOpenMachine(selectedMachine.machine_id)}
-                              >
-                                <Play className="h-3.5 w-3.5" /> Mở máy
-                              </Button>
-                            )}
-                            {onStaffReserveMachine && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => onStaffReserveMachine(selectedMachine)}
-                              >
-                                <CalendarClock className="h-3.5 w-3.5" /> Giữ chỗ hộ
-                              </Button>
-                            )}
-                          </div>
-                        )}
-
-                        {selectedMachine.status === "IN_USE" && (
-                          <div className="grid grid-cols-2 gap-2">
-                            {onStaffTransferMachine && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="secondary"
-                                onClick={() => onStaffTransferMachine(selectedMachine.machine_id)}
-                              >
-                                <ArrowRightLeft className="h-3.5 w-3.5" /> Chuyển máy
-                              </Button>
-                            )}
-                            {onStaffCheckoutMachine && (
-                              <Button
-                                type="button"
-                                size="sm"
-                                variant="primary"
-                                onClick={() => onStaffCheckoutMachine(selectedMachine.machine_id)}
-                              >
-                                <CreditCard className="h-3.5 w-3.5" /> Thanh toán
-                              </Button>
-                            )}
-                          </div>
-                        )}
-
-                        {onStaffToggleMaintenance && selectedMachine.status !== "IN_USE" && (
-                          <Button
-                            type="button"
-                            size="sm"
-                            variant="ghost"
-                            className="w-full"
-                            onClick={() =>
-                              onStaffToggleMaintenance(
-                                selectedMachine.machine_id,
-                                selectedMachine.status !== "MAINTENANCE",
-                              )
-                            }
-                          >
-                            <Wrench className="h-3.5 w-3.5" />
-                            {selectedMachine.status === "MAINTENANCE"
-                              ? "Mở lại máy sẵn sàng"
-                              : "Chuyển sang bảo trì"}
-                          </Button>
-                        )}
-                      </div>
-                    )}
-                  </>
-                ) : selection?.kind === "room" && selection.room === "KITCHEN" ? (
-                  <div className="space-y-3">
-                    <div className="grid grid-cols-3 gap-2 text-center">
-                      <div className="rounded-xl border border-border bg-surface-elevated/60 p-2">
-                        <div className="font-mono text-lg font-extrabold text-amber-500">
-                          {snapshot.back_of_house.kitchen?.new_orders ?? 0}
-                        </div>
-                        <div className="text-[10.5px] text-fg-muted">Đơn mới</div>
-                      </div>
-                      <div className="rounded-xl border border-border bg-surface-elevated/60 p-2">
-                        <div className="font-mono text-lg font-extrabold text-cyan-500">
-                          {snapshot.back_of_house.kitchen?.preparing_orders ?? 0}
-                        </div>
-                        <div className="text-[10.5px] text-fg-muted">Đang làm</div>
-                      </div>
-                      <div className="rounded-xl border border-border bg-surface-elevated/60 p-2">
-                        <div className="font-mono text-lg font-extrabold text-emerald-500">
-                          {snapshot.back_of_house.kitchen?.served_orders ?? 0}
-                        </div>
-                        <div className="text-[10.5px] text-fg-muted">Đã giao</div>
-                      </div>
-                    </div>
-                    {(snapshot.back_of_house.kitchen?.active_machine_codes?.length ?? 0) > 0 && (
-                      <div>
-                        <div className="text-xs font-semibold text-fg-muted">
-                          Ghế đang chờ giao đồ ăn / nước uống:
-                        </div>
-                        <div className="mt-1.5 flex flex-wrap gap-1.5">
-                          {(snapshot.back_of_house.kitchen?.active_machine_codes ?? []).map((code) => {
-                            const target = snapshot.machines.find((m) => m.machine_code === code);
-                            return (
-                              <button
-                                key={code}
-                                type="button"
-                                onClick={() => {
-                                  if (!target) return;
-                                  setSelection({ kind: "machine", machineId: target.machine_id });
-                                  setFocusMachineReq({ machineId: target.machine_id, nonce: Date.now() });
-                                }}
-                                className="rounded-lg border border-orange-500/35 bg-orange-500/12 px-2 py-0.5 font-mono text-xs font-bold text-orange-500 dark:text-orange-300 cursor-pointer"
-                              >
-                                {code}
-                              </button>
-                            );
-                          })}
-                        </div>
-                      </div>
-                    )}
-                    <Button type="button" size="sm" variant="primary" className="w-full" onClick={() => navigate("/pos")}>
-                      Mở màn hình Bếp KDS <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ) : selection?.kind === "room" && selection.room === "INVENTORY" ? (
-                  <div className="space-y-3">
-                    <div className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated/60 px-3 py-2 text-xs">
-                      <span className="text-fg-muted">Tổng danh mục nguyên liệu</span>
-                      <strong className="font-mono text-sm text-fg">
-                        {snapshot.back_of_house.inventory?.total_ingredients ?? 0} SKU
-                      </strong>
-                    </div>
-                    {(snapshot.back_of_house.inventory?.low_stock_count ?? 0) > 0 ? (
-                      <div className="space-y-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-2.5 text-xs">
-                        <div className="flex items-center gap-1.5 font-bold text-amber-600 dark:text-amber-300">
-                          <AlertTriangle className="h-4 w-4" />
-                          {snapshot.back_of_house.inventory!.low_stock_count} mặt hàng chạm ngưỡng đặt lại
-                        </div>
-                        {(snapshot.back_of_house.inventory?.low_stock_items ?? []).slice(0, 5).map((item) => (
-                          <div key={String(item.name)} className="flex justify-between text-fg-muted">
-                            <span>{String(item.name)}</span>
-                            <span className="font-mono font-bold text-fg">
-                              {String(item.available)}/{String(item.reorder_point)} {String(item.unit)}
-                            </span>
-                          </div>
-                        ))}
-                      </div>
-                    ) : (
-                      <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/8 p-2.5 text-xs text-emerald-600 dark:text-emerald-300">
-                        Toàn bộ nguyên liệu trong kho đều trên mức an toàn.
-                      </div>
-                    )}
-                    <Button
-                      type="button"
-                      size="sm"
-                      variant="primary"
-                      className="w-full"
-                      onClick={() => navigate("/backoffice")}
-                    >
-                      Mở phân hệ Kho &amp; Mua hàng <ArrowRight className="h-4 w-4" />
-                    </Button>
-                  </div>
-                ) : (
-                  <div className="space-y-3 text-xs text-fg-muted">
-                    <p>
-                      Quầy Lễ Tân &amp; Thu Ngân điều phối check-in phiếu đặt máy trước, nạp ví VietQR và quản lý ca làm việc.
-                    </p>
-                    <div className="grid grid-cols-2 gap-2 font-mono">
-                      <div className="rounded-xl border border-border bg-surface-elevated/60 p-2.5">
-                        <div className="text-lg font-extrabold text-emerald-500">{snapshot.counts.available ?? 0}</div>
-                        <div className="text-[11px]">Máy sẵn sàng</div>
-                      </div>
-                      <div className="rounded-xl border border-border bg-surface-elevated/60 p-2.5">
-                        <div className="text-lg font-extrabold text-purple-500">{snapshot.counts.reserved ?? 0}</div>
-                        <div className="text-[11px]">Đang giữ chỗ</div>
-                      </div>
-                    </div>
-                  </div>
-                )}
+              <div className="space-y-4 p-4">
+                {specsBlock}
+                {actionsBlock}
               </div>
-            </div>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setInspectorOpen(true)}
-              className="pointer-events-auto absolute right-3 top-3 z-20 hidden items-center gap-1.5 rounded-xl border border-cyan-400/40 bg-[#081020]/90 px-3 py-2 text-xs font-semibold text-cyan-200 shadow-xl backdrop-blur-md transition hover:bg-cyan-500/20 xl:inline-flex cursor-pointer"
-            >
-              <PanelRightOpen className="h-4 w-4" />
-              {selectedMachine ? `Chi tiết ${selectedMachine.machine_code}` : "Mở bảng chi tiết"}
-            </button>
-          )
+            </aside>
+          ) : null
         }
       />
 
-      {/* Responsive Inspector Card below 3D Stage on smaller viewports (< xl) */}
-      <div className="xl:hidden">
-        <div className="overflow-hidden rounded-3xl border border-border-strong bg-surface shadow-xl">
-          {/* Photorealistic Studio Architectural Render Header */}
-          <div className="relative h-44 w-full overflow-hidden bg-slate-950">
-              <img
-                src={
-                  selectedMachine
-                    ? selectedMachine.zone_image || ZONE_IMAGE[selectedMachine.room_type] || ZONE_IMAGE.STANDARD
-                    : selection?.kind === "room"
-                      ? ZONE_IMAGE[selection.room] ?? ZONE_IMAGE.VIP
-                      : ZONE_IMAGE.VIP
-                }
-                alt="Không gian kiến trúc CyberHub"
-                className="h-full w-full object-cover"
-              />
-              <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/45 to-transparent" />
-              <div className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-2">
-                <div>
-                  <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
-                    {selectedMachine
-                      ? selectedMachine.tier_label || (ROOM_META[selectedMachine.room_type]?.label ?? selectedMachine.room_type)
-                      : selection?.kind === "room" && selection.room === "KITCHEN"
-                        ? "Không gian vận hành Bếp"
-                        : selection?.kind === "room" && selection.room === "INVENTORY"
-                          ? "Không gian Kho nguyên liệu"
-                          : "Quầy Lễ Tân & Thu Ngân"}
-                  </div>
-                  <h3 className="mt-0.5 font-mono text-2xl font-extrabold text-white">
-                    {selectedMachine
-                      ? selectedMachine.machine_code
-                      : selection?.kind === "room" && selection.room === "KITCHEN"
-                        ? "Phòng Bếp KDS"
-                        : selection?.kind === "room" && selection.room === "INVENTORY"
-                          ? "Phòng Kho"
-                          : "Lễ Tân Quầy"}
-                  </h3>
+      {/* Sleek Non-Overlapping Horizontal Architectural Inspector Dock right below the 3D Stage */}
+      <div className="overflow-hidden rounded-3xl border border-border-strong bg-surface shadow-xl">
+        <div className="grid grid-cols-1 lg:grid-cols-12">
+          {/* Column 1: Photorealistic Studio Room Visual + Machine Code */}
+          <div className="relative min-h-[190px] overflow-hidden bg-slate-950 lg:col-span-3">
+            <img
+              src={heroImage}
+              alt="Không gian kiến trúc CyberHub"
+              className="h-full w-full object-cover"
+            />
+            <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/50 to-transparent" />
+            <div className="absolute inset-x-4 bottom-3.5 flex items-end justify-between gap-2">
+              <div>
+                <div className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-cyan-300">
+                  {heroCategory}
                 </div>
-                {selectedMachine && (
-                  <span
-                    className={cn(
-                      "rounded-full px-3 py-1 text-xs font-bold backdrop-blur-md",
-                      selectedMachine.status === "AVAILABLE" && "bg-emerald-500/25 text-emerald-200 ring-1 ring-emerald-400/50",
-                      selectedMachine.status === "IN_USE" && "bg-cyan-500/25 text-cyan-200 ring-1 ring-cyan-400/50",
-                      selectedMachine.status === "RESERVED" && "bg-purple-500/25 text-purple-200 ring-1 ring-purple-400/50",
-                      selectedMachine.status === "MAINTENANCE" && "bg-amber-500/25 text-amber-200 ring-1 ring-amber-400/50",
-                    )}
-                  >
-                    {selectedMachine.status === "AVAILABLE"
-                      ? "Sẵn sàng"
-                      : selectedMachine.status === "IN_USE"
-                        ? "Đang chơi"
-                        : selectedMachine.status === "RESERVED"
-                          ? "Đã giữ chỗ"
-                          : "Bảo trì"}
-                  </span>
-                )}
-              </div>
-            </div>
-
-            {/* Inspector Body */}
-            <div className="space-y-4 p-5 text-sm">
-              {selectedMachine ? (
-                <>
-                  {/* Specs & Pricing */}
-                  <div className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated/60 px-3.5 py-2.5">
-                    <span className="text-xs text-fg-muted">{selectedMachine.name}</span>
-                    <strong className="font-mono text-base font-bold text-cyan-500">
-                      {formatVnd(selectedMachine.hourly_rate)}/giờ
-                    </strong>
-                  </div>
-
-                  <div className="grid grid-cols-2 gap-2 text-xs">
-                    <div className="rounded-xl border border-border bg-surface-elevated/45 p-2.5">
-                      <div className="flex items-center gap-1 text-[11px] text-fg-subtle">
-                        <Cpu className="h-3.5 w-3.5 text-cyan-500" /> Vi xử lý &amp; GPU
-                      </div>
-                      <div className="mt-1 font-semibold text-fg">{selectedMachine.specs.gpu}</div>
-                      <div className="text-[11px] text-fg-muted">{selectedMachine.specs.cpu}</div>
-                    </div>
-                    <div className="rounded-xl border border-border bg-surface-elevated/45 p-2.5">
-                      <div className="flex items-center gap-1 text-[11px] text-fg-subtle">
-                        <Monitor className="h-3.5 w-3.5 text-cyan-500" /> Màn hình &amp; RAM
-                      </div>
-                      <div className="mt-1 font-semibold text-fg">{selectedMachine.specs.monitor}</div>
-                      <div className="text-[11px] text-fg-muted">{selectedMachine.specs.ram}</div>
-                    </div>
-                  </div>
-                  <div className="rounded-xl border border-border/80 bg-surface-elevated/35 px-3 py-2 text-[11.5px] text-fg-muted">
-                    <span className="font-semibold text-fg">Gear &amp; Không gian:</span>{" "}
-                    {selectedMachine.specs.peripherals}
-                  </div>
-
-                  {/* Active Reservation Details */}
-                  {selectedMachine.reservation && (
-                    <div className="rounded-2xl border border-purple-500/35 bg-purple-500/10 p-3.5 text-xs space-y-1.5">
-                      <div className="flex items-center justify-between">
-                        <span className="font-bold text-purple-500 dark:text-purple-300">
-                          Phiếu giữ chỗ {selectedMachine.reservation.code}
-                        </span>
-                        <span className="font-mono font-bold text-purple-600 dark:text-purple-200">
-                          Còn {formatCountdown(selectedMachine.reservation.expires_at, nowMs)}
-                        </span>
-                      </div>
-                      {selectedMachine.reservation.customer_name && (
-                        <div className="text-fg">
-                          Hội viên: <strong>{selectedMachine.reservation.customer_name}</strong>
-                        </div>
-                      )}
-                      <div className="flex items-center justify-between text-fg-muted">
-                        <span>Mức cọc: {formatVnd(selectedMachine.reservation.deposit_amount)}</span>
-                        <span className="font-mono">
-                          {selectedMachine.reservation.status === "CONFIRMED"
-                            ? "ĐÃ XÁC NHẬN"
-                            : "CHỜ CỌC VIETQR"}
-                        </span>
-                      </div>
-                      {selectedMachine.reservation.note && (
-                        <div className="italic text-fg-muted">“{selectedMachine.reservation.note}”</div>
-                      )}
-                    </div>
-                  )}
-
-                  {/* Customer Reservation Action Form */}
-                  {isCustomer && selectedMachine.status === "AVAILABLE" && (
-                    <div className="space-y-3 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.06] p-3.5">
-                      <div className="flex items-center justify-between text-xs">
-                        <span className="font-bold text-fg">Đặt giữ chỗ máy này</span>
-                        <span className="font-mono font-bold text-cyan-500">
-                          Cọc {formatVnd(selectedMachine.recommended_deposit)}
-                        </span>
-                      </div>
-
-                      <div className="grid grid-cols-4 gap-1.5">
-                        {[30, 60, 90, 120].map((mins) => (
-                          <button
-                            key={mins}
-                            type="button"
-                            onClick={() => setHoldMinutes(mins)}
-                            className={cn(
-                              "rounded-lg border py-1.5 font-mono text-xs font-semibold transition cursor-pointer",
-                              holdMinutes === mins
-                                ? "border-cyan-400 bg-cyan-500/20 text-cyan-300"
-                                : "border-border bg-surface text-fg-muted hover:text-fg",
-                            )}
-                          >
-                            {mins}p
-                          </button>
-                        ))}
-                      </div>
-
-                      <div className="grid grid-cols-2 gap-2">
-                        <button
-                          type="button"
-                          onClick={() => setDepositMethod("WALLET")}
-                          className={cn(
-                            "flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition cursor-pointer",
-                            depositMethod === "WALLET"
-                              ? "border-emerald-400 bg-emerald-500/15 text-emerald-500 dark:text-emerald-300"
-                              : "border-border bg-surface text-fg-muted",
-                          )}
-                        >
-                          <Wallet className="h-3.5 w-3.5" /> Ví hội viên
-                        </button>
-                        <button
-                          type="button"
-                          onClick={() => setDepositMethod("VIETQR")}
-                          className={cn(
-                            "flex items-center justify-center gap-1.5 rounded-xl border py-2 text-xs font-semibold transition cursor-pointer",
-                            depositMethod === "VIETQR"
-                              ? "border-cyan-400 bg-cyan-500/15 text-cyan-500 dark:text-cyan-300"
-                              : "border-border bg-surface text-fg-muted",
-                          )}
-                        >
-                          <QrCode className="h-3.5 w-3.5" /> Cọc VietQR
-                        </button>
-                      </div>
-
-                      <input
-                        value={reserveNote}
-                        onChange={(e) => setReserveNote(e.target.value)}
-                        placeholder="Ghi chú (VD: Đánh giải / Đi 2 người)..."
-                        className="h-9 w-full rounded-xl border border-border bg-surface px-3 text-xs text-fg placeholder:text-fg-subtle focus:border-cyan-400 focus:outline-none"
-                      />
-
-                      <Button
-                        type="button"
-                        variant="primary"
-                        className="w-full"
-                        disabled={customerReserveMutation.isPending}
-                        onClick={() => customerReserveMutation.mutate(selectedMachine)}
-                      >
-                        <CalendarClock className="h-4 w-4" />
-                        {depositMethod === "VIETQR"
-                          ? `Tạo VietQR cọc ${formatVnd(selectedMachine.recommended_deposit)}`
-                          : `Giữ máy ${selectedMachine.machine_code} ngay`}
-                      </Button>
-                      <p className="flex items-start gap-1.5 text-[11px] text-fg-subtle">
-                        <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
-                        Tiền cọc giữ nguyên trong ví để trừ vào giờ chơi khi check-in; tự giải phóng nếu quá hạn.
-                      </p>
-                    </div>
-                  )}
-
-                  {/* Customer Cancel Own Hold */}
-                  {isCustomer && selectedMachine.reservation?.is_mine && (
-                    <Button
+                <div className="mt-0.5 flex flex-wrap items-center gap-2">
+                  <h3 className="font-mono text-2xl font-extrabold text-white">{heroTitle}</h3>
+                  {selectedMachine && (
+                    <button
                       type="button"
-                      variant="danger"
-                      className="w-full"
-                      disabled={customerCancelMutation.isPending}
-                      onClick={() => customerCancelMutation.mutate(selectedMachine.reservation!.id)}
+                      title="Phóng cận cảnh máy này trong mô hình 3D"
+                      onClick={() =>
+                        setFocusMachineReq({ machineId: selectedMachine.machine_id, nonce: Date.now() })
+                      }
+                      className="inline-flex items-center gap-1 rounded-md bg-cyan-500/25 px-2 py-0.5 text-[11px] font-semibold text-cyan-200 ring-1 ring-cyan-400/45 transition hover:bg-cyan-500/40 cursor-pointer"
                     >
-                      <XCircle className="h-4 w-4" /> Hủy giữ chỗ máy {selectedMachine.machine_code}
-                    </Button>
+                      <Crosshair className="h-3 w-3" /> Cận cảnh
+                    </button>
                   )}
-
-                  {/* Staff / Manager Operations */}
-                  {canOperateStaff && (
-                    <div className="space-y-2 pt-1">
-                      {selectedMachine.status === "RESERVED" && selectedMachine.reservation && (
-                        <div className="grid grid-cols-2 gap-2">
-                          <Button
-                            type="button"
-                            variant="primary"
-                            disabled={
-                              staffCheckInMutation.isPending ||
-                              selectedMachine.reservation.status !== "CONFIRMED"
-                            }
-                            onClick={() => staffCheckInMutation.mutate(selectedMachine.reservation!.id)}
-                          >
-                            <CheckCircle2 className="h-4 w-4" /> Check-in mở máy
-                          </Button>
-                          <Button
-                            type="button"
-                            variant="danger"
-                            disabled={staffCancelMutation.isPending}
-                            onClick={() => staffCancelMutation.mutate(selectedMachine.reservation!.id)}
-                          >
-                            <XCircle className="h-4 w-4" /> Hủy giữ chỗ
-                          </Button>
-                        </div>
-                      )}
-
-                      {selectedMachine.status === "AVAILABLE" && (
-                        <div className="grid grid-cols-2 gap-2">
-                          {onStaffOpenMachine && (
-                            <Button
-                              type="button"
-                              variant="primary"
-                              onClick={() => onStaffOpenMachine(selectedMachine.machine_id)}
-                            >
-                              <Play className="h-4 w-4" /> Mở máy
-                            </Button>
-                          )}
-                          {onStaffReserveMachine && (
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              onClick={() => onStaffReserveMachine(selectedMachine)}
-                            >
-                              <CalendarClock className="h-4 w-4" /> Giữ chỗ hộ khách
-                            </Button>
-                          )}
-                        </div>
-                      )}
-
-                      {selectedMachine.status === "IN_USE" && (
-                        <div className="grid grid-cols-2 gap-2">
-                          {onStaffTransferMachine && (
-                            <Button
-                              type="button"
-                              variant="secondary"
-                              onClick={() => onStaffTransferMachine(selectedMachine.machine_id)}
-                            >
-                              <ArrowRightLeft className="h-4 w-4" /> Chuyển máy
-                            </Button>
-                          )}
-                          {onStaffCheckoutMachine && (
-                            <Button
-                              type="button"
-                              variant="primary"
-                              onClick={() => onStaffCheckoutMachine(selectedMachine.machine_id)}
-                            >
-                              <CreditCard className="h-4 w-4" /> Thanh toán
-                            </Button>
-                          )}
-                        </div>
-                      )}
-
-                      {onStaffToggleMaintenance && selectedMachine.status !== "IN_USE" && (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          className="w-full"
-                          onClick={() =>
-                            onStaffToggleMaintenance(
-                              selectedMachine.machine_id,
-                              selectedMachine.status !== "MAINTENANCE",
-                            )
-                          }
-                        >
-                          <Wrench className="h-4 w-4" />
-                          {selectedMachine.status === "MAINTENANCE"
-                            ? "Mở lại máy sẵn sàng"
-                            : "Chuyển sang bảo trì"}
-                        </Button>
-                      )}
-                    </div>
-                  )}
-                </>
-              ) : selection?.kind === "room" && selection.room === "KITCHEN" ? (
-                <div className="space-y-3">
-                  <div className="grid grid-cols-3 gap-2 text-center">
-                    <div className="rounded-xl border border-border bg-surface-elevated/60 p-2.5">
-                      <div className="font-mono text-lg font-extrabold text-amber-500">
-                        {snapshot.back_of_house.kitchen?.new_orders ?? 0}
-                      </div>
-                      <div className="text-[11px] text-fg-muted">Đơn mới</div>
-                    </div>
-                    <div className="rounded-xl border border-border bg-surface-elevated/60 p-2.5">
-                      <div className="font-mono text-lg font-extrabold text-cyan-500">
-                        {snapshot.back_of_house.kitchen?.preparing_orders ?? 0}
-                      </div>
-                      <div className="text-[11px] text-fg-muted">Đang làm</div>
-                    </div>
-                    <div className="rounded-xl border border-border bg-surface-elevated/60 p-2.5">
-                      <div className="font-mono text-lg font-extrabold text-emerald-500">
-                        {snapshot.back_of_house.kitchen?.served_orders ?? 0}
-                      </div>
-                      <div className="text-[11px] text-fg-muted">Đã giao</div>
-                    </div>
-                  </div>
-                  {(snapshot.back_of_house.kitchen?.active_machine_codes?.length ?? 0) > 0 && (
-                    <div>
-                      <div className="text-xs font-semibold text-fg-muted">
-                        Ghế đang chờ giao đồ ăn / nước uống:
-                      </div>
-                      <div className="mt-2 flex flex-wrap gap-1.5">
-                        {(snapshot.back_of_house.kitchen?.active_machine_codes ?? []).map((code) => {
-                          const target = snapshot.machines.find((m) => m.machine_code === code);
-                          return (
-                            <button
-                              key={code}
-                              type="button"
-                              onClick={() =>
-                                target && setSelection({ kind: "machine", machineId: target.machine_id })
-                              }
-                              className="rounded-lg border border-orange-500/35 bg-orange-500/12 px-2.5 py-1 font-mono text-xs font-bold text-orange-500 dark:text-orange-300 cursor-pointer"
-                            >
-                              {code}
-                            </button>
-                          );
-                        })}
-                      </div>
-                    </div>
-                  )}
-                  <Button type="button" variant="primary" className="w-full" onClick={() => navigate("/pos")}>
-                    Mở màn hình Bếp KDS <ArrowRight className="h-4 w-4" />
-                  </Button>
                 </div>
-              ) : selection?.kind === "room" && selection.room === "INVENTORY" ? (
-                <div className="space-y-3">
-                  <div className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated/60 px-3.5 py-2.5 text-xs">
-                    <span className="text-fg-muted">Tổng danh mục nguyên liệu</span>
-                    <strong className="font-mono text-base text-fg">
-                      {snapshot.back_of_house.inventory?.total_ingredients ?? 0} SKU
-                    </strong>
-                  </div>
-                  {(snapshot.back_of_house.inventory?.low_stock_count ?? 0) > 0 ? (
-                    <div className="space-y-1.5 rounded-xl border border-amber-500/35 bg-amber-500/10 p-3 text-xs">
-                      <div className="flex items-center gap-1.5 font-bold text-amber-600 dark:text-amber-300">
-                        <AlertTriangle className="h-4 w-4" />
-                        {snapshot.back_of_house.inventory!.low_stock_count} nguyên liệu chạm ngưỡng đặt lại
-                      </div>
-                      {(snapshot.back_of_house.inventory?.low_stock_items ?? []).slice(0, 5).map((item) => (
-                        <div key={String(item.name)} className="flex justify-between text-fg-muted">
-                          <span>{String(item.name)}</span>
-                          <span className="font-mono font-bold text-fg">
-                            {String(item.available)}/{String(item.reorder_point)} {String(item.unit)}
-                          </span>
-                        </div>
-                      ))}
-                    </div>
-                  ) : (
-                    <div className="rounded-xl border border-emerald-500/25 bg-emerald-500/8 p-3 text-xs text-emerald-600 dark:text-emerald-300">
-                      Toàn bộ nguyên liệu trong kho đều trên mức an toàn.
-                    </div>
-                  )}
-                  <Button
-                    type="button"
-                    variant="primary"
-                    className="w-full"
-                    onClick={() => navigate("/backoffice")}
-                  >
-                    Mở phân hệ Kho &amp; Mua hàng <ArrowRight className="h-4 w-4" />
-                  </Button>
-                </div>
-              ) : (
-                <div className="space-y-3 text-xs text-fg-muted">
-                  <p>
-                    Khu vực Quầy Lễ Tân &amp; Thu Ngân điều phối check-in phiếu đặt máy trước, nạp ví VietQR và quản lý ca làm việc.
-                  </p>
-                  <div className="grid grid-cols-2 gap-2 font-mono">
-                    <div className="rounded-xl border border-border bg-surface-elevated/60 p-3">
-                      <div className="text-lg font-extrabold text-emerald-500">{snapshot.counts.available ?? 0}</div>
-                      <div className="text-[11px]">Máy sẵn sàng</div>
-                    </div>
-                    <div className="rounded-xl border border-border bg-surface-elevated/60 p-3">
-                      <div className="text-lg font-extrabold text-purple-500">{snapshot.counts.reserved ?? 0}</div>
-                      <div className="text-[11px]">Đang giữ chỗ</div>
-                    </div>
-                  </div>
-                </div>
-              )}
+              </div>
+              {statusPill}
             </div>
           </div>
+
+          {/* Column 2: Hardware Specifications & Architecture Details */}
+          <div className="flex flex-col justify-center border-t border-border p-4 lg:col-span-5 lg:border-l lg:border-t-0">
+            {specsBlock ?? (
+              <div className="space-y-1.5 text-sm">
+                <div className="font-mono text-xs font-semibold uppercase tracking-wider text-cyan-500">
+                  {heroCategory}
+                </div>
+                <p className="text-xs leading-relaxed text-fg-muted">
+                  Nhấn vào bất kỳ máy trạm nào trên sơ đồ 3D để xem chi tiết cấu hình GPU/CPU/Màn hình, đặt giữ chỗ hoặc thao tác trực tiếp. Nhấn đúp vào máy để phóng cận cảnh 3D.
+                </p>
+              </div>
+            )}
+          </div>
+
+          {/* Column 3: Quick Actions / Reservation / Staff Controls */}
+          <div className="flex flex-col justify-center border-t border-border bg-surface-elevated/25 p-4 lg:col-span-4 lg:border-l lg:border-t-0">
+            {actionsBlock}
+          </div>
+        </div>
       </div>
 
       {/* Architectural 6-Room Flagship Studio Showcase Cards (real studio interior photography!) */}
@@ -1286,7 +910,7 @@ export function CyberHubFloor3DPanel({
                     {res > 0 ? (
                       <span className="text-purple-500 dark:text-purple-300">{res} giữ chỗ</span>
                     ) : (
-                      <span className="text-cyan-600 dark:text-cyan-400 group-hover:translate-x-0.5 transition">
+                      <span className="text-cyan-600 dark:text-cyan-400 transition group-hover:translate-x-0.5">
                         Xem 3D →
                       </span>
                     )}

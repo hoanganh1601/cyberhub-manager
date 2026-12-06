@@ -281,16 +281,16 @@ export function getCameraPresets(opts: {
   hasBackOfHouse: boolean;
 }): Record<string, CameraPreset> {
   const overview: CameraPreset = opts.inventoryOnly
-    ? { pos: [0, 14, -4.5], target: [0, 0.8, -17.8] }
+    ? { pos: [0, 15.5, -3.5], target: [0, 0.8, -17.8] }
     : opts.hasBackOfHouse
-      ? { pos: [-19, 24, 27], target: [0, 0.6, -1.6] }
-      : { pos: [-16, 20.5, 23.5], target: [0, 0.6, 0.2] };
+      ? { pos: [-11, 29.5, 36.5], target: [0, 0.5, -1.8] }
+      : { pos: [-9.5, 25.5, 31.5], target: [0, 0.5, -0.4] };
 
   return {
     OVERVIEW: overview,
     TOP: {
-      pos: [0, opts.inventoryOnly ? 22 : opts.hasBackOfHouse ? 44 : 37, opts.inventoryOnly ? -17.5 : 0.1],
-      target: [0, 0, opts.inventoryOnly ? -17.8 : opts.hasBackOfHouse ? -1.4 : 0],
+      pos: [0, opts.inventoryOnly ? 23 : opts.hasBackOfHouse ? 48 : 42, opts.inventoryOnly ? -17.5 : 0.1],
+      target: [0, 0, opts.inventoryOnly ? -17.8 : opts.hasBackOfHouse ? -1.6 : -0.4],
     },
     STANDARD: { pos: [-19.5, 11.5, 16.5], target: [-11.8, 0.8, 6.2] },
     FPS_PRO: { pos: [-18.5, 9.2, 19.5], target: [-11.8, 0.8, 10.6] },
