@@ -1188,11 +1188,18 @@ export function CyberHubArena3D({
     }
   }
 
-  function handleWheel(e: React.WheelEvent<HTMLCanvasElement>) {
-    e.preventDefault();
-    const factor = e.deltaY > 0 ? 0.92 : 1.09;
-    targetCamRef.current.zoom = Math.max(0.62, Math.min(2.05, targetCamRef.current.zoom * factor));
-  }
+  useEffect(() => {
+    const canvas = canvasRef.current;
+    if (!canvas) return;
+    const onNativeWheel = (e: WheelEvent) => {
+      e.preventDefault();
+      e.stopPropagation();
+      const factor = e.deltaY > 0 ? 0.92 : 1.09;
+      targetCamRef.current.zoom = Math.max(0.62, Math.min(2.05, targetCamRef.current.zoom * factor));
+    };
+    canvas.addEventListener("wheel", onNativeWheel, { passive: false });
+    return () => canvas.removeEventListener("wheel", onNativeWheel);
+  }, []);
 
   const presetButtons = useMemo(() => {
     const list: { key: string; label: string }[] = [
@@ -1269,7 +1276,7 @@ export function CyberHubArena3D({
       <div
         ref={containerRef}
         className={cn(
-          "relative w-full select-none",
+          "relative w-full select-none overscroll-contain",
           compact ? "h-[380px] sm:h-[430px]" : "h-[460px] sm:h-[540px]",
         )}
       >
@@ -1282,9 +1289,8 @@ export function CyberHubArena3D({
             dragRef.current.active = false;
             setHovered(null);
           }}
-          onWheel={handleWheel}
           onContextMenu={(e) => e.preventDefault()}
-          className="h-full w-full cursor-grab active:cursor-grabbing"
+          className="h-full w-full touch-none cursor-grab active:cursor-grabbing"
         />
 
         {/* Hover Architectural Callout */}
