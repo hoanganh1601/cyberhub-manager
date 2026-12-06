@@ -2604,7 +2604,7 @@
         "tags": [
           "pos"
         ],
-        "summary": "Quick-toggle item availability (in-stock / sold-out)",
+        "summary": "Quick-toggle item availability (in-stock / sold-out) for Kitchen & Staff",
         "operationId": "set_item_availability_api_v1_pos_items__item_id__availability_post",
         "parameters": [
           {
@@ -2656,7 +2656,7 @@
         "tags": [
           "pos"
         ],
-        "summary": "Download menu item image (staff)",
+        "summary": "Download menu item image (staff & kitchen)",
         "operationId": "get_item_image_api_v1_pos_items__item_id__image_get",
         "parameters": [
           {
@@ -10157,10 +10157,10 @@
           },
           "hold_minutes": {
             "type": "integer",
-            "maximum": 120.0,
-            "minimum": 15.0,
+            "maximum": 15.0,
+            "minimum": 5.0,
             "title": "Hold Minutes",
-            "default": 30
+            "default": 15
           },
           "note": {
             "anyOf": [
@@ -10316,10 +10316,10 @@
           },
           "hold_minutes": {
             "type": "integer",
-            "maximum": 120.0,
-            "minimum": 15.0,
+            "maximum": 15.0,
+            "minimum": 5.0,
             "title": "Hold Minutes",
-            "default": 30
+            "default": 15
           },
           "note": {
             "anyOf": [

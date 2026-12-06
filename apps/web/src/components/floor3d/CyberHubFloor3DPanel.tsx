@@ -143,7 +143,7 @@ export function CyberHubFloor3DPanel({
   const [focusMachineReq, setFocusMachineReq] = useState<{ machineId: number; nonce: number } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
   const [fullscreenDrawerOpen, setFullscreenDrawerOpen] = useState(false);
-  const [holdMinutes, setHoldMinutes] = useState<number>(30);
+  const [holdMinutes, setHoldMinutes] = useState<number>(15);
   const [depositMethod, setDepositMethod] = useState<"WALLET" | "VIETQR">("WALLET");
   const [reserveNote, setReserveNote] = useState("");
   const [nowMs, setNowMs] = useState(() => Date.now());
@@ -400,14 +400,14 @@ export function CyberHubFloor3DPanel({
       {isCustomer && selectedMachine.status === "AVAILABLE" && (
         <div className="space-y-2.5 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.06] p-3.5">
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-fg">Đặt giữ chỗ máy này</span>
+            <span className="font-bold text-fg">Đặt giữ chỗ (tối đa 15 phút)</span>
             <span className="font-mono font-bold text-cyan-500">
               Cọc {formatVnd(selectedMachine.recommended_deposit)}
             </span>
           </div>
 
-          <div className="grid grid-cols-4 gap-1.5">
-            {[30, 60, 90, 120].map((mins) => (
+          <div className="grid grid-cols-3 gap-1.5">
+            {[5, 10, 15].map((mins) => (
               <button
                 key={mins}
                 type="button"
@@ -419,7 +419,7 @@ export function CyberHubFloor3DPanel({
                     : "border-border bg-surface text-fg-muted hover:text-fg",
                 )}
               >
-                {mins}p
+                Giữ {mins} phút
               </button>
             ))}
           </div>

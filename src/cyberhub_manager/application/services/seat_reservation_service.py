@@ -24,6 +24,8 @@ from cyberhub_manager.infrastructure.repositories.seat_reservation_repository im
 
 MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER = 2
 MIN_DEPOSIT_VND = 10_000
+MIN_HOLD_MINUTES = 5
+MAX_HOLD_MINUTES = 15
 
 
 def _utc_now() -> datetime:
@@ -260,13 +262,15 @@ class SeatReservationService:
         store_id: int,
         machine_id: int,
         deposit_method: str = "WALLET",
-        hold_minutes: int = 30,
+        hold_minutes: int = MAX_HOLD_MINUTES,
         note: str | None = None,
     ) -> tuple[SeatReservationRecord, Any | None]:
         """Create a customer seat reservation with WALLET check or dynamic VietQR deposit intent."""
         self.expire_overdue()
-        if hold_minutes < 15 or hold_minutes > 120:
-            raise ValidationError(field_errors={"hold_minutes": "Thời gian giữ chỗ từ 15 đến 120 phút"})
+        if hold_minutes < MIN_HOLD_MINUTES or hold_minutes > MAX_HOLD_MINUTES:
+            raise ValidationError(
+                field_errors={"hold_minutes": f"Thời gian giữ máy từ {MIN_HOLD_MINUTES} đến tối đa {MAX_HOLD_MINUTES} phút"}
+            )
         method = str(deposit_method or "WALLET").upper()
         if method not in ("WALLET", "VIETQR"):
             raise ValidationError(field_errors={"deposit_method": "Chọn phương thức cọc WALLET hoặc VIETQR"})
@@ -387,15 +391,17 @@ class SeatReservationService:
         *,
         machine_id: int,
         customer_id: int,
-        hold_minutes: int = 30,
+        hold_minutes: int = MAX_HOLD_MINUTES,
         note: str | None = None,
     ) -> SeatReservationRecord:
         """Staff / Manager creates a confirmed seat hold on behalf of an existing customer."""
         if not can(actor.role, Permission.OPERATE):
             raise PermissionDeniedError("Vai trò của bạn không có quyền đặt giữ chỗ hộ khách")
         self.expire_overdue()
-        if hold_minutes < 15 or hold_minutes > 120:
-            raise ValidationError(field_errors={"hold_minutes": "Thời gian giữ chỗ từ 15 đến 120 phút"})
+        if hold_minutes < MIN_HOLD_MINUTES or hold_minutes > MAX_HOLD_MINUTES:
+            raise ValidationError(
+                field_errors={"hold_minutes": f"Thời gian giữ máy từ {MIN_HOLD_MINUTES} đến tối đa {MAX_HOLD_MINUTES} phút"}
+            )
 
         machine, room_type = self._resolve_machine_and_room(actor.store_id, machine_id)
         mid = int(getattr(machine, "machine_id", getattr(machine, "id", machine_id)))

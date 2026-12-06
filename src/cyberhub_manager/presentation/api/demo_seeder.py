@@ -1488,10 +1488,10 @@ def _seed_seat_reservations(
         return
     machines = {m.code: m for m in data.machines.values() if m.store_id == 1}
     samples = (
-        ("PC15", "VIP", "RESVIP01", "phamgiahuy", 22_000, 45, "Giữ máy VIP OLED RTX 5070 luyện rank đội tuyển"),
-        ("PC18", "COUPLE", "RESCPL02", "tranhunganh", 25_000, 60, "Đặt phòng Couple hẹn trước cuối tuần"),
-        ("PC37", "SUPER_VIP", "RESESP03", "ngogiadat", 40_000, 50, "Giữ ghế Sân khấu Esport 5v5 · ZOWIE 540Hz"),
-        ("PC43", "SUPER_VIP", "RESSTR04", "doanminhkhue", 55_000, 75, "Phòng Streamer RTX 5090 · Livestream giải VALORANT"),
+        ("PC15", "VIP", "RESVIP01", "phamgiahuy", 22_000, 11, "Giữ máy VIP OLED RTX 5070 luyện rank đội tuyển"),
+        ("PC18", "COUPLE", "RESCPL02", "tranhunganh", 25_000, 13, "Đặt phòng Couple hẹn trước cuối tuần"),
+        ("PC37", "SUPER_VIP", "RESESP03", "ngogiadat", 40_000, 14, "Giữ ghế Sân khấu Esport 5v5 · ZOWIE 540Hz"),
+        ("PC43", "SUPER_VIP", "RESSTR04", "doanminhkhue", 55_000, 15, "Phòng Streamer RTX 5090 · Livestream giải VALORANT"),
     )
     for m_code, room_type, res_code, uname, deposit, mins_left, note in samples:
         machine = machines.get(m_code)
@@ -1517,15 +1517,15 @@ def _seed_seat_reservations(
                 deposit_amount=deposit,
                 deposit_method="WALLET",
                 payment_intent_id=None,
-                hold_minutes=60,
-                reserved_for_at=now - timedelta(minutes=10),
+                hold_minutes=15,
+                reserved_for_at=now - timedelta(minutes=15 - mins_left),
                 expires_at=now + timedelta(minutes=mins_left),
                 checked_in_session_id=None,
                 note=note,
                 created_by_employee_id=None,
                 cancelled_by_employee_id=None,
                 cancel_reason=None,
-                created_at=now - timedelta(minutes=10),
-                updated_at=now - timedelta(minutes=10),
+                created_at=now - timedelta(minutes=15 - mins_left),
+                updated_at=now - timedelta(minutes=15 - mins_left),
             )
         )

@@ -139,14 +139,27 @@ def test_seat_reservation_wallet_vietqr_checkin_and_worker_auto_expiry() -> None
                 m for m in snap["machines"] if m["room_type"] == "SUPER_VIP" and m["status"] == "AVAILABLE"
             )
 
-            # 1) Customer 1 reserves VIP seat with WALLET deposit -> instant CONFIRMED
+            # 0) Strict 15-minute maximum cap enforcement on both Portal & Staff endpoints
+            over_cap = await client.post(
+                "/api/v1/portal/reservations",
+                json={
+                    "store_id": 1,
+                    "machine_id": avail_vip["machine_id"],
+                    "deposit_method": "WALLET",
+                    "hold_minutes": 16,
+                },
+                headers=cust1_h,
+            )
+            assert over_cap.status_code == 422, over_cap.text
+
+            # 1) Customer 1 reserves VIP seat with WALLET deposit -> instant CONFIRMED (max 15 min)
             r_wallet = await client.post(
                 "/api/v1/portal/reservations",
                 json={
                     "store_id": 1,
                     "machine_id": avail_vip["machine_id"],
                     "deposit_method": "WALLET",
-                    "hold_minutes": 45,
+                    "hold_minutes": 15,
                     "note": "Đặt máy VIP đánh giải cuối tuần",
                 },
                 headers=cust1_h,
@@ -164,7 +177,7 @@ def test_seat_reservation_wallet_vietqr_checkin_and_worker_auto_expiry() -> None
                     "store_id": 1,
                     "machine_id": avail_vip["machine_id"],
                     "deposit_method": "WALLET",
-                    "hold_minutes": 30,
+                    "hold_minutes": 10,
                 },
                 headers=cust2_h,
             )
@@ -183,7 +196,7 @@ def test_seat_reservation_wallet_vietqr_checkin_and_worker_auto_expiry() -> None
                     "store_id": 1,
                     "machine_id": avail_svip["machine_id"],
                     "deposit_method": "VIETQR",
-                    "hold_minutes": 60,
+                    "hold_minutes": 15,
                     "note": "Giữ phòng Super VIP cọc VietQR",
                 },
                 headers=cust1_h,

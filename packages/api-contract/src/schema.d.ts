@@ -968,7 +968,7 @@ export interface paths {
         };
         get?: never;
         put?: never;
-        /** Quick-toggle item availability (in-stock / sold-out) */
+        /** Quick-toggle item availability (in-stock / sold-out) for Kitchen & Staff */
         post: operations["set_item_availability_api_v1_pos_items__item_id__availability_post"];
         delete?: never;
         options?: never;
@@ -983,7 +983,7 @@ export interface paths {
             path?: never;
             cookie?: never;
         };
-        /** Download menu item image (staff) */
+        /** Download menu item image (staff & kitchen) */
         get: operations["get_item_image_api_v1_pos_items__item_id__image_get"];
         put?: never;
         /** Upload menu item image (raw image bytes) */
@@ -3741,7 +3741,7 @@ export interface components {
             deposit_method: "WALLET" | "VIETQR";
             /**
              * Hold Minutes
-             * @default 30
+             * @default 15
              */
             hold_minutes: number;
             /** Note */
@@ -3794,7 +3794,7 @@ export interface components {
             customer_id: number;
             /**
              * Hold Minutes
-             * @default 30
+             * @default 15
              */
             hold_minutes: number;
             /** Note */

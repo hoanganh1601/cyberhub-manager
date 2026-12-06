@@ -15,7 +15,7 @@ CREATE TABLE IF NOT EXISTS seat_reservations (
     deposit_amount BIGINT UNSIGNED NOT NULL,
     deposit_method VARCHAR(16) NOT NULL DEFAULT 'WALLET',
     payment_intent_id BIGINT UNSIGNED NULL,
-    hold_minutes INT UNSIGNED NOT NULL DEFAULT 30,
+    hold_minutes INT UNSIGNED NOT NULL DEFAULT 15,
     reserved_for_at DATETIME NOT NULL,
     expires_at DATETIME NOT NULL,
     checked_in_session_id BIGINT UNSIGNED NULL,
@@ -68,7 +68,7 @@ CREATE TABLE IF NOT EXISTS seat_reservations (
     CONSTRAINT chk_sr_status CHECK (status IN ('PENDING_DEPOSIT', 'CONFIRMED', 'CHECKED_IN', 'CANCELLED', 'EXPIRED')),
     CONSTRAINT chk_sr_deposit_amount CHECK (deposit_amount >= 10000),
     CONSTRAINT chk_sr_deposit_method CHECK (deposit_method IN ('WALLET', 'VIETQR')),
-    CONSTRAINT chk_sr_hold_minutes CHECK (hold_minutes BETWEEN 15 AND 120)
+    CONSTRAINT chk_sr_hold_minutes CHECK (hold_minutes BETWEEN 5 AND 15)
 ) ENGINE=InnoDB
   DEFAULT CHARACTER SET=utf8mb4
   COLLATE=utf8mb4_0900_ai_ci;

@@ -483,7 +483,7 @@ function StaffReserveSeatModal({
   const queryClient = useQueryClient();
   const [search, setSearch] = useState("");
   const [customerId, setCustomerId] = useState<number | null>(null);
-  const [holdMinutes, setHoldMinutes] = useState(60);
+  const [holdMinutes, setHoldMinutes] = useState(15);
   const [note, setNote] = useState("");
 
   const customersQuery = useQuery({
@@ -559,22 +559,25 @@ function StaffReserveSeatModal({
             </div>
           </div>
 
-          <div className="grid grid-cols-4 gap-2">
-            {[30, 60, 90, 120].map((m) => (
-              <button
-                key={m}
-                type="button"
-                onClick={() => setHoldMinutes(m)}
-                className={cn(
-                  "rounded-xl border py-2 font-mono text-xs font-semibold cursor-pointer",
-                  holdMinutes === m
-                    ? "border-cyan-500 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300"
-                    : "border-border bg-surface text-fg-muted",
-                )}
-              >
-                Giữ {m} phút
-              </button>
-            ))}
+          <div className="space-y-1.5">
+            <div className="text-xs font-semibold text-fg-muted">Thời gian giữ máy (tối đa 15 phút)</div>
+            <div className="grid grid-cols-3 gap-2">
+              {[5, 10, 15].map((m) => (
+                <button
+                  key={m}
+                  type="button"
+                  onClick={() => setHoldMinutes(m)}
+                  className={cn(
+                    "rounded-xl border py-2 font-mono text-xs font-semibold cursor-pointer",
+                    holdMinutes === m
+                      ? "border-cyan-500 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300"
+                      : "border-border bg-surface text-fg-muted",
+                  )}
+                >
+                  Giữ {m} phút
+                </button>
+              ))}
+            </div>
           </div>
 
           <input

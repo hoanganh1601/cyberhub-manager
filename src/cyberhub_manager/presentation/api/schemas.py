@@ -1748,14 +1748,14 @@ class CreatePortalReservationRequest(ApiModel):
     store_id: int = Field(default=1, gt=0)
     machine_id: int = Field(gt=0)
     deposit_method: Literal["WALLET", "VIETQR"] = "WALLET"
-    hold_minutes: int = Field(default=30, ge=15, le=120)
+    hold_minutes: int = Field(default=15, ge=5, le=15)
     note: str | None = Field(default=None, max_length=255)
 
 
 class CreateStaffReservationRequest(ApiModel):
     machine_id: int = Field(gt=0)
     customer_id: int = Field(gt=0)
-    hold_minutes: int = Field(default=30, ge=15, le=120)
+    hold_minutes: int = Field(default=15, ge=5, le=15)
     note: str | None = Field(default=None, max_length=255)
 
 
