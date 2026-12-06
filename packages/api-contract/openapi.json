@@ -7702,6 +7702,352 @@
         }
       }
     },
+    "/api/v1/floor-3d/snapshot": {
+      "get": {
+        "tags": [
+          "floor-3d-reservations"
+        ],
+        "summary": "Role-scoped real-time 3D architectural floor snapshot (4 zones + RBAC back-of-house)",
+        "operationId": "floor_3d_snapshot_api_v1_floor_3d_snapshot_get",
+        "parameters": [
+          {
+            "name": "store_id",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "anyOf": [
+                {
+                  "type": "integer",
+                  "exclusiveMinimum": 0
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "title": "Store Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Floor3DSnapshotResponse"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/reservations": {
+      "get": {
+        "tags": [
+          "floor-3d-reservations"
+        ],
+        "summary": "List current customer's active and recent seat reservations",
+        "operationId": "list_portal_reservations_api_v1_portal_reservations_get",
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/SeatReservationDTO"
+                  },
+                  "type": "array",
+                  "title": "Response List Portal Reservations Api V1 Portal Reservations Get"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "floor-3d-reservations"
+        ],
+        "summary": "Reserve a VIP / Couple / Super-VIP / Standard seat with Wallet or VietQR deposit",
+        "operationId": "create_portal_reservation_api_v1_portal_reservations_post",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreatePortalReservationRequest"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/CreateReservationResultDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/portal/reservations/{reservation_id}/cancel": {
+      "post": {
+        "tags": [
+          "floor-3d-reservations"
+        ],
+        "summary": "Cancel customer's own seat reservation and immediately release the machine",
+        "operationId": "cancel_portal_reservation_api_v1_portal_reservations__reservation_id__cancel_post",
+        "parameters": [
+          {
+            "name": "reservation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Reservation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelReservationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeatReservationDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reservations": {
+      "get": {
+        "tags": [
+          "floor-3d-reservations"
+        ],
+        "summary": "List store seat reservations for staff/managers",
+        "operationId": "list_store_reservations_api_v1_reservations_get",
+        "parameters": [
+          {
+            "name": "active_only",
+            "in": "query",
+            "required": false,
+            "schema": {
+              "type": "boolean",
+              "default": false,
+              "title": "Active Only"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "array",
+                  "items": {
+                    "$ref": "#/components/schemas/SeatReservationDTO"
+                  },
+                  "title": "Response List Store Reservations Api V1 Reservations Get"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      },
+      "post": {
+        "tags": [
+          "floor-3d-reservations"
+        ],
+        "summary": "Staff creates a confirmed seat reservation on behalf of a customer",
+        "operationId": "create_staff_reservation_api_v1_reservations_post",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CreateStaffReservationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeatReservationDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reservations/{reservation_id}/check-in": {
+      "post": {
+        "tags": [
+          "floor-3d-reservations"
+        ],
+        "summary": "Check in a confirmed seat reservation and open a live session on the reserved PC",
+        "operationId": "check_in_reservation_api_v1_reservations__reservation_id__check_in_post",
+        "parameters": [
+          {
+            "name": "reservation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Reservation Id"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "type": "object",
+                  "additionalProperties": true,
+                  "title": "Response Check In Reservation Api V1 Reservations  Reservation Id  Check In Post"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/api/v1/reservations/{reservation_id}/cancel": {
+      "post": {
+        "tags": [
+          "floor-3d-reservations"
+        ],
+        "summary": "Staff cancels a seat reservation and frees the workstation",
+        "operationId": "cancel_staff_reservation_api_v1_reservations__reservation_id__cancel_post",
+        "parameters": [
+          {
+            "name": "reservation_id",
+            "in": "path",
+            "required": true,
+            "schema": {
+              "type": "integer",
+              "title": "Reservation Id"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CancelReservationRequest"
+              }
+            }
+          }
+        },
+        "responses": {
+          "200": {
+            "description": "Successful Response",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SeatReservationDTO"
+                }
+              }
+            }
+          },
+          "422": {
+            "description": "Validation Error",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
     "/api/v1/backoffice/assistant/context": {
       "get": {
         "tags": [
@@ -8968,6 +9314,24 @@
         "type": "object",
         "title": "AvatarUpdateResponse"
       },
+      "CancelReservationRequest": {
+        "properties": {
+          "reason": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Reason"
+          }
+        },
+        "type": "object",
+        "title": "CancelReservationRequest"
+      },
       "ChangeEmployeePasswordRequest": {
         "properties": {
           "current_password": {
@@ -9769,6 +10133,54 @@
         ],
         "title": "CreatePaymentIntentRequest"
       },
+      "CreatePortalReservationRequest": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Store Id",
+            "default": 1
+          },
+          "machine_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Machine Id"
+          },
+          "deposit_method": {
+            "type": "string",
+            "enum": [
+              "WALLET",
+              "VIETQR"
+            ],
+            "title": "Deposit Method",
+            "default": "WALLET"
+          },
+          "hold_minutes": {
+            "type": "integer",
+            "maximum": 120.0,
+            "minimum": 15.0,
+            "title": "Hold Minutes",
+            "default": 30
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "machine_id"
+        ],
+        "title": "CreatePortalReservationRequest"
+      },
       "CreatePurchaseOrderPayload": {
         "properties": {
           "request_id": {
@@ -9865,6 +10277,69 @@
           "reason"
         ],
         "title": "CreateRefundRequest"
+      },
+      "CreateReservationResultDTO": {
+        "properties": {
+          "reservation": {
+            "$ref": "#/components/schemas/SeatReservationDTO"
+          },
+          "payment_intent": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Intent"
+          }
+        },
+        "type": "object",
+        "required": [
+          "reservation"
+        ],
+        "title": "CreateReservationResultDTO"
+      },
+      "CreateStaffReservationRequest": {
+        "properties": {
+          "machine_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Machine Id"
+          },
+          "customer_id": {
+            "type": "integer",
+            "exclusiveMinimum": 0.0,
+            "title": "Customer Id"
+          },
+          "hold_minutes": {
+            "type": "integer",
+            "maximum": 120.0,
+            "minimum": 15.0,
+            "title": "Hold Minutes",
+            "default": 30
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string",
+                "maxLength": 255
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          }
+        },
+        "type": "object",
+        "required": [
+          "machine_id",
+          "customer_id"
+        ],
+        "title": "CreateStaffReservationRequest"
       },
       "CustomerDTO": {
         "properties": {
@@ -10342,6 +10817,276 @@
           "store_name"
         ],
         "title": "EmployeeSessionDTO"
+      },
+      "Floor3DBackOfHouseDTO": {
+        "properties": {
+          "kitchen": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Floor3DKitchenSummaryDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "inventory": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/Floor3DInventorySummaryDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          }
+        },
+        "type": "object",
+        "title": "Floor3DBackOfHouseDTO"
+      },
+      "Floor3DInventorySummaryDTO": {
+        "properties": {
+          "total_ingredients": {
+            "type": "integer",
+            "title": "Total Ingredients",
+            "default": 0
+          },
+          "low_stock_count": {
+            "type": "integer",
+            "title": "Low Stock Count",
+            "default": 0
+          },
+          "low_stock_items": {
+            "items": {
+              "additionalProperties": true,
+              "type": "object"
+            },
+            "type": "array",
+            "title": "Low Stock Items"
+          }
+        },
+        "type": "object",
+        "title": "Floor3DInventorySummaryDTO"
+      },
+      "Floor3DKitchenSummaryDTO": {
+        "properties": {
+          "open_orders": {
+            "type": "integer",
+            "title": "Open Orders",
+            "default": 0
+          },
+          "new_orders": {
+            "type": "integer",
+            "title": "New Orders",
+            "default": 0
+          },
+          "preparing_orders": {
+            "type": "integer",
+            "title": "Preparing Orders",
+            "default": 0
+          },
+          "served_orders": {
+            "type": "integer",
+            "title": "Served Orders",
+            "default": 0
+          },
+          "active_machine_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Active Machine Codes"
+          }
+        },
+        "type": "object",
+        "title": "Floor3DKitchenSummaryDTO"
+      },
+      "Floor3DMachineDTO": {
+        "properties": {
+          "machine_id": {
+            "type": "integer",
+            "title": "Machine Id"
+          },
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code"
+          },
+          "name": {
+            "type": "string",
+            "title": "Name"
+          },
+          "room_type": {
+            "type": "string",
+            "title": "Room Type"
+          },
+          "hourly_rate": {
+            "type": "integer",
+            "title": "Hourly Rate"
+          },
+          "recommended_deposit": {
+            "type": "integer",
+            "title": "Recommended Deposit"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "AVAILABLE",
+              "IN_USE",
+              "MAINTENANCE",
+              "RESERVED"
+            ],
+            "title": "Status"
+          },
+          "raw_status": {
+            "type": "string",
+            "title": "Raw Status"
+          },
+          "is_active": {
+            "type": "boolean",
+            "title": "Is Active",
+            "default": true
+          },
+          "specs": {
+            "$ref": "#/components/schemas/Floor3DMachineSpecDTO"
+          },
+          "active_session": {
+            "anyOf": [
+              {
+                "additionalProperties": true,
+                "type": "object"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Active Session"
+          },
+          "reservation": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/SeatReservationDTO"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "active_pos_orders": {
+            "type": "integer",
+            "title": "Active Pos Orders",
+            "default": 0
+          }
+        },
+        "type": "object",
+        "required": [
+          "machine_id",
+          "machine_code",
+          "name",
+          "room_type",
+          "hourly_rate",
+          "recommended_deposit",
+          "status",
+          "raw_status",
+          "specs"
+        ],
+        "title": "Floor3DMachineDTO"
+      },
+      "Floor3DMachineSpecDTO": {
+        "properties": {
+          "cpu": {
+            "type": "string",
+            "title": "Cpu"
+          },
+          "gpu": {
+            "type": "string",
+            "title": "Gpu"
+          },
+          "monitor": {
+            "type": "string",
+            "title": "Monitor"
+          },
+          "ram": {
+            "type": "string",
+            "title": "Ram"
+          },
+          "peripherals": {
+            "type": "string",
+            "title": "Peripherals"
+          }
+        },
+        "type": "object",
+        "required": [
+          "cpu",
+          "gpu",
+          "monitor",
+          "ram",
+          "peripherals"
+        ],
+        "title": "Floor3DMachineSpecDTO"
+      },
+      "Floor3DSnapshotResponse": {
+        "properties": {
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "store_name": {
+            "type": "string",
+            "title": "Store Name"
+          },
+          "viewer_role": {
+            "type": "string",
+            "title": "Viewer Role"
+          },
+          "visible_rooms": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Visible Rooms"
+          },
+          "counts": {
+            "additionalProperties": {
+              "type": "integer"
+            },
+            "type": "object",
+            "title": "Counts"
+          },
+          "machines": {
+            "items": {
+              "$ref": "#/components/schemas/Floor3DMachineDTO"
+            },
+            "type": "array",
+            "title": "Machines"
+          },
+          "back_of_house": {
+            "$ref": "#/components/schemas/Floor3DBackOfHouseDTO"
+          },
+          "my_reservations": {
+            "items": {
+              "$ref": "#/components/schemas/SeatReservationDTO"
+            },
+            "type": "array",
+            "title": "My Reservations"
+          },
+          "generated_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Generated At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "store_id",
+          "store_name",
+          "viewer_role",
+          "visible_rooms",
+          "counts",
+          "machines",
+          "back_of_house",
+          "generated_at"
+        ],
+        "title": "Floor3DSnapshotResponse"
       },
       "ForecastDayDTO": {
         "properties": {
@@ -15480,6 +16225,169 @@
           "ends_at"
         ],
         "title": "SaveTopUpPromotionRequest"
+      },
+      "SeatReservationDTO": {
+        "properties": {
+          "id": {
+            "type": "integer",
+            "title": "Id"
+          },
+          "code": {
+            "type": "string",
+            "title": "Code"
+          },
+          "store_id": {
+            "type": "integer",
+            "title": "Store Id"
+          },
+          "machine_id": {
+            "type": "integer",
+            "title": "Machine Id"
+          },
+          "machine_code": {
+            "type": "string",
+            "title": "Machine Code"
+          },
+          "machine_name": {
+            "type": "string",
+            "title": "Machine Name"
+          },
+          "customer_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Id"
+          },
+          "customer_name": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Customer Name"
+          },
+          "room_type": {
+            "type": "string",
+            "title": "Room Type"
+          },
+          "status": {
+            "type": "string",
+            "enum": [
+              "PENDING_DEPOSIT",
+              "CONFIRMED",
+              "CHECKED_IN",
+              "CANCELLED",
+              "EXPIRED"
+            ],
+            "title": "Status"
+          },
+          "deposit_amount": {
+            "type": "integer",
+            "title": "Deposit Amount"
+          },
+          "deposit_method": {
+            "type": "string",
+            "enum": [
+              "WALLET",
+              "VIETQR"
+            ],
+            "title": "Deposit Method"
+          },
+          "payment_intent_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Payment Intent Id"
+          },
+          "hold_minutes": {
+            "type": "integer",
+            "title": "Hold Minutes"
+          },
+          "reserved_for_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Reserved For At"
+          },
+          "expires_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Expires At"
+          },
+          "checked_in_session_id": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Checked In Session Id"
+          },
+          "note": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Note"
+          },
+          "cancel_reason": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Cancel Reason"
+          },
+          "is_mine": {
+            "type": "boolean",
+            "title": "Is Mine",
+            "default": false
+          },
+          "created_at": {
+            "type": "string",
+            "format": "date-time",
+            "title": "Created At"
+          }
+        },
+        "type": "object",
+        "required": [
+          "id",
+          "code",
+          "store_id",
+          "machine_id",
+          "machine_code",
+          "machine_name",
+          "room_type",
+          "status",
+          "deposit_amount",
+          "deposit_method",
+          "hold_minutes",
+          "reserved_for_at",
+          "expires_at",
+          "created_at"
+        ],
+        "title": "SeatReservationDTO"
       },
       "SelfEmployeeProfileDTO": {
         "properties": {

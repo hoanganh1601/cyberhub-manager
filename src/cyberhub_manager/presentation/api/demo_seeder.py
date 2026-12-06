@@ -15,6 +15,7 @@ from typing import TYPE_CHECKING, Any
 
 from cyberhub_manager.application.services.mocks.demo_data import DEMO_PASSWORD
 from cyberhub_manager.application.services.mocks.factory import DEMO_ROOM_HOURLY_RATES
+from cyberhub_manager.application.services.seat_reservation_service import SeatReservationRecord
 from cyberhub_manager.application.services.vietqr_payment_service import PaymentIntentRecord
 from cyberhub_manager.domain.enums import (
     AccountStatus,
@@ -87,6 +88,9 @@ def seed_rich_demo_workspace(runtime: ApiRuntime) -> None:
 
     # 8. Seed VietQR Payment Intents history (PAID SePay, PAID PayOS, UNDERPAID, MANUAL_STAFF)
     _seed_vietqr_history(runtime, data, now, new_customers)
+
+    # 9. Seed 2 realistic active Seat Reservations (VIP PC15 & Couple PC18) for 3D Arena live showcase
+    _seed_seat_reservations(runtime, data, now, new_customers)
 
 
 def _add_customer(
@@ -1281,3 +1285,51 @@ def _seed_vietqr_history(
         )
         vq._intents[iid] = rec
         vq._intents_by_code[code] = iid
+
+
+def _seed_seat_reservations(
+    runtime: ApiRuntime, data: Any, now: datetime, new_customers: dict[str, Any]
+) -> None:
+    if not hasattr(runtime, "reservations") or runtime.reservations is None:
+        return
+    machines = {m.code: m for m in data.machines.values() if m.store_id == 1}
+    samples = (
+        ("PC15", "VIP", "RESVIP01", "phamgiahuy", 20_000, 45, "Giữ máy VIP luyện rank đội tuyển"),
+        ("PC18", "COUPLE", "RESCPL02", "tranhunganh", 25_000, 60, "Đặt phòng Couple hẹn trước cuối tuần"),
+    )
+    for m_code, room_type, res_code, uname, deposit, mins_left, note in samples:
+        machine = machines.get(m_code)
+        cust = new_customers.get(uname)
+        if machine is None or cust is None or machine.status != MachineStatus.AVAILABLE:
+            continue
+        acc = getattr(cust, "account", None)
+        if acc is None:
+            continue
+        runtime.reservations._seed_memory_record(
+            SeatReservationRecord(
+                id=0,
+                code=res_code,
+                store_id=1,
+                machine_id=int(machine.id),
+                machine_code=str(machine.code),
+                machine_name=str(machine.name),
+                customer_id=int(cust.id),
+                account_id=int(acc.id),
+                customer_name=str(cust.full_name),
+                room_type=room_type,
+                status="CONFIRMED",
+                deposit_amount=deposit,
+                deposit_method="WALLET",
+                payment_intent_id=None,
+                hold_minutes=60,
+                reserved_for_at=now - timedelta(minutes=10),
+                expires_at=now + timedelta(minutes=mins_left),
+                checked_in_session_id=None,
+                note=note,
+                created_by_employee_id=None,
+                cancelled_by_employee_id=None,
+                cancel_reason=None,
+                created_at=now - timedelta(minutes=10),
+                updated_at=now - timedelta(minutes=10),
+            )
+        )

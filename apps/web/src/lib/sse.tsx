@@ -46,6 +46,11 @@ const TRACKED_EVENTS = [
   "pos.reversal_decided",
   "voucher.redeemed",
   "payment.intent_updated",
+  "reservation.created",
+  "reservation.updated",
+  "reservation.checked_in",
+  "reservation.cancelled",
+  "reservation.expired",
 ] as const;
 
 const POS_STATUS_LABELS: Record<string, string> = {
@@ -150,6 +155,16 @@ export function SseProvider({ children }: { children: ReactNode }) {
           if (!isStaff) void queryClient.invalidateQueries({ queryKey: ["portal"] });
         }
 
+        if (parsed.event.startsWith("reservation.")) {
+          void queryClient.invalidateQueries({ queryKey: ["floor-3d"] });
+          void queryClient.invalidateQueries({ queryKey: ["reservations"] });
+          if (canFloor) void queryClient.invalidateQueries({ queryKey: ["machines"] });
+          if (!isStaff) void queryClient.invalidateQueries({ queryKey: ["portal"] });
+        }
+        if (parsed.event.startsWith("session.") || parsed.event.startsWith("machine.") || parsed.event.startsWith("pos.")) {
+          void queryClient.invalidateQueries({ queryKey: ["floor-3d"] });
+        }
+
         // Keep AI Assistant live-telemetry sidebar synchronized in real time with every DB event
         if (
           isStaff &&
@@ -158,6 +173,7 @@ export function SseProvider({ children }: { children: ReactNode }) {
             parsed.event.startsWith("invoice.") ||
             parsed.event.startsWith("refund.") ||
             parsed.event.startsWith("pos.") ||
+            parsed.event.startsWith("reservation.") ||
             parsed.event === "voucher.redeemed" ||
             parsed.event === "payment.intent_updated")
         ) {
@@ -271,6 +287,27 @@ export function SseProvider({ children }: { children: ReactNode }) {
             playCustomerChime();
             toast.success(`Voucher ${code} đã được áp dụng thành công!`);
           }
+        } else if (parsed.event === "reservation.created") {
+          const mc = String(parsed.payload.machine_code ?? "");
+          if (isStaff && hasPerm("operate")) {
+            toast.info(`Có đặt giữ chỗ mới tại máy ${mc}`);
+          }
+        } else if (parsed.event === "reservation.updated") {
+          const mc = String(parsed.payload.machine_code ?? "");
+          const st = String(parsed.payload.status ?? "");
+          if (st === "CONFIRMED") {
+            if (!isStaff) playCustomerChime();
+            toast.success(`Đã xác nhận cọc giữ chỗ máy ${mc}`);
+          }
+        } else if (parsed.event === "reservation.checked_in") {
+          const mc = String(parsed.payload.machine_code ?? "");
+          if (!isStaff) {
+            playCustomerChime();
+            toast.success(`Đã check-in mở máy ${mc} thành công!`);
+          }
+        } else if (parsed.event === "reservation.expired") {
+          const mc = String(parsed.payload.machine_code ?? "");
+          toast.info(`Phiếu giữ chỗ máy ${mc} đã tự động giải phóng do quá hạn`);
         }
       } catch {
         // Ignore non-JSON keep-alive frames

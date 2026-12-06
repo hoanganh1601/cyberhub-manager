@@ -149,6 +149,24 @@ def publish_vietqr_events(
         publish_customer_event(runtime.broker, intent.account_id, "payment.intent_updated", intent_payload)
 
     if intent.status == "PAID":
+        # Auto-confirm any seat reservation awaiting this VietQR deposit
+        if hasattr(runtime, "reservations") and runtime.reservations is not None:
+            try:
+                confirmed_res = runtime.reservations.on_payment_intent_settled(intent.id)
+                if confirmed_res is not None:
+                    res_payload = {
+                        "reservation_id": confirmed_res.id,
+                        "code": confirmed_res.code,
+                        "machine_id": confirmed_res.machine_id,
+                        "machine_code": confirmed_res.machine_code,
+                        "room_type": confirmed_res.room_type,
+                        "status": confirmed_res.status,
+                        "expires_at": confirmed_res.expires_at.isoformat(),
+                    }
+                    publish_store_event(runtime.broker, confirmed_res.store_id, "reservation.updated", res_payload)
+                    publish_customer_event(runtime.broker, confirmed_res.account_id, "reservation.updated", res_payload)
+            except Exception:  # noqa: BLE001
+                pass
         if intent.purpose == "TOP_UP":
             wallet_payload = {
                 "customer_id": intent.customer_id,

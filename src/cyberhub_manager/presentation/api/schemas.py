@@ -1715,3 +1715,109 @@ class DomainEventDTO(ApiModel):
     event: str
     payload: dict[str, Any]
     created_at: str
+
+
+# ---------------------------------------------------------------------------
+# Seat Reservations & Role-Scoped 3D Spatial Floor Blueprint
+# ---------------------------------------------------------------------------
+class SeatReservationDTO(ApiModel):
+    id: int
+    code: str
+    store_id: int
+    machine_id: int
+    machine_code: str
+    machine_name: str
+    customer_id: int | None = None
+    customer_name: str | None = None
+    room_type: str
+    status: Literal["PENDING_DEPOSIT", "CONFIRMED", "CHECKED_IN", "CANCELLED", "EXPIRED"]
+    deposit_amount: int
+    deposit_method: Literal["WALLET", "VIETQR"]
+    payment_intent_id: int | None = None
+    hold_minutes: int
+    reserved_for_at: datetime
+    expires_at: datetime
+    checked_in_session_id: int | None = None
+    note: str | None = None
+    cancel_reason: str | None = None
+    is_mine: bool = False
+    created_at: datetime
+
+
+class CreatePortalReservationRequest(ApiModel):
+    store_id: int = Field(default=1, gt=0)
+    machine_id: int = Field(gt=0)
+    deposit_method: Literal["WALLET", "VIETQR"] = "WALLET"
+    hold_minutes: int = Field(default=30, ge=15, le=120)
+    note: str | None = Field(default=None, max_length=255)
+
+
+class CreateStaffReservationRequest(ApiModel):
+    machine_id: int = Field(gt=0)
+    customer_id: int = Field(gt=0)
+    hold_minutes: int = Field(default=30, ge=15, le=120)
+    note: str | None = Field(default=None, max_length=255)
+
+
+class CancelReservationRequest(ApiModel):
+    reason: str | None = Field(default=None, max_length=255)
+
+
+class CreateReservationResultDTO(ApiModel):
+    reservation: SeatReservationDTO
+    payment_intent: dict[str, Any] | None = None
+
+
+class Floor3DMachineSpecDTO(ApiModel):
+    cpu: str
+    gpu: str
+    monitor: str
+    ram: str
+    peripherals: str
+
+
+class Floor3DMachineDTO(ApiModel):
+    machine_id: int
+    machine_code: str
+    name: str
+    room_type: str
+    hourly_rate: int
+    recommended_deposit: int
+    status: Literal["AVAILABLE", "IN_USE", "MAINTENANCE", "RESERVED"]
+    raw_status: str
+    is_active: bool = True
+    specs: Floor3DMachineSpecDTO
+    active_session: dict[str, Any] | None = None
+    reservation: SeatReservationDTO | None = None
+    active_pos_orders: int = 0
+
+
+class Floor3DKitchenSummaryDTO(ApiModel):
+    open_orders: int = 0
+    new_orders: int = 0
+    preparing_orders: int = 0
+    served_orders: int = 0
+    active_machine_codes: list[str] = Field(default_factory=list)
+
+
+class Floor3DInventorySummaryDTO(ApiModel):
+    total_ingredients: int = 0
+    low_stock_count: int = 0
+    low_stock_items: list[dict[str, Any]] = Field(default_factory=list)
+
+
+class Floor3DBackOfHouseDTO(ApiModel):
+    kitchen: Floor3DKitchenSummaryDTO | None = None
+    inventory: Floor3DInventorySummaryDTO | None = None
+
+
+class Floor3DSnapshotResponse(ApiModel):
+    store_id: int
+    store_name: str
+    viewer_role: str
+    visible_rooms: list[str]
+    counts: dict[str, int]
+    machines: list[Floor3DMachineDTO]
+    back_of_house: Floor3DBackOfHouseDTO
+    my_reservations: list[SeatReservationDTO] = Field(default_factory=list)
+    generated_at: datetime

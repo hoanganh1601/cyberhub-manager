@@ -1,0 +1,207 @@
+"""End-to-end API & Worker tests for Seat Reservations (Wallet + VietQR + Auto-Expiry) and Role-Scoped 3D Floor Blueprint."""
+
+from __future__ import annotations
+
+import asyncio
+from datetime import datetime, timedelta, timezone
+
+import httpx
+
+from cyberhub_manager.application.services.operations_worker_service import OperationsWorkerService
+from cyberhub_manager.presentation.api.app import create_api_app
+
+TEST_SECRET = "cyberhub-v2-floor3d-reservation-secret-32chars!!"
+
+
+def _make_app():
+    return create_api_app(
+        {
+            "mode": "demo",
+            "jwt_secret": TEST_SECRET,
+            "rate_limit_enabled": False,
+        }
+    )
+
+
+async def _login(client: httpx.AsyncClient, username: str, *, kind: str = "staff") -> dict[str, str]:
+    res = await client.post(
+        "/api/v1/auth/login",
+        json={"username": username, "password": "demo123", "kind": kind, "client_type": "MOBILE"},
+    )
+    assert res.status_code == 200, (username, res.text)
+    return {"Authorization": f"Bearer {res.json()['access_token']}"}
+
+
+def test_floor3d_spatial_rbac_visibility_across_all_roles() -> None:
+    app = _make_app()
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            cust_h = await _login(client, "nguyenvanan", kind="customer")
+            staff_h = await _login(client, "nhanvien01", kind="staff")
+            kitchen_h = await _login(client, "bep01", kind="staff")
+            inv_h = await _login(client, "thukho01", kind="staff")
+            mgr_h = await _login(client, "quanly01", kind="staff")
+            admin_h = await _login(client, "admin01", kind="staff")
+
+            # 1) CUSTOMER sees ONLY the 4 gaming zones (NO Kitchen, NO Inventory, ZERO other-customer PII!)
+            c_snap = (await client.get("/api/v1/floor-3d/snapshot", headers=cust_h)).json()
+            assert c_snap["viewer_role"] == "CUSTOMER"
+            assert c_snap["visible_rooms"] == ["STANDARD", "VIP", "COUPLE", "SUPER_VIP"]
+            assert c_snap["back_of_house"]["kitchen"] is None
+            assert c_snap["back_of_house"]["inventory"] is None
+            assert len(c_snap["machines"]) == 20
+            # Verify seeded reservations on PC15/PC18 show RESERVED without exposing other customers' names
+            pc18 = next(m for m in c_snap["machines"] if m["machine_code"] == "PC18")
+            assert pc18["status"] == "RESERVED"
+            assert pc18["reservation"]["customer_name"] is None
+            assert pc18["reservation"]["is_mine"] is False
+            # Verify IN_USE PC02 does NOT leak player's name to another customer
+            pc02 = next(m for m in c_snap["machines"] if m["machine_code"] == "PC02")
+            assert pc02["status"] == "IN_USE"
+            assert pc02["active_session"] is None
+
+            # 2) KITCHEN sees 4 machine zones + KITCHEN room (NO Inventory room)
+            k_snap = (await client.get("/api/v1/floor-3d/snapshot", headers=kitchen_h)).json()
+            assert "KITCHEN" in k_snap["visible_rooms"]
+            assert "INVENTORY" not in k_snap["visible_rooms"]
+            assert k_snap["back_of_house"]["kitchen"] is not None
+            assert k_snap["back_of_house"]["inventory"] is None
+
+            # 3) INVENTORY sees ONLY back-of-house logistics (KITCHEN + INVENTORY, NO gaming seats)
+            i_snap = (await client.get("/api/v1/floor-3d/snapshot", headers=inv_h)).json()
+            assert i_snap["visible_rooms"] == ["KITCHEN", "INVENTORY"]
+            assert i_snap["machines"] == []
+            assert i_snap["back_of_house"]["inventory"] is not None
+            assert i_snap["back_of_house"]["inventory"]["total_ingredients"] > 0
+
+            # 4) STAFF sees 4 zones + RECEPTION + KITCHEN (NO Inventory room)
+            s_snap = (await client.get("/api/v1/floor-3d/snapshot", headers=staff_h)).json()
+            assert "RECEPTION" in s_snap["visible_rooms"]
+            assert "KITCHEN" in s_snap["visible_rooms"]
+            assert "INVENTORY" not in s_snap["visible_rooms"]
+            pc18_staff = next(m for m in s_snap["machines"] if m["machine_code"] == "PC18")
+            assert pc18_staff["reservation"]["customer_name"] is not None
+
+            # 5) MANAGER sees ALL 7 spaces including KITCHEN & INVENTORY
+            m_snap = (await client.get("/api/v1/floor-3d/snapshot", headers=mgr_h)).json()
+            assert set(m_snap["visible_rooms"]) == {
+                "STANDARD", "VIP", "COUPLE", "SUPER_VIP", "RECEPTION", "KITCHEN", "INVENTORY"
+            }
+            assert m_snap["back_of_house"]["kitchen"] is not None
+            assert m_snap["back_of_house"]["inventory"] is not None
+
+            # 6) Separated ADMIN is strictly blocked from operational 3D floor map (403)
+            assert (await client.get("/api/v1/floor-3d/snapshot", headers=admin_h)).status_code == 403
+
+    asyncio.run(scenario())
+
+
+def test_seat_reservation_wallet_vietqr_checkin_and_worker_auto_expiry() -> None:
+    app = _make_app()
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            cust1_h = await _login(client, "nguyenvanan", kind="customer")
+            cust2_h = await _login(client, "phamgiahuy", kind="customer")
+            staff_h = await _login(client, "nhanvien01", kind="staff")
+
+            snap = (await client.get("/api/v1/floor-3d/snapshot", headers=cust1_h)).json()
+            avail_vip = next(m for m in snap["machines"] if m["room_type"] == "VIP" and m["status"] == "AVAILABLE")
+            avail_svip = next(
+                m for m in snap["machines"] if m["room_type"] == "SUPER_VIP" and m["status"] == "AVAILABLE"
+            )
+
+            # 1) Customer 1 reserves VIP seat with WALLET deposit -> instant CONFIRMED
+            r_wallet = await client.post(
+                "/api/v1/portal/reservations",
+                json={
+                    "store_id": 1,
+                    "machine_id": avail_vip["machine_id"],
+                    "deposit_method": "WALLET",
+                    "hold_minutes": 45,
+                    "note": "Đặt máy VIP đánh giải cuối tuần",
+                },
+                headers=cust1_h,
+            )
+            assert r_wallet.status_code == 200, r_wallet.text
+            res_w = r_wallet.json()["reservation"]
+            assert res_w["status"] == "CONFIRMED"
+            assert res_w["deposit_amount"] == 20_000
+            assert res_w["is_mine"] is True
+
+            # Double-booking prevention: Customer 2 gets 409 Conflict on same VIP seat
+            dup = await client.post(
+                "/api/v1/portal/reservations",
+                json={
+                    "store_id": 1,
+                    "machine_id": avail_vip["machine_id"],
+                    "deposit_method": "WALLET",
+                    "hold_minutes": 30,
+                },
+                headers=cust2_h,
+            )
+            assert dup.status_code == 409, dup.text
+
+            # Staff checks in Customer 1 -> reservation becomes CHECKED_IN & machine flips to IN_USE!
+            ci = await client.post(f"/api/v1/reservations/{res_w['id']}/check-in", headers=staff_h)
+            assert ci.status_code == 200, ci.text
+            assert ci.json()["reservation"]["status"] == "CHECKED_IN"
+            assert ci.json()["session"]["machine_id"] == avail_vip["machine_id"]
+
+            # 2) Customer 1 reserves SUPER_VIP seat with VIETQR deposit -> PENDING_DEPOSIT + PaymentIntent
+            r_qr = await client.post(
+                "/api/v1/portal/reservations",
+                json={
+                    "store_id": 1,
+                    "machine_id": avail_svip["machine_id"],
+                    "deposit_method": "VIETQR",
+                    "hold_minutes": 60,
+                    "note": "Giữ phòng Super VIP cọc VietQR",
+                },
+                headers=cust1_h,
+            )
+            assert r_qr.status_code == 200, r_qr.text
+            qr_body = r_qr.json()
+            assert qr_body["reservation"]["status"] == "PENDING_DEPOSIT"
+            assert qr_body["reservation"]["deposit_amount"] == 35_000
+            intent_id = qr_body["payment_intent"]["id"]
+
+            # Simulate VietQR webhook -> automatically promotes seat reservation to CONFIRMED!
+            sim = await client.post(
+                f"/api/v1/payments/intents/{intent_id}/simulate-webhook",
+                json={},
+                headers=cust1_h,
+            )
+            assert sim.status_code == 200, sim.text
+            assert sim.json()["outcome"] == "SETTLED"
+
+            my_list = (await client.get("/api/v1/portal/reservations", headers=cust1_h)).json()
+            promoted = next(r for r in my_list if r["id"] == qr_body["reservation"]["id"])
+            assert promoted["status"] == "CONFIRMED"
+
+            # Verify SSE broadcast emitted reservation.updated
+            store_events = list(app.state.runtime.broker._history.get("store:1", ()))
+            assert any(e.event == "reservation.updated" and e.payload["status"] == "CONFIRMED" for e in store_events)
+
+            # 3) OperationsWorkerService automatically releases overdue reservation -> EXPIRED & seat AVAILABLE
+            rec_obj = app.state.runtime.reservations._records[promoted["id"]]
+            rec_obj.expires_at = datetime.now(timezone.utc) - timedelta(seconds=10)
+
+            tick = OperationsWorkerService(
+                mode="demo",
+                services=app.state.runtime.services,
+                reservations=app.state.runtime.reservations,
+            ).run_once()
+            assert tick.reservations_expired >= 1
+
+            snap_after = (await client.get("/api/v1/floor-3d/snapshot", headers=cust1_h)).json()
+            svip_after = next(m for m in snap_after["machines"] if m["machine_id"] == avail_svip["machine_id"])
+            assert svip_after["status"] == "AVAILABLE"
+            assert svip_after["reservation"] is None
+
+    asyncio.run(scenario())

@@ -7,6 +7,8 @@ import {
   AlertTriangle,
   ArrowRightLeft,
   Ban,
+  Box,
+  CalendarClock,
   CheckCircle2,
   Clock,
   CreditCard,
@@ -25,8 +27,9 @@ import {
   Wrench,
 } from "lucide-react";
 import { toast } from "sonner";
-import type { Machine } from "@cyberhub/api-contract";
+import type { Floor3DMachine, Machine } from "@cyberhub/api-contract";
 import { FloorPlanView } from "@/components/FloorPlanView";
+import { CyberHubFloor3DPanel } from "@/components/floor3d/CyberHubFloor3DPanel";
 import { Button, Modal, Skeleton, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -53,12 +56,13 @@ export function FloorOperationsPage() {
     "ALL",
   );
   const [roomFilter, setRoomFilter] = useState<string>("ALL");
-  const [viewMode, setViewMode] = useState<"floor" | "grouped" | "grid">("grouped");
+  const [viewMode, setViewMode] = useState<"3d" | "floor" | "grouped" | "grid">("3d");
   const [tick, setTick] = useState(0);
 
   const [openModalMachine, setOpenModalMachine] = useState<Machine | null>(null);
   const [transferMachine, setTransferMachine] = useState<Machine | null>(null);
   const [checkoutMachine, setCheckoutMachine] = useState<Machine | null>(null);
+  const [reserveTarget, setReserveTarget] = useState<Floor3DMachine | null>(null);
   const [configTarget, setConfigTarget] = useState<{ mode: "create" } | { mode: "edit"; machine: Machine } | null>(
     null,
   );
@@ -195,6 +199,19 @@ export function FloorOperationsPage() {
           <div className="inline-flex rounded-xl border border-border bg-surface p-1">
             <button
               type="button"
+              onClick={() => setViewMode("3d")}
+              className={cn(
+                "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-semibold transition cursor-pointer",
+                viewMode === "3d"
+                  ? "bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 shadow-xs ring-1 ring-cyan-500/30"
+                  : "text-fg-muted hover:text-fg",
+              )}
+            >
+              <Box className="h-4 w-4" />
+              Mô hình 3D
+            </button>
+            <button
+              type="button"
               onClick={() => setViewMode("floor")}
               className={cn(
                 "inline-flex items-center gap-1.5 rounded-lg px-3 py-1.5 text-sm font-medium transition cursor-pointer",
@@ -204,7 +221,7 @@ export function FloorOperationsPage() {
               )}
             >
               <MapIcon className="h-4 w-4" />
-              Sơ đồ
+              Sơ đồ 2D
             </button>
             <button
               type="button"
@@ -337,6 +354,25 @@ export function FloorOperationsPage() {
             Thử xóa từ khóa tìm kiếm hoặc chọn lại trạng thái hiển thị.
           </p>
         </div>
+      ) : viewMode === "3d" ? (
+        <CyberHubFloor3DPanel
+          onStaffOpenMachine={(mid) => {
+            const m = allMachines.find((x) => x.machine_id === mid);
+            if (m) setOpenModalMachine(m);
+          }}
+          onStaffTransferMachine={(mid) => {
+            const m = allMachines.find((x) => x.machine_id === mid);
+            if (m) setTransferMachine(m);
+          }}
+          onStaffCheckoutMachine={(mid) => {
+            const m = allMachines.find((x) => x.machine_id === mid);
+            if (m) setCheckoutMachine(m);
+          }}
+          onStaffToggleMaintenance={(mid, enabled) =>
+            maintenanceMutation.mutate({ machineId: mid, enabled })
+          }
+          onStaffReserveMachine={(m) => setReserveTarget(m)}
+        />
       ) : viewMode === "floor" ? (
         <FloorPlanView
           groupedRooms={groupedByRoom}
@@ -432,7 +468,139 @@ export function FloorOperationsPage() {
       />
       <CheckoutModal machine={checkoutMachine} onClose={() => setCheckoutMachine(null)} />
       <MachineConfigModal target={configTarget} onClose={() => setConfigTarget(null)} />
+      <StaffReserveSeatModal machine={reserveTarget} onClose={() => setReserveTarget(null)} />
     </div>
+  );
+}
+
+function StaffReserveSeatModal({
+  machine,
+  onClose,
+}: {
+  machine: Floor3DMachine | null;
+  onClose: () => void;
+}) {
+  const queryClient = useQueryClient();
+  const [search, setSearch] = useState("");
+  const [customerId, setCustomerId] = useState<number | null>(null);
+  const [holdMinutes, setHoldMinutes] = useState(60);
+  const [note, setNote] = useState("");
+
+  const customersQuery = useQuery({
+    queryKey: ["customers", "reserve-picker", search],
+    queryFn: () => api.customers.list(search.trim() || undefined),
+    enabled: Boolean(machine),
+  });
+
+  const reserveMut = useMutation({
+    mutationFn: () =>
+      api.reservations.create({
+        machine_id: machine!.machine_id,
+        customer_id: customerId!,
+        hold_minutes: holdMinutes,
+        note: note.trim() || undefined,
+      }),
+    onSuccess: (res) => {
+      toast.success(`Đã giữ máy ${res.machine_code} (${res.code}) cho ${res.customer_name ?? "hội viên"}`);
+      void queryClient.invalidateQueries({ queryKey: ["floor-3d"] });
+      void queryClient.invalidateQueries({ queryKey: ["reservations"] });
+      void queryClient.invalidateQueries({ queryKey: ["machines"] });
+      setCustomerId(null);
+      setNote("");
+      onClose();
+    },
+    onError: (err) => {
+      toast.error(err instanceof CyberHubApiError ? err.message : "Không thể đặt giữ chỗ hộ khách");
+    },
+  });
+
+  return (
+    <Modal
+      open={Boolean(machine)}
+      onClose={onClose}
+      title={machine ? `Đặt giữ chỗ hộ khách · ${machine.machine_code}` : "Đặt giữ chỗ"}
+    >
+      {machine && (
+        <div className="space-y-4 text-sm">
+          <div className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated/60 px-3.5 py-2.5 text-xs">
+            <span className="text-fg-muted">
+              {machine.machine_code} · {ROOM_META[machine.room_type]?.label ?? machine.room_type}
+            </span>
+            <strong className="font-mono text-cyan-500">
+              Cọc chuẩn: {formatVnd(machine.recommended_deposit)}
+            </strong>
+          </div>
+
+          <div>
+            <label className="mb-1.5 block text-xs font-semibold text-fg-muted">Chọn hội viên đặt chỗ</label>
+            <input
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+              placeholder="Tìm tên, username hoặc mã hội viên..."
+              className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3 text-sm text-fg focus:border-cyan-500 focus:outline-none"
+            />
+            <div className="mt-2 max-h-40 space-y-1 overflow-y-auto rounded-xl border border-border p-1.5">
+              {(customersQuery.data ?? []).slice(0, 12).map((c) => (
+                <button
+                  key={c.customer_id}
+                  type="button"
+                  onClick={() => setCustomerId(c.customer_id)}
+                  className={cn(
+                    "flex w-full items-center justify-between rounded-lg px-2.5 py-1.5 text-left text-xs transition cursor-pointer",
+                    customerId === c.customer_id
+                      ? "bg-cyan-500/15 text-cyan-600 dark:text-cyan-300 ring-1 ring-cyan-500/35"
+                      : "hover:bg-surface-elevated text-fg",
+                  )}
+                >
+                  <span className="font-semibold">{c.full_name} ({c.username})</span>
+                  <span className="font-mono text-fg-muted">{formatVnd(c.balance)}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-4 gap-2">
+            {[30, 60, 90, 120].map((m) => (
+              <button
+                key={m}
+                type="button"
+                onClick={() => setHoldMinutes(m)}
+                className={cn(
+                  "rounded-xl border py-2 font-mono text-xs font-semibold cursor-pointer",
+                  holdMinutes === m
+                    ? "border-cyan-500 bg-cyan-500/15 text-cyan-600 dark:text-cyan-300"
+                    : "border-border bg-surface text-fg-muted",
+                )}
+              >
+                Giữ {m} phút
+              </button>
+            ))}
+          </div>
+
+          <input
+            value={note}
+            onChange={(e) => setNote(e.target.value)}
+            placeholder="Ghi chú (VD: Giải đấu VIP, hẹn 20:00)..."
+            className="h-10 w-full rounded-xl border border-border bg-surface-elevated px-3 text-sm text-fg focus:border-cyan-500 focus:outline-none"
+          />
+
+          <div className="flex justify-end gap-2">
+            <Button type="button" variant="secondary" onClick={onClose}>
+              Hủy
+            </Button>
+            <Button
+              type="button"
+              variant="primary"
+              disabled={!customerId || reserveMut.isPending}
+              onClick={() => reserveMut.mutate()}
+            >
+              <CalendarClock className="h-4 w-4" />
+              Xác nhận giữ chỗ
+            </Button>
+          </div>
+        </div>
+      )}
+    </Modal>
   );
 }
 

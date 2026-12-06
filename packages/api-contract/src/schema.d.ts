@@ -2791,6 +2791,110 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/api/v1/floor-3d/snapshot": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** Role-scoped real-time 3D architectural floor snapshot (4 zones + RBAC back-of-house) */
+        get: operations["floor_3d_snapshot_api_v1_floor_3d_snapshot_get"];
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List current customer's active and recent seat reservations */
+        get: operations["list_portal_reservations_api_v1_portal_reservations_get"];
+        put?: never;
+        /** Reserve a VIP / Couple / Super-VIP / Standard seat with Wallet or VietQR deposit */
+        post: operations["create_portal_reservation_api_v1_portal_reservations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/portal/reservations/{reservation_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Cancel customer's own seat reservation and immediately release the machine */
+        post: operations["cancel_portal_reservation_api_v1_portal_reservations__reservation_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** List store seat reservations for staff/managers */
+        get: operations["list_store_reservations_api_v1_reservations_get"];
+        put?: never;
+        /** Staff creates a confirmed seat reservation on behalf of a customer */
+        post: operations["create_staff_reservation_api_v1_reservations_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{reservation_id}/check-in": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Check in a confirmed seat reservation and open a live session on the reserved PC */
+        post: operations["check_in_reservation_api_v1_reservations__reservation_id__check_in_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
+    "/api/v1/reservations/{reservation_id}/cancel": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        get?: never;
+        put?: never;
+        /** Staff cancels a seat reservation and frees the workstation */
+        post: operations["cancel_staff_reservation_api_v1_reservations__reservation_id__cancel_post"];
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/api/v1/backoffice/assistant/context": {
         parameters: {
             query?: never;
@@ -3288,6 +3392,11 @@ export interface components {
             /** Avatar Version */
             avatar_version?: string | null;
         };
+        /** CancelReservationRequest */
+        CancelReservationRequest: {
+            /** Reason */
+            reason?: string | null;
+        };
         /** ChangeEmployeePasswordRequest */
         ChangeEmployeePasswordRequest: {
             /** Current Password */
@@ -3615,6 +3724,29 @@ export interface components {
              */
             ttl_minutes: number;
         };
+        /** CreatePortalReservationRequest */
+        CreatePortalReservationRequest: {
+            /**
+             * Store Id
+             * @default 1
+             */
+            store_id: number;
+            /** Machine Id */
+            machine_id: number;
+            /**
+             * Deposit Method
+             * @default WALLET
+             * @enum {string}
+             */
+            deposit_method: "WALLET" | "VIETQR";
+            /**
+             * Hold Minutes
+             * @default 30
+             */
+            hold_minutes: number;
+            /** Note */
+            note?: string | null;
+        };
         /** CreatePurchaseOrderPayload */
         CreatePurchaseOrderPayload: {
             /** Request Id */
@@ -3645,6 +3777,28 @@ export interface components {
             refund_method: "WALLET" | "CASH" | "TRANSFER";
             /** Reason */
             reason: string;
+        };
+        /** CreateReservationResultDTO */
+        CreateReservationResultDTO: {
+            reservation: components["schemas"]["SeatReservationDTO"];
+            /** Payment Intent */
+            payment_intent?: {
+                [key: string]: unknown;
+            } | null;
+        };
+        /** CreateStaffReservationRequest */
+        CreateStaffReservationRequest: {
+            /** Machine Id */
+            machine_id: number;
+            /** Customer Id */
+            customer_id: number;
+            /**
+             * Hold Minutes
+             * @default 30
+             */
+            hold_minutes: number;
+            /** Note */
+            note?: string | null;
         };
         /** CustomerDTO */
         CustomerDTO: {
@@ -3866,6 +4020,129 @@ export interface components {
              * @default false
              */
             credential_update_required: boolean;
+        };
+        /** Floor3DBackOfHouseDTO */
+        Floor3DBackOfHouseDTO: {
+            kitchen?: components["schemas"]["Floor3DKitchenSummaryDTO"] | null;
+            inventory?: components["schemas"]["Floor3DInventorySummaryDTO"] | null;
+        };
+        /** Floor3DInventorySummaryDTO */
+        Floor3DInventorySummaryDTO: {
+            /**
+             * Total Ingredients
+             * @default 0
+             */
+            total_ingredients: number;
+            /**
+             * Low Stock Count
+             * @default 0
+             */
+            low_stock_count: number;
+            /** Low Stock Items */
+            low_stock_items?: {
+                [key: string]: unknown;
+            }[];
+        };
+        /** Floor3DKitchenSummaryDTO */
+        Floor3DKitchenSummaryDTO: {
+            /**
+             * Open Orders
+             * @default 0
+             */
+            open_orders: number;
+            /**
+             * New Orders
+             * @default 0
+             */
+            new_orders: number;
+            /**
+             * Preparing Orders
+             * @default 0
+             */
+            preparing_orders: number;
+            /**
+             * Served Orders
+             * @default 0
+             */
+            served_orders: number;
+            /** Active Machine Codes */
+            active_machine_codes?: string[];
+        };
+        /** Floor3DMachineDTO */
+        Floor3DMachineDTO: {
+            /** Machine Id */
+            machine_id: number;
+            /** Machine Code */
+            machine_code: string;
+            /** Name */
+            name: string;
+            /** Room Type */
+            room_type: string;
+            /** Hourly Rate */
+            hourly_rate: number;
+            /** Recommended Deposit */
+            recommended_deposit: number;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "AVAILABLE" | "IN_USE" | "MAINTENANCE" | "RESERVED";
+            /** Raw Status */
+            raw_status: string;
+            /**
+             * Is Active
+             * @default true
+             */
+            is_active: boolean;
+            specs: components["schemas"]["Floor3DMachineSpecDTO"];
+            /** Active Session */
+            active_session?: {
+                [key: string]: unknown;
+            } | null;
+            reservation?: components["schemas"]["SeatReservationDTO"] | null;
+            /**
+             * Active Pos Orders
+             * @default 0
+             */
+            active_pos_orders: number;
+        };
+        /** Floor3DMachineSpecDTO */
+        Floor3DMachineSpecDTO: {
+            /** Cpu */
+            cpu: string;
+            /** Gpu */
+            gpu: string;
+            /** Monitor */
+            monitor: string;
+            /** Ram */
+            ram: string;
+            /** Peripherals */
+            peripherals: string;
+        };
+        /** Floor3DSnapshotResponse */
+        Floor3DSnapshotResponse: {
+            /** Store Id */
+            store_id: number;
+            /** Store Name */
+            store_name: string;
+            /** Viewer Role */
+            viewer_role: string;
+            /** Visible Rooms */
+            visible_rooms: string[];
+            /** Counts */
+            counts: {
+                [key: string]: number;
+            };
+            /** Machines */
+            machines: components["schemas"]["Floor3DMachineDTO"][];
+            back_of_house: components["schemas"]["Floor3DBackOfHouseDTO"];
+            /** My Reservations */
+            my_reservations?: components["schemas"]["SeatReservationDTO"][];
+            /**
+             * Generated At
+             * Format: date-time
+             */
+            generated_at: string;
         };
         /** ForecastDayDTO */
         ForecastDayDTO: {
@@ -5987,6 +6264,69 @@ export interface components {
             minimum_points: number;
             /** Target Customer Id */
             target_customer_id?: number | null;
+        };
+        /** SeatReservationDTO */
+        SeatReservationDTO: {
+            /** Id */
+            id: number;
+            /** Code */
+            code: string;
+            /** Store Id */
+            store_id: number;
+            /** Machine Id */
+            machine_id: number;
+            /** Machine Code */
+            machine_code: string;
+            /** Machine Name */
+            machine_name: string;
+            /** Customer Id */
+            customer_id?: number | null;
+            /** Customer Name */
+            customer_name?: string | null;
+            /** Room Type */
+            room_type: string;
+            /**
+             * Status
+             * @enum {string}
+             */
+            status: "PENDING_DEPOSIT" | "CONFIRMED" | "CHECKED_IN" | "CANCELLED" | "EXPIRED";
+            /** Deposit Amount */
+            deposit_amount: number;
+            /**
+             * Deposit Method
+             * @enum {string}
+             */
+            deposit_method: "WALLET" | "VIETQR";
+            /** Payment Intent Id */
+            payment_intent_id?: number | null;
+            /** Hold Minutes */
+            hold_minutes: number;
+            /**
+             * Reserved For At
+             * Format: date-time
+             */
+            reserved_for_at: string;
+            /**
+             * Expires At
+             * Format: date-time
+             */
+            expires_at: string;
+            /** Checked In Session Id */
+            checked_in_session_id?: number | null;
+            /** Note */
+            note?: string | null;
+            /** Cancel Reason */
+            cancel_reason?: string | null;
+            /**
+             * Is Mine
+             * @default false
+             */
+            is_mine: boolean;
+            /**
+             * Created At
+             * Format: date-time
+             */
+            created_at: string;
         };
         /** SelfEmployeeProfileDTO */
         SelfEmployeeProfileDTO: {
@@ -12192,6 +12532,257 @@ export interface operations {
                     "application/json": {
                         [key: string]: unknown;
                     };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    floor_3d_snapshot_api_v1_floor_3d_snapshot_get: {
+        parameters: {
+            query?: {
+                store_id?: number | null;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["Floor3DSnapshotResponse"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_portal_reservations_api_v1_portal_reservations_get: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatReservationDTO"][];
+                };
+            };
+        };
+    };
+    create_portal_reservation_api_v1_portal_reservations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreatePortalReservationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["CreateReservationResultDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_portal_reservation_api_v1_portal_reservations__reservation_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelReservationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatReservationDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    list_store_reservations_api_v1_reservations_get: {
+        parameters: {
+            query?: {
+                active_only?: boolean;
+            };
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatReservationDTO"][];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    create_staff_reservation_api_v1_reservations_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        requestBody: {
+            content: {
+                "application/json": components["schemas"]["CreateStaffReservationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatReservationDTO"];
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    check_in_reservation_api_v1_reservations__reservation_id__check_in_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: never;
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": {
+                        [key: string]: unknown;
+                    };
+                };
+            };
+            /** @description Validation Error */
+            422: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["HTTPValidationError"];
+                };
+            };
+        };
+    };
+    cancel_staff_reservation_api_v1_reservations__reservation_id__cancel_post: {
+        parameters: {
+            query?: never;
+            header?: never;
+            path: {
+                reservation_id: number;
+            };
+            cookie?: never;
+        };
+        requestBody?: {
+            content: {
+                "application/json": components["schemas"]["CancelReservationRequest"];
+            };
+        };
+        responses: {
+            /** @description Successful Response */
+            200: {
+                headers: {
+                    [name: string]: unknown;
+                };
+                content: {
+                    "application/json": components["schemas"]["SeatReservationDTO"];
                 };
             };
             /** @description Validation Error */

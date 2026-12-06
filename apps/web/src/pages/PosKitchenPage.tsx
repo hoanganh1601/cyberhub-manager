@@ -4,6 +4,7 @@ import { AnimatePresence, motion } from "framer-motion";
 import {
   Banknote,
   Bell,
+  Box,
   CheckCircle2,
   ChefHat,
   Clock,
@@ -45,6 +46,7 @@ import {
 } from "@/components/PosKitchenModals";
 import { ThermalReceiptModal } from "@/components/ThermalReceiptModal";
 import { VietQrPaymentModal } from "@/components/VietQrPaymentModal";
+import { CyberHubFloor3DPanel } from "@/components/floor3d/CyberHubFloor3DPanel";
 import { Button, Skeleton } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -52,7 +54,7 @@ import { buildPosThermalTicket, type ThermalTicketData } from "@/lib/printExport
 import { isSoundMuted, playKitchenBell, setSoundMuted } from "@/lib/sound";
 import { cn, formatDateTime, formatDuration, formatVnd } from "@/lib/utils";
 
-type PosTab = "kds" | "menu" | "promotions" | "history";
+type PosTab = "kds" | "floor3d" | "menu" | "promotions" | "history";
 
 const PROMO_KIND_LABEL: Record<string, string> = {
   PLAY_DRINK: "Giảm tiền đồ uống",
@@ -585,6 +587,7 @@ export function PosKitchenPage() {
         <div className="flex flex-wrap gap-1.5 rounded-2xl border border-border bg-surface p-1.5">
           {[
             { id: "kds" as const, label: "Bếp KDS Kanban", icon: ChefHat, count: newOrders.length + preparingOrders.length + servedOrders.length },
+            { id: "floor3d" as const, label: "Sơ đồ Bếp 3D", icon: Box },
             { id: "menu" as const, label: "Thực đơn & Hết món", icon: UtensilsCrossed, count: items.length },
             ...(canManageMenu ? [{ id: "promotions" as const, label: "Ưu đãi POS", icon: Percent }] : []),
             { id: "history" as const, label: canRequestReversal ? "Lịch sử & Hủy/Hoàn" : "Lịch sử đơn bếp", icon: History },
@@ -624,6 +627,9 @@ export function PosKitchenPage() {
           />
         </div>
       </div>
+
+      {/* TAB 1B: 3D KITCHEN & DELIVERY MAP */}
+      {tab === "floor3d" && <CyberHubFloor3DPanel compact />}
 
       {/* TAB 1: KDS KANBAN */}
       {tab === "kds" && (

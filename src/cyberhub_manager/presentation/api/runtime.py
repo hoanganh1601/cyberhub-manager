@@ -16,6 +16,7 @@ from cyberhub_manager.application.events import (
 )
 from cyberhub_manager.application.services.auth_session_service import AuthSessionService
 from cyberhub_manager.application.services.bootstrap import create_service_bundle
+from cyberhub_manager.application.services.seat_reservation_service import SeatReservationService
 from cyberhub_manager.application.services.security_p2_service import SecurityP2Service
 from cyberhub_manager.application.services.vietqr_payment_service import VietQrPaymentService
 from cyberhub_manager.domain.dtos import EmployeeSession
@@ -102,6 +103,12 @@ class ApiRuntime:
         self.security_p2 = SecurityP2Service(
             services=self._services,
             auth_sessions=self.auth_sessions,
+            memory=self.demo,
+            lock=self._demo_lock,
+        )
+        self.reservations = SeatReservationService(
+            services=self._services,
+            vietqr=self.vietqr,
             memory=self.demo,
             lock=self._demo_lock,
         )

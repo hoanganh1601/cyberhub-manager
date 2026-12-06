@@ -375,6 +375,12 @@ export type AssistantChatResponse = ApiSchemas["AssistantChatResponse"];
 export type AssistantFeedbackPayload = ApiSchemas["AssistantFeedbackRequest"];
 export type AssistantFeedbackResponse = ApiSchemas["AssistantFeedbackResponse"];
 export type AssistantFeedbackSummary = ApiSchemas["AssistantFeedbackSummaryResponse"];
+export type SeatReservationDTO = ApiSchemas["SeatReservationDTO"];
+export type CreatePortalReservationPayload = ApiSchemas["CreatePortalReservationRequest"];
+export type CreateStaffReservationPayload = ApiSchemas["CreateStaffReservationRequest"];
+export type CreateReservationResult = ApiSchemas["CreateReservationResultDTO"];
+export type Floor3DMachine = ApiSchemas["Floor3DMachineDTO"];
+export type Floor3DSnapshot = ApiSchemas["Floor3DSnapshotResponse"];
 
 export interface MobileTokenStore {
   getAccessToken(): Promise<string | null> | string | null;
@@ -955,6 +961,13 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         request<AssistantChatResponse>("POST", "/api/v1/portal/assistant/chat", { body: payload }),
       assistantFeedback: (payload: AssistantFeedbackPayload) =>
         request<AssistantFeedbackResponse>("POST", "/api/v1/portal/assistant/feedback", { body: payload }),
+      reservations: () => request<SeatReservationDTO[]>("GET", "/api/v1/portal/reservations"),
+      createReservation: (payload: CreatePortalReservationPayload) =>
+        request<CreateReservationResult>("POST", "/api/v1/portal/reservations", { body: payload }),
+      cancelReservation: (reservationId: number, reason?: string) =>
+        request<SeatReservationDTO>("POST", `/api/v1/portal/reservations/${reservationId}/cancel`, {
+          body: { reason },
+        }),
     },
 
     backoffice: {
@@ -1190,6 +1203,31 @@ export function createCyberHubClient(options: CyberHubClientOptions = {}) {
         request<AssistantFeedbackResponse>("POST", "/api/v1/backoffice/assistant/feedback", { body: payload }),
       assistantFeedbackSummary: () =>
         request<AssistantFeedbackSummary>("GET", "/api/v1/backoffice/assistant/feedback/summary"),
+    },
+
+    floor3d: {
+      snapshot: (storeId?: number) =>
+        request<Floor3DSnapshot>("GET", "/api/v1/floor-3d/snapshot", {
+          query: storeId ? { store_id: storeId } : undefined,
+        }),
+    },
+
+    reservations: {
+      list: (activeOnly = false) =>
+        request<SeatReservationDTO[]>("GET", "/api/v1/reservations", {
+          query: { active_only: activeOnly ? "true" : "false" },
+        }),
+      create: (payload: CreateStaffReservationPayload) =>
+        request<SeatReservationDTO>("POST", "/api/v1/reservations", { body: payload }),
+      checkIn: (reservationId: number) =>
+        request<{ reservation: SeatReservationDTO; session: Record<string, unknown> }>(
+          "POST",
+          `/api/v1/reservations/${reservationId}/check-in`,
+        ),
+      cancel: (reservationId: number, reason?: string) =>
+        request<SeatReservationDTO>("POST", `/api/v1/reservations/${reservationId}/cancel`, {
+          body: { reason },
+        }),
     },
 
     payments: {

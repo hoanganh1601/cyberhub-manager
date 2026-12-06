@@ -21,14 +21,22 @@ class OperationsWorkerTick:
     pos_expired: int
     emails_processed: int
     mode: str
+    reservations_expired: int = 0
 
 
 class OperationsWorkerService:
     """Runs periodic non-HTTP operational maintenance tasks safely and idempotently."""
 
-    def __init__(self, *, mode: str = "demo", services: Any = None) -> None:
+    def __init__(
+        self,
+        *,
+        mode: str = "demo",
+        services: Any = None,
+        reservations: Any = None,
+    ) -> None:
         self.mode = mode
         self.services = services or create_service_bundle(mock=(mode == "demo"))
+        self.reservations = reservations
         self._stop_requested = False
 
     def request_stop(self) -> None:
@@ -38,6 +46,7 @@ class OperationsWorkerService:
         pos_warned = 0
         pos_expired = 0
         emails_processed = 0
+        reservations_expired = 0
 
         if getattr(self.services, "menu", None) is not None and hasattr(self.services.menu, "maintain_holds"):
             try:
@@ -46,6 +55,25 @@ class OperationsWorkerService:
                 pos_expired = int(res.get("expired", 0))
             except Exception:  # noqa: BLE001
                 logger.exception("POS hold maintenance failed during worker tick")
+
+        if self.reservations is not None and hasattr(self.reservations, "expire_overdue"):
+            try:
+                expired_list = self.reservations.expire_overdue()
+                reservations_expired = len(expired_list)
+            except Exception:  # noqa: BLE001
+                logger.exception("Seat reservation auto-expiry failed during worker tick")
+        elif self.mode != "demo":
+            try:
+                from cyberhub_manager.application.services.seat_reservation_service import (
+                    SeatReservationService,
+                )
+
+                expired_list = SeatReservationService(
+                    services=self.services, memory=False
+                ).expire_overdue()
+                reservations_expired = len(expired_list)
+            except Exception:  # noqa: BLE001
+                logger.exception("MySQL seat reservation auto-expiry failed during worker tick")
 
         email_svc = getattr(self.services, "customer_email", None)
         if email_svc is not None and hasattr(email_svc, "process_outbox"):
@@ -64,12 +92,14 @@ class OperationsWorkerService:
             pos_expired=pos_expired,
             emails_processed=emails_processed,
             mode=self.mode,
+            reservations_expired=reservations_expired,
         )
         logger.info(
-            "operations_worker_tick mode=%s pos_warned=%d pos_expired=%d emails=%d",
+            "operations_worker_tick mode=%s pos_warned=%d pos_expired=%d reservations_expired=%d emails=%d",
             tick.mode,
             tick.pos_warned,
             tick.pos_expired,
+            tick.reservations_expired,
             tick.emails_processed,
         )
         return tick

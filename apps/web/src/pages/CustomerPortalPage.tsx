@@ -6,6 +6,7 @@ import type { EChartsOption } from "echarts";
 import {
   Activity,
   Bell,
+  Box,
   Calculator,
   Check,
   CheckCheck,
@@ -49,6 +50,7 @@ import { VietQrPaymentModal } from "@/components/VietQrPaymentModal";
 import { CustomerAccountMenu, type ProfileSection } from "@/components/customer/CustomerAccountMenu";
 import { CustomerAssistantWidget } from "@/components/customer/CustomerAssistantWidget";
 import { CustomerFoodOrderPanel } from "@/components/customer/CustomerFoodOrderPanel";
+import { CyberHubFloor3DPanel } from "@/components/floor3d/CyberHubFloor3DPanel";
 import { LuckyWheelCard, MetallicTierCard, NumberTicker, RewardedAdModal } from "@/components/customer/CustomerLoyaltyWidgets";
 import { CustomerProfileCenter } from "@/components/customer/CustomerProfileCenter";
 import { GameLeaderboardCard } from "@/components/customer/GameLeaderboardCard";
@@ -68,7 +70,7 @@ import { isSoundMuted, setSoundMuted } from "@/lib/sound";
 import { useSse } from "@/lib/sse";
 import { cn, formatDateTime, formatDuration, formatVnd, ROOM_META } from "@/lib/utils";
 
-type CustomerTab = "overview" | "menu" | "game" | "vouchers" | "profile";
+type CustomerTab = "overview" | "floor3d" | "menu" | "game" | "vouchers" | "profile";
 
 const MOCK_PREVIEW_DASHBOARD: PortalDashboard = {
   profile: { customer_id: 5, account_id: 5, username: "hoangvanem", full_name: "Hoàng Văn Em", auth_version: 0 },
@@ -574,6 +576,7 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
 
   const NAV_TABS: { id: Exclude<CustomerTab, "profile">; label: string; icon: React.ComponentType<{ className?: string }> }[] = [
     { id: "overview", label: "Tổng quan", icon: LayoutDashboard },
+    { id: "floor3d", label: "Đặt máy 3D", icon: Box },
     { id: "menu", label: "Đặt đồ ăn", icon: UtensilsCrossed },
     { id: "game", label: "Game & Xu", icon: Gamepad2 },
     { id: "vouchers", label: "Voucher", icon: Ticket },
@@ -1185,6 +1188,32 @@ export function CustomerPortalPage({ previewMode = false }: { previewMode?: bool
                     )}
                   </div>
                 )}
+              </div>
+            )}
+
+            {/* ============================================================ */}
+            {/* TAB 1B: 3D ARENA & SEAT RESERVATION (CUSTOMER 4 ZONES ONLY)  */}
+            {/* ============================================================ */}
+            {tab === "floor3d" && (
+              <div className="space-y-5">
+                <div className="flex flex-wrap items-end justify-between gap-3">
+                  <div>
+                    <div className="text-xs font-semibold uppercase tracking-wider text-cyan-400">
+                      CyberHub Interactive 3D Spatial Arena
+                    </div>
+                    <h2 className="mt-1 text-2xl font-extrabold text-white">
+                      Chọn ghế &amp; Đặt máy trước 3D
+                    </h2>
+                    <p className="mt-1 text-sm text-slate-300">
+                      Khám phá trực quan 4 khu máy (Tiêu Chuẩn, VIP, Couple, Super VIP), xem cấu hình chi tiết và giữ chỗ ngay bằng Ví hội viên hoặc VietQR.
+                    </p>
+                  </div>
+                </div>
+                <CyberHubFloor3DPanel
+                  storeId={activeStoreId}
+                  previewMode={previewMode}
+                  onOpenVietQr={(intent) => setActiveVietQr(intent)}
+                />
               </div>
             )}
 

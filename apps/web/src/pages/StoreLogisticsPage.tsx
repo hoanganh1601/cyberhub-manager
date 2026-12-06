@@ -5,6 +5,7 @@ import {
   ArrowDownToLine,
   ArrowUpFromLine,
   Banknote,
+  Box,
   Briefcase,
   CheckCircle2,
   ClipboardCheck,
@@ -19,12 +20,13 @@ import { toast } from "sonner";
 import { CommercialPartnersPanel } from "@/components/backoffice/CommercialPartnersPanel";
 import { InventoryRecipeBomPanel } from "@/components/backoffice/InventoryRecipeBomPanel";
 import { ProcurementLogisticsPanel } from "@/components/backoffice/ProcurementLogisticsPanel";
+import { CyberHubFloor3DPanel } from "@/components/floor3d/CyberHubFloor3DPanel";
 import { Button, Modal, Skeleton, VndInput } from "@/components/ui";
 import { api, CyberHubApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { cn, formatDateTime, formatVnd } from "@/lib/utils";
 
-type OpsTab = "shifts" | "inventory" | "maintenance" | "procurement" | "commercial";
+type OpsTab = "shifts" | "inventory" | "floor3d" | "maintenance" | "procurement" | "commercial";
 
 function newUuidV4(): string {
   if (typeof crypto !== "undefined" && typeof crypto.randomUUID === "function") {
@@ -245,6 +247,7 @@ export function StoreLogisticsPage() {
   const tabs = [
     ...(canShift ? [{ id: "shifts" as const, label: "Ca & Két tiền", icon: Banknote }] : []),
     ...(canInv ? [{ id: "inventory" as const, label: "Kho & Kiểm kê", icon: Package }] : []),
+    ...(canInv ? [{ id: "floor3d" as const, label: "Không gian Kho 3D", icon: Box }] : []),
     ...(canMaint ? [{ id: "maintenance" as const, label: "Bảo trì máy", icon: Wrench }] : []),
     ...(canProc ? [{ id: "procurement" as const, label: "Mua hàng & NCC", icon: ShoppingCart }] : []),
     ...(canComm ? [{ id: "commercial" as const, label: "Đối tác thương mại", icon: Handshake }] : []),
@@ -717,6 +720,9 @@ export function StoreLogisticsPage() {
           </div>
         </div>
       )}
+
+      {/* TAB 2B: 3D INVENTORY & BACK-OF-HOUSE SPATIAL VIEW */}
+      {tab === "floor3d" && canInv && <CyberHubFloor3DPanel compact />}
 
       {/* TAB 4: PROCUREMENT */}
       {tab === "procurement" && canProc && <ProcurementLogisticsPanel />}

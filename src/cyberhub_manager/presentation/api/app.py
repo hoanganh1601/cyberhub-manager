@@ -31,6 +31,7 @@ from cyberhub_manager.presentation.api.routers import (
     realtime_events,
     revenue_forecasting,
     rewards_marketing_admin,
+    seat_reservations,
     store_logistics,
     vietqr_payments,
     webhooks,
@@ -274,6 +275,7 @@ def create_api_app(settings_overrides: dict[str, Any] | None = None) -> FastAPI:
     app.include_router(rewards_marketing_admin.router)
     app.include_router(store_logistics.router)
     app.include_router(vietqr_payments.router)
+    app.include_router(seat_reservations.router)
     app.include_router(ai_assistant.router)
     app.include_router(ai_assistant.portal_router)
     app.include_router(realtime_events.router)
