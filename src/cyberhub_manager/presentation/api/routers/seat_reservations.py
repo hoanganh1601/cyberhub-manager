@@ -43,36 +43,157 @@ from cyberhub_manager.presentation.api.schemas import (
 
 router = APIRouter(prefix="/api/v1", tags=["floor-3d-reservations"])
 
-_ZONE_SPECS: dict[str, Floor3DMachineSpecDTO] = {
-    "STANDARD": Floor3DMachineSpecDTO(
-        cpu="Intel Core i5-14400F",
-        gpu="NVIDIA RTX 4060 8GB",
-        monitor="27\" IPS 180Hz Full HD",
-        ram="32GB DDR5 5600MHz",
-        peripherals="Bàn phím cơ Custom · Chuột Esports 8K",
+_SUB_ZONE_PROFILES: dict[str, tuple[str, str, Floor3DMachineSpecDTO]] = {
+    "STANDARD_A": (
+        "Standard 180Hz · RTX 4060",
+        "/zones/standard.jpg",
+        Floor3DMachineSpecDTO(
+            cpu="Intel Core i5-14400F (10C/16T)",
+            gpu="NVIDIA RTX 4060 8GB GDDR6",
+            monitor="27\" IPS 180Hz Full HD · 0.5ms",
+            ram="32GB DDR5 5600MHz",
+            peripherals="Bàn phím cơ Hot-swap · Chuột Esports 8K · Tai nghe 7.1",
+        ),
     ),
-    "VIP": Floor3DMachineSpecDTO(
-        cpu="Intel Core i7-14700K",
-        gpu="NVIDIA RTX 4070 Super 12GB",
-        monitor="27\" Fast-IPS 240Hz QHD",
-        ram="32GB DDR5 6000MHz",
-        peripherals="Ghế công thái học · Tai nghe 7.1 cách âm",
+    "FPS_PRO": (
+        "FPS Pro 240Hz · RTX 4060 Ti",
+        "/zones/standard.jpg",
+        Floor3DMachineSpecDTO(
+            cpu="Intel Core i5-14600KF (5.3GHz)",
+            gpu="NVIDIA RTX 4060 Ti 16GB",
+            monitor="25\" Fast-IPS 240Hz · DyAc",
+            ram="32GB DDR5 6000MHz",
+            peripherals="Phím từ Rapid-Trigger 8KHz · Chuột siêu nhẹ 49g · Pad Control",
+        ),
     ),
-    "COUPLE": Floor3DMachineSpecDTO(
-        cpu="Intel Core i7-14700K",
-        gpu="NVIDIA RTX 4070 Ti Super 16GB",
-        monitor="27\" OLED 240Hz · Cabin kính riêng tư",
-        ram="32GB DDR5 6000MHz",
-        peripherals="Phòng đôi cách âm · Ghế Sofa Lounge đôi",
+    "VIP_A": (
+        "VIP Glass Suite A · RTX 4070 Super",
+        "/zones/vip.jpg",
+        Floor3DMachineSpecDTO(
+            cpu="Intel Core i7-14700K",
+            gpu="NVIDIA RTX 4070 Super 12GB",
+            monitor="27\" Fast-IPS 240Hz 2K QHD",
+            ram="32GB DDR5 6000MHz",
+            peripherals="Phòng kính cách âm · Ghế công thái học · Tai nghe chống ồn",
+        ),
     ),
-    "SUPER_VIP": Floor3DMachineSpecDTO(
-        cpu="AMD Ryzen 7 9800X3D",
-        gpu="NVIDIA RTX 4080 Super 16GB",
-        monitor="27\" ZOWIE 360Hz DyAc2 / OLED",
-        ram="64GB DDR5 6400MHz",
-        peripherals="Phòng Pro Suite riêng · Sofa tiếp khách & âm học",
+    "VIP_OLED": (
+        "VIP OLED Suite B · RTX 5070",
+        "/zones/vip.jpg",
+        Floor3DMachineSpecDTO(
+            cpu="Intel Core Ultra 7 265K",
+            gpu="NVIDIA RTX 5070 12GB GDDR7",
+            monitor="27\" QHD OLED 240Hz · 0.03ms",
+            ram="32GB DDR5 6400MHz",
+            peripherals="Phòng kính OLED · Ghế da Nappa ngả 160° · Chuột không dây Pro",
+        ),
+    ),
+    "VIP_SCRIM": (
+        "VIP Scrim 360Hz · RTX 5070 Ti",
+        "/zones/vip.jpg",
+        Floor3DMachineSpecDTO(
+            cpu="AMD Ryzen 7 9800X3D (3D V-Cache)",
+            gpu="NVIDIA RTX 5070 Ti 16GB GDDR7",
+            monitor="27\" Fast-IPS 360Hz Esports",
+            ram="32GB DDR5 6400MHz CL30",
+            peripherals="Phòng Scrim đội 4 người · Wooting HE · HyperX Cloud III Wireless",
+        ),
+    ),
+    "COUPLE_POD": (
+        "Couple Pod · RTX 4070 Ti Super",
+        "/zones/couple.jpg",
+        Floor3DMachineSpecDTO(
+            cpu="Intel Core i7-14700K",
+            gpu="NVIDIA RTX 4070 Ti Super 16GB",
+            monitor="27\" OLED 240Hz · Cabin kính đôi",
+            ram="32GB DDR5 6000MHz",
+            peripherals="Cabin kính riêng tư cách âm · Ghế Sofa Lounge đôi · Ánh sáng dịu ấm",
+        ),
+    ),
+    "COUPLE_LUX": (
+        "Couple 4K Cinema Pod · RTX 5070 Ti",
+        "/zones/couple.jpg",
+        Floor3DMachineSpecDTO(
+            cpu="Intel Core Ultra 7 265K",
+            gpu="NVIDIA RTX 5070 Ti 16GB GDDR7",
+            monitor="32\" 4K OLED 240Hz · Dual-Mode",
+            ram="64GB DDR5 6400MHz",
+            peripherals="Cabin Cinema đôi cao cấp · Sofa ngả điện · Loa Soundbar Dolby",
+        ),
+    ),
+    "SUPER_VIP_SUITE": (
+        "Super VIP Suite · RTX 4080 Super",
+        "/zones/super-vip.jpg",
+        Floor3DMachineSpecDTO(
+            cpu="AMD Ryzen 7 9800X3D",
+            gpu="NVIDIA RTX 4080 Super 16GB",
+            monitor="27\" ZOWIE 400Hz DyAc2 / OLED",
+            ram="64GB DDR5 6400MHz",
+            peripherals="Phòng Pro Suite riêng · Sofa tiếp khách · Tiêu âm gỗ óc chó",
+        ),
+    ),
+    "ESPORT_STAGE": (
+        "Esport Stage 5v5 · RTX 5080 540Hz",
+        "/zones/esport-stage.jpg",
+        Floor3DMachineSpecDTO(
+            cpu="AMD Ryzen 7 9800X3D (5.4GHz)",
+            gpu="NVIDIA RTX 5080 16GB GDDR7",
+            monitor="24.5\" BenQ ZOWIE 540Hz Tournament",
+            ram="64GB DDR5 6400MHz CL30",
+            peripherals="Sân khấu thi đấu đối kháng · Đèn Truss giải đấu · Bàn đấu chuẩn LAN",
+        ),
+    ),
+    "STREAMER_STUDIO": (
+        "Streamer Pro Studio · RTX 5090",
+        "/zones/streamer-studio.jpg",
+        Floor3DMachineSpecDTO(
+            cpu="AMD Ryzen 9 9950X3D (16C/32T)",
+            gpu="NVIDIA RTX 5090 32GB GDDR7",
+            monitor="32\" 4K OLED 240Hz + 27\" Phụ dọc",
+            ram="96GB DDR5 6400MHz",
+            peripherals="Phòng cách âm Studio · Micro Shure SM7B · Sony A7IV · Elgato Keylight",
+        ),
     ),
 }
+
+
+def _resolve_machine_profile(
+    machine_code: str,
+    name: str,
+    room_type: str,
+    hourly_rate: int,
+) -> tuple[str, str, str, Floor3DMachineSpecDTO]:
+    """Resolve specialty sub-zone, display tier, studio render image & 2025–2026 hardware specs."""
+    code_up = machine_code.upper()
+    name_low = name.lower()
+
+    if room_type == "SUPER_VIP":
+        if "streamer" in name_low or "5090" in name_low or hourly_rate >= 50_000 or code_up in ("PC43", "PC44", "HD23", "HD24"):
+            sub_zone = "STREAMER_STUDIO"
+        elif "stage" in name_low or "esport" in name_low or "5v5" in name_low or "540" in name_low or hourly_rate >= 38_000 or code_up in ("PC37", "PC38", "PC39", "PC40", "PC41", "PC42", "HD21", "HD22"):
+            sub_zone = "ESPORT_STAGE"
+        else:
+            sub_zone = "SUPER_VIP_SUITE"
+    elif room_type == "COUPLE":
+        if "4k" in name_low or "cinema" in name_low or "5070" in name_low or hourly_rate >= 27_000 or code_up in ("PC33", "PC34", "PC35", "PC36", "HD19", "HD20"):
+            sub_zone = "COUPLE_LUX"
+        else:
+            sub_zone = "COUPLE_POD"
+    elif room_type == "VIP":
+        if "scrim" in name_low or "360" in name_low or hourly_rate >= 24_000 or code_up in ("PC29", "PC30", "PC31", "PC32", "HD15", "HD16"):
+            sub_zone = "VIP_SCRIM"
+        elif "oled" in name_low or "5070" in name_low or hourly_rate >= 22_000 or code_up in ("PC13", "PC14", "PC15", "PC16", "HD13", "HD14"):
+            sub_zone = "VIP_OLED"
+        else:
+            sub_zone = "VIP_A"
+    else:
+        if "fps" in name_low or "240" in name_low or "4060 ti" in name_low or hourly_rate >= 13_000 or code_up in ("PC21", "PC22", "PC23", "PC24", "PC25", "PC26", "PC27", "PC28", "HD05", "HD06", "HD07", "HD08"):
+            sub_zone = "FPS_PRO"
+        else:
+            sub_zone = "STANDARD_A"
+
+    tier_label, zone_image, specs = _SUB_ZONE_PROFILES[sub_zone]
+    return sub_zone, tier_label, zone_image, specs
 
 _ROLE_VISIBLE_ROOMS: dict[str, list[str]] = {
     "CUSTOMER": ["STANDARD", "VIP", "COUPLE", "SUPER_VIP"],
@@ -294,18 +415,27 @@ def floor_3d_snapshot(
                 elif customer is not None and dto.active_session.session.customer_id == customer.customer_id:
                     sess_dto = json_safe(dto.active_session.model_dump())
 
+            sub_zone, tier_label, zone_image, specs = _resolve_machine_profile(
+                dto.machine_code,
+                dto.name,
+                room_type,
+                int(dto.hourly_rate),
+            )
             machine_dtos.append(
                 Floor3DMachineDTO(
                     machine_id=mid,
                     machine_code=dto.machine_code,
                     name=dto.name,
                     room_type=room_type,
+                    sub_zone=sub_zone,
+                    tier_label=tier_label,
+                    zone_image=zone_image,
                     hourly_rate=int(dto.hourly_rate),
                     recommended_deposit=runtime.reservations.recommended_deposit(room_type, int(dto.hourly_rate)),
                     status=effective_status,  # type: ignore[arg-type]
                     raw_status=raw_status,
                     is_active=True,
-                    specs=_ZONE_SPECS.get(room_type, _ZONE_SPECS["STANDARD"]),
+                    specs=specs,
                     active_session=sess_dto,
                     reservation=(
                         _serialize_reservation(

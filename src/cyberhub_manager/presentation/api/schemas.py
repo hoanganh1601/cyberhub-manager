@@ -1781,6 +1781,9 @@ class Floor3DMachineDTO(ApiModel):
     machine_code: str
     name: str
     room_type: str
+    sub_zone: str = "STANDARD_A"
+    tier_label: str = ""
+    zone_image: str = "/zones/standard.jpg"
     hourly_rate: int
     recommended_deposit: int
     status: Literal["AVAILABLE", "IN_USE", "MAINTENANCE", "RESERVED"]

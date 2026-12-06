@@ -10919,6 +10919,21 @@
             "type": "string",
             "title": "Room Type"
           },
+          "sub_zone": {
+            "type": "string",
+            "title": "Sub Zone",
+            "default": "STANDARD_A"
+          },
+          "tier_label": {
+            "type": "string",
+            "title": "Tier Label",
+            "default": ""
+          },
+          "zone_image": {
+            "type": "string",
+            "title": "Zone Image",
+            "default": "/zones/standard.jpg"
+          },
           "hourly_rate": {
             "type": "integer",
             "title": "Hourly Rate"

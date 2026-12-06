@@ -88,9 +88,11 @@ export function FloorPlanView({
             const room = ROOM_META[roomType] ?? ROOM_META.STANDARD;
             const inUse = machines.filter((m) => m.status === "IN_USE").length;
             const gridCols =
-              roomType === "SUPER_VIP" || roomType === "COUPLE"
-                ? "grid-cols-2 sm:grid-cols-2"
-                : "grid-cols-2 sm:grid-cols-4";
+              roomType === "COUPLE"
+                ? "grid-cols-2 sm:grid-cols-3"
+                : roomType === "SUPER_VIP"
+                  ? "grid-cols-2 sm:grid-cols-4 lg:grid-cols-5"
+                  : "grid-cols-2 sm:grid-cols-4";
 
             return (
               <div
@@ -185,11 +187,14 @@ export function FloorPlanView({
                             </div>
                           </div>
                         ) : (
-                          <div className="mt-2 flex items-center justify-between text-xs text-fg-muted">
-                            <span>{m.status === "MAINTENANCE" ? "Bảo trì" : "Trống"}</span>
-                            <span className="font-mono tabular-nums">
-                              {Math.round(m.hourly_rate / 1000)}k/h
-                            </span>
+                          <div className="mt-2 space-y-0.5">
+                            <div className="truncate text-[11px] text-fg-subtle">{m.name}</div>
+                            <div className="flex items-center justify-between text-xs text-fg-muted">
+                              <span>{m.status === "MAINTENANCE" ? "Bảo trì" : "Trống"}</span>
+                              <span className="font-mono tabular-nums">
+                                {Math.round(m.hourly_rate / 1000)}k/h
+                              </span>
+                            </div>
                           </div>
                         )}
                       </motion.button>

@@ -4078,6 +4078,21 @@ export interface components {
             name: string;
             /** Room Type */
             room_type: string;
+            /**
+             * Sub Zone
+             * @default STANDARD_A
+             */
+            sub_zone: string;
+            /**
+             * Tier Label
+             * @default
+             */
+            tier_label: string;
+            /**
+             * Zone Image
+             * @default /zones/standard.jpg
+             */
+            zone_image: string;
             /** Hourly Rate */
             hourly_rate: number;
             /** Recommended Deposit */

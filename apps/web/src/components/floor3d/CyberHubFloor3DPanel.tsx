@@ -34,17 +34,72 @@ const ZONE_IMAGE: Record<string, string> = {
   VIP: "/zones/vip.jpg",
   COUPLE: "/zones/couple.jpg",
   SUPER_VIP: "/zones/super-vip.jpg",
+  ESPORT_STAGE: "/zones/esport-stage.jpg",
+  STREAMER_STUDIO: "/zones/streamer-studio.jpg",
   KITCHEN: "/zones/kitchen.jpg",
   INVENTORY: "/zones/inventory.jpg",
   RECEPTION: "/zones/vip.jpg",
 };
 
-const ZONE_TAGLINE: Record<string, string> = {
-  STANDARD: "Dãy máy Esports tiêu chuẩn 180Hz · Bố trí thoáng rộng, tốc độ cao",
-  VIP: "Phòng kính cách âm 4 máy · Màn 240Hz QHD · Ghế công thái học",
-  COUPLE: "Cabin kính đôi riêng tư · Màn OLED 240Hz · Ánh sáng dịu ấm",
-  SUPER_VIP: "Phòng Pro Suite cao cấp · RTX 4080 Super · Màn 360Hz · Sofa Lounge",
-};
+interface ShowcaseRoomCard {
+  key: string;
+  preset: string;
+  label: string;
+  image: string;
+  tagline: string;
+  filter: (m: Floor3DMachine) => boolean;
+}
+
+const SHOWCASE_CARDS: ShowcaseRoomCard[] = [
+  {
+    key: "STANDARD",
+    preset: "STANDARD",
+    label: "Tiêu Chuẩn & FPS Pro",
+    image: "/zones/standard.jpg",
+    tagline: "RTX 4060 180Hz & RTX 4060 Ti 16GB · 240Hz Rapid-Trigger",
+    filter: (m) => m.room_type === "STANDARD",
+  },
+  {
+    key: "VIP",
+    preset: "VIP",
+    label: "VIP Suites · OLED & 360Hz",
+    image: "/zones/vip.jpg",
+    tagline: "3 phòng kính · RTX 4070S / RTX 5070 OLED / RTX 5070 Ti 360Hz",
+    filter: (m) => m.room_type === "VIP",
+  },
+  {
+    key: "COUPLE",
+    preset: "COUPLE",
+    label: "Couple Cabin & 4K Cinema",
+    image: "/zones/couple.jpg",
+    tagline: "3 Cabin đôi cách âm · RTX 5070 Ti · 32\" 4K OLED & Sofa đôi",
+    filter: (m) => m.room_type === "COUPLE",
+  },
+  {
+    key: "SUPER_VIP_SUITE",
+    preset: "SUPER_VIP",
+    label: "Super VIP Executive Suite",
+    image: "/zones/super-vip.jpg",
+    tagline: "Ryzen 7 9800X3D · RTX 4080 Super · ZOWIE 400Hz & Sofa Lounge",
+    filter: (m) => m.room_type === "SUPER_VIP" && m.sub_zone !== "ESPORT_STAGE" && m.sub_zone !== "STREAMER_STUDIO",
+  },
+  {
+    key: "ESPORT_STAGE",
+    preset: "ESPORT_STAGE",
+    label: "Sân khấu Esport 5v5",
+    image: "/zones/esport-stage.jpg",
+    tagline: "Đấu trường 2 phe · RTX 5080 16GB · BenQ ZOWIE 540Hz Pro",
+    filter: (m) => m.sub_zone === "ESPORT_STAGE",
+  },
+  {
+    key: "STREAMER_STUDIO",
+    preset: "STREAMER_STUDIO",
+    label: "Streamer Pro · RTX 5090",
+    image: "/zones/streamer-studio.jpg",
+    tagline: "Ryzen 9 9950X3D · RTX 5090 32GB · Dual 4K OLED & Shure SM7B",
+    filter: (m) => m.sub_zone === "STREAMER_STUDIO",
+  },
+];
 
 function formatCountdown(expiresIso: string, nowMs: number): string {
   const diff = Math.max(0, Math.floor((new Date(expiresIso).getTime() - nowMs) / 1000));
@@ -210,13 +265,15 @@ export function CyberHubFloor3DPanel({
   );
   const showZoneGallery = snapshot.visible_rooms.includes("STANDARD");
 
-  const focusRoom = (room: string) => {
-    setFocusReq({ room, nonce: Date.now() });
-    if (room === "KITCHEN" || room === "INVENTORY" || room === "RECEPTION") {
-      setSelection({ kind: "room", room });
+  const focusRoom = (preset: string, matcher?: (m: Floor3DMachine) => boolean) => {
+    setFocusReq({ room: preset, nonce: Date.now() });
+    if (preset === "KITCHEN" || preset === "INVENTORY" || preset === "RECEPTION") {
+      setSelection({ kind: "room", room: preset });
     } else {
-      const m = snapshot.machines.find((x) => x.room_type === room && x.status === "AVAILABLE") ??
-        snapshot.machines.find((x) => x.room_type === room);
+      const pred = matcher ?? ((x: Floor3DMachine) => x.room_type === preset || x.sub_zone === preset);
+      const m =
+        snapshot.machines.find((x) => pred(x) && x.status === "AVAILABLE") ??
+        snapshot.machines.find((x) => pred(x));
       if (m) setSelection({ kind: "machine", machineId: m.machine_id });
     }
   };
@@ -299,7 +356,7 @@ export function CyberHubFloor3DPanel({
               <img
                 src={
                   selectedMachine
-                    ? ZONE_IMAGE[selectedMachine.room_type] ?? ZONE_IMAGE.STANDARD
+                    ? selectedMachine.zone_image || ZONE_IMAGE[selectedMachine.room_type] || ZONE_IMAGE.STANDARD
                     : selection?.kind === "room"
                       ? ZONE_IMAGE[selection.room] ?? ZONE_IMAGE.VIP
                       : ZONE_IMAGE.VIP
@@ -312,7 +369,7 @@ export function CyberHubFloor3DPanel({
                 <div>
                   <div className="font-mono text-[11px] font-semibold uppercase tracking-wider text-cyan-300">
                     {selectedMachine
-                      ? (ROOM_META[selectedMachine.room_type]?.label ?? selectedMachine.room_type)
+                      ? selectedMachine.tier_label || (ROOM_META[selectedMachine.room_type]?.label ?? selectedMachine.room_type)
                       : selection?.kind === "room" && selection.room === "KITCHEN"
                         ? "Không gian vận hành Bếp"
                         : selection?.kind === "room" && selection.room === "INVENTORY"
@@ -378,6 +435,10 @@ export function CyberHubFloor3DPanel({
                       <div className="mt-1 font-semibold text-fg">{selectedMachine.specs.monitor}</div>
                       <div className="text-[11px] text-fg-muted">{selectedMachine.specs.ram}</div>
                     </div>
+                  </div>
+                  <div className="rounded-xl border border-border/80 bg-surface-elevated/35 px-3 py-2 text-[11.5px] text-fg-muted">
+                    <span className="font-semibold text-fg">Gear &amp; Không gian:</span>{" "}
+                    {selectedMachine.specs.peripherals}
                   </div>
 
                   {/* Active Reservation Details */}
@@ -707,38 +768,44 @@ export function CyberHubFloor3DPanel({
         </div>
       </div>
 
-      {/* Architectural 4-Zone Studio Showcase Cards (zero childish icons — real interior photography!) */}
+      {/* Architectural 6-Room Flagship Studio Showcase Cards (real studio interior photography!) */}
       {showZoneGallery && !compact && (
-        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 xl:grid-cols-4">
-          {(["STANDARD", "VIP", "COUPLE", "SUPER_VIP"] as const).map((zone) => {
-            const list = snapshot.machines.filter((m) => m.room_type === zone);
+        <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2 lg:grid-cols-3">
+          {SHOWCASE_CARDS.map((card) => {
+            const list = snapshot.machines.filter(card.filter);
+            if (list.length === 0) return null;
             const avail = list.filter((m) => m.status === "AVAILABLE").length;
             const res = list.filter((m) => m.status === "RESERVED").length;
-            const rate = list[0]?.hourly_rate ?? 0;
-            const meta = ROOM_META[zone];
+            const rates = list.map((m) => m.hourly_rate);
+            const minRate = Math.min(...rates);
+            const maxRate = Math.max(...rates);
+            const rateText =
+              minRate === maxRate
+                ? `${formatVnd(minRate)}/h`
+                : `${Math.round(minRate / 1000)}k–${Math.round(maxRate / 1000)}k/h`;
             return (
               <button
-                key={zone}
+                key={card.key}
                 type="button"
-                onClick={() => focusRoom(zone)}
+                onClick={() => focusRoom(card.preset, card.filter)}
                 className="group relative overflow-hidden rounded-2xl border border-border bg-surface text-left transition hover:border-cyan-500/45 hover:shadow-lg cursor-pointer"
               >
                 <div className="relative h-28 w-full overflow-hidden bg-slate-950">
                   <img
-                    src={ZONE_IMAGE[zone]}
-                    alt={meta.label}
+                    src={card.image}
+                    alt={card.label}
                     className="h-full w-full object-cover transition duration-500 group-hover:scale-105"
                   />
                   <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/35 to-transparent" />
-                  <div className="absolute inset-x-3 bottom-2 flex items-center justify-between">
-                    <span className="font-mono text-xs font-extrabold text-white">{meta.label}</span>
-                    <span className="rounded-md bg-black/60 px-2 py-0.5 font-mono text-[11px] font-bold text-cyan-300 backdrop-blur-sm">
-                      {formatVnd(rate)}/h
+                  <div className="absolute inset-x-3 bottom-2 flex items-center justify-between gap-2">
+                    <span className="truncate font-mono text-xs font-extrabold text-white">{card.label}</span>
+                    <span className="shrink-0 rounded-md bg-black/65 px-2 py-0.5 font-mono text-[11px] font-bold text-cyan-300 backdrop-blur-sm">
+                      {rateText}
                     </span>
                   </div>
                 </div>
                 <div className="p-3">
-                  <div className="line-clamp-1 text-[11.5px] text-fg-muted">{ZONE_TAGLINE[zone]}</div>
+                  <div className="line-clamp-1 text-[11.5px] text-fg-muted">{card.tagline}</div>
                   <div className="mt-2 flex items-center justify-between font-mono text-xs">
                     <span className="font-semibold text-emerald-600 dark:text-emerald-400">
                       {avail}/{list.length} sẵn sàng

@@ -1,10 +1,11 @@
 """Rich, deterministic-safe demo workspace seeder for interactive CyberHub Manager v2 testing.
 
 Preserves all unit & E2E test invariants on Store 1 (`PC01` AVAILABLE, `PC02` IN_USE,
-`PC03` MAINTENANCE, `PC05` IN_USE by `hoangvanem`, `PC09` AVAILABLE VIP, total 20 PCs on Store 1,
-`KH001..KH005` intact, `nguyenvanan` at 0 coins, `hoangvanem` with 3 wheel spins left,
-`nhanvien01` free to open a cash shift) while populating every operational module with lively,
-realistic Vietnamese Cyber Gaming data across 21 days.
+`PC03` MAINTENANCE, `PC05` IN_USE by `hoangvanem`, `PC09` AVAILABLE VIP at 20,000,
+`PC20` AVAILABLE SUPER_VIP at 35,000, total 44 flagship PCs on Store 1 across 8 modern
+hardware tiers + 24 PCs on Store 2, `KH001..KH005` intact, `nguyenvanan` at 0 coins,
+`hoangvanem` with 3 wheel spins left, `nhanvien01` free to open a cash shift) while
+populating every operational module with lively, realistic Vietnamese Cyber Gaming data.
 """
 
 from __future__ import annotations
@@ -14,7 +15,6 @@ from datetime import datetime, timedelta, timezone
 from typing import TYPE_CHECKING, Any
 
 from cyberhub_manager.application.services.mocks.demo_data import DEMO_PASSWORD
-from cyberhub_manager.application.services.mocks.factory import DEMO_ROOM_HOURLY_RATES
 from cyberhub_manager.application.services.seat_reservation_service import SeatReservationRecord
 from cyberhub_manager.application.services.vietqr_payment_service import PaymentIntentRecord
 from cyberhub_manager.domain.enums import (
@@ -68,7 +68,10 @@ def seed_rich_demo_workspace(runtime: ApiRuntime) -> None:
     # 1. Seed 7 additional multi-tier customers (KH006..KH012) + 21 days of rich revenue history
     new_customers = _seed_customers_sessions_and_invoices(data, mgmt_repo, now, demo_pw_hash)
 
-    # 2. Seed Store 2 (CyberHub Hà Đông) with 10 machines, 2 active sessions & 2 branch staff
+    # 1b. Expand Store 1 flagship fleet from 20 -> 44 PCs across 8 modern 2025-2026 hardware tiers
+    _seed_expanded_flagship_machines(data, mgmt_repo, now, demo_pw_hash, new_customers)
+
+    # 2. Seed Store 2 (CyberHub Hà Đông) with 24 machines across all specialty zones & 2 branch staff
     _seed_store_two_branch(data, mgmt_repo, now, new_customers)
 
     # 3. Seed active Top-Up Promotions (NAP100K, NAP200K, VIP500K)
@@ -89,7 +92,7 @@ def seed_rich_demo_workspace(runtime: ApiRuntime) -> None:
     # 8. Seed VietQR Payment Intents history (PAID SePay, PAID PayOS, UNDERPAID, MANUAL_STAFF)
     _seed_vietqr_history(runtime, data, now, new_customers)
 
-    # 9. Seed 2 realistic active Seat Reservations (VIP PC15 & Couple PC18) for 3D Arena live showcase
+    # 9. Seed 4 realistic active Seat Reservations (VIP OLED, Couple, Esport Stage 5v5, Streamer RTX 5090)
     _seed_seat_reservations(runtime, data, now, new_customers)
 
 
@@ -457,6 +460,181 @@ def _seed_customers_sessions_and_invoices(
     return custs
 
 
+def _seed_expanded_flagship_machines(
+    data: Any,
+    mgmt_repo: Any,
+    now: datetime,
+    pw_hash: str,
+    new_customers: dict[str, Customer],
+) -> None:
+    """Expand Store 1 from 20 -> 44 workstations across 10 specialty sub-zones & 8 GPU tiers.
+
+    Strictly preserves test invariants on PC01/02/03/05/09/17/18/19/20 and KH001..KH005.
+    """
+    existing_s1 = {m.code: m for m in data.machines.values() if m.store_id == 1}
+    if "PC21" in existing_s1:
+        return
+
+    staff1 = next((e.id for e in data.employees.values() if e.username == "nhanvien01"), 2)
+    staff2 = next((e.id for e in data.employees.values() if e.username == "nhanvien02"), 3)
+    mgr1 = next((e.id for e in data.employees.values() if e.username == "quanly01"), 1)
+
+    # Upgrade display names & tiered rates on existing PC01..PC20 without touching invariant rates
+    existing_upgrades: dict[str, tuple[str, int | None]] = {
+        "PC01": ("Standard 180Hz · #01", None),
+        "PC02": ("Standard 180Hz · #02", None),
+        "PC03": ("Standard 180Hz · #03", None),
+        "PC04": ("Standard 180Hz · #04", None),
+        "PC05": ("Standard 180Hz · #05", None),
+        "PC06": ("Standard 180Hz · #06", None),
+        "PC07": ("Standard 180Hz · #07", None),
+        "PC08": ("Standard 180Hz · #08", None),
+        "PC09": ("VIP Suite A · #09", None),
+        "PC10": ("VIP Suite A · #10", None),
+        "PC11": ("VIP Suite A · #11", None),
+        "PC12": ("VIP Suite A · #12", None),
+        "PC13": ("VIP OLED RTX 5070 · #13", 22_000),
+        "PC14": ("VIP OLED RTX 5070 · #14", 22_000),
+        "PC15": ("VIP OLED RTX 5070 · #15", 22_000),
+        "PC16": ("VIP OLED RTX 5070 · #16", 22_000),
+        "PC17": ("Couple Pod 1 · #17", None),
+        "PC18": ("Couple Pod 1 · #18", None),
+        "PC19": ("Super VIP Suite · #19", None),
+        "PC20": ("Super VIP Suite · #20", None),
+    }
+    for code, (new_name, new_rate) in existing_upgrades.items():
+        m = existing_s1.get(code)
+        if m is not None:
+            m.update_info(new_name, new_rate if new_rate is not None else m.hourly_rate)
+
+    # Add 24 new flagship machines (PC21..PC44) across 5 brand-new specialty tiers
+    expansion_plan: tuple[tuple[str, str, str, int], ...] = (
+        # FPS Pro 240Hz Arena · RTX 4060 Ti 16GB (STANDARD room_type, 8 seats)
+        ("PC21", "FPS Pro 240Hz · #21", "STANDARD", 14_000),
+        ("PC22", "FPS Pro 240Hz · #22", "STANDARD", 14_000),
+        ("PC23", "FPS Pro 240Hz · #23", "STANDARD", 14_000),
+        ("PC24", "FPS Pro 240Hz · #24", "STANDARD", 14_000),
+        ("PC25", "FPS Pro 240Hz · #25", "STANDARD", 14_000),
+        ("PC26", "FPS Pro 240Hz · #26", "STANDARD", 14_000),
+        ("PC27", "FPS Pro 240Hz · #27", "STANDARD", 14_000),
+        ("PC28", "FPS Pro 240Hz · #28", "STANDARD", 14_000),
+        # VIP Scrim 360Hz Suite C · Ryzen 7 9800X3D + RTX 5070 Ti (VIP room_type, 4 seats)
+        ("PC29", "VIP Scrim 360Hz · #29", "VIP", 24_000),
+        ("PC30", "VIP Scrim 360Hz · #30", "VIP", 24_000),
+        ("PC31", "VIP Scrim 360Hz · #31", "VIP", 24_000),
+        ("PC32", "VIP Scrim 360Hz · #32", "VIP", 24_000),
+        # Couple 4K OLED Cinema Pods 2 & 3 · RTX 5070 Ti (COUPLE room_type, 4 seats)
+        ("PC33", "Couple 4K Cinema · #33", "COUPLE", 28_000),
+        ("PC34", "Couple 4K Cinema · #34", "COUPLE", 28_000),
+        ("PC35", "Couple 4K Cinema · #35", "COUPLE", 28_000),
+        ("PC36", "Couple 4K Cinema · #36", "COUPLE", 28_000),
+        # Esport Tournament Stage 5v5 · RTX 5080 + BenQ ZOWIE 540Hz (SUPER_VIP room_type, 6 seats)
+        ("PC37", "Esport Stage 5v5 · #37", "SUPER_VIP", 40_000),
+        ("PC38", "Esport Stage 5v5 · #38", "SUPER_VIP", 40_000),
+        ("PC39", "Esport Stage 5v5 · #39", "SUPER_VIP", 40_000),
+        ("PC40", "Esport Stage 5v5 · #40", "SUPER_VIP", 40_000),
+        ("PC41", "Esport Stage 5v5 · #41", "SUPER_VIP", 40_000),
+        ("PC42", "Esport Stage 5v5 · #42", "SUPER_VIP", 40_000),
+        # Private Streamer & Creator Pro Studios · Ryzen 9 9950X3D + RTX 5090 32GB (SUPER_VIP, 2 suites)
+        ("PC43", "Streamer RTX 5090 · #43", "SUPER_VIP", 55_000),
+        ("PC44", "Streamer RTX 5090 · #44", "SUPER_VIP", 55_000),
+    )
+
+    added: dict[str, Machine] = {}
+    for code, name, room, rate in expansion_plan:
+        mid = data.next_id("machine")
+        m = Machine(
+            id=mid,
+            code=code,
+            store_id=1,
+            name=name,
+            status=MachineStatus.AVAILABLE,
+            hourly_rate=rate,
+            is_active=True,
+            updated_at=now - timedelta(days=5),
+        )
+        data.machines[mid] = m
+        mgmt_repo.room_types[mid] = room
+        added[code] = m
+
+    # Put 1 FPS Pro seat in MAINTENANCE so maintenance dashboard reflects realistic 2/44 load
+    added["PC26"].set_maintenance(True)
+
+    # Seed 8 extra members (KH013..KH020) for active sessions & flagship room reservations
+    extra_profiles = (
+        ("Hoàng Minh Tuấn", "0901000013", "hoangminhtuan", 450_000),
+        ("Nguyễn Khánh Linh", "0901000014", "nguyenkhanhlinh", 600_000),
+        ("Lê Đức Anh", "0901000015", "leducanh", 320_000),
+        ("Phạm Anh Quân", "0901000016", "phamanhquan", 750_000),
+        ("Vũ Quỳnh Trang", "0901000017", "vuquynhtrang", 520_000),
+        ("Cao Việt Bách", "0901000018", "caovietbach", 1_200_000),
+        ("Ngô Gia Đạt", "0901000019", "ngogiadat", 900_000),
+        ("Đoàn Minh Khuê", "0901000020", "doanminhkhue", 1_500_000),
+    )
+    for full_name, phone, uname, init_bal in extra_profiles:
+        if uname in new_customers:
+            continue
+        cust = _add_customer(data, full_name, phone, uname, pw_hash)
+        new_customers[uname] = cust
+        _record_topup(
+            data,
+            customer=cust,
+            amount=init_bal,
+            bonus=init_bal // 10,
+            method=PaymentMethod.TRANSFER,
+            employee_id=staff1,
+            store_id=1,
+            at=now - timedelta(days=3, hours=2),
+        )
+
+    # Seed 4 historical flagship sessions on Esport Stage & Streamer Studio so analytics include them
+    all_s1 = {m.code: m for m in data.machines.values() if m.store_id == 1}
+    flagship_history = (
+        ("doanminhkhue", "PC43", 3, 13, 240, staff1, mgr1),
+        ("caovietbach", "PC38", 2, 14, 300, staff2, staff2),
+        ("ngogiadat", "PC37", 1, 12, 240, staff1, staff2),
+        ("phamanhquan", "PC30", 1, 9, 180, staff1, staff1),
+    )
+    for uname, mcode, days_ago, utc_hour, mins, op_by, cl_by in flagship_history:
+        machine = all_s1.get(mcode)
+        cust = new_customers.get(uname)
+        if machine is None or cust is None:
+            continue
+        start_at = (now - timedelta(days=days_ago)).replace(hour=utc_hour, minute=0, second=0, microsecond=0)
+        if start_at + timedelta(minutes=mins) >= now - timedelta(minutes=15):
+            start_at = now - timedelta(minutes=mins + 45)
+        _record_completed_session(
+            data,
+            customer=cust,
+            machine=machine,
+            started_at=start_at,
+            minutes=mins,
+            opened_by=op_by,
+            closed_by=cl_by,
+        )
+
+    # Open 6 live sessions across the new specialty rooms (leaves PC01/09/20/37/39..44 open for booking/tests)
+    extra_live = (
+        ("hoangminhtuan", "PC22", 64, staff1),
+        ("leducanh", "PC24", 41, staff2),
+        ("nguyenkhanhlinh", "PC14", 82, staff1),
+        ("phamanhquan", "PC30", 53, staff2),
+        ("vuquynhtrang", "PC34", 29, staff1),
+        ("caovietbach", "PC38", 76, mgr1),
+    )
+    for uname, mcode, mins_ago, op_by in extra_live:
+        machine = all_s1.get(mcode)
+        cust = new_customers.get(uname)
+        if machine is not None and cust is not None and machine.status == MachineStatus.AVAILABLE:
+            _open_active_session(
+                data,
+                customer=cust,
+                machine=machine,
+                started_at=now - timedelta(minutes=mins_ago),
+                opened_by=op_by,
+            )
+
+
 def _seed_store_two_branch(
     data: Any,
     mgmt_repo: Any,
@@ -495,21 +673,35 @@ def _seed_store_two_branch(
         }
         mgmt_repo._profile_seq = max(mgmt_repo._profile_seq, eid)
 
-    # Seed 10 machines across all 4 room categories on Store 2 (`HD01`..`HD10`)
-    room_plan = (
-        ("HD01", "Hà Đông 01", "STANDARD"),
-        ("HD02", "Hà Đông 02", "STANDARD"),
-        ("HD03", "Hà Đông 03", "STANDARD"),
-        ("HD04", "Hà Đông 04", "STANDARD"),
-        ("HD05", "Hà Đông VIP 05", "VIP"),
-        ("HD06", "Hà Đông VIP 06", "VIP"),
-        ("HD07", "Hà Đông VIP 07", "VIP"),
-        ("HD08", "Hà Đông Couple 08", "COUPLE"),
-        ("HD09", "Hà Đông Couple 09", "COUPLE"),
-        ("HD10", "Hà Đông SuperVIP 10", "SUPER_VIP"),
+    # Seed 24 flagship machines across all specialty tiers on Store 2 (`HD01`..`HD24`)
+    room_plan: tuple[tuple[str, str, str, int], ...] = (
+        ("HD01", "Hà Đông Standard · #01", "STANDARD", 10_000),
+        ("HD02", "Hà Đông Standard · #02", "STANDARD", 10_000),
+        ("HD03", "Hà Đông Standard · #03", "STANDARD", 10_000),
+        ("HD04", "Hà Đông Standard · #04", "STANDARD", 10_000),
+        ("HD05", "Hà Đông FPS Pro 240Hz · #05", "STANDARD", 14_000),
+        ("HD06", "Hà Đông FPS Pro 240Hz · #06", "STANDARD", 14_000),
+        ("HD07", "Hà Đông FPS Pro 240Hz · #07", "STANDARD", 14_000),
+        ("HD08", "Hà Đông FPS Pro 240Hz · #08", "STANDARD", 14_000),
+        ("HD09", "Hà Đông VIP Suite · #09", "VIP", 20_000),
+        ("HD10", "Hà Đông VIP Suite · #10", "VIP", 20_000),
+        ("HD11", "Hà Đông VIP Suite · #11", "VIP", 20_000),
+        ("HD12", "Hà Đông VIP Suite · #12", "VIP", 20_000),
+        ("HD13", "Hà Đông VIP OLED 5070 · #13", "VIP", 22_000),
+        ("HD14", "Hà Đông VIP OLED 5070 · #14", "VIP", 22_000),
+        ("HD15", "Hà Đông VIP Scrim 360Hz · #15", "VIP", 24_000),
+        ("HD16", "Hà Đông VIP Scrim 360Hz · #16", "VIP", 24_000),
+        ("HD17", "Hà Đông Couple Pod · #17", "COUPLE", 25_000),
+        ("HD18", "Hà Đông Couple Pod · #18", "COUPLE", 25_000),
+        ("HD19", "Hà Đông Couple 4K Cinema · #19", "COUPLE", 28_000),
+        ("HD20", "Hà Đông Couple 4K Cinema · #20", "COUPLE", 28_000),
+        ("HD21", "Hà Đông Esport Stage · #21", "SUPER_VIP", 40_000),
+        ("HD22", "Hà Đông Esport Stage · #22", "SUPER_VIP", 40_000),
+        ("HD23", "Hà Đông Streamer 5090 · #23", "SUPER_VIP", 55_000),
+        ("HD24", "Hà Đông Streamer 5090 · #24", "SUPER_VIP", 55_000),
     )
     hd_machines: dict[str, Machine] = {}
-    for code, name, room in room_plan:
+    for code, name, room, rate in room_plan:
         mid = data.next_id("machine")
         m = Machine(
             id=mid,
@@ -517,7 +709,7 @@ def _seed_store_two_branch(
             store_id=2,
             name=name,
             status=MachineStatus.AVAILABLE,
-            hourly_rate=DEMO_ROOM_HOURLY_RATES[room],
+            hourly_rate=rate,
             is_active=True,
             updated_at=now - timedelta(days=10),
         )
@@ -622,10 +814,12 @@ def _seed_pos_orders_and_reversal(
         matches.sort(key=lambda s: s.started_at, reverse=True)
         return matches[0].id
 
-    # Lively KDS board: 2 NEW, 2 PREPARING, 2 SERVED (ready for CASH or VietQR!), 8 PAID, 1 CANCELLED
+    # Lively KDS board: 3 NEW, 3 PREPARING, 2 SERVED (ready for CASH or VietQR!), 8 PAID, 1 CANCELLED
     samples = (
         ("vuminhduc", "PC19", MenuOrderStatus.NEW, now - timedelta(minutes=3), "Ít cay, thêm trứng lòng đào", ((com_bo, 1), (sting, 1))),
+        ("caovietbach", "PC38", MenuOrderStatus.NEW, now - timedelta(minutes=4), "Giao lên Sân khấu Esport 5v5 · PC38", ((com_bo, 2), (sting, 2))),
         ("nguyenthao", "PC10", MenuOrderStatus.NEW, now - timedelta(minutes=6), "Ít đá, thêm nhiều đào", ((tra_dao, 2), (khoai, 1))),
+        ("vuquynhtrang", "PC34", MenuOrderStatus.PREPARING, now - timedelta(minutes=8), "Cabin Couple 4K #34 — mang 2 ống hút", ((matcha, 2), (khoai, 1))),
         ("dangquanghuy", "PC17", MenuOrderStatus.PREPARING, now - timedelta(minutes=11), "Mang 2 bộ đũa muỗng", ((com_trung, 2), (coca, 2))),
         ("buikhanhtrang", "PC12", MenuOrderStatus.PREPARING, now - timedelta(minutes=14), "Ít ngọt", ((matcha, 1), (khoai, 1))),
         ("dothimailinh", "PC06", MenuOrderStatus.SERVED, now - timedelta(minutes=9), "Khách trả VietQR tại máy", ((sting, 1), (khoai, 1))),
@@ -1294,8 +1488,10 @@ def _seed_seat_reservations(
         return
     machines = {m.code: m for m in data.machines.values() if m.store_id == 1}
     samples = (
-        ("PC15", "VIP", "RESVIP01", "phamgiahuy", 20_000, 45, "Giữ máy VIP luyện rank đội tuyển"),
+        ("PC15", "VIP", "RESVIP01", "phamgiahuy", 22_000, 45, "Giữ máy VIP OLED RTX 5070 luyện rank đội tuyển"),
         ("PC18", "COUPLE", "RESCPL02", "tranhunganh", 25_000, 60, "Đặt phòng Couple hẹn trước cuối tuần"),
+        ("PC37", "SUPER_VIP", "RESESP03", "ngogiadat", 40_000, 50, "Giữ ghế Sân khấu Esport 5v5 · ZOWIE 540Hz"),
+        ("PC43", "SUPER_VIP", "RESSTR04", "doanminhkhue", 55_000, 75, "Phòng Streamer RTX 5090 · Livestream giải VALORANT"),
     )
     for m_code, room_type, res_code, uname, deposit, mins_left, note in samples:
         machine = machines.get(m_code)
