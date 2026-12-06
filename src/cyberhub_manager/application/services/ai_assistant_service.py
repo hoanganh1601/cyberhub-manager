@@ -5,6 +5,7 @@ from __future__ import annotations
 from datetime import datetime, timedelta, timezone
 import json
 import os
+import re
 from threading import RLock
 from typing import Any
 
@@ -31,11 +32,89 @@ VN_TZ = timezone(timedelta(hours=7))
 # Minimum offline lexical similarity for a Knowledge Base chunk to ground an answer cleanly.
 _KB_MIN_SIMILARITY = 0.20
 
-_LIVE_TELEMETRY_KEYWORDS: frozenset[str] = frozenset({
-    "doanh thu", "lai", "top may", "gio cao diem", "khung gio vang", "hieu suat",
-    "tong quan", "bao cao", "ton kho", "sap het", "can dat hang", "su co dang mo",
-    "dang mo", "hom nay", "tuan nay", "thang nay", "hien tai", "ca hien tai",
-    "dang choi", "cong suat", "bao nhieu may", "may dang", "don dang",
+# Unambiguous multi-word operational telemetry phrases (accent-stripped).
+# Standalone time modifiers ("hom nay", "tuan nay", "hien tai") are intentionally EXCLUDED so
+# off-topic queries like "thoi tiet hom nay" or "gia vang hom nay" are rejected cleanly.
+_LIVE_TELEMETRY_PHRASES: frozenset[str] = frozenset({
+    "doanh thu", "loi nhuan", "thu chi", "top may", "gio cao diem", "khung gio vang",
+    "khung gio", "hieu suat", "tong quan", "tong hop", "bao cao", "tinh hinh",
+    "van hanh", "ton kho", "nguyen lieu", "sap het", "can dat hang", "nhap hang",
+    "canh bao kho", "bao tri", "su co", "dang mo", "ca thu ngan", "ca hien tai",
+    "ca truc", "ca cao diem", "dang choi", "cong suat", "phong may", "dan may",
+    "may tram", "so may", "bao nhieu may", "may dang", "may nao", "may hong",
+    "don pos", "don bep", "bep pos", "don dang", "ban duoc", "bao nhieu tien",
+    "cua hang", "co so", "chi nhanh", "hoa don",
+})
+
+# Whole-word operational signals (matched against exact token set, avoiding substring traps).
+_LIVE_TELEMETRY_WORDS: frozenset[str] = frozenset({
+    "dt", "bc", "kpi", "pos", "kds", "bt", "sc",
+})
+
+# Diacritic-sensitive Vietnamese words that distinguish domain intent from everyday homographs
+# (e.g. "máy" != "mấy", "quán" != "liên quan", "kho" != "khó", "bếp" != "bẹp", "lãi" != "lại").
+_LIVE_TELEMETRY_ACCENTED_WORDS: frozenset[str] = frozenset({
+    "máy", "quán", "kho", "bếp", "lãi",
+})
+
+# Strong indicators that a question is asking about current live store numbers/status
+# rather than static documentation/definitions.
+_EXPLICIT_LIVE_STATUS_MARKERS: frozenset[str] = frozenset({
+    "hom nay", "hom qua", "today", "yesterday", "hien tai", "luc nay", "den gio",
+    "tuan nay", "tuan qua", "thang nay", "7 ngay", "30 ngay", "90 ngay",
+    "dang mo", "dang choi", "dang xu ly", "sap het", "can dat hang", "cham nguong",
+    "khung gio vang", "gio cao diem", "top may", "tong hop", "tong quan", "tinh hinh",
+    "cong suat", "hieu suat", "toi uu", "bao nhieu may", "ban duoc", "dat bao nhieu",
+})
+
+# Strong indicators that a question is asking for static policy / procedure / glossary knowledge.
+# Domain anchor terms & phrases used to verify that a marginal KB lexical overlap is genuinely
+# about CyberHub Manager (preventing generic collisions like "giá vàng hôm nay bao nhiêu?" -> "đơn giá / hạng Vàng").
+_DOMAIN_ANCHOR_WORDS: frozenset[str] = frozenset({
+    "cyberhub", "vietqr", "napas", "sepay", "payos", "pos", "fnb", "kds", "bom",
+    "dlp", "pii", "nd13", "rbac", "sod", "sse", "ssv", "2fa", "totp", "otp",
+    "voucher", "topup", "refund", "void", "checkout", "session", "invoice", "wallet",
+    "balance", "password", "privacy", "loyalty", "avatar", "webhook", "vpn", "whitelist",
+    "admin", "manager", "director", "staff", "kitchen", "inventory", "customer",
+    "pc", "pr", "po", "grn", "ncc", "sdt", "cccd", "cmnd", "ck", "qr", "vqr",
+    "hd", "tt", "km", "ctkm", "rf", "vc", "mk", "pw", "pwd", "tk", "kh", "hv",
+    "nv", "ql", "gd", "dt", "bc", "bt", "sc", "kpi", "cn", "cs", "net", "cyber",
+})
+
+_DOMAIN_ANCHOR_PHRASES: frozenset[str] = frozenset({
+    "doanh thu", "hoa don", "mo may", "doi may", "ket thuc", "phien choi", "may tram",
+    "phong may", "dan may", "gio may", "so du", "nap tien", "nap vi", "hoan tien",
+    "hoan hd", "huy hoa don", "thanh toan", "tien bu", "lam tron", "khuyen mai",
+    "uu dai", "hoi vien", "khach hang", "thanh vien", "tich diem", "hang thanh vien",
+    "hang bac", "hang vang", "hang kim cuong", "diem thanh vien", "xu game", "game center",
+    "tai khoan", "mat khau", "xoa tai khoan", "an danh", "quyen rieng tu", "nghi dinh",
+    "so dien thoai", "can cuoc", "phan quyen", "tach nhiem vu", "maker checker",
+    "nhan vien", "quan ly", "giam doc", "thu ngan", "thu kho", "ca thu ngan",
+    "ca truc", "dong ca", "mo ca", "ton kho", "nguyen lieu", "nhap kho", "xuat kho",
+    "kiem ke", "nha cung cap", "de nghi mua", "don dat hang", "phieu nhap", "dinh luong",
+    "cong thuc", "mon an", "goi mon", "don bep", "don pos", "man hinh bep", "bao tri",
+    "su co", "thiet bi", "co so", "chi nhanh", "cua hang", "cong suat", "khung gio vang",
+    "gio cao diem", "top may", "hieu suat", "bao cao", "van hanh", "quy trinh",
+    "chinh sach", "viet tat", "doi tac", "hop dong", "quang cao", "xac thuc", "ma khoi phuc",
+    "dang xuat", "thiet bi la", "chuyen khoan", "ngan hang", "thu hoi", "audit",
+})
+
+_OFF_TOPIC_EXTERNAL_PHRASES: frozenset[str] = frozenset({
+    "gia vang", "gia xang", "gia dau", "gia dat", "gia nha", "gia usd", "gia do",
+    "thoi tiet", "co mua khong", "bao nhiet doi", "ty gia", "chung khoan", "co phieu",
+    "bitcoin", "crypto", "xo so", "vietlott", "bong da", "world cup", "ngoai hang",
+    "tu vi", "boi toan", "phong thuy", "tinh yeu", "bai tho", "viet tho", "bai van",
+    "viet van", "nau an", "tich phan", "luong tu", "thu may", "may gio roi", "lich am",
+})
+
+
+# Strong indicators that a question is asking for static policy / procedure / glossary knowledge.
+_KB_POLICY_MARKERS: frozenset[str] = frozenset({
+    "quy trinh", "chinh sach", "dieu kien", "viet tat", "la gi", "la viet tat",
+    "huong dan", "han muc", "toi da", "toi thieu", "maker checker", "vietqr",
+    "dlp", "2fa", "totp", "nd13", "nghi dinh", "rbac", "sod", "bom", "ssv", "sse",
+    "pii", "cccd", "voucher", "diem thanh vien", "hang thanh vien", "void",
+    "hoan tien", "hoan hd", "doi may", "nap vi", "nap tien", "mat khau", "xoa tai khoan",
 })
 
 
@@ -330,11 +409,61 @@ class AiAssistantService:
         }
 
     @staticmethod
-    def _wants_live_telemetry(question: str, mode: str) -> bool:
+    def _accented_words(question: str) -> set[str]:
+        return set(re.findall(r"[^\W_]+", question.casefold()))
+
+    @classmethod
+    def _wants_live_telemetry(cls, question: str) -> bool:
+        norm_words = normalized_words(question, drop_stopwords=False)
+        norm = " ".join(norm_words)
+        word_set = set(norm_words)
+        accented = cls._accented_words(question)
+        return (
+            any(phrase in norm for phrase in _LIVE_TELEMETRY_PHRASES)
+            or bool(word_set & _LIVE_TELEMETRY_WORDS)
+            or bool(accented & _LIVE_TELEMETRY_ACCENTED_WORDS)
+        )
+
+    @classmethod
+    def _has_domain_anchor(cls, question: str) -> bool:
+        norm_words = normalized_words(question, drop_stopwords=False)
+        norm = " ".join(norm_words)
+        word_set = set(norm_words)
+        accented = cls._accented_words(question)
+        return (
+            bool(word_set & _DOMAIN_ANCHOR_WORDS)
+            or any(phrase in norm for phrase in _DOMAIN_ANCHOR_PHRASES)
+            or bool(accented & _LIVE_TELEMETRY_ACCENTED_WORDS)
+        )
+
+    @classmethod
+    def _is_explicitly_off_topic(cls, question: str) -> bool:
         norm = " ".join(normalized_words(question, drop_stopwords=False))
-        if mode == "analytics":
-            return True
-        return any(kw in norm for kw in _LIVE_TELEMETRY_KEYWORDS)
+        return any(phrase in norm for phrase in _OFF_TOPIC_EXTERNAL_PHRASES) and not cls._has_domain_anchor(question)
+
+    @staticmethod
+    def _is_policy_definition_query(question: str) -> bool:
+        norm = " ".join(normalized_words(question, drop_stopwords=False))
+        has_policy = any(marker in norm for marker in _KB_POLICY_MARKERS)
+        has_live_status = any(marker in norm for marker in _EXPLICIT_LIVE_STATUS_MARKERS)
+        return has_policy and not has_live_status
+
+    @staticmethod
+    def _out_of_scope_reply(can_revenue: bool) -> str:
+        if can_revenue:
+            return (
+                "Câu hỏi này nằm ngoài phạm vi hỗ trợ của **Trợ lý AI CyberHub Manager**. "
+                "Tôi chỉ hỗ trợ phân tích số liệu vận hành trực tiếp (doanh thu hôm nay/theo kỳ, công suất dàn máy, "
+                "đơn bếp POS, cảnh báo tồn kho, sự cố bảo trì, ca thu ngân) và giải đáp quy trình nghiệp vụ đã phê duyệt "
+                "(VietQR, hoàn HĐ Maker–Checker, bảo mật 2FA/DLP, NĐ13, giải nghĩa từ viết tắt). "
+                "Bạn cần kiểm tra số liệu hay tra cứu quy trình nào của hệ thống không?"
+            )
+        return (
+            "Câu hỏi này nằm ngoài phạm vi hỗ trợ của **Trợ lý AI CyberHub Manager**. "
+            "Tôi chỉ hỗ trợ tra cứu tình trạng vận hành theo phân quyền (dàn máy, tồn kho, bảo trì, bếp POS) "
+            "và các quy trình nghiệp vụ đã phê duyệt (mở/đổi máy, nạp ví VietQR, hoàn HĐ, DLP, 2FA, giải nghĩa từ viết tắt). "
+            "Bạn cần tôi hỗ trợ nghiệp vụ nào trong hệ thống không?"
+        )
 
     def ask(
         self,
@@ -369,8 +498,22 @@ class AiAssistantService:
                 "generated_at": datetime.now(timezone.utc),
             }
 
-        # 2. Knowledge-base RAG path (procedures, policies, abbreviations, security, VietQR, ND13)
-        wants_telemetry = self._wants_live_telemetry(clean_q, mode)
+        # 2. Scope pre-check & intent classification: Off-topic vs Knowledge-Base RAG vs Live Telemetry
+        if self._is_explicitly_off_topic(clean_q):
+            return {
+                "answer": self._out_of_scope_reply(can(actor.role, Permission.VIEW_REVENUE)),
+                "mode": mode,
+                "provider": "scope_guardrail",
+                "model": "cyberhub-scope-guard-v2",
+                "grounded": False,
+                "citations": [],
+                "context": ctx,
+                "generated_at": datetime.now(timezone.utc),
+            }
+
+        wants_telemetry = self._wants_live_telemetry(clean_q)
+        prefers_kb = self._is_policy_definition_query(clean_q)
+        has_domain_anchor = self._has_domain_anchor(clean_q)
         kb_chunks, kb_score = _KB_CACHE.retrieve(
             clean_q,
             role=actor.role,
@@ -378,7 +521,8 @@ class AiAssistantService:
             store_id=actor.store_id,
             limit=3,
         )
-        use_kb_rag = bool(kb_chunks) and (mode == "knowledge" and not wants_telemetry or kb_score >= 0.42 and not wants_telemetry)
+        kb_grounded_enough = bool(kb_chunks) and (has_domain_anchor or kb_score >= 0.48)
+        use_kb_rag = kb_grounded_enough and (prefers_kb or not wants_telemetry)
 
         api_key = (os.getenv("GEMINI_API_KEY") or os.getenv("GOOGLE_API_KEY") or "").strip()
         model = os.getenv("CYBERHUB_GEMINI_MODEL", DEFAULT_LLM_MODEL)
@@ -420,17 +564,14 @@ class AiAssistantService:
                 "generated_at": datetime.now(timezone.utc),
             }
 
-        # If knowledge mode found neither live telemetry intent nor approved KB match, refuse honestly.
-        if mode == "knowledge" and not wants_telemetry and not kb_chunks:
+        # Scope guardrail: if the query matches NEITHER live store telemetry NOR approved KB docs,
+        # politely decline instead of dumping irrelevant dashboard metrics or spending Gemini quota.
+        if not wants_telemetry:
             return {
-                "answer": (
-                    "Tôi chưa tìm thấy thông tin đã được phê duyệt trong kho tri thức để trả lời câu hỏi này. "
-                    "Bạn có thể hỏi rõ hơn về quy trình mở/đổi máy, nạp ví VietQR, POS/bếp, kho, hoàn hóa đơn, "
-                    "bảo mật 2FA/DLP hoặc kiểm tra tồn kho/bảo trì hiện tại của cơ sở."
-                ),
+                "answer": self._out_of_scope_reply(can(actor.role, Permission.VIEW_REVENUE)),
                 "mode": mode,
-                "provider": "knowledge_rag_engine",
-                "model": "cyberhub-rag-focused-v2",
+                "provider": "scope_guardrail",
+                "model": "cyberhub-scope-guard-v2",
                 "grounded": False,
                 "citations": [],
                 "context": ctx,
@@ -438,6 +579,31 @@ class AiAssistantService:
             }
 
         # 3. Live operational & executive telemetry path (analytics + live store status queries)
+        # If a role without VIEW_REVENUE asks purely about revenue in knowledge mode, explain RBAC clearly.
+        q_norm_words = normalized_words(clean_q, drop_stopwords=False)
+        q_norm = " ".join(q_norm_words)
+        q_word_set = set(q_norm_words)
+        q_accented = self._accented_words(clean_q)
+        asks_rev_only = (
+            (any(k in q_norm for k in ("doanh thu", "loi nhuan", "thu chi", "bao cao")) or bool(q_word_set & {"dt", "bc"}) or "lãi" in q_accented)
+            and not any(k in q_norm for k in ("ton kho", "nguyen lieu", "nhap hang", "bao tri", "su co", "dang choi", "cong suat", "bep pos", "don bep"))
+            and not bool(q_accented & {"kho", "máy", "bếp"})
+        )
+        if asks_rev_only and ctx["revenue"] is None:
+            return {
+                "answer": (
+                    "Vai trò hiện tại của bạn không có quyền xem báo cáo doanh thu (`VIEW_REVENUE`). "
+                    "Bạn vẫn có thể hỏi tôi về tình trạng dàn máy, tồn kho nguyên liệu, sự cố bảo trì "
+                    "hoặc các quy trình vận hành phòng máy."
+                ),
+                "mode": mode,
+                "provider": "scope_guardrail",
+                "model": "cyberhub-scope-guard-v2",
+                "grounded": False,
+                "citations": [],
+                "context": ctx,
+                "generated_at": datetime.now(timezone.utc),
+            }
         citations = [
             {
                 "id": "S1",
@@ -562,6 +728,8 @@ class AiAssistantService:
         system_prompt = (
             "Bạn là Trợ lý Quản trị chuyên nghiệp CyberHub Manager v2. Trả lời bằng tiếng Việt TRỰC TIẾP, ĐÚNG TRỌNG TÂM, "
             "gạch đầu dòng cô đọng, CHỈ dựa trên số liệu JSON và tài liệu được cấp. "
+            "Nếu câu hỏi KHÔNG liên quan tới vận hành, doanh thu, dàn máy, POS, kho, bảo trì hoặc quy trình CyberHub Manager, "
+            "hãy lịch sự từ chối ngắn gọn và hướng dẫn người dùng hỏi đúng phạm vi phòng máy — tuyệt đối không xả toàn bộ báo cáo. "
             "Nếu câu hỏi hỏi về 'hôm nay' hoặc 'hôm qua', BẮT BUỘC báo cáo trực tiếp số liệu từ `today_summary`, "
             "`revenue.today_revenue`/`revenue.yesterday_revenue` và `pos.today_paid_revenue` trước tiên, "
             "tuyệt đối không nhầm tổng kỳ 30 ngày thành doanh thu hôm nay. "
@@ -599,14 +767,20 @@ class AiAssistantService:
         lines: list[str] = []
 
         q_words = set(q.split())
+        q_accented = AiAssistantService._accented_words(question)
         ask_rev = (
-            any(k in q for k in ("doanh thu", "hoa don", "lai", "tien", "top", "gio cao diem", "gio vang", "hieu suat", "tong quan", "bao cao"))
-            or bool(q_words & {"dt", "bc"})
+            any(k in q for k in ("doanh thu", "hoa don", "loi nhuan", "thu chi", "ban duoc", "bao nhieu tien", "top may", "gio cao diem", "gio vang", "hieu suat", "tong quan", "tong hop", "bao cao"))
+            or bool(q_words & {"dt", "bc", "kpi"})
+            or "lãi" in q_accented
         )
-        ask_stock = any(k in q for k in ("kho", "nguyen lieu", "nhap hang", "ton", "het", "pos", "bep", "kds"))
+        ask_stock = (
+            any(k in q for k in ("ton kho", "nguyen lieu", "nhap hang", "canh bao kho", "sap het", "can dat hang", "pos", "bep", "kds"))
+            or bool(q_accented & {"kho", "bếp"})
+        )
         ask_maint = (
-            any(k in q for k in ("bao tri", "su co", "hong", "may", "phong", "cong suat"))
+            any(k in q for k in ("bao tri", "su co", "may hong", "phong may", "dan may", "may tram", "may dang", "may nao", "bao nhieu may", "cong suat", "dang choi"))
             or bool(q_words & {"bt", "sc"})
+            or "máy" in q_accented
         )
         ask_today = any(k in q for k in ("hom nay", "today", "ngay nay", "hien tai", "luc nay", "den gio"))
         ask_yesterday = any(k in q for k in ("hom qua", "yesterday"))

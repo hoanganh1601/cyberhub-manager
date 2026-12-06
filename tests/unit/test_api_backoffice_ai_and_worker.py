@@ -670,6 +670,64 @@ def test_ai_assistant_rbac_and_background_worker() -> None:
             assert inj.json()["provider"] != "conversational_assistant"
             assert inj.json()["grounded"] is False
 
+            # Small-talk / affectionate banter in analytics mode must NOT dump store metrics!
+            flirt = await client.post(
+                "/api/v1/backoffice/assistant/chat",
+                json={"question": "tôi yêu cậu", "mode": "analytics", "days": 30},
+                headers=mgr_h,
+            )
+            assert flirt.status_code == 200, flirt.text
+            flirt_body = flirt.json()
+            assert flirt_body["provider"] == "conversational_assistant"
+            assert flirt_body["grounded"] is False
+            assert flirt_body["citations"] == []
+            assert "Tình hình vận hành" not in flirt_body["answer"]
+            assert "Doanh thu" not in flirt_body["answer"]
+
+            # Off-topic / random / diacritic-trap queries in analytics mode must hit scope_guardrail
+            for off_q in (
+                "Thời tiết Hà Nội hôm nay có mưa không?",
+                "Giá vàng hôm nay bao nhiêu?",
+                "Giá iPhone 17 bao nhiêu?",
+                "1 + 1 bằng mấy?",
+                "Bài toán này khó quá",
+                "Tôi cô đơn quá",
+                "Viết giúp tôi một bài thơ tình",
+                "asdfghjkl 9999",
+            ):
+                off_res = await client.post(
+                    "/api/v1/backoffice/assistant/chat",
+                    json={"question": off_q, "mode": "analytics", "days": 30},
+                    headers=mgr_h,
+                )
+                assert off_res.status_code == 200, (off_q, off_res.text)
+                off_body = off_res.json()
+                assert off_body["provider"] == "scope_guardrail", (off_q, off_body)
+                assert off_body["grounded"] is False
+                assert off_body["citations"] == []
+                assert "ngoài phạm vi" in off_body["answer"]
+                assert "Tình hình vận hành" not in off_body["answer"]
+
+            # Policy / abbreviation questions asked while in analytics mode still route cleanly to KB RAG
+            kb_in_analytics = await client.post(
+                "/api/v1/backoffice/assistant/chat",
+                json={"question": "KDS là viết tắt của gì?", "mode": "analytics", "days": 30},
+                headers=mgr_h,
+            )
+            assert kb_in_analytics.status_code == 200, kb_in_analytics.text
+            assert kb_in_analytics.json()["provider"] == "knowledge_rag_engine"
+            assert "Kitchen Display System" in kb_in_analytics.json()["answer"]
+
+            # STAFF asking revenue in knowledge mode gets explicit RBAC notice instead of unrelated dashboard dump
+            staff_rev = await client.post(
+                "/api/v1/backoffice/assistant/chat",
+                json={"question": "Doanh thu hôm nay của quán là bao nhiêu?", "mode": "knowledge", "days": 30},
+                headers=staff_h,
+            )
+            assert staff_rev.status_code == 200, staff_rev.text
+            assert staff_rev.json()["grounded"] is False
+            assert "VIEW_REVENUE" in staff_rev.json()["answer"]
+
     _run(scenario())
 
     # Background worker tick runs cleanly in demo mode

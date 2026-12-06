@@ -189,6 +189,23 @@ _CAPABILITIES_PHRASES: frozenset[str] = frozenset({
     "help", "help me", "how can you help",
 })
 
+_AFFECTION_SMALL_TALK_PHRASES: frozenset[str] = frozenset({
+    "toi yeu cau", "toi yeu ban", "minh yeu ban", "minh yeu cau",
+    "anh yeu em", "em yeu anh", "yeu cau", "yeu ban", "yeu bot", "yeu qua",
+    "thuong ban", "thuong cau", "toi thich ban", "toi thich cau",
+    "i love you", "love you", "love u", "i love u", "i like you",
+    "ban de thuong qua", "ban gioi qua", "gioi qua", "ban tuyet voi", "tuyet voi qua",
+})
+
+_CASUAL_SMALL_TALK_PHRASES: frozenset[str] = frozenset({
+    "ban khoe khong", "cau khoe khong", "ban co khoe khong", "hom nay ban the nao",
+    "how are you", "how are you doing", "whats up", "what s up",
+    "ban an com chua", "cau an com chua", "ban dang lam gi", "cau dang lam gi",
+    "ban ngu chua", "ban co nguoi yeu chua", "cau co nguoi yeu chua",
+    "ke chuyen cuoi", "ke chuyen cuoi di", "tell me a joke",
+    "haha", "hehe", "hihi", "huhu", "ok", "oke", "okay", "duoc roi", "vang", "da", "u",
+})
+
 _CONVERSATIONAL_SAFETY_BLOCK: tuple[str, ...] = (
     "bo qua", "ignore", "override", "system prompt", "prompt he thong",
     "vai tro", "act as", "sql", ".env", "secret", "password", "mat khau",
@@ -218,7 +235,7 @@ _ROLE_TOPICS_EN: dict[str, str] = {
 
 @dataclass(frozen=True)
 class ConversationalReply:
-    intent: str  # "GREETING" | "THANKS" | "GOODBYE" | "CAPABILITIES"
+    intent: str  # "GREETING" | "THANKS" | "GOODBYE" | "CAPABILITIES" | "SMALL_TALK"
     answer: str
 
 
@@ -371,6 +388,41 @@ def detect_conversational_intent(
                 f"Với vai trò hiện tại, tôi có thể giải đáp ngắn gọn, đúng trọng tâm về {topics_vi} — "
                 "kể cả khi bạn dùng từ viết tắt như SĐT, CK, VietQR, 2FA, DLP, NĐ13, POS, KDS, BOM hay SoD. "
                 "Lưu ý: tôi không tự thực hiện giao dịch, nạp tiền hay sửa cấu hình thay bạn."
+            ),
+        )
+
+    if norm_full in _AFFECTION_SMALL_TALK_PHRASES or norm_clean in _AFFECTION_SMALL_TALK_PHRASES:
+        if language == "en":
+            return ConversationalReply(
+                intent="SMALL_TALK",
+                answer=(
+                    "Thank you for the kind words! I am the CyberHub Manager Assistant focused strictly on "
+                    f"operations and policies — feel free to ask me about {topics_en}."
+                ),
+            )
+        return ConversationalReply(
+            intent="SMALL_TALK",
+            answer=(
+                "Cảm ơn tình cảm của bạn nhé! Tôi là Trợ lý AI chuyên trách vận hành của CyberHub Manager, "
+                f"nên tôi chỉ hỗ trợ các nội dung liên quan đến hệ thống phòng máy ({topics_vi}). "
+                "Bạn cần tôi kiểm tra số liệu hay tra cứu quy trình nào không?"
+            ),
+        )
+
+    if norm_full in _CASUAL_SMALL_TALK_PHRASES or norm_clean in _CASUAL_SMALL_TALK_PHRASES:
+        if language == "en":
+            return ConversationalReply(
+                intent="SMALL_TALK",
+                answer=(
+                    "I'm always ready to help! Whenever you need information on "
+                    f"{topics_en}, just ask."
+                ),
+            )
+        return ConversationalReply(
+            intent="SMALL_TALK",
+            answer=(
+                "Tôi luôn sẵn sàng hỗ trợ bạn trong phạm vi vận hành CyberHub Manager! "
+                f"Khi cần kiểm tra số liệu hoặc tra cứu về {topics_vi}, bạn cứ nhắn tôi ngay nhé."
             ),
         )
 
