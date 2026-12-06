@@ -246,6 +246,8 @@ def _serialize_reservation(
         note=rec.note if show_pii else None,
         cancel_reason=rec.cancel_reason if show_pii else None,
         is_mine=is_mine,
+        booking_scope=rec.booking_scope,  # type: ignore[arg-type]
+        covered_machine_codes=list(rec.covered_machine_codes or (rec.machine_code,)),
         created_at=rec.created_at,
     )
 
@@ -433,6 +435,13 @@ def floor_3d_snapshot(
                 room_type,
                 int(dto.hourly_rate),
             )
+            rec_deposit, b_scope, b_codes = runtime.reservations.recommended_deposit_for_machine(
+                target_store_id,
+                dto.machine_code,
+                dto.name,
+                room_type,
+                int(dto.hourly_rate),
+            )
             machine_dtos.append(
                 Floor3DMachineDTO(
                     machine_id=mid,
@@ -443,7 +452,10 @@ def floor_3d_snapshot(
                     tier_label=tier_label,
                     zone_image=zone_image,
                     hourly_rate=int(dto.hourly_rate),
-                    recommended_deposit=runtime.reservations.recommended_deposit(room_type, int(dto.hourly_rate)),
+                    recommended_deposit=rec_deposit,
+                    booking_scope=b_scope,  # type: ignore[arg-type]
+                    bundle_seat_count=len(b_codes),
+                    bundle_machine_codes=b_codes,
                     status=effective_status,  # type: ignore[arg-type]
                     raw_status=raw_status,
                     is_active=True,

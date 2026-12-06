@@ -617,14 +617,14 @@ def _seed_expanded_flagship_machines(
             closed_by=cl_by,
         )
 
-    # Open 6 live sessions across the new specialty rooms (leaves PC01/09/20/37/39..44 open for booking/tests)
+    # Open 6 live sessions across specialty rooms (leaves ALL 10 Esport 5v5 seats PC37..PC46 100% AVAILABLE for full-room buyout!)
     extra_live = (
         ("hoangminhtuan", "PC22", 64, staff1),
         ("leducanh", "PC24", 41, staff2),
         ("nguyenkhanhlinh", "PC14", 82, staff1),
         ("phamanhquan", "PC30", 53, staff2),
         ("vuquynhtrang", "PC34", 29, staff1),
-        ("caovietbach", "PC38", 76, mgr1),
+        ("caovietbach", "PC29", 76, mgr1),
     )
     for uname, mcode, mins_ago, op_by in extra_live:
         machine = all_s1.get(mcode)
@@ -829,7 +829,7 @@ def _seed_pos_orders_and_reversal(
     # Lively KDS board: 3 NEW, 3 PREPARING, 2 SERVED (ready for CASH or VietQR!), 8 PAID, 1 CANCELLED
     samples = (
         ("vuminhduc", "PC19", MenuOrderStatus.NEW, now - timedelta(minutes=3), "Ít cay, thêm trứng lòng đào", ((com_bo, 1), (sting, 1))),
-        ("caovietbach", "PC38", MenuOrderStatus.NEW, now - timedelta(minutes=4), "Giao lên Sân khấu Esport 5v5 · PC38", ((com_bo, 2), (sting, 2))),
+        ("caovietbach", "PC29", MenuOrderStatus.NEW, now - timedelta(minutes=4), "Giao lên phòng VIP Scrim 360Hz · PC29", ((com_bo, 2), (sting, 2))),
         ("nguyenthao", "PC10", MenuOrderStatus.NEW, now - timedelta(minutes=6), "Ít đá, thêm nhiều đào", ((tra_dao, 2), (khoai, 1))),
         ("vuquynhtrang", "PC34", MenuOrderStatus.PREPARING, now - timedelta(minutes=8), "Cabin Couple 4K #34 — mang 2 ống hút", ((matcha, 2), (khoai, 1))),
         ("dangquanghuy", "PC17", MenuOrderStatus.PREPARING, now - timedelta(minutes=11), "Mang 2 bộ đũa muỗng", ((com_trung, 2), (coca, 2))),
@@ -1502,7 +1502,7 @@ def _seed_seat_reservations(
     samples = (
         ("PC15", "VIP", "RESVIP01", "phamgiahuy", 22_000, 11, "Giữ máy VIP OLED RTX 5070 luyện rank đội tuyển"),
         ("PC18", "COUPLE", "RESCPL02", "tranhunganh", 25_000, 13, "Đặt phòng Couple hẹn trước cuối tuần"),
-        ("PC37", "SUPER_VIP", "RESESP03", "ngogiadat", 40_000, 14, "Giữ ghế Sân khấu Esport 5v5 · ZOWIE 540Hz"),
+        ("PC31", "VIP", "RESSCR03", "ngogiadat", 24_000, 14, "Giữ máy VIP Scrim 360Hz tập bắn đội"),
         ("PC47", "SUPER_VIP", "RESSTR04", "doanminhkhue", 55_000, 15, "Phòng Streamer RTX 5090 · Livestream giải VALORANT"),
     )
     for m_code, room_type, res_code, uname, deposit, mins_left, note in samples:

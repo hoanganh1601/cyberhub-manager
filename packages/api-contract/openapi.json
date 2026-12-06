@@ -10942,6 +10942,27 @@
             "type": "integer",
             "title": "Recommended Deposit"
           },
+          "booking_scope": {
+            "type": "string",
+            "enum": [
+              "SINGLE_SEAT",
+              "ESPORT_ROOM"
+            ],
+            "title": "Booking Scope",
+            "default": "SINGLE_SEAT"
+          },
+          "bundle_seat_count": {
+            "type": "integer",
+            "title": "Bundle Seat Count",
+            "default": 1
+          },
+          "bundle_machine_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Bundle Machine Codes"
+          },
           "status": {
             "type": "string",
             "enum": [
@@ -16378,6 +16399,22 @@
             "type": "boolean",
             "title": "Is Mine",
             "default": false
+          },
+          "booking_scope": {
+            "type": "string",
+            "enum": [
+              "SINGLE_SEAT",
+              "ESPORT_ROOM"
+            ],
+            "title": "Booking Scope",
+            "default": "SINGLE_SEAT"
+          },
+          "covered_machine_codes": {
+            "items": {
+              "type": "string"
+            },
+            "type": "array",
+            "title": "Covered Machine Codes"
           },
           "created_at": {
             "type": "string",

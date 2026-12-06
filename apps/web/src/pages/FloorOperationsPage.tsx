@@ -501,7 +501,11 @@ function StaffReserveSeatModal({
         note: note.trim() || undefined,
       }),
     onSuccess: (res) => {
-      toast.success(`Đã giữ máy ${res.machine_code} (${res.code}) cho ${res.customer_name ?? "hội viên"}`);
+      const label =
+        res.booking_scope === "ESPORT_ROOM"
+          ? `bao trọn Sân khấu Esport 5v5 (${res.covered_machine_codes?.length ?? 10} máy)`
+          : `giữ máy ${res.machine_code}`;
+      toast.success(`Đã ${label} (${res.code}) cho ${res.customer_name ?? "hội viên"}`);
       void queryClient.invalidateQueries({ queryKey: ["floor-3d"] });
       void queryClient.invalidateQueries({ queryKey: ["reservations"] });
       void queryClient.invalidateQueries({ queryKey: ["machines"] });
@@ -518,16 +522,24 @@ function StaffReserveSeatModal({
     <Modal
       open={Boolean(machine)}
       onClose={onClose}
-      title={machine ? `Đặt giữ chỗ hộ khách · ${machine.machine_code}` : "Đặt giữ chỗ"}
+      title={
+        machine
+          ? machine.booking_scope === "ESPORT_ROOM"
+            ? `Bao trọn Sân khấu Esport 5v5 (${machine.bundle_seat_count ?? 10} máy)`
+            : `Đặt giữ chỗ hộ khách · ${machine.machine_code}`
+          : "Đặt giữ chỗ"
+      }
     >
       {machine && (
         <div className="space-y-4 text-sm">
           <div className="flex items-center justify-between rounded-xl border border-border bg-surface-elevated/60 px-3.5 py-2.5 text-xs">
             <span className="text-fg-muted">
-              {machine.machine_code} · {ROOM_META[machine.room_type]?.label ?? machine.room_type}
+              {machine.booking_scope === "ESPORT_ROOM"
+                ? `Bao trọn ${machine.bundle_seat_count ?? 10} máy (${machine.bundle_machine_codes?.[0] ?? "PC37"}–${machine.bundle_machine_codes?.[machine.bundle_machine_codes.length - 1] ?? "PC46"})`
+                : `${machine.machine_code} · ${ROOM_META[machine.room_type]?.label ?? machine.room_type}`}
             </span>
             <strong className="font-mono text-cyan-500">
-              Cọc chuẩn: {formatVnd(machine.recommended_deposit)}
+              Cọc trọn gói: {formatVnd(machine.recommended_deposit)}
             </strong>
           </div>
 

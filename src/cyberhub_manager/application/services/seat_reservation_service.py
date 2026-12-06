@@ -27,6 +27,37 @@ MIN_DEPOSIT_VND = 10_000
 MIN_HOLD_MINUTES = 5
 MAX_HOLD_MINUTES = 15
 
+_ESPORT_STAGE_CODES = frozenset({
+    "PC37", "PC38", "PC39", "PC40", "PC41",
+    "PC42", "PC43", "PC44", "PC45", "PC46",
+    "HD21", "HD22", "HD23", "HD24", "HD25",
+    "HD26", "HD27", "HD28", "HD29", "HD30",
+})
+_STREAMER_STUDIO_CODES = frozenset({"PC47", "PC48", "HD31", "HD32"})
+
+
+def is_esport_stage_machine(
+    machine_code: str,
+    name: str,
+    room_type: str,
+    hourly_rate: int,
+) -> bool:
+    """Return True if this workstation belongs to the 5v5 Esport Tournament Stage (full-room buyout)."""
+    if str(room_type) != "SUPER_VIP":
+        return False
+    code_up = str(machine_code or "").upper()
+    name_low = str(name or "").lower()
+    if "streamer" in name_low or "5090" in name_low or int(hourly_rate) >= 50_000 or code_up in _STREAMER_STUDIO_CODES:
+        return False
+    return (
+        "stage" in name_low
+        or "esport" in name_low
+        or "5v5" in name_low
+        or "540" in name_low
+        or int(hourly_rate) >= 38_000
+        or code_up in _ESPORT_STAGE_CODES
+    )
+
 
 def _utc_now() -> datetime:
     return datetime.now(timezone.utc).replace(microsecond=0)
@@ -75,6 +106,8 @@ class SeatReservationRecord:
     cancel_reason: str | None
     created_at: datetime
     updated_at: datetime
+    booking_scope: str = "SINGLE_SEAT"  # "SINGLE_SEAT" | "ESPORT_ROOM"
+    covered_machine_codes: tuple[str, ...] = ()
 
 
 def _row_to_record(row: dict[str, Any]) -> SeatReservationRecord:
@@ -109,6 +142,17 @@ def _row_to_record(row: dict[str, Any]) -> SeatReservationRecord:
         cancel_reason=row.get("cancel_reason"),
         created_at=_as_utc(row["created_at"]),
         updated_at=_as_utc(row["updated_at"]),
+        booking_scope=(
+            "ESPORT_ROOM"
+            if (
+                str(row.get("machine_code", "")).upper() in _ESPORT_STAGE_CODES
+                or "esport" in str(row.get("machine_name", "")).lower()
+                or "5v5" in str(row.get("machine_name", "")).lower()
+                or "stage" in str(row.get("machine_name", "")).lower()
+            )
+            else "SINGLE_SEAT"
+        ),
+        covered_machine_codes=(str(row["machine_code"]),),
     )
 
 
@@ -166,6 +210,49 @@ class SeatReservationService:
                 room_type = "VIP"
         return machine, room_type
 
+    def list_esport_stage_machines(self, store_id: int) -> list[tuple[Any, int, str, str, int]]:
+        """Return sorted list of `(machine, mid, code, name, rate)` belonging to store's 5v5 Esport Stage."""
+        machines = self._services.machines.list_machines(store_id)
+        mgmt_repo = getattr(getattr(self._services, "management", None), "_repo", None)
+        room_types = getattr(mgmt_repo, "room_types", {}) if mgmt_repo is not None else {}
+        stage: list[tuple[Any, int, str, str, int]] = []
+        for m in machines:
+            if not getattr(m, "is_active", True):
+                continue
+            mid = int(getattr(m, "machine_id", getattr(m, "id", 0)))
+            code = str(getattr(m, "machine_code", getattr(m, "code", f"PC{mid:02d}")))
+            name = str(getattr(m, "name", code))
+            rate = int(getattr(m, "hourly_rate", 0))
+            rtype = str(room_types.get(mid, getattr(m, "room_type", "STANDARD") or "STANDARD"))
+            if rtype == "STANDARD" and rate >= 30_000:
+                rtype = "SUPER_VIP"
+            if is_esport_stage_machine(code, name, rtype, rate):
+                stage.append((m, mid, code, name, rate))
+        stage.sort(key=lambda item: (len(item[2]), item[2]))
+        return stage
+
+    def _hydrate_scope(self, rec: SeatReservationRecord) -> SeatReservationRecord:
+        stage = self.list_esport_stage_machines(rec.store_id)
+        stage_ids = {item[1] for item in stage}
+        if rec.machine_id in stage_ids and stage:
+            rec.booking_scope = "ESPORT_ROOM"
+            rec.covered_machine_codes = tuple(item[2] for item in stage)
+        else:
+            rec.booking_scope = "SINGLE_SEAT"
+            rec.covered_machine_codes = (rec.machine_code,)
+        return rec
+
+    def recommended_deposit_for_machine(
+        self, store_id: int, machine_code: str, name: str, room_type: str, hourly_rate: int
+    ) -> tuple[int, str, list[str]]:
+        """Return `(deposit_amount, booking_scope, covered_codes)` — full-room buyout for Esport 5v5 Stage."""
+        if is_esport_stage_machine(machine_code, name, room_type, hourly_rate):
+            stage = self.list_esport_stage_machines(store_id)
+            if stage:
+                total_rate = sum(item[4] for item in stage)
+                return max(MIN_DEPOSIT_VND, total_rate), "ESPORT_ROOM", [item[2] for item in stage]
+        return self.recommended_deposit(room_type, hourly_rate), "SINGLE_SEAT", [machine_code]
+
     def _customer_wallet_balance(self, customer: CustomerSession) -> int:
         dash = self._services.portal.dashboard(customer, days=7, store_id=None)
         wallet = dash.get("wallet") if isinstance(dash, dict) else None
@@ -212,18 +299,29 @@ class SeatReservationService:
             return results
 
     def list_active_by_store(self, store_id: int) -> dict[int, SeatReservationRecord]:
-        """Return `{machine_id: active_reservation}` after releasing any overdue holds."""
+        """Return `{machine_id: active_reservation}` after releasing any overdue holds (expands ESPORT_ROOM to all 10 seats)."""
         self.expire_overdue()
         if self._memory:
             with self._lock:
-                return {
-                    rec.machine_id: rec
+                active = [
+                    self._hydrate_scope(rec)
                     for rec in self._records.values()
                     if rec.store_id == int(store_id) and rec.status in ("PENDING_DEPOSIT", "CONFIRMED")
-                }
-        with transaction() as conn:
-            rows = self._repo.list_by_store(conn, store_id, active_only=True, limit=200)
-            return {int(r["machine_id"]): _row_to_record(r) for r in rows}
+                ]
+        else:
+            with transaction() as conn:
+                rows = self._repo.list_by_store(conn, store_id, active_only=True, limit=200)
+                active = [self._hydrate_scope(_row_to_record(r)) for r in rows]
+
+        mapping: dict[int, SeatReservationRecord] = {}
+        stage_machines = self.list_esport_stage_machines(store_id)
+        stage_ids = [item[1] for item in stage_machines]
+        for rec in active:
+            mapping[rec.machine_id] = rec
+            if rec.booking_scope == "ESPORT_ROOM" and stage_ids:
+                for sid in stage_ids:
+                    mapping[sid] = rec
+        return mapping
 
     def list_for_store(
         self, store_id: int, *, active_only: bool = False, limit: int = 60
@@ -232,7 +330,7 @@ class SeatReservationService:
         if self._memory:
             with self._lock:
                 items = [
-                    rec
+                    self._hydrate_scope(rec)
                     for rec in self._records.values()
                     if rec.store_id == int(store_id)
                     and (not active_only or rec.status in ("PENDING_DEPOSIT", "CONFIRMED"))
@@ -241,7 +339,7 @@ class SeatReservationService:
                 return items[:limit]
         with transaction() as conn:
             return [
-                _row_to_record(r)
+                self._hydrate_scope(_row_to_record(r))
                 for r in self._repo.list_by_store(conn, store_id, active_only=active_only, limit=limit)
             ]
 
@@ -249,11 +347,18 @@ class SeatReservationService:
         self.expire_overdue()
         if self._memory:
             with self._lock:
-                items = [rec for rec in self._records.values() if rec.customer_id == int(customer_id)]
+                items = [
+                    self._hydrate_scope(rec)
+                    for rec in self._records.values()
+                    if rec.customer_id == int(customer_id)
+                ]
                 items.sort(key=lambda r: r.created_at, reverse=True)
                 return items[:limit]
         with transaction() as conn:
-            return [_row_to_record(r) for r in self._repo.list_by_customer(conn, customer_id, limit=limit)]
+            return [
+                self._hydrate_scope(_row_to_record(r))
+                for r in self._repo.list_by_customer(conn, customer_id, limit=limit)
+            ]
 
     def create_for_customer(
         self,
@@ -280,10 +385,36 @@ class SeatReservationService:
         mid = int(getattr(machine, "machine_id", getattr(machine, "id", machine_id)))
         m_code = str(getattr(machine, "machine_code", getattr(machine, "code", f"PC{mid:02d}")))
         m_name = str(getattr(machine, "name", m_code))
-        if machine.status != MachineStatus.AVAILABLE:
-            raise ConflictError(f"Máy {m_code} hiện không ở trạng thái sẵn sàng để đặt giữ chỗ")
 
-        deposit_amount = self.recommended_deposit(room_type, int(machine.hourly_rate))
+        booking_scope = "SINGLE_SEAT"
+        covered_codes: tuple[str, ...] = (m_code,)
+        check_machine_ids: set[int] = {mid}
+
+        if is_esport_stage_machine(m_code, m_name, room_type, int(machine.hourly_rate)):
+            stage = self.list_esport_stage_machines(store_id)
+            if stage:
+                busy_codes = [item[2] for item in stage if item[0].status != MachineStatus.AVAILABLE]
+                if busy_codes:
+                    raise ConflictError(
+                        f"Sân khấu Esport 5v5 chỉ hỗ trợ đặt bao trọn cả {len(stage)} máy. "
+                        f"Hiện có {len(busy_codes)} máy đang bận ({', '.join(busy_codes[:4])})."
+                    )
+                # Anchor atomically to the lead Esport machine so MySQL UNIQUE(active_machine_slot) prevents races!
+                lead_m, lead_mid, lead_code, lead_name, _ = stage[0]
+                machine, mid, m_code, m_name = lead_m, lead_mid, lead_code, lead_name
+                booking_scope = "ESPORT_ROOM"
+                covered_codes = tuple(item[2] for item in stage)
+                check_machine_ids = {item[1] for item in stage}
+                deposit_amount = max(MIN_DEPOSIT_VND, sum(item[4] for item in stage))
+            else:
+                if machine.status != MachineStatus.AVAILABLE:
+                    raise ConflictError(f"Máy {m_code} hiện không ở trạng thái sẵn sàng để đặt giữ chỗ")
+                deposit_amount = self.recommended_deposit(room_type, int(machine.hourly_rate))
+        else:
+            if machine.status != MachineStatus.AVAILABLE:
+                raise ConflictError(f"Máy {m_code} hiện không ở trạng thái sẵn sàng để đặt giữ chỗ")
+            deposit_amount = self.recommended_deposit(room_type, int(machine.hourly_rate))
+
         now = _utc_now()
         payment_intent: Any | None = None
 
@@ -313,7 +444,11 @@ class SeatReservationService:
         if self._memory:
             with self._lock:
                 for rec in self._records.values():
-                    if rec.machine_id == mid and rec.status in ("PENDING_DEPOSIT", "CONFIRMED"):
+                    if rec.machine_id in check_machine_ids and rec.status in ("PENDING_DEPOSIT", "CONFIRMED"):
+                        if booking_scope == "ESPORT_ROOM":
+                            raise ConflictError(
+                                f"Sân khấu Esport 5v5 hiện đã được hội viên khác đặt bao trọn cả {len(covered_codes)} máy"
+                            )
                         raise ConflictError(f"Máy {m_code} hiện đã có hội viên khác đặt giữ chỗ")
                 active_mine = sum(
                     1
@@ -351,14 +486,21 @@ class SeatReservationService:
                     cancel_reason=None,
                     created_at=now,
                     updated_at=now,
+                    booking_scope=booking_scope,
+                    covered_machine_codes=covered_codes,
                 )
                 self._next_id += 1
                 self._records[rec.id] = rec
                 return rec, payment_intent
 
         with transaction() as conn:
-            if self._repo.get_active_for_machine(conn, mid) is not None:
-                raise ConflictError(f"Máy {m_code} hiện đã có hội viên khác đặt giữ chỗ")
+            for check_mid in check_machine_ids:
+                if self._repo.get_active_for_machine(conn, check_mid) is not None:
+                    if booking_scope == "ESPORT_ROOM":
+                        raise ConflictError(
+                            f"Sân khấu Esport 5v5 hiện đã được hội viên khác đặt bao trọn cả {len(covered_codes)} máy"
+                        )
+                    raise ConflictError(f"Máy {m_code} hiện đã có hội viên khác đặt giữ chỗ")
             if self._repo.count_active_for_customer(conn, customer.customer_id, store_id) >= MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER:
                 raise ConflictError(
                     f"Mỗi hội viên chỉ được giữ tối đa {MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER} máy cùng lúc tại một cơ sở"
@@ -383,7 +525,7 @@ class SeatReservationService:
             )
             row = self._repo.get_by_id(conn, new_id)
             assert row is not None
-            return _row_to_record(row), payment_intent
+            return self._hydrate_scope(_row_to_record(row)), payment_intent
 
     def create_for_staff(
         self,
@@ -407,8 +549,34 @@ class SeatReservationService:
         mid = int(getattr(machine, "machine_id", getattr(machine, "id", machine_id)))
         m_code = str(getattr(machine, "machine_code", getattr(machine, "code", f"PC{mid:02d}")))
         m_name = str(getattr(machine, "name", m_code))
-        if machine.status != MachineStatus.AVAILABLE:
-            raise ConflictError(f"Máy {m_code} hiện không ở trạng thái sẵn sàng")
+
+        booking_scope = "SINGLE_SEAT"
+        covered_codes: tuple[str, ...] = (m_code,)
+        check_machine_ids: set[int] = {mid}
+
+        if is_esport_stage_machine(m_code, m_name, room_type, int(machine.hourly_rate)):
+            stage = self.list_esport_stage_machines(actor.store_id)
+            if stage:
+                busy_codes = [item[2] for item in stage if item[0].status != MachineStatus.AVAILABLE]
+                if busy_codes:
+                    raise ConflictError(
+                        f"Sân khấu Esport 5v5 chỉ hỗ trợ đặt bao trọn cả {len(stage)} máy. "
+                        f"Hiện có {len(busy_codes)} máy đang bận ({', '.join(busy_codes[:4])})."
+                    )
+                lead_m, lead_mid, lead_code, lead_name, _ = stage[0]
+                machine, mid, m_code, m_name = lead_m, lead_mid, lead_code, lead_name
+                booking_scope = "ESPORT_ROOM"
+                covered_codes = tuple(item[2] for item in stage)
+                check_machine_ids = {item[1] for item in stage}
+                deposit_amount = max(MIN_DEPOSIT_VND, sum(item[4] for item in stage))
+            else:
+                if machine.status != MachineStatus.AVAILABLE:
+                    raise ConflictError(f"Máy {m_code} hiện không ở trạng thái sẵn sàng")
+                deposit_amount = self.recommended_deposit(room_type, int(machine.hourly_rate))
+        else:
+            if machine.status != MachineStatus.AVAILABLE:
+                raise ConflictError(f"Máy {m_code} hiện không ở trạng thái sẵn sàng")
+            deposit_amount = self.recommended_deposit(room_type, int(machine.hourly_rate))
 
         summary = self._services.customers.get_customer_summary(customer_id)
         if summary is None:
@@ -417,7 +585,6 @@ class SeatReservationService:
         acc_id = int(getattr(summary, "account_id", getattr(getattr(summary, "account", None), "id", 0)))
         cust_name = str(getattr(summary, "full_name", getattr(getattr(summary, "customer", None), "full_name", "")))
 
-        deposit_amount = self.recommended_deposit(room_type, int(machine.hourly_rate))
         now = _utc_now()
         expires_at = now + timedelta(minutes=hold_minutes)
         clean_note = (note or "").strip()[:255] or None
@@ -425,7 +592,11 @@ class SeatReservationService:
         if self._memory:
             with self._lock:
                 for rec in self._records.values():
-                    if rec.machine_id == mid and rec.status in ("PENDING_DEPOSIT", "CONFIRMED"):
+                    if rec.machine_id in check_machine_ids and rec.status in ("PENDING_DEPOSIT", "CONFIRMED"):
+                        if booking_scope == "ESPORT_ROOM":
+                            raise ConflictError(
+                                f"Sân khấu Esport 5v5 đã có lịch đặt bao trọn cả {len(covered_codes)} máy"
+                            )
                         raise ConflictError(f"Máy {m_code} đã có lịch giữ chỗ đang hoạt động")
                 rec = SeatReservationRecord(
                     id=self._next_id,
@@ -452,14 +623,21 @@ class SeatReservationService:
                     cancel_reason=None,
                     created_at=now,
                     updated_at=now,
+                    booking_scope=booking_scope,
+                    covered_machine_codes=covered_codes,
                 )
                 self._next_id += 1
                 self._records[rec.id] = rec
                 return rec
 
         with transaction() as conn:
-            if self._repo.get_active_for_machine(conn, mid) is not None:
-                raise ConflictError(f"Máy {m_code} đã có lịch giữ chỗ đang hoạt động")
+            for check_mid in check_machine_ids:
+                if self._repo.get_active_for_machine(conn, check_mid) is not None:
+                    if booking_scope == "ESPORT_ROOM":
+                        raise ConflictError(
+                            f"Sân khấu Esport 5v5 đã có lịch đặt bao trọn cả {len(covered_codes)} máy"
+                        )
+                    raise ConflictError(f"Máy {m_code} đã có lịch giữ chỗ đang hoạt động")
             new_id = self._repo.insert(
                 conn,
                 code=_generate_code(),
@@ -480,7 +658,7 @@ class SeatReservationService:
             )
             row = self._repo.get_by_id(conn, new_id)
             assert row is not None
-            return _row_to_record(row)
+            return self._hydrate_scope(_row_to_record(row))
 
     def on_payment_intent_settled(self, payment_intent_id: int) -> SeatReservationRecord | None:
         """Promote any PENDING_DEPOSIT reservation linked to `payment_intent_id` -> CONFIRMED."""
@@ -492,7 +670,7 @@ class SeatReservationService:
                         rec.status = "CONFIRMED"
                         rec.expires_at = now + timedelta(minutes=rec.hold_minutes)
                         rec.updated_at = now
-                        return rec
+                        return self._hydrate_scope(rec)
                 return None
 
         with transaction() as conn:
@@ -501,7 +679,7 @@ class SeatReservationService:
                 return None
             self._repo.mark_confirmed(conn, int(row["id"]))
             updated = self._repo.get_by_id(conn, int(row["id"]))
-            return _row_to_record(updated) if updated is not None else None
+            return self._hydrate_scope(_row_to_record(updated)) if updated is not None else None
 
     def check_in_by_staff(
         self, actor: EmployeeSession, reservation_id: int

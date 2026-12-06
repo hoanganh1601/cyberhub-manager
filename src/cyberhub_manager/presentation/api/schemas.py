@@ -1741,6 +1741,8 @@ class SeatReservationDTO(ApiModel):
     note: str | None = None
     cancel_reason: str | None = None
     is_mine: bool = False
+    booking_scope: Literal["SINGLE_SEAT", "ESPORT_ROOM"] = "SINGLE_SEAT"
+    covered_machine_codes: list[str] = Field(default_factory=list)
     created_at: datetime
 
 
@@ -1786,6 +1788,9 @@ class Floor3DMachineDTO(ApiModel):
     zone_image: str = "/zones/standard.jpg"
     hourly_rate: int
     recommended_deposit: int
+    booking_scope: Literal["SINGLE_SEAT", "ESPORT_ROOM"] = "SINGLE_SEAT"
+    bundle_seat_count: int = 1
+    bundle_machine_codes: list[str] = Field(default_factory=list)
     status: Literal["AVAILABLE", "IN_USE", "MAINTENANCE", "RESERVED"]
     raw_status: str
     is_active: bool = True

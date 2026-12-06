@@ -199,13 +199,21 @@ export function CyberHubFloor3DPanel({
       void queryClient.invalidateQueries({ queryKey: ["floor-3d"] });
       void queryClient.invalidateQueries({ queryKey: ["portal"] });
       if (res.payment_intent && onOpenVietQr) {
+        const label =
+          res.reservation.booking_scope === "ESPORT_ROOM"
+            ? `trọn phòng Esport 5v5 (${res.reservation.covered_machine_codes?.length ?? 10} máy)`
+            : `máy ${res.reservation.machine_code}`;
         toast.info(
-          `Đã giữ tạm ${res.reservation.machine_code} — hoàn tất cọc VietQR trong 15 phút để xác nhận giữ chỗ`,
+          `Đã giữ tạm ${label} — hoàn tất cọc VietQR trong 15 phút để xác nhận giữ chỗ`,
         );
         onOpenVietQr(res.payment_intent as unknown as PaymentIntentDTO);
       } else {
+        const label =
+          res.reservation.booking_scope === "ESPORT_ROOM"
+            ? `bao trọn Sân khấu Esport 5v5 (${res.reservation.covered_machine_codes?.length ?? 10} máy)`
+            : `giữ máy ${res.reservation.machine_code}`;
         toast.success(
-          `Đã xác nhận giữ máy ${res.reservation.machine_code} (${res.reservation.code}) trong ${res.reservation.hold_minutes} phút!`,
+          `Đã xác nhận ${label} (${res.reservation.code}) trong ${res.reservation.hold_minutes} phút!`,
         );
       }
     },
@@ -377,12 +385,24 @@ export function CyberHubFloor3DPanel({
         <div className="space-y-1.5 rounded-2xl border border-purple-500/35 bg-purple-500/10 p-3.5 text-xs">
           <div className="flex items-center justify-between">
             <span className="font-bold text-purple-500 dark:text-purple-300">
-              Phiếu giữ chỗ {selectedMachine.reservation.code}
+              {selectedMachine.reservation.booking_scope === "ESPORT_ROOM"
+                ? `Bao trọn 10 máy Esport · ${selectedMachine.reservation.code}`
+                : `Phiếu giữ chỗ ${selectedMachine.reservation.code}`}
             </span>
             <span className="font-mono font-bold text-purple-600 dark:text-purple-200">
               Còn {formatCountdown(selectedMachine.reservation.expires_at, nowMs)}
             </span>
           </div>
+          {selectedMachine.reservation.booking_scope === "ESPORT_ROOM" &&
+            (selectedMachine.reservation.covered_machine_codes?.length ?? 0) > 1 && (
+              <div className="font-mono text-[10.5px] text-amber-400">
+                Phạm vi: {selectedMachine.reservation.covered_machine_codes![0]}–
+                {selectedMachine.reservation.covered_machine_codes![
+                  selectedMachine.reservation.covered_machine_codes!.length - 1
+                ]}{" "}
+                ({selectedMachine.reservation.covered_machine_codes!.length} máy 5v5)
+              </div>
+            )}
           {selectedMachine.reservation.customer_name && (
             <div className="text-fg">
               Hội viên: <strong>{selectedMachine.reservation.customer_name}</strong>
@@ -402,8 +422,28 @@ export function CyberHubFloor3DPanel({
 
       {isCustomer && selectedMachine.status === "AVAILABLE" && (
         <div className="space-y-2.5 rounded-2xl border border-cyan-500/25 bg-cyan-500/[0.06] p-3.5">
+          {selectedMachine.booking_scope === "ESPORT_ROOM" && (
+            <div className="rounded-xl border border-amber-400/40 bg-amber-500/12 px-3 py-2 text-[11px] text-amber-200">
+              <div className="font-mono font-bold uppercase tracking-wide text-amber-300">
+                Bao trọn phòng Esport 5v5 ({selectedMachine.bundle_seat_count ?? 10} máy)
+              </div>
+              <p className="mt-0.5 text-amber-100/85">
+                Đặt bất kỳ máy nào trên sân khấu sẽ tự giữ trọn cả{" "}
+                <strong>{selectedMachine.bundle_seat_count ?? 10} máy</strong> (
+                {(selectedMachine.bundle_machine_codes?.length ?? 0) > 1
+                  ? `${selectedMachine.bundle_machine_codes![0]}–${selectedMachine.bundle_machine_codes![selectedMachine.bundle_machine_codes!.length - 1]}`
+                  : "PC37–PC46"}
+                ) cho trận 5 vs 5.
+              </p>
+            </div>
+          )}
+
           <div className="flex items-center justify-between text-xs">
-            <span className="font-bold text-fg">Đặt giữ chỗ (tối đa 15 phút)</span>
+            <span className="font-bold text-fg">
+              {selectedMachine.booking_scope === "ESPORT_ROOM"
+                ? "Bao trọn phòng (tối đa 15 phút)"
+                : "Đặt giữ chỗ (tối đa 15 phút)"}
+            </span>
             <span className="font-mono font-bold text-cyan-500">
               Cọc {formatVnd(selectedMachine.recommended_deposit)}
             </span>
@@ -470,9 +510,13 @@ export function CyberHubFloor3DPanel({
             onClick={() => customerReserveMutation.mutate(selectedMachine)}
           >
             <CalendarClock className="h-4 w-4" />
-            {depositMethod === "VIETQR"
-              ? `Tạo VietQR cọc ${formatVnd(selectedMachine.recommended_deposit)}`
-              : `Giữ máy ${selectedMachine.machine_code} ngay`}
+            {selectedMachine.booking_scope === "ESPORT_ROOM"
+              ? depositMethod === "VIETQR"
+                ? `VietQR bao trọn ${selectedMachine.bundle_seat_count ?? 10} máy (${formatVnd(selectedMachine.recommended_deposit)})`
+                : `Bao trọn ${selectedMachine.bundle_seat_count ?? 10} máy Esport ngay`
+              : depositMethod === "VIETQR"
+                ? `Tạo VietQR cọc ${formatVnd(selectedMachine.recommended_deposit)}`
+                : `Giữ máy ${selectedMachine.machine_code} ngay`}
           </Button>
           <p className="flex items-start gap-1.5 text-[10.5px] text-fg-subtle">
             <ShieldCheck className="mt-0.5 h-3.5 w-3.5 shrink-0 text-emerald-500" />
@@ -553,7 +597,10 @@ export function CyberHubFloor3DPanel({
                   variant="secondary"
                   onClick={() => onStaffReserveMachine(selectedMachine)}
                 >
-                  <CalendarClock className="h-3.5 w-3.5" /> Giữ chỗ hộ
+                  <CalendarClock className="h-3.5 w-3.5" />{" "}
+                  {selectedMachine.booking_scope === "ESPORT_ROOM"
+                    ? `Bao trọn ${selectedMachine.bundle_seat_count ?? 10} máy`
+                    : "Giữ chỗ hộ"}
                 </Button>
               )}
             </div>
@@ -728,7 +775,11 @@ export function CyberHubFloor3DPanel({
               >
                 <div>
                   <div className="flex items-center gap-2">
-                    <span className="font-mono text-sm font-bold text-white">{r.machine_code}</span>
+                    <span className="font-mono text-sm font-bold text-white">
+                      {r.booking_scope === "ESPORT_ROOM"
+                        ? `Sân khấu 5v5 (${r.covered_machine_codes?.length ?? 10} máy)`
+                        : r.machine_code}
+                    </span>
                     <span className="rounded-md bg-purple-500/20 px-2 py-0.5 font-mono text-[11px] font-semibold text-purple-200">
                       {r.code}
                     </span>

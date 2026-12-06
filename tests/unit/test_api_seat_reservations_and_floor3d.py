@@ -68,16 +68,19 @@ def test_floor3d_spatial_rbac_visibility_across_all_roles() -> None:
             }.issubset(sub_zones)
             esport_seats = [m for m in c_snap["machines"] if m["sub_zone"] == "ESPORT_STAGE"]
             assert len(esport_seats) == 10  # True 5v5 tournament stage (5 Gold vs 5 Cyan)
+            assert all(m["status"] == "AVAILABLE" for m in esport_seats)
+            assert all(m["booking_scope"] == "ESPORT_ROOM" and m["bundle_seat_count"] == 10 for m in esport_seats)
             pc37 = next(m for m in c_snap["machines"] if m["machine_code"] == "PC37")
             assert pc37["sub_zone"] == "ESPORT_STAGE"
             assert pc37["zone_image"] == "/zones/esport-stage.jpg"
             assert "RTX 5080" in pc37["specs"]["gpu"]
-            assert pc37["status"] == "RESERVED"
-            assert pc37["reservation"]["customer_name"] is None
+            assert pc37["recommended_deposit"] == 400_000
             pc47 = next(m for m in c_snap["machines"] if m["machine_code"] == "PC47")
             assert pc47["sub_zone"] == "STREAMER_STUDIO"
             assert pc47["zone_image"] == "/zones/streamer-studio.jpg"
             assert "RTX 5090" in pc47["specs"]["gpu"]
+            assert pc47["status"] == "RESERVED"
+            assert pc47["reservation"]["customer_name"] is None
             # Verify seeded reservations on PC15/PC18 show RESERVED without exposing other customers' names
             pc18 = next(m for m in c_snap["machines"] if m["machine_code"] == "PC18")
             assert pc18["status"] == "RESERVED"
@@ -241,5 +244,98 @@ def test_seat_reservation_wallet_vietqr_checkin_and_worker_auto_expiry() -> None
             svip_after = next(m for m in snap_after["machines"] if m["machine_id"] == avail_svip["machine_id"])
             assert svip_after["status"] == "AVAILABLE"
             assert svip_after["reservation"] is None
+
+    asyncio.run(scenario())
+
+
+def test_esport_5v5_stage_reservation_locks_and_releases_all_10_seats() -> None:
+    app = _make_app()
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            # vuminhduc has > 650,000 VND wallet balance -> can book full 10-seat room (400,000 VND) via WALLET
+            captain_h = await _login(client, "vuminhduc", kind="customer")
+            other_h = await _login(client, "nguyenthao", kind="customer")
+            mgr_h = await _login(client, "quanly01", kind="staff")
+
+            snap0 = (await client.get("/api/v1/floor-3d/snapshot", headers=captain_h)).json()
+            pc40 = next(m for m in snap0["machines"] if m["machine_code"] == "PC40")
+            pc45 = next(m for m in snap0["machines"] if m["machine_code"] == "PC45")
+
+            # 1) Booking ANY seat on the Esport 5v5 Stage (PC40) atomically reserves ALL 10 seats (PC37..PC46)
+            res = await client.post(
+                "/api/v1/portal/reservations",
+                json={
+                    "store_id": 1,
+                    "machine_id": pc40["machine_id"],
+                    "deposit_method": "WALLET",
+                    "hold_minutes": 15,
+                    "note": "Bao trọn sân khấu Esport 5v5 đánh giải nội bộ",
+                },
+                headers=captain_h,
+            )
+            assert res.status_code == 200, res.text
+            booking = res.json()["reservation"]
+            assert booking["booking_scope"] == "ESPORT_ROOM"
+            assert booking["deposit_amount"] == 400_000
+            assert len(booking["covered_machine_codes"]) == 10
+            assert booking["covered_machine_codes"][0] == "PC37"
+            assert booking["covered_machine_codes"][-1] == "PC46"
+
+            # 2) Verify ALL 10 Esport Stage machines flip to RESERVED simultaneously on 3D floor snapshot
+            snap1 = (await client.get("/api/v1/floor-3d/snapshot", headers=other_h)).json()
+            esport_after = [m for m in snap1["machines"] if m["sub_zone"] == "ESPORT_STAGE"]
+            assert len(esport_after) == 10
+            assert all(m["status"] == "RESERVED" for m in esport_after)
+            assert all(m["reservation"]["code"] == booking["code"] for m in esport_after)
+            assert all(m["reservation"]["customer_name"] is None for m in esport_after)
+
+            # 3) Another customer attempting to reserve a DIFFERENT Esport seat (PC45) is rejected (409 Conflict)
+            conflict = await client.post(
+                "/api/v1/portal/reservations",
+                json={
+                    "store_id": 1,
+                    "machine_id": pc45["machine_id"],
+                    "deposit_method": "WALLET",
+                    "hold_minutes": 15,
+                },
+                headers=other_h,
+            )
+            assert conflict.status_code == 409, conflict.text
+
+            # 4) Cancelling the full-room reservation simultaneously releases ALL 10 seats back to AVAILABLE
+            cancel = await client.post(
+                f"/api/v1/portal/reservations/{booking['id']}/cancel",
+                json={"reason": "Đổi lịch thi đấu"},
+                headers=captain_h,
+            )
+            assert cancel.status_code == 200, cancel.text
+            snap2 = (await client.get("/api/v1/floor-3d/snapshot", headers=captain_h)).json()
+            assert all(
+                m["status"] == "AVAILABLE"
+                for m in snap2["machines"]
+                if m["sub_zone"] == "ESPORT_STAGE"
+            )
+
+            # 5) If even 1 of the 10 stage machines is in MAINTENANCE, full-room booking is blocked (409)
+            maint = await client.post(
+                f"/api/v1/machines/{pc45['machine_id']}/maintenance",
+                json={"enabled": True},
+                headers=mgr_h,
+            )
+            assert maint.status_code == 200, maint.text
+            blocked = await client.post(
+                "/api/v1/portal/reservations",
+                json={
+                    "store_id": 1,
+                    "machine_id": pc40["machine_id"],
+                    "deposit_method": "WALLET",
+                    "hold_minutes": 15,
+                },
+                headers=captain_h,
+            )
+            assert blocked.status_code == 409, blocked.text
 
     asyncio.run(scenario())

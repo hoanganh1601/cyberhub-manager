@@ -4098,6 +4098,19 @@ export interface components {
             /** Recommended Deposit */
             recommended_deposit: number;
             /**
+             * Booking Scope
+             * @default SINGLE_SEAT
+             * @enum {string}
+             */
+            booking_scope: "SINGLE_SEAT" | "ESPORT_ROOM";
+            /**
+             * Bundle Seat Count
+             * @default 1
+             */
+            bundle_seat_count: number;
+            /** Bundle Machine Codes */
+            bundle_machine_codes?: string[];
+            /**
              * Status
              * @enum {string}
              */
@@ -6337,6 +6350,14 @@ export interface components {
              * @default false
              */
             is_mine: boolean;
+            /**
+             * Booking Scope
+             * @default SINGLE_SEAT
+             * @enum {string}
+             */
+            booking_scope: "SINGLE_SEAT" | "ESPORT_ROOM";
+            /** Covered Machine Codes */
+            covered_machine_codes?: string[];
             /**
              * Created At
              * Format: date-time

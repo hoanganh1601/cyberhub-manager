@@ -769,9 +769,11 @@ export function CyberHubArena3D({
           renderer.domElement.style.cursor = "pointer";
           setHovered({
             title: `${m.machine_code} · ${m.tier_label || m.name}`,
-            subtitle: `${vis.label} · ${Math.round(m.hourly_rate / 1000)}k/h${
-              m.active_pos_orders > 0 ? ` · ${m.active_pos_orders} đơn bếp` : ""
-            }`,
+            subtitle: `${vis.label} · ${
+              m.booking_scope === "ESPORT_ROOM"
+                ? `Bao trọn ${m.bundle_seat_count ?? 10} máy (${Math.round(m.recommended_deposit / 1000)}k/h)`
+                : `${Math.round(m.hourly_rate / 1000)}k/h`
+            }${m.active_pos_orders > 0 ? ` · ${m.active_pos_orders} đơn bếp` : ""}`,
             gpu: `${m.specs.gpu} · ${m.specs.monitor}`,
             x: e.clientX - rect.left,
             y: e.clientY - rect.top,
