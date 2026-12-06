@@ -1,406 +1,52 @@
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
-import { Compass, Layers, Maximize2, Minus, Plus, RotateCcw } from "lucide-react";
+import * as THREE from "three";
+import { OrbitControls } from "three/examples/jsm/controls/OrbitControls.js";
+import {
+  Compass,
+  Crosshair,
+  Eye,
+  EyeOff,
+  Maximize2,
+  Minimize2,
+  Minus,
+  Plus,
+  RotateCcw,
+} from "lucide-react";
 import type { Floor3DMachine, Floor3DSnapshot } from "@cyberhub/api-contract";
 import { cn } from "@/lib/utils";
+import {
+  addEsportStageTruss,
+  addExecutiveSofa,
+  addGlassPartition,
+  buildWorkstationRig,
+  createBasaltFloorTexture,
+  createScreenTexture,
+  createSharedRigResources,
+  disposeSharedRigResources,
+  type SharedRigResources,
+  type StationRigHandle,
+} from "./sceneBuilders";
+import {
+  computeStationPlacements,
+  getCameraPresets,
+  resolveVisualStatus,
+  STATUS_VISUALS,
+  type Floor3DSelection,
+  type RoomSignpost,
+} from "./sceneLayout";
 
-export type Floor3DSelection =
-  | { kind: "machine"; machineId: number }
-  | { kind: "room"; room: "KITCHEN" | "INVENTORY" | "RECEPTION" };
+export type { Floor3DSelection } from "./sceneLayout";
 
 interface CyberHubArena3DProps {
   snapshot: Floor3DSnapshot;
   selection: Floor3DSelection | null;
   onSelect: (sel: Floor3DSelection) => void;
   focusRoomRequest?: { room: string; nonce: number } | null;
+  focusMachineRequest?: { machineId: number; nonce: number } | null;
+  isFullscreen?: boolean;
+  onToggleFullscreen?: () => void;
   compact?: boolean;
-}
-
-interface Vec3 {
-  x: number;
-  y: number;
-  z: number;
-}
-
-interface Projected {
-  x: number;
-  y: number;
-  depth: number;
-}
-
-interface DrawItem {
-  depth: number;
-  draw: (ctx: CanvasRenderingContext2D) => void;
-}
-
-interface HitRegion {
-  selection: Floor3DSelection;
-  label: string;
-  sublabel: string;
-  depth: number;
-  minX: number;
-  maxX: number;
-  minY: number;
-  maxY: number;
-}
-
-interface CameraState {
-  yaw: number;
-  pitch: number;
-  zoom: number;
-  panX: number;
-  panZ: number;
-}
-
-interface StationPlacement {
-  machine: Floor3DMachine;
-  x: number;
-  z: number;
-  facing: number; // 0 = +Z, Math.PI = -Z
-  elev: number;
-  deskW: number;
-  accent: string;
-  accentSoft: string;
-  style: "STANDARD" | "FPS_PRO" | "VIP" | "COUPLE" | "SUPER_VIP" | "ESPORT_STAGE" | "STREAMER";
-}
-
-const ZONE_PALETTE: Record<
-  string,
-  { accent: string; accentSoft: string; floor: string; wall: string; glass: string; label: string }
-> = {
-  STANDARD: {
-    accent: "#38bdf8",
-    accentSoft: "rgba(56,189,248,0.22)",
-    floor: "#111a2c",
-    wall: "#1e293b",
-    glass: "rgba(56,189,248,0.14)",
-    label: "TIÊU CHUẨN & FPS PRO",
-  },
-  FPS_PRO: {
-    accent: "#818cf8",
-    accentSoft: "rgba(129,140,248,0.24)",
-    floor: "#141830",
-    wall: "#24264a",
-    glass: "rgba(129,140,248,0.16)",
-    label: "FPS PRO 240Hz",
-  },
-  VIP: {
-    accent: "#22d3ee",
-    accentSoft: "rgba(34,211,238,0.25)",
-    floor: "#0e1d2e",
-    wall: "#153243",
-    glass: "rgba(34,211,238,0.16)",
-    label: "PHÒNG VIP & SCRIM 360Hz",
-  },
-  COUPLE: {
-    accent: "#f472b6",
-    accentSoft: "rgba(244,114,182,0.24)",
-    floor: "#1e1326",
-    wall: "#341c38",
-    glass: "rgba(244,114,182,0.16)",
-    label: "COUPLE CABIN & 4K CINEMA",
-  },
-  SUPER_VIP: {
-    accent: "#fbbf24",
-    accentSoft: "rgba(251,191,36,0.26)",
-    floor: "#1c1810",
-    wall: "#332916",
-    glass: "rgba(251,191,36,0.18)",
-    label: "SUPER VIP SUITE",
-  },
-  ESPORT_STAGE: {
-    accent: "#f59e0b",
-    accentSoft: "rgba(245,158,11,0.26)",
-    floor: "#181c28",
-    wall: "#282b3a",
-    glass: "rgba(245,158,11,0.15)",
-    label: "SÂN KHẤU ESPORT 5v5",
-  },
-  STREAMER_STUDIO: {
-    accent: "#c084fc",
-    accentSoft: "rgba(192,132,252,0.28)",
-    floor: "#1b1426",
-    wall: "#332245",
-    glass: "rgba(192,132,252,0.18)",
-    label: "STREAMER RTX 5090",
-  },
-  KITCHEN: {
-    accent: "#fb923c",
-    accentSoft: "rgba(251,146,60,0.25)",
-    floor: "#1f1812",
-    wall: "#3a291a",
-    glass: "rgba(251,146,60,0.18)",
-    label: "PHÒNG BẾP · KDS",
-  },
-  INVENTORY: {
-    accent: "#94a3b8",
-    accentSoft: "rgba(148,163,184,0.24)",
-    floor: "#151a22",
-    wall: "#273242",
-    glass: "rgba(148,163,184,0.16)",
-    label: "PHÒNG KHO",
-  },
-  RECEPTION: {
-    accent: "#38bdf8",
-    accentSoft: "rgba(56,189,248,0.20)",
-    floor: "#0f1726",
-    wall: "#1e293b",
-    glass: "rgba(56,189,248,0.15)",
-    label: "QUẦY LỄ TÂN",
-  },
-};
-
-function statusScreenColors(
-  status: string,
-  pulse: number,
-  lowTime: boolean,
-): { screen: string; glow: string; rim: string; label: string } {
-  if (status === "IN_USE") {
-    if (lowTime) {
-      return {
-        screen: "#fb7185",
-        glow: `rgba(244,63,94,${0.32 + pulse * 0.25})`,
-        rim: "#f43f5e",
-        label: "Sắp hết giờ",
-      };
-    }
-    return {
-      screen: "#38bdf8",
-      glow: `rgba(34,211,238,${0.25 + pulse * 0.16})`,
-      rim: "#22d3ee",
-      label: "Đang chơi",
-    };
-  }
-  if (status === "RESERVED") {
-    return {
-      screen: "#c084fc",
-      glow: `rgba(192,132,252,${0.30 + pulse * 0.22})`,
-      rim: "#a855f7",
-      label: "Đã giữ chỗ",
-    };
-  }
-  if (status === "MAINTENANCE") {
-    return {
-      screen: "#f59e0b",
-      glow: "rgba(245,158,11,0.18)",
-      rim: "#d97706",
-      label: "Bảo trì",
-    };
-  }
-  return {
-    screen: "#34d399",
-    glow: "rgba(16,185,129,0.20)",
-    rim: "#10b981",
-    label: "Sẵn sàng",
-  };
-}
-
-function projectPoint(
-  p: Vec3,
-  cam: CameraState,
-  cx: number,
-  cy: number,
-  scale: number,
-): Projected {
-  const dx = p.x - cam.panX;
-  const dz = p.z - cam.panZ;
-  const cosY = Math.cos(cam.yaw);
-  const sinY = Math.sin(cam.yaw);
-  const rx = dx * cosY - dz * sinY;
-  const rz = dx * sinY + dz * cosY;
-
-  const cosP = Math.cos(cam.pitch);
-  const sinP = Math.sin(cam.pitch);
-  const ry = p.y * cosP - rz * sinP;
-  const depth = p.y * sinP + rz * cosP;
-
-  const persp = 66 / Math.max(18, 66 - depth * 0.44);
-  return {
-    x: cx + rx * scale * cam.zoom * persp,
-    y: cy - ry * scale * cam.zoom * persp,
-    depth,
-  };
-}
-
-function sortMachines(list: Floor3DMachine[]): Floor3DMachine[] {
-  return [...list].sort((a, b) =>
-    a.machine_code.localeCompare(b.machine_code, undefined, { numeric: true }),
-  );
-}
-
-function computeStationPlacements(machines: Floor3DMachine[]): StationPlacement[] {
-  const stdA: Floor3DMachine[] = [];
-  const fpsPro: Floor3DMachine[] = [];
-  const vipA: Floor3DMachine[] = [];
-  const vipOled: Floor3DMachine[] = [];
-  const vipScrim: Floor3DMachine[] = [];
-  const coupleAll: Floor3DMachine[] = [];
-  const svipSuite: Floor3DMachine[] = [];
-  const esportStage: Floor3DMachine[] = [];
-  const streamerStudio: Floor3DMachine[] = [];
-
-  for (const m of machines) {
-    const sub = m.sub_zone || "";
-    if (m.room_type === "STANDARD") {
-      if (sub === "FPS_PRO") fpsPro.push(m);
-      else stdA.push(m);
-    } else if (m.room_type === "VIP") {
-      if (sub === "VIP_SCRIM") vipScrim.push(m);
-      else if (sub === "VIP_OLED") vipOled.push(m);
-      else vipA.push(m);
-    } else if (m.room_type === "COUPLE") {
-      coupleAll.push(m);
-    } else if (m.room_type === "SUPER_VIP") {
-      if (sub === "STREAMER_STUDIO") streamerStudio.push(m);
-      else if (sub === "ESPORT_STAGE") esportStage.push(m);
-      else svipSuite.push(m);
-    } else {
-      stdA.push(m);
-    }
-  }
-
-  const placements: StationPlacement[] = [];
-  const stdCols = [-16.8, -12.9, -9.0, -5.1];
-
-  // 1A. STANDARD_A (South-West Island 1: 2 back-to-back rows of 4)
-  sortMachines(stdA).forEach((m, idx) => {
-    const row = Math.floor(idx / 4);
-    const col = idx % 4;
-    const x = stdCols[col] ?? -16.8 + col * 3.9;
-    const z = row % 2 === 0 ? 3.55 : 5.05;
-    const facing = row % 2 === 0 ? Math.PI : 0;
-    placements.push({
-      machine: m,
-      x,
-      z: z + Math.floor(row / 2) * 1.1,
-      facing,
-      elev: 0.04,
-      deskW: 1.85,
-      accent: ZONE_PALETTE.STANDARD.accent,
-      accentSoft: ZONE_PALETTE.STANDARD.accentSoft,
-      style: "STANDARD",
-    });
-  });
-
-  // 1B. FPS_PRO 240Hz (South-West Island 2: 2 back-to-back rows of 4)
-  sortMachines(fpsPro).forEach((m, idx) => {
-    const row = Math.floor(idx / 4);
-    const col = idx % 4;
-    const x = stdCols[col] ?? -16.8 + col * 3.9;
-    const z = row % 2 === 0 ? 8.85 : 10.35;
-    const facing = row % 2 === 0 ? Math.PI : 0;
-    placements.push({
-      machine: m,
-      x,
-      z: z + Math.floor(row / 2) * 1.1,
-      facing,
-      elev: 0.06,
-      deskW: 1.85,
-      accent: ZONE_PALETTE.FPS_PRO.accent,
-      accentSoft: ZONE_PALETTE.FPS_PRO.accentSoft,
-      style: "FPS_PRO",
-    });
-  });
-
-  // 2. VIP SUITES (South-East: 3 glass-partitioned suites of 4 seats)
-  const vipCols = [5.1, 9.0, 12.9, 16.8];
-  const vipSuites: { list: Floor3DMachine[]; z: number; accent: string; soft: string }[] = [
-    { list: sortMachines(vipA), z: 3.4, accent: "#22d3ee", soft: "rgba(34,211,238,0.26)" },
-    { list: sortMachines(vipOled), z: 6.95, accent: "#2dd4bf", soft: "rgba(45,212,191,0.26)" },
-    { list: sortMachines(vipScrim), z: 10.5, accent: "#34d399", soft: "rgba(52,211,153,0.28)" },
-  ];
-  for (const suite of vipSuites) {
-    suite.list.forEach((m, idx) => {
-      const col = idx % 4;
-      const extraRow = Math.floor(idx / 4);
-      placements.push({
-        machine: m,
-        x: vipCols[col] ?? 5.1 + col * 3.9,
-        z: suite.z + extraRow * 1.4,
-        facing: 0,
-        elev: 0.08,
-        deskW: 1.98,
-        accent: suite.accent,
-        accentSoft: suite.soft,
-        style: "VIP",
-      });
-    });
-  }
-
-  // 3A. STREAMER PRO STUDIOS (North-West Corner: 2 acoustic RTX 5090 broadcast pods)
-  const streamXs = [-18.0, -15.05];
-  sortMachines(streamerStudio).forEach((m, idx) => {
-    const x = streamXs[idx % 2] ?? -16.5;
-    const rowOff = Math.floor(idx / 2) * 2.2;
-    placements.push({
-      machine: m,
-      x,
-      z: -10.1 + rowOff,
-      facing: 0,
-      elev: 0.22,
-      deskW: 2.15,
-      accent: ZONE_PALETTE.STREAMER_STUDIO.accent,
-      accentSoft: ZONE_PALETTE.STREAMER_STUDIO.accentSoft,
-      style: "STREAMER",
-    });
-  });
-
-  // 3B. SUPER VIP PRIVATE SUITES (South-West of NW Wing: 2 executive suites)
-  sortMachines(svipSuite).forEach((m, idx) => {
-    const x = streamXs[idx % 2] ?? -16.5;
-    const rowOff = Math.floor(idx / 2) * 2.2;
-    placements.push({
-      machine: m,
-      x,
-      z: -4.6 + rowOff,
-      facing: 0,
-      elev: 0.2,
-      deskW: 2.15,
-      accent: ZONE_PALETTE.SUPER_VIP.accent,
-      accentSoft: ZONE_PALETTE.SUPER_VIP.accentSoft,
-      style: "SUPER_VIP",
-    });
-  });
-
-  // 3C. ESPORT TOURNAMENT STAGE 5v5 (Center-East of NW Wing: 2 opposing pro squads!)
-  const stageCols = [-10.85, -7.8, -4.75];
-  sortMachines(esportStage).forEach((m, idx) => {
-    const isTeamCyan = idx >= 3;
-    const col = idx % 3;
-    placements.push({
-      machine: m,
-      x: stageCols[col] ?? -7.8,
-      z: isTeamCyan ? -4.55 : -10.05,
-      facing: isTeamCyan ? Math.PI : 0,
-      elev: 0.3,
-      deskW: 2.0,
-      accent: isTeamCyan ? "#22d3ee" : "#f59e0b",
-      accentSoft: isTeamCyan ? "rgba(34,211,238,0.28)" : "rgba(245,158,11,0.28)",
-      style: "ESPORT_STAGE",
-    });
-  });
-
-  // 4. COUPLE PRIVATE CABINS 1-3 (North-East Wing: 3 frosted-glass twin cabins)
-  const sortedCouple = sortMachines(coupleAll);
-  const cabinCenters = [5.3, 11.0, 16.7];
-  sortedCouple.forEach((m, idx) => {
-    const cabinIdx = Math.floor(idx / 2);
-    const side = idx % 2 === 0 ? -1.18 : 1.18;
-    const center = cabinCenters[cabinIdx % 3] ?? 11.0;
-    const isLux = m.sub_zone === "COUPLE_LUX";
-    placements.push({
-      machine: m,
-      x: center + side,
-      z: -5.9 + Math.floor(cabinIdx / 3) * 2.2,
-      facing: 0,
-      elev: 0.14,
-      deskW: 1.95,
-      accent: isLux ? "#e879f9" : "#f472b6",
-      accentSoft: isLux ? "rgba(232,121,249,0.26)" : "rgba(244,114,182,0.24)",
-      style: "COUPLE",
-    });
-  });
-
-  return placements;
+  overlayRightSlot?: React.ReactNode;
 }
 
 export function CyberHubArena3D({
@@ -408,13 +54,27 @@ export function CyberHubArena3D({
   selection,
   onSelect,
   focusRoomRequest,
+  focusMachineRequest,
+  isFullscreen = false,
+  onToggleFullscreen,
   compact = false,
+  overlayRightSlot,
 }: CyberHubArena3DProps) {
-  const canvasRef = useRef<HTMLCanvasElement | null>(null);
-  const containerRef = useRef<HTMLDivElement | null>(null);
-  const hitRegionsRef = useRef<HitRegion[]>([]);
-  const [hovered, setHovered] = useState<{ label: string; sublabel: string; x: number; y: number } | null>(null);
+  const viewportRef = useRef<HTMLDivElement | null>(null);
+  const canvasHostRef = useRef<HTMLDivElement | null>(null);
+  const labelRefs = useRef<Map<number, HTMLButtonElement>>(new Map());
+  const signpostRefs = useRef<Map<string, HTMLButtonElement>>(new Map());
+
   const [activePreset, setActivePreset] = useState<string>("OVERVIEW");
+  const [showLabels, setShowLabels] = useState(true);
+  const [webglError, setWebglError] = useState<string | null>(null);
+  const [hovered, setHovered] = useState<{
+    title: string;
+    subtitle: string;
+    gpu?: string;
+    x: number;
+    y: number;
+  } | null>(null);
 
   const visibleSet = useMemo(() => new Set(snapshot.visible_rooms), [snapshot.visible_rooms]);
   const showMachines =
@@ -425,93 +85,198 @@ export function CyberHubArena3D({
   const showKitchen = visibleSet.has("KITCHEN");
   const showInventory = visibleSet.has("INVENTORY");
   const showReception = visibleSet.has("RECEPTION");
-  const inventoryOnlyMode = !showMachines && (showInventory || showKitchen);
+  const inventoryOnly = !showMachines && (showInventory || showKitchen);
+  const hasBackOfHouse = showKitchen || showInventory;
 
-  const hasEsportStage = useMemo(
-    () => snapshot.machines.some((m) => m.sub_zone === "ESPORT_STAGE"),
-    [snapshot.machines],
+  const placements = useMemo(
+    () => (showMachines ? computeStationPlacements(snapshot.machines) : []),
+    [showMachines, snapshot.machines],
   );
-  const hasStreamerStudio = useMemo(
-    () => snapshot.machines.some((m) => m.sub_zone === "STREAMER_STUDIO"),
-    [snapshot.machines],
+  const placementById = useMemo(
+    () => new Map(placements.map((p) => [p.machine.machine_id, p])),
+    [placements],
   );
-  const hasFpsPro = useMemo(
-    () => snapshot.machines.some((m) => m.sub_zone === "FPS_PRO"),
+  const machineById = useMemo(
+    () => new Map(snapshot.machines.map((m) => [m.machine_id, m])),
     [snapshot.machines],
   );
 
-  const defaultCam = useMemo<CameraState>(
+  // Structural key so SSE status updates NEVER rebuild the 3D scene
+  const layoutKey = useMemo(
     () =>
-      inventoryOnlyMode
-        ? { yaw: -0.52, pitch: 0.72, zoom: 1.45, panX: 0, panZ: -16.2 }
-        : showKitchen || showInventory
-          ? { yaw: -0.5, pitch: 0.68, zoom: 0.96, panX: 0, panZ: -1.4 }
-          : { yaw: -0.48, pitch: 0.66, zoom: 1.08, panX: 0, panZ: 0.2 },
-    [inventoryOnlyMode, showKitchen, showInventory],
+      [
+        snapshot.store_id,
+        snapshot.visible_rooms.join(","),
+        placements.map((p) => `${p.machine.machine_id}:${p.x.toFixed(1)}:${p.z.toFixed(1)}`).join("|"),
+      ].join("::"),
+    [placements, snapshot.store_id, snapshot.visible_rooms],
   );
 
-  const camRef = useRef<CameraState>({ ...defaultCam });
-  const targetCamRef = useRef<CameraState>({ ...defaultCam });
-  const dragRef = useRef<{
-    active: boolean;
-    startX: number;
-    startY: number;
-    lastX: number;
-    lastY: number;
-    moved: boolean;
-    pan: boolean;
-  }>({ active: false, startX: 0, startY: 0, lastX: 0, lastY: 0, moved: false, pan: false });
+  const presets = useMemo(
+    () => getCameraPresets({ inventoryOnly, hasBackOfHouse }),
+    [inventoryOnly, hasBackOfHouse],
+  );
 
-  const placements = useMemo(() => computeStationPlacements(snapshot.machines), [snapshot.machines]);
+  const signposts = useMemo<RoomSignpost[]>(() => {
+    const list: RoomSignpost[] = [];
+    if (showMachines) {
+      const stdList = snapshot.machines.filter((m) => m.room_type === "STANDARD");
+      const vipList = snapshot.machines.filter((m) => m.room_type === "VIP");
+      const cplList = snapshot.machines.filter((m) => m.room_type === "COUPLE");
+      const svipList = snapshot.machines.filter((m) => m.sub_zone === "SUPER_VIP_SUITE");
+      const stageList = snapshot.machines.filter((m) => m.sub_zone === "ESPORT_STAGE");
+      const streamList = snapshot.machines.filter((m) => m.sub_zone === "STREAMER_STUDIO");
+
+      list.push(
+        {
+          id: "STANDARD",
+          preset: "STANDARD",
+          title: "STANDARD & FPS PRO",
+          subtitle: `${stdList.filter((m) => m.status === "AVAILABLE").length}/${stdList.length} trống · RTX 4060 / 4060 Ti`,
+          accentCss: "#38bdf8",
+          pos: [-11.8, 2.7, 2.2],
+        },
+        {
+          id: "VIP",
+          preset: "VIP",
+          title: "PHÒNG VIP · OLED & 360Hz",
+          subtitle: `${vipList.filter((m) => m.status === "AVAILABLE").length}/${vipList.length} trống · RTX 5070 / 5070 Ti`,
+          accentCss: "#22d3ee",
+          pos: [11.8, 2.8, 2.2],
+        },
+        {
+          id: "COUPLE",
+          preset: "COUPLE",
+          title: "COUPLE 4K CINEMA PODS",
+          subtitle: `${cplList.filter((m) => m.status === "AVAILABLE").length}/${cplList.length} trống · 3 Cabin đôi`,
+          accentCss: "#f472b6",
+          pos: [11.8, 3.0, -13.2],
+        },
+      );
+      if (stageList.length > 0) {
+        list.push({
+          id: "ESPORT_STAGE",
+          preset: "ESPORT_STAGE",
+          title: "SÂN KHẤU ESPORT 5v5 · 540Hz",
+          subtitle: `${stageList.filter((m) => m.status === "AVAILABLE").length}/${stageList.length} trống · RTX 5080`,
+          accentCss: "#f59e0b",
+          pos: [-8.0, 4.45, -13.2],
+        });
+      }
+      if (streamList.length > 0) {
+        list.push({
+          id: "STREAMER_STUDIO",
+          preset: "STREAMER_STUDIO",
+          title: "STREAMER RTX 5090",
+          subtitle: `${streamList.filter((m) => m.status === "AVAILABLE").length}/${streamList.length} phòng trống`,
+          accentCss: "#c084fc",
+          pos: [-17.6, 3.1, -13.2],
+        });
+      }
+      if (svipList.length > 0) {
+        list.push({
+          id: "SUPER_VIP",
+          preset: "SUPER_VIP",
+          title: "SUPER VIP SUITE",
+          subtitle: `${svipList.filter((m) => m.status === "AVAILABLE").length}/${svipList.length} trống · RTX 4080S`,
+          accentCss: "#fbbf24",
+          pos: [-17.6, 2.95, -7.6],
+        });
+      }
+    }
+    if (showKitchen) {
+      const openOrders = snapshot.back_of_house.kitchen?.open_orders ?? 0;
+      list.push({
+        id: "KITCHEN",
+        preset: "KITCHEN",
+        title: "PHÒNG BẾP · KDS",
+        subtitle: openOrders > 0 ? `${openOrders} đơn POS đang xử lý` : "Sẵn sàng nhận đơn",
+        accentCss: "#fb923c",
+        pos: [11.8, 3.2, -19.8],
+        clickableRoom: "KITCHEN",
+      });
+    }
+    if (showInventory) {
+      const lowCount = snapshot.back_of_house.inventory?.low_stock_count ?? 0;
+      const skus = snapshot.back_of_house.inventory?.total_ingredients ?? 0;
+      list.push({
+        id: "INVENTORY",
+        preset: "INVENTORY",
+        title: "PHÒNG KHO NGUYÊN LIỆU",
+        subtitle: lowCount > 0 ? `Cảnh báo ${lowCount} mặt hàng sắp hết` : `${skus} SKU an toàn`,
+        accentCss: lowCount > 0 ? "#f59e0b" : "#94a3b8",
+        pos: [-11.8, 3.2, -19.8],
+        clickableRoom: "INVENTORY",
+      });
+    }
+    if (showReception) {
+      list.push({
+        id: "RECEPTION",
+        preset: "RECEPTION",
+        title: "QUẦY LỄ TÂN & THU NGÂN",
+        subtitle: "3 Quầy POS · Check-in · VietQR",
+        accentCss: "#38bdf8",
+        pos: [0, 2.55, 16.2],
+        clickableRoom: "RECEPTION",
+      });
+    }
+    return list;
+  }, [showInventory, showKitchen, showMachines, showReception, snapshot]);
+
+  // Live mutable refs read inside the 60FPS WebGL loop
+  const engineRef = useRef<{
+    camera: THREE.PerspectiveCamera;
+    controls: OrbitControls;
+    rigs: Map<number, StationRigHandle>;
+    sharedRes: SharedRigResources;
+    flyGoal: { pos: THREE.Vector3; target: THREE.Vector3 } | null;
+  } | null>(null);
+  const onSelectRef = useRef(onSelect);
+  onSelectRef.current = onSelect;
+  const machineByIdRef = useRef(machineById);
+  machineByIdRef.current = machineById;
+  const placementByIdRef = useRef(placementById);
+  placementByIdRef.current = placementById;
+  const signpostsRef = useRef(signposts);
+  signpostsRef.current = signposts;
+  const showLabelsRef = useRef(showLabels);
+  showLabelsRef.current = showLabels;
+  const selectionRef = useRef(selection);
+  selectionRef.current = selection;
+
+  const flyCameraTo = useCallback((pos: [number, number, number], target: [number, number, number]) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    eng.flyGoal = {
+      pos: new THREE.Vector3(...pos),
+      target: new THREE.Vector3(...target),
+    };
+  }, []);
 
   const flyToPreset = useCallback(
-    (preset: string) => {
-      setActivePreset(preset);
-      switch (preset) {
-        case "OVERVIEW":
-          targetCamRef.current = { ...defaultCam };
-          break;
-        case "TOP":
-          targetCamRef.current = {
-            yaw: 0,
-            pitch: 1.32,
-            zoom: inventoryOnlyMode ? 1.35 : showKitchen || showInventory ? 0.92 : 1.08,
-            panX: 0,
-            panZ: inventoryOnlyMode ? -16.2 : showKitchen || showInventory ? -1.4 : 0,
-          };
-          break;
-        case "STANDARD":
-          targetCamRef.current = { yaw: -0.42, pitch: 0.72, zoom: 1.68, panX: -11.0, panZ: 7.1 };
-          break;
-        case "FPS_PRO":
-          targetCamRef.current = { yaw: -0.36, pitch: 0.7, zoom: 1.88, panX: -11.0, panZ: 9.6 };
-          break;
-        case "VIP":
-          targetCamRef.current = { yaw: 0.42, pitch: 0.72, zoom: 1.68, panX: 11.0, panZ: 7.2 };
-          break;
-        case "SUPER_VIP":
-          targetCamRef.current = { yaw: -0.44, pitch: 0.68, zoom: 1.75, panX: -12.5, panZ: -7.2 };
-          break;
-        case "ESPORT_STAGE":
-          targetCamRef.current = { yaw: -0.36, pitch: 0.64, zoom: 2.05, panX: -7.8, panZ: -7.3 };
-          break;
-        case "STREAMER_STUDIO":
-          targetCamRef.current = { yaw: -0.52, pitch: 0.66, zoom: 2.2, panX: -16.5, panZ: -9.8 };
-          break;
-        case "COUPLE":
-          targetCamRef.current = { yaw: 0.4, pitch: 0.68, zoom: 1.72, panX: 11.0, panZ: -7.2 };
-          break;
-        case "KITCHEN":
-          targetCamRef.current = { yaw: 0.45, pitch: 0.72, zoom: 1.82, panX: 11.0, panZ: -16.2 };
-          break;
-        case "INVENTORY":
-          targetCamRef.current = { yaw: -0.45, pitch: 0.72, zoom: 1.82, panX: -11.0, panZ: -16.2 };
-          break;
-        default:
-          targetCamRef.current = { ...defaultCam };
-      }
+    (presetKey: string) => {
+      setActivePreset(presetKey);
+      const p = presets[presetKey] ?? presets.OVERVIEW;
+      flyCameraTo(p.pos, p.target);
     },
-    [defaultCam, inventoryOnlyMode, showKitchen, showInventory],
+    [flyCameraTo, presets],
+  );
+
+  const flyToMachine = useCallback(
+    (machineId: number) => {
+      const p = placementByIdRef.current.get(machineId);
+      if (!p) return;
+      // Stand cleanly in front of the desk at human/studio angle so monitor, tower, keyboard & chair look crystal clear!
+      const sinR = Math.sin(p.rotY);
+      const cosR = Math.cos(p.rotY);
+      const sideX = p.x >= 0 ? 1.5 : -1.5;
+      flyCameraTo(
+        [p.x + sinR * 4.2 + sideX, p.elev + 3.0, p.z + cosR * 4.2],
+        [p.x, p.elev + 0.95, p.z],
+      );
+      setActivePreset("DETAIL");
+    },
+    [flyCameraTo],
   );
 
   useEffect(() => {
@@ -520,1055 +285,713 @@ export function CyberHubArena3D({
   }, [focusRoomRequest, flyToPreset]);
 
   useEffect(() => {
-    let rafId = 0;
-    const render = (nowMs: number) => {
-      const canvas = canvasRef.current;
-      const container = containerRef.current;
-      if (!canvas || !container) {
-        rafId = requestAnimationFrame(render);
-        return;
-      }
+    if (!focusMachineRequest) return;
+    flyToMachine(focusMachineRequest.machineId);
+  }, [focusMachineRequest, flyToMachine]);
 
-      const dpr = Math.min(window.devicePixelRatio || 1, 2);
-      const width = container.clientWidth;
-      const height = container.clientHeight;
-      if (width > 0 && height > 0) {
-        const targetW = Math.round(width * dpr);
-        const targetH = Math.round(height * dpr);
-        if (canvas.width !== targetW || canvas.height !== targetH) {
-          canvas.width = targetW;
-          canvas.height = targetH;
-        }
-      }
+  // Escape key exits fullscreen cleanly
+  useEffect(() => {
+    if (!isFullscreen || !onToggleFullscreen) return;
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === "Escape") onToggleFullscreen();
+    };
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isFullscreen, onToggleFullscreen]);
 
-      const ctx = canvas.getContext("2d");
-      if (!ctx) {
-        rafId = requestAnimationFrame(render);
-        return;
-      }
+  // ---------------------------------------------------------------------------
+  // Initialize Three.js WebGL Architectural Studio Engine
+  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    const host = canvasHostRef.current;
+    if (!host) return;
 
-      const cam = camRef.current;
-      const tgt = targetCamRef.current;
-      const lerp = 0.14;
-      cam.yaw += (tgt.yaw - cam.yaw) * lerp;
-      cam.pitch += (tgt.pitch - cam.pitch) * lerp;
-      cam.zoom += (tgt.zoom - cam.zoom) * lerp;
-      cam.panX += (tgt.panX - cam.panX) * lerp;
-      cam.panZ += (tgt.panZ - cam.panZ) * lerp;
-
-      ctx.save();
-      ctx.scale(dpr, dpr);
-
-      const bg = ctx.createRadialGradient(width * 0.5, height * 0.34, 40, width * 0.5, height * 0.5, width * 0.88);
-      bg.addColorStop(0, "#101b30");
-      bg.addColorStop(0.58, "#080f1e");
-      bg.addColorStop(1, "#040811");
-      ctx.fillStyle = bg;
-      ctx.fillRect(0, 0, width, height);
-
-      const cx = width * 0.5;
-      const cy = height * 0.53;
-      const baseScale = Math.min(width / 46, height / 31);
-      const pulse = 0.5 + 0.5 * Math.sin(nowMs * 0.0038);
-      const proj = (x: number, y: number, z: number) => projectPoint({ x, y, z }, cam, cx, cy, baseScale);
-
-      const drawQueue: DrawItem[] = [];
-      const hits: HitRegion[] = [];
-
-      const pushQuad = (
-        pts: Vec3[],
-        fill: string,
-        stroke?: string,
-        lineWidth = 1,
-        depthBias = 0,
-      ) => {
-        const p2 = pts.map((pt) => proj(pt.x, pt.y, pt.z));
-        const avgDepth = p2.reduce((acc, q) => acc + q.depth, 0) / p2.length + depthBias;
-        drawQueue.push({
-          depth: avgDepth,
-          draw: (c) => {
-            c.beginPath();
-            c.moveTo(p2[0].x, p2[0].y);
-            for (let i = 1; i < p2.length; i++) c.lineTo(p2[i].x, p2[i].y);
-            c.closePath();
-            c.fillStyle = fill;
-            c.fill();
-            if (stroke) {
-              c.strokeStyle = stroke;
-              c.lineWidth = lineWidth;
-              c.stroke();
-            }
-          },
-        });
-        return p2;
-      };
-
-      const pushBox = (
-        x: number,
-        y: number,
-        z: number,
-        w: number,
-        h: number,
-        d: number,
-        colors: { top: string; front: string; side: string; stroke?: string },
-        depthBias = 0,
-      ) => {
-        const x0 = x - w / 2;
-        const x1 = x + w / 2;
-        const y0 = y;
-        const y1 = y + h;
-        const z0 = z - d / 2;
-        const z1 = z + d / 2;
-
-        const sinY = Math.sin(cam.yaw);
-        const cosY = Math.cos(cam.yaw);
-        const allPts: Projected[] = [];
-
-        if (cosY >= 0) {
-          allPts.push(
-            ...pushQuad(
-              [
-                { x: x0, y: y0, z: z1 },
-                { x: x1, y: y0, z: z1 },
-                { x: x1, y: y1, z: z1 },
-                { x: x0, y: y1, z: z1 },
-              ],
-              colors.front,
-              colors.stroke,
-              0.7,
-              depthBias,
-            ),
-          );
-        } else {
-          allPts.push(
-            ...pushQuad(
-              [
-                { x: x1, y: y0, z: z0 },
-                { x: x0, y: y0, z: z0 },
-                { x: x0, y: y1, z: z0 },
-                { x: x1, y: y1, z: z0 },
-              ],
-              colors.front,
-              colors.stroke,
-              0.7,
-              depthBias,
-            ),
-          );
-        }
-
-        if (sinY >= 0) {
-          allPts.push(
-            ...pushQuad(
-              [
-                { x: x1, y: y0, z: z1 },
-                { x: x1, y: y0, z: z0 },
-                { x: x1, y: y1, z: z0 },
-                { x: x1, y: y1, z: z1 },
-              ],
-              colors.side,
-              colors.stroke,
-              0.7,
-              depthBias,
-            ),
-          );
-        } else {
-          allPts.push(
-            ...pushQuad(
-              [
-                { x: x0, y: y0, z: z0 },
-                { x: x0, y: y0, z: z1 },
-                { x: x0, y: y1, z: z1 },
-                { x: x0, y: y1, z: z0 },
-              ],
-              colors.side,
-              colors.stroke,
-              0.7,
-              depthBias,
-            ),
-          );
-        }
-
-        allPts.push(
-          ...pushQuad(
-            [
-              { x: x0, y: y1, z: z0 },
-              { x: x1, y: y1, z: z0 },
-              { x: x1, y: y1, z: z1 },
-              { x: x0, y: y1, z: z1 },
-            ],
-            colors.top,
-            colors.stroke,
-            0.75,
-            depthBias + 0.01,
-          ),
-        );
-
-        return allPts;
-      };
-
-      const pushGlassWall = (
-        x1: number,
-        z1: number,
-        x2: number,
-        z2: number,
-        h: number,
-        tint: string,
-        railColor: string,
-        baseY = 0.06,
-      ) => {
-        pushQuad(
-          [
-            { x: x1, y: baseY, z: z1 },
-            { x: x2, y: baseY, z: z2 },
-            { x: x2, y: baseY + h, z: z2 },
-            { x: x1, y: baseY + h, z: z1 },
-          ],
-          tint,
-          railColor,
-          1.1,
-          0.02,
-        );
-      };
-
-      const pushGlowLine = (a: Vec3, b: Vec3, color: string, lineWidth = 2, depthBias = 0.08) => {
-        const pa = proj(a.x, a.y, a.z);
-        const pb = proj(b.x, b.y, b.z);
-        drawQueue.push({
-          depth: (pa.depth + pb.depth) / 2 + depthBias,
-          draw: (c) => {
-            c.save();
-            c.strokeStyle = color;
-            c.lineWidth = lineWidth;
-            c.shadowColor = color;
-            c.shadowBlur = 7;
-            c.beginPath();
-            c.moveTo(pa.x, pa.y);
-            c.lineTo(pb.x, pb.y);
-            c.stroke();
-            c.restore();
-          },
-        });
-      };
-
-      const pushFloorLabel = (
-        x: number,
-        y: number,
-        z: number,
-        title: string,
-        subtitle: string,
-        accent: string,
-      ) => {
-        const pt = proj(x, y, z);
-        drawQueue.push({
-          depth: pt.depth + 0.55,
-          draw: (c) => {
-            c.save();
-            c.font = "700 10px 'JetBrains Mono', monospace";
-            const tw = Math.max(c.measureText(title).width, c.measureText(subtitle).width) + 18;
-            const bx = pt.x - tw / 2;
-            const by = pt.y - 15;
-            c.fillStyle = "rgba(8,14,27,0.88)";
-            c.strokeStyle = accent;
-            c.lineWidth = 1;
-            c.beginPath();
-            c.roundRect(bx, by, tw, 27, 7);
-            c.fill();
-            c.stroke();
-
-            c.fillStyle = accent;
-            c.textAlign = "center";
-            c.fillText(title, pt.x, by + 11);
-            c.font = "500 9px Inter, sans-serif";
-            c.fillStyle = "#cbd5e1";
-            c.fillText(subtitle, pt.x, by + 22);
-            c.restore();
-          },
-        });
-      };
-
-      // ---------------------------------------------------------------------
-      // 1. Main Grand Architectural Foundation Slab & Promenade Guides
-      // ---------------------------------------------------------------------
-      const slabZMin = showKitchen || showInventory ? -19.2 : -13.4;
-      const slabZMax = showReception ? 16.6 : inventoryOnlyMode ? -13.0 : 13.4;
-      const slabW = 41.6;
-      const slabD = slabZMax - slabZMin;
-      const slabCenterZ = (slabZMin + slabZMax) / 2;
-
-      pushBox(
-        0,
-        -0.46,
-        slabCenterZ,
-        slabW,
-        0.46,
-        slabD,
-        {
-          top: "#0c1525",
-          front: "#060b15",
-          side: "#080f1c",
-          stroke: "rgba(148,163,184,0.18)",
-        },
-        -35,
-      );
-
-      // Architectural concrete floor grid + glowing center runway strips
-      drawQueue.push({
-        depth: -32,
-        draw: (c) => {
-          c.save();
-          c.strokeStyle = "rgba(148,163,184,0.06)";
-          c.lineWidth = 0.8;
-          for (let gx = -20; gx <= 20; gx += 2.5) {
-            const a = proj(gx, 0.01, slabZMin + 0.3);
-            const b = proj(gx, 0.01, slabZMax - 0.3);
-            c.beginPath();
-            c.moveTo(a.x, a.y);
-            c.lineTo(b.x, b.y);
-            c.stroke();
-          }
-          for (let gz = Math.ceil(slabZMin); gz <= Math.floor(slabZMax); gz += 2.5) {
-            const a = proj(-20.4, 0.01, gz);
-            const b = proj(20.4, 0.01, gz);
-            c.beginPath();
-            c.moveTo(a.x, a.y);
-            c.lineTo(b.x, b.y);
-            c.stroke();
-          }
-          // Subtle glowing central walkway tracks
-          if (showMachines) {
-            c.strokeStyle = "rgba(56,189,248,0.22)";
-            c.lineWidth = 1.4;
-            for (const wx of [-1.25, 1.25]) {
-              const a = proj(wx, 0.02, -12.6);
-              const b = proj(wx, 0.02, showReception ? 13.6 : 12.6);
-              c.beginPath();
-              c.moveTo(a.x, a.y);
-              c.lineTo(b.x, b.y);
-              c.stroke();
-            }
-          }
-          c.restore();
-        },
+    let renderer: THREE.WebGLRenderer;
+    try {
+      renderer = new THREE.WebGLRenderer({
+        antialias: true,
+        alpha: false,
+        powerPreference: "high-performance",
       });
-
-      // ---------------------------------------------------------------------
-      // 2. Gaming Wings & Specialty Sub-Zone Architecture
-      // ---------------------------------------------------------------------
-      if (showMachines) {
-        // 2A. SOUTH-WEST WING: Standard 180Hz + FPS Pro 240Hz
-        const stdMachines = snapshot.machines.filter((m) => m.room_type === "STANDARD");
-        const stdAvail = stdMachines.filter((m) => m.status === "AVAILABLE").length;
-        // Bay 1A: Standard 180Hz deck
-        pushBox(
-          -11.0,
-          0,
-          4.4,
-          17.0,
-          0.04,
-          4.9,
-          {
-            top: "#101a2e",
-            front: "#18263f",
-            side: "#142038",
-            stroke: "rgba(56,189,248,0.28)",
-          },
-          -24,
-        );
-        // Back-to-back spine divider on Standard Island 1
-        pushBox(-11.0, 0.04, 4.3, 14.2, 0.92, 0.14, {
-          top: "#1e293b",
-          front: "#0f172a",
-          side: "#162033",
-          stroke: "rgba(56,189,248,0.35)",
-        });
-        // Bay 1B: FPS Pro 240Hz deck
-        pushBox(
-          -11.0,
-          0,
-          9.8,
-          17.0,
-          0.06,
-          5.1,
-          {
-            top: "#13172e",
-            front: "#202348",
-            side: "#1a1e3c",
-            stroke: "rgba(129,140,248,0.34)",
-          },
-          -24,
-        );
-        // Back-to-back spine divider on FPS Pro Island 2
-        pushBox(-11.0, 0.06, 9.6, 14.2, 0.96, 0.14, {
-          top: "#262952",
-          front: "#151735",
-          side: "#1d2045",
-          stroke: "rgba(129,140,248,0.45)",
-        });
-        pushGlowLine({ x: -19.4, y: 0.08, z: 7.1 }, { x: -2.6, y: 0.08, z: 7.1 }, "rgba(129,140,248,0.45)", 1.6, -18);
-        pushFloorLabel(
-          -11.0,
-          2.15,
-          2.1,
-          "STANDARD 180Hz & FPS PRO 240Hz",
-          `${stdAvail}/${stdMachines.length} sẵn sàng · RTX 4060 / 4060 Ti`,
-          ZONE_PALETTE.STANDARD.accent,
-        );
-
-        // 2B. SOUTH-EAST WING: 3 Glass-Walled VIP Suites (Suite A, OLED B, Scrim 360Hz C)
-        const vipMachines = snapshot.machines.filter((m) => m.room_type === "VIP");
-        const vipAvail = vipMachines.filter((m) => m.status === "AVAILABLE").length;
-        const vipRes = vipMachines.filter((m) => m.status === "RESERVED").length;
-        pushBox(
-          11.0,
-          0,
-          7.25,
-          17.0,
-          0.08,
-          10.6,
-          {
-            top: "#0d1d2d",
-            front: "#143144",
-            side: "#11293a",
-            stroke: "rgba(34,211,238,0.3)",
-          },
-          -24,
-        );
-        // Outer & north glass walls + 2 suite dividers between A / B OLED / C Scrim
-        pushGlassWall(2.5, 1.95, 19.5, 1.95, 1.8, "rgba(34,211,238,0.14)", "#22d3ee");
-        pushGlassWall(19.5, 1.95, 19.5, 12.55, 1.8, "rgba(34,211,238,0.14)", "#22d3ee");
-        pushGlassWall(4.2, 5.45, 19.5, 5.45, 1.55, "rgba(45,212,191,0.12)", "#2dd4bf");
-        pushGlassWall(4.2, 9.0, 19.5, 9.0, 1.55, "rgba(52,211,153,0.13)", "#34d399");
-        pushFloorLabel(
-          11.0,
-          2.25,
-          2.1,
-          "PHÒNG VIP · OLED & SCRIM 360Hz",
-          vipRes > 0
-            ? `${vipAvail} trống · ${vipRes} giữ chỗ · RTX 5070 / 5070 Ti`
-            : `${vipAvail}/${vipMachines.length} sẵn sàng · 3 Suite kính`,
-          ZONE_PALETTE.VIP.accent,
-        );
-
-        // 2C. NORTH-WEST FLAGSHIP WING: Streamer RTX 5090 + Super VIP Suite + Esport Stage 5v5
-        // Streamer Pro Studios Deck (NW Corner)
-        const streamMachines = snapshot.machines.filter((m) => m.sub_zone === "STREAMER_STUDIO");
-        pushBox(
-          -16.5,
-          0,
-          -9.95,
-          5.8,
-          0.22,
-          4.9,
-          {
-            top: "#1b1428",
-            front: "#312046",
-            side: "#27193a",
-            stroke: "rgba(192,132,252,0.42)",
-          },
-          -22,
-        );
-        pushGlassWall(-19.4, -12.4, -13.6, -12.4, 2.15, "rgba(192,132,252,0.16)", "#c084fc", 0.22);
-        pushGlassWall(-19.4, -12.4, -19.4, -7.5, 2.15, "rgba(192,132,252,0.16)", "#c084fc", 0.22);
-        pushGlassWall(-16.52, -12.4, -16.52, -7.7, 2.0, "rgba(192,132,252,0.14)", "#c084fc", 0.22);
-        if (streamMachines.length > 0) {
-          pushFloorLabel(
-            -16.5,
-            2.65,
-            -12.1,
-            "STREAMER RTX 5090",
-            `${streamMachines.filter((m) => m.status === "AVAILABLE").length}/${streamMachines.length} phòng trống`,
-            ZONE_PALETTE.STREAMER_STUDIO.accent,
-          );
-        }
-
-        // Super VIP Executive Suites Deck (SW of NW Wing)
-        const svipMachines = snapshot.machines.filter((m) => m.sub_zone === "SUPER_VIP_SUITE");
-        pushBox(
-          -16.5,
-          0,
-          -4.65,
-          5.8,
-          0.2,
-          4.9,
-          {
-            top: "#1f1a10",
-            front: "#362b17",
-            side: "#2c2212",
-            stroke: "rgba(251,191,36,0.4)",
-          },
-          -22,
-        );
-        pushGlassWall(-19.4, -7.1, -19.4, -2.2, 2.05, "rgba(251,191,36,0.16)", "#fbbf24", 0.2);
-        pushGlassWall(-16.52, -7.1, -16.52, -2.5, 1.9, "rgba(251,191,36,0.14)", "#fbbf24", 0.2);
-        // Executive leather lounge sofa behind PC19 & PC20
-        pushBox(-16.5, 0.2, -6.45, 4.4, 0.56, 0.82, {
-          top: "#332818",
-          front: "#221a0f",
-          side: "#2a2013",
-          stroke: "rgba(251,191,36,0.35)",
-        });
-        if (svipMachines.length > 0) {
-          pushFloorLabel(
-            -16.5,
-            2.5,
-            -6.85,
-            "SUPER VIP SUITE",
-            `${svipMachines.filter((m) => m.status === "AVAILABLE").length}/${svipMachines.length} trống · RTX 4080S`,
-            ZONE_PALETTE.SUPER_VIP.accent,
-          );
-        }
-
-        // Esport Tournament Stage 5v5 Deck (Elevated Center-East of NW Wing!)
-        const stageMachines = snapshot.machines.filter((m) => m.sub_zone === "ESPORT_STAGE");
-        pushBox(
-          -7.8,
-          0,
-          -7.3,
-          10.4,
-          0.3,
-          10.2,
-          {
-            top: "#151a27",
-            front: "#262b3d",
-            side: "#1e2334",
-            stroke: "rgba(245,158,11,0.42)",
-          },
-          -22,
-        );
-        // Smoked glass tournament backdrop on north wall
-        pushGlassWall(-13.0, -12.4, -2.6, -12.4, 2.35, "rgba(245,158,11,0.12)", "#f59e0b", 0.3);
-        // Dual-tone glowing floor deck trim (Gold North Team vs Cyan South Team)
-        pushGlowLine({ x: -12.9, y: 0.32, z: -12.3 }, { x: -2.7, y: 0.32, z: -12.3 }, "#f59e0b", 2, -16);
-        pushGlowLine({ x: -12.9, y: 0.32, z: -2.3 }, { x: -2.7, y: 0.32, z: -2.3 }, "#22d3ee", 2, -16);
-        pushGlowLine({ x: -12.6, y: 0.32, z: -7.3 }, { x: -3.0, y: 0.32, z: -7.3 }, "rgba(255,255,255,0.22)", 1.3, -16);
-
-        // Overhead Suspended 3D Tournament Lighting Truss (Gold + Cyan!)
-        const trussY = 2.75;
-        pushGlowLine({ x: -12.2, y: trussY, z: -10.8 }, { x: -3.4, y: trussY, z: -10.8 }, "#fbbf24", 2.4, 0.8);
-        pushGlowLine({ x: -12.2, y: trussY, z: -7.3 }, { x: -3.4, y: trussY, z: -7.3 }, "#fbbf24", 1.8, 0.8);
-        pushGlowLine({ x: -12.2, y: trussY, z: -3.8 }, { x: -3.4, y: trussY, z: -3.8 }, "#22d3ee", 2.4, 0.8);
-        pushGlowLine({ x: -12.2, y: trussY, z: -10.8 }, { x: -12.2, y: trussY, z: -7.3 }, "#fbbf24", 2.0, 0.8);
-        pushGlowLine({ x: -3.4, y: trussY, z: -10.8 }, { x: -3.4, y: trussY, z: -7.3 }, "#fbbf24", 2.0, 0.8);
-        pushGlowLine({ x: -12.2, y: trussY, z: -7.3 }, { x: -12.2, y: trussY, z: -3.8 }, "#22d3ee", 2.0, 0.8);
-        pushGlowLine({ x: -3.4, y: trussY, z: -7.3 }, { x: -3.4, y: trussY, z: -3.8 }, "#22d3ee", 2.0, 0.8);
-
-        if (stageMachines.length > 0) {
-          const stAvail = stageMachines.filter((m) => m.status === "AVAILABLE").length;
-          pushFloorLabel(
-            -7.8,
-            3.15,
-            -11.8,
-            "SÂN KHẤU ESPORT 5v5 · 540Hz",
-            `${stAvail}/${stageMachines.length} ghế trống · RTX 5080`,
-            ZONE_PALETTE.ESPORT_STAGE.accent,
-          );
-        }
-
-        // 2D. NORTH-EAST WING: 3 Private Acoustic Couple Cabins (Pod 1 + Cinema 4K Pods 2 & 3)
-        const coupleMachines = snapshot.machines.filter((m) => m.room_type === "COUPLE");
-        const coupleAvail = coupleMachines.filter((m) => m.status === "AVAILABLE").length;
-        const coupleRes = coupleMachines.filter((m) => m.status === "RESERVED").length;
-        pushBox(
-          11.0,
-          0,
-          -7.3,
-          17.0,
-          0.14,
-          10.4,
-          {
-            top: "#1e1226",
-            front: "#351c3c",
-            side: "#2b1632",
-            stroke: "rgba(244,114,182,0.34)",
-          },
-          -24,
-        );
-        // Back & outer frosted glass walls + 2 acoustic cabin dividers (creating 3 Couple Pods!)
-        pushGlassWall(2.5, -12.5, 19.5, -12.5, 1.95, "rgba(244,114,182,0.16)", "#f472b6", 0.14);
-        pushGlassWall(19.5, -12.5, 19.5, -2.1, 1.95, "rgba(244,114,182,0.16)", "#f472b6", 0.14);
-        pushGlassWall(8.15, -12.5, 8.15, -2.6, 1.85, "rgba(232,121,249,0.15)", "#e879f9", 0.14);
-        pushGlassWall(13.85, -12.5, 13.85, -2.6, 1.85, "rgba(232,121,249,0.15)", "#e879f9", 0.14);
-        // Plush twin lounge sofas inside each of the 3 Couple Pods
-        for (const cxPod of [5.3, 11.0, 16.7]) {
-          pushBox(cxPod, 0.14, -10.3, 3.6, 0.62, 1.15, {
-            top: "#3b1d45",
-            front: "#26122e",
-            side: "#2e1638",
-            stroke: "rgba(244,114,182,0.35)",
-          });
-        }
-        pushFloorLabel(
-          11.0,
-          2.45,
-          -12.1,
-          "COUPLE CABIN & 4K CINEMA PODS",
-          coupleRes > 0
-            ? `${coupleAvail} trống · ${coupleRes} giữ chỗ · 3 Cabin đôi`
-            : `${coupleAvail}/${coupleMachines.length} sẵn sàng · RTX 5070 Ti 4K`,
-          ZONE_PALETTE.COUPLE.accent,
-        );
-
-        // -------------------------------------------------------------------
-        // Render all 44+ 3D Workstations with Specialty Hardware Details
-        // -------------------------------------------------------------------
-        const compactBadge = cam.zoom < 1.18 && placements.length > 26;
-
-        for (const st of placements) {
-          const { machine, x, z, facing, elev, deskW, style } = st;
-          const isSelected = selection?.kind === "machine" && selection.machineId === machine.machine_id;
-          const lowTime =
-            Boolean(machine.active_session) &&
-            Number((machine.active_session as Record<string, unknown>).estimated_remaining_minutes ?? 99) < 15;
-          const sc = statusScreenColors(machine.status, pulse, lowTime);
-          const dir = facing === 0 ? 1 : -1;
-          const deskD = style === "STREAMER" || style === "SUPER_VIP" ? 1.0 : 0.86;
-
-          // Selection glowing floor halo
-          if (isSelected) {
-            pushQuad(
-              [
-                { x: x - deskW / 2 - 0.34, y: elev + 0.03, z: z - 1.1 },
-                { x: x + deskW / 2 + 0.34, y: elev + 0.03, z: z - 1.1 },
-                { x: x + deskW / 2 + 0.34, y: elev + 0.03, z: z + 1.1 },
-                { x: x - deskW / 2 - 0.34, y: elev + 0.03, z: z + 1.1 },
-              ],
-              "rgba(34,211,238,0.24)",
-              "#22d3ee",
-              2.2,
-              -2,
-            );
-          }
-
-          // Matte Carbon / Walnut Desk
-          const deskPts = pushBox(x, elev, z, deskW, 0.72, deskD, {
-            top: isSelected ? "#1f324d" : style === "STREAMER" ? "#261c34" : "#182336",
-            front: "#0e1624",
-            side: "#111b2c",
-            stroke: isSelected ? "#22d3ee" : st.accentSoft,
-          });
-
-          // Flagship Tempered-Glass PC Tower Chassis
-          const towerH = style === "STREAMER" || style === "ESPORT_STAGE" ? 0.64 : 0.54;
-          pushBox(x + deskW / 2 - 0.24, elev + 0.72, z - dir * 0.1, 0.32, towerH, 0.52, {
-            top: "#1e293b",
-            front: style === "STREAMER" ? "#2a1b3d" : "#0f172a",
-            side: "#162033",
-            stroke: sc.rim,
-          });
-
-          // Primary Gaming Monitor (4K Curved OLED / ZOWIE 540Hz / 240Hz)
-          const monW =
-            style === "STREAMER" || style === "SUPER_VIP"
-              ? 1.15
-              : style === "ESPORT_STAGE"
-                ? 0.98
-                : 0.9;
-          const monPts = pushBox(
-            x - 0.14,
-            elev + 0.78,
-            z - dir * 0.14,
-            monW,
-            0.55,
-            0.12,
-            {
-              top: "#0b1220",
-              front: sc.screen,
-              side: "#111827",
-              stroke: sc.rim,
-            },
-            0.05,
-          );
-
-          // Streamer Studio Extras: Vertical Secondary 27" Monitor + Warm Studio Keylight Column!
-          if (style === "STREAMER") {
-            pushBox(
-              x - 0.84,
-              elev + 0.76,
-              z - dir * 0.04,
-              0.24,
-              0.68,
-              0.12,
-              {
-                top: "#0b1220",
-                front: "#c084fc",
-                side: "#1e1b4b",
-                stroke: "#e9d5ff",
-              },
-              0.06,
-            );
-            // Studio LED Keylight pillar behind desk
-            pushBox(
-              x - 0.96,
-              elev + 0.72,
-              z - dir * 0.38,
-              0.14,
-              1.15,
-              0.14,
-              {
-                top: "#fde68a",
-                front: "#fbbf24",
-                side: "#c084fc",
-                stroke: "#fef3c7",
-              },
-              0.07,
-            );
-          }
-
-          // Ergonomic Pro Chair
-          const chairZ = z + dir * 0.82;
-          pushBox(x - 0.1, elev, chairZ, 0.64, 0.4, 0.58, {
-            top: "#1e293b",
-            front: "#0f172a",
-            side: "#162033",
-            stroke: "rgba(148,163,184,0.22)",
-          });
-          pushBox(x - 0.1, elev + 0.4, chairZ + dir * 0.22, 0.58, 0.74, 0.15, {
-            top: st.accent,
-            front: "#182234",
-            side: "#111827",
-            stroke: st.accentSoft,
-          });
-
-          // Station Code Tag & Live POS Kitchen Delivery Badge
-          const labelPt = proj(x - 0.1, elev + 1.54, z - dir * 0.08);
-          drawQueue.push({
-            depth: labelPt.depth + 0.42,
-            draw: (c) => {
-              c.save();
-              const fontSize = compactBadge && !isSelected ? 8.5 : 10;
-              c.font = `700 ${fontSize}px 'JetBrains Mono', monospace`;
-              const tag = machine.machine_code;
-              const padX = compactBadge && !isSelected ? 8 : 11;
-              const boxH = compactBadge && !isSelected ? 14.5 : 17;
-              const tw = c.measureText(tag).width + padX;
-              c.fillStyle = isSelected ? "#0891b2" : "rgba(9,15,29,0.9)";
-              c.strokeStyle = isSelected ? "#67e8f9" : sc.rim;
-              c.lineWidth = isSelected ? 1.7 : 0.95;
-              c.beginPath();
-              c.roundRect(labelPt.x - tw / 2, labelPt.y - boxH / 2, tw, boxH, 4.5);
-              c.fill();
-              c.stroke();
-
-              c.fillStyle = "#f8fafc";
-              c.textAlign = "center";
-              c.fillText(tag, labelPt.x, labelPt.y + (compactBadge && !isSelected ? 2.8 : 3.3));
-
-              if (machine.active_pos_orders > 0) {
-                c.fillStyle = "#fb923c";
-                c.beginPath();
-                c.arc(labelPt.x + tw / 2 + 3.5, labelPt.y - boxH / 2 + 2, 5, 0, Math.PI * 2);
-                c.fill();
-                c.fillStyle = "#090d16";
-                c.font = "800 7.5px 'JetBrains Mono', monospace";
-                c.fillText(
-                  String(machine.active_pos_orders),
-                  labelPt.x + tw / 2 + 3.5,
-                  labelPt.y - boxH / 2 + 4.5,
-                );
-              }
-              c.restore();
-            },
-          });
-
-          // Screen-space Hit Region
-          const all = [...deskPts, ...monPts];
-          const minX = Math.min(...all.map((q) => q.x)) - 5;
-          const maxX = Math.max(...all.map((q) => q.x)) + 5;
-          const minY = Math.min(...all.map((q) => q.y)) - 12;
-          const maxY = Math.max(...all.map((q) => q.y)) + 6;
-          const avgD = all.reduce((a, q) => a + q.depth, 0) / all.length;
-          hits.push({
-            selection: { kind: "machine", machineId: machine.machine_id },
-            label: `${machine.machine_code} · ${machine.tier_label || machine.name}`,
-            sublabel: `${sc.label} · ${Math.round(machine.hourly_rate / 1000)}k/h · ${machine.specs.gpu}${
-              machine.active_pos_orders > 0 ? ` · ${machine.active_pos_orders} đơn bếp` : ""
-            }`,
-            depth: avgD,
-            minX,
-            maxX,
-            minY,
-            maxY,
-          });
-        }
-      }
-
-      // ---------------------------------------------------------------------
-      // 3. Back-of-House Rooms (STRICTLY ROLE-GATED — NEVER SHOWN TO CUSTOMER!)
-      // ---------------------------------------------------------------------
-      if (showKitchen) {
-        const kx = 11.0;
-        const kz = -16.2;
-        const pal = ZONE_PALETTE.KITCHEN;
-        const isSel = selection?.kind === "room" && selection.room === "KITCHEN";
-        const kPts = pushBox(
-          kx,
-          0,
-          kz,
-          17.0,
-          0.14,
-          4.8,
-          {
-            top: isSel ? "#2c2015" : pal.floor,
-            front: pal.wall,
-            side: pal.wall,
-            stroke: isSel ? "#fb923c" : pal.accentSoft,
-          },
-          -20,
-        );
-        pushGlassWall(kx - 8.5, kz - 2.4, kx + 8.5, kz - 2.4, 2.1, pal.glass, pal.accent);
-        pushGlassWall(kx + 8.5, kz - 2.4, kx + 8.5, kz + 2.4, 2.1, pal.glass, pal.accent);
-
-        // Dual Stainless Prep Islands
-        pushBox(kx - 3.6, 0.14, kz - 0.5, 6.2, 0.94, 1.35, {
-          top: "#94a3b8",
-          front: "#475569",
-          side: "#64748b",
-          stroke: "rgba(248,250,252,0.35)",
-        });
-        // Beverage & Cold-Brew Station
-        pushBox(kx + 3.8, 0.14, kz - 0.55, 5.2, 1.06, 1.3, {
-          top: "#334155",
-          front: "#1e293b",
-          side: "#273549",
-          stroke: "#fb923c",
-        });
-        // Dual Wall-Mounted KDS Order Displays
-        pushBox(kx - 3.6, 1.25, kz - 2.05, 3.0, 0.9, 0.14, {
-          top: "#0f172a",
-          front: "#fb923c",
-          side: "#1e293b",
-          stroke: "#fdba74",
-        });
-
-        const openOrders = snapshot.back_of_house.kitchen?.open_orders ?? 0;
-        pushFloorLabel(
-          kx,
-          2.55,
-          kz - 1.3,
-          "PHÒNG BẾP & QUẦY PHA CHẾ · KDS",
-          openOrders > 0 ? `${openOrders} đơn POS đang xử lý` : "Sẵn sàng nhận đơn POS",
-          pal.accent,
-        );
-
-        hits.push({
-          selection: { kind: "room", room: "KITCHEN" },
-          label: "Phòng Bếp & Quầy Pha Chế (KDS)",
-          sublabel: openOrders > 0 ? `${openOrders} đơn POS đang chế biến / giao` : "Trạng thái sẵn sàng",
-          depth: kPts.reduce((a, q) => a + q.depth, 0) / kPts.length + 0.2,
-          minX: Math.min(...kPts.map((q) => q.x)),
-          maxX: Math.max(...kPts.map((q) => q.x)),
-          minY: Math.min(...kPts.map((q) => q.y)) - 34,
-          maxY: Math.max(...kPts.map((q) => q.y)),
-        });
-      }
-
-      if (showInventory) {
-        const ix = -11.0;
-        const iz = -16.2;
-        const pal = ZONE_PALETTE.INVENTORY;
-        const isSel = selection?.kind === "room" && selection.room === "INVENTORY";
-        const lowCount = snapshot.back_of_house.inventory?.low_stock_count ?? 0;
-        const roomAccent = lowCount > 0 ? "#f59e0b" : pal.accent;
-
-        const iPts = pushBox(
-          ix,
-          0,
-          iz,
-          17.0,
-          0.14,
-          4.8,
-          {
-            top: isSel ? "#1f2938" : pal.floor,
-            front: pal.wall,
-            side: pal.wall,
-            stroke: isSel ? "#38bdf8" : roomAccent,
-          },
-          -20,
-        );
-        pushGlassWall(ix - 8.5, iz - 2.4, ix + 8.5, iz - 2.4, 2.1, pal.glass, roomAccent);
-        pushGlassWall(ix - 8.5, iz - 2.4, ix - 8.5, iz + 2.4, 2.1, pal.glass, roomAccent);
-
-        // Four industrial shelving racks + supply crates
-        for (const rx of [-16.6, -13.2, -9.8, -6.4]) {
-          pushBox(rx, 0.14, iz - 0.6, 2.1, 1.8, 1.1, {
-            top: "#475569",
-            front: "#1e293b",
-            side: "#334155",
-            stroke: "rgba(148,163,184,0.45)",
-          });
-          pushBox(rx - 0.48, 1.94, iz - 0.6, 0.72, 0.38, 0.75, {
-            top: "#64748b",
-            front: "#334155",
-            side: "#475569",
-          });
-          pushBox(rx + 0.48, 1.94, iz - 0.6, 0.72, 0.38, 0.75, {
-            top: lowCount > 0 ? "#f59e0b" : "#475569",
-            front: "#334155",
-            side: "#475569",
-          });
-        }
-        // Walk-in Stainless Cold Storage Unit
-        pushBox(-3.6, 0.14, iz - 0.6, 1.85, 2.05, 1.35, {
-          top: "#cbd5e1",
-          front: "#94a3b8",
-          side: "#64748b",
-          stroke: "rgba(255,255,255,0.4)",
-        });
-
-        const skuCount = snapshot.back_of_house.inventory?.total_ingredients ?? 0;
-        pushFloorLabel(
-          ix,
-          2.6,
-          iz - 1.3,
-          "PHÒNG KHO & ĐÔNG LẠNH",
-          lowCount > 0 ? `Cảnh báo ${lowCount} mặt hàng chạm ngưỡng` : `${skuCount} mặt hàng an toàn`,
-          roomAccent,
-        );
-
-        hits.push({
-          selection: { kind: "room", room: "INVENTORY" },
-          label: "Phòng Kho & Dự Trữ Nguyên Liệu",
-          sublabel: lowCount > 0 ? `${lowCount} mặt hàng chạm ngưỡng đặt lại` : `${skuCount} SKU đang quản lý`,
-          depth: iPts.reduce((a, q) => a + q.depth, 0) / iPts.length + 0.2,
-          minX: Math.min(...iPts.map((q) => q.x)),
-          maxX: Math.max(...iPts.map((q) => q.x)),
-          minY: Math.min(...iPts.map((q) => q.y)) - 34,
-          maxY: Math.max(...iPts.map((q) => q.y)),
-        });
-      }
-
-      // ---------------------------------------------------------------------
-      // 4. Grand Reception & Check-In Lobby (Staff / Manager / Director)
-      // ---------------------------------------------------------------------
-      if (showReception) {
-        const rx = 0;
-        const rz = 14.9;
-        const rPts = pushBox(rx, 0, rz, 9.4, 1.05, 1.5, {
-          top: "#1e293b",
-          front: "#0f172a",
-          side: "#172033",
-          stroke: "#38bdf8",
-        });
-        for (const tx of [-2.8, 0, 2.8]) {
-          pushBox(tx, 1.05, rz - 0.1, 0.9, 0.46, 0.12, {
-            top: "#0f172a",
-            front: "#22d3ee",
-            side: "#1e293b",
-          });
-        }
-        pushFloorLabel(rx, 1.95, rz, "QUẦY LỄ TÂN & THU NGÂN", "3 Quầy POS · Check-in · VietQR", "#38bdf8");
-        hits.push({
-          selection: { kind: "room", room: "RECEPTION" },
-          label: "Quầy Lễ Tân & Thu Ngân Trung Tâm",
-          sublabel: "Check-in đặt chỗ, nạp ví VietQR & mở ca",
-          depth: rPts.reduce((a, q) => a + q.depth, 0) / rPts.length + 0.2,
-          minX: Math.min(...rPts.map((q) => q.x)),
-          maxX: Math.max(...rPts.map((q) => q.x)),
-          minY: Math.min(...rPts.map((q) => q.y)) - 22,
-          maxY: Math.max(...rPts.map((q) => q.y)),
-        });
-      }
-
-      drawQueue.sort((a, b) => a.depth - b.depth);
-      for (const item of drawQueue) item.draw(ctx);
-      ctx.restore();
-
-      hits.sort((a, b) => b.depth - a.depth);
-      hitRegionsRef.current = hits;
-
-      rafId = requestAnimationFrame(render);
-    };
-
-    rafId = requestAnimationFrame(render);
-    return () => cancelAnimationFrame(rafId);
-  }, [placements, selection, showInventory, showKitchen, showMachines, showReception, snapshot]);
-
-  function findHit(clientX: number, clientY: number): HitRegion | null {
-    const canvas = canvasRef.current;
-    if (!canvas) return null;
-    const rect = canvas.getBoundingClientRect();
-    const x = clientX - rect.left;
-    const y = clientY - rect.top;
-    for (const r of hitRegionsRef.current) {
-      if (x >= r.minX && x <= r.maxX && y >= r.minY && y <= r.maxY) {
-        return r;
-      }
-    }
-    return null;
-  }
-
-  function handlePointerDown(e: React.PointerEvent<HTMLCanvasElement>) {
-    e.currentTarget.setPointerCapture(e.pointerId);
-    dragRef.current = {
-      active: true,
-      startX: e.clientX,
-      startY: e.clientY,
-      lastX: e.clientX,
-      lastY: e.clientY,
-      moved: false,
-      pan: e.shiftKey || e.button === 2,
-    };
-  }
-
-  function handlePointerMove(e: React.PointerEvent<HTMLCanvasElement>) {
-    const d = dragRef.current;
-    if (d.active) {
-      const dx = e.clientX - d.lastX;
-      const dy = e.clientY - d.lastY;
-      d.lastX = e.clientX;
-      d.lastY = e.clientY;
-      if (Math.hypot(e.clientX - d.startX, e.clientY - d.startY) > 5) {
-        d.moved = true;
-      }
-      if (d.pan) {
-        targetCamRef.current.panX = Math.max(-19, Math.min(19, targetCamRef.current.panX - dx * 0.045));
-        targetCamRef.current.panZ = Math.max(-19, Math.min(16, targetCamRef.current.panZ - dy * 0.045));
-      } else {
-        targetCamRef.current.yaw += dx * 0.0085;
-        targetCamRef.current.pitch = Math.max(0.32, Math.min(1.36, targetCamRef.current.pitch + dy * 0.0065));
-      }
-      setHovered(null);
+    } catch {
+      setWebglError("Trình duyệt chưa hỗ trợ tăng tốc phần cứng WebGL 3D.");
       return;
     }
+    setWebglError(null);
 
-    const hit = findHit(e.clientX, e.clientY);
-    if (hit && canvasRef.current) {
-      const rect = canvasRef.current.getBoundingClientRect();
-      setHovered({
-        label: hit.label,
-        sublabel: hit.sublabel,
-        x: e.clientX - rect.left,
-        y: e.clientY - rect.top,
-      });
-    } else {
-      setHovered(null);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 2));
+    renderer.setSize(host.clientWidth || 960, host.clientHeight || 620);
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.18;
+    renderer.outputColorSpace = THREE.SRGBColorSpace;
+    renderer.domElement.style.width = "100%";
+    renderer.domElement.style.height = "100%";
+    renderer.domElement.style.display = "block";
+    renderer.domElement.style.outline = "none";
+    host.innerHTML = "";
+    host.appendChild(renderer.domElement);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060c18);
+    scene.fog = new THREE.FogExp2(0x060c18, 0.0115);
+
+    const camera = new THREE.PerspectiveCamera(
+      40,
+      Math.max(1, host.clientWidth) / Math.max(1, host.clientHeight),
+      0.5,
+      160,
+    );
+    const initPreset = presets.OVERVIEW;
+    camera.position.set(...initPreset.pos);
+
+    const controls = new OrbitControls(camera, renderer.domElement);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.08;
+    controls.rotateSpeed = 0.72;
+    controls.zoomSpeed = 1.05;
+    controls.panSpeed = 0.85;
+    controls.minDistance = 4.2;
+    controls.maxDistance = 62;
+    controls.maxPolarAngle = Math.PI / 2 - 0.09; // Never clip below the floor slab
+    controls.target.set(...initPreset.target);
+    controls.update();
+
+    // Cancel camera fly-to animation immediately if user interacts
+    const cancelFly = () => {
+      if (engineRef.current) engineRef.current.flyGoal = null;
+    };
+    controls.addEventListener("start", cancelFly);
+
+    // -------------------------------------------------------------------------
+    // Studio Architectural Lighting Rig (Hemisphere + Soft Shadow Key + Room Accents)
+    // -------------------------------------------------------------------------
+    const hemi = new THREE.HemisphereLight(0xdbeafe, 0x0b1220, 0.92);
+    scene.add(hemi);
+
+    const keyLight = new THREE.DirectionalLight(0xf8fafc, 1.45);
+    keyLight.position.set(22, 36, 26);
+    keyLight.castShadow = true;
+    keyLight.shadow.mapSize.set(2048, 2048);
+    keyLight.shadow.camera.near = 5;
+    keyLight.shadow.camera.far = 95;
+    keyLight.shadow.camera.left = -28;
+    keyLight.shadow.camera.right = 28;
+    keyLight.shadow.camera.top = 28;
+    keyLight.shadow.camera.bottom = -28;
+    keyLight.shadow.bias = -0.0005;
+    scene.add(keyLight);
+
+    const rimLight = new THREE.DirectionalLight(0x38bdf8, 0.55);
+    rimLight.position.set(-24, 18, -22);
+    scene.add(rimLight);
+
+    if (showMachines) {
+      // Dramatic warm-gold + cyan spotlights over the Esport 5v5 Stage
+      const stageGold = new THREE.PointLight(0xfbbf24, 18, 18, 1.6);
+      stageGold.position.set(-8.0, 4.2, -10.4);
+      scene.add(stageGold);
+
+      const stageCyan = new THREE.PointLight(0x22d3ee, 18, 18, 1.6);
+      stageCyan.position.set(-8.0, 4.2, -5.0);
+      scene.add(stageCyan);
+
+      // Warm amber/violet studio glow in Streamer RTX 5090 wing
+      const streamLight = new THREE.PointLight(0xc084fc, 14, 14, 1.6);
+      streamLight.position.set(-17.6, 3.6, -10.5);
+      scene.add(streamLight);
+
+      // Soft rose lounge glow over Couple Cabins
+      const coupleLight = new THREE.PointLight(0xf472b6, 12, 20, 1.6);
+      coupleLight.position.set(11.8, 3.8, -8.0);
+      scene.add(coupleLight);
+
+      // Cool cyan wash over VIP Suites
+      const vipLight = new THREE.PointLight(0x22d3ee, 11, 22, 1.6);
+      vipLight.position.set(11.8, 4.0, 7.5);
+      scene.add(vipLight);
     }
-  }
 
-  function handlePointerUp(e: React.PointerEvent<HTMLCanvasElement>) {
-    const d = dragRef.current;
-    d.active = false;
-    if (!d.moved) {
-      const hit = findHit(e.clientX, e.clientY);
-      if (hit) {
-        onSelect(hit.selection);
+    const sharedRes = createSharedRigResources();
+    const disposables = sharedRes.disposables;
+    const worldGroup = new THREE.Group();
+    scene.add(worldGroup);
+
+    const interactiveMeshes: THREE.Object3D[] = [];
+
+    // -------------------------------------------------------------------------
+    // 1. Main Basalt Foundation Slab & Illuminated Central Promenade
+    // -------------------------------------------------------------------------
+    const floorTex = createBasaltFloorTexture();
+    disposables.push(floorTex);
+
+    const slabZMin = hasBackOfHouse ? -21.2 : -14.6;
+    const slabZMax = showReception ? 18.2 : inventoryOnly ? -14.0 : 14.4;
+    const slabW = 46.0;
+    const slabD = slabZMax - slabZMin;
+    const slabCenterZ = (slabZMin + slabZMax) / 2;
+
+    const slabGeo = new THREE.BoxGeometry(slabW, 0.6, slabD);
+    const slabMat = new THREE.MeshStandardMaterial({
+      map: floorTex,
+      roughness: 0.56,
+      metalness: 0.18,
+    });
+    const slabSideMat = new THREE.MeshStandardMaterial({
+      color: 0x09101d,
+      roughness: 0.7,
+      metalness: 0.35,
+    });
+    disposables.push(slabGeo, slabMat, slabSideMat);
+    const slabMesh = new THREE.Mesh(slabGeo, [
+      slabSideMat,
+      slabSideMat,
+      slabMat,
+      slabSideMat,
+      slabSideMat,
+      slabSideMat,
+    ]);
+    slabMesh.position.set(0, -0.3, slabCenterZ);
+    slabMesh.receiveShadow = true;
+    worldGroup.add(slabMesh);
+
+    // Architectural perimeter glowing curb frame
+    const addFloorDeck = (
+      x: number,
+      z: number,
+      w: number,
+      d: number,
+      h: number,
+      colorHex: number,
+      accentHex: number,
+    ) => {
+      const g = new THREE.BoxGeometry(w, h, d);
+      const m = new THREE.MeshStandardMaterial({ color: colorHex, roughness: 0.5, metalness: 0.22 });
+      const borderMat = new THREE.MeshStandardMaterial({
+        color: accentHex,
+        emissive: accentHex,
+        emissiveIntensity: 0.65,
+      });
+      disposables.push(g, m, borderMat);
+      const deck = new THREE.Mesh(g, m);
+      deck.position.set(x, h / 2, z);
+      deck.receiveShadow = true;
+      worldGroup.add(deck);
+
+      // Luminous architectural edge strips (North & South)
+      const stripX = new THREE.BoxGeometry(w, 0.03, 0.06);
+      const stripZ = new THREE.BoxGeometry(0.06, 0.03, d);
+      disposables.push(stripX, stripZ);
+      for (const sz of [-d / 2, d / 2]) {
+        const s = new THREE.Mesh(stripX, borderMat);
+        s.position.set(x, h + 0.01, z + sz);
+        worldGroup.add(s);
+      }
+      for (const sx of [-w / 2, w / 2]) {
+        const s = new THREE.Mesh(stripZ, borderMat);
+        s.position.set(x + sx, h + 0.01, z);
+        worldGroup.add(s);
+      }
+    };
+
+    if (showMachines) {
+      // Glowing central walkway guide tracks
+      const runwayGeo = new THREE.BoxGeometry(0.07, 0.02, (showReception ? 14.5 : 13.6) - -13.6);
+      const runwayMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x38bdf8,
+        emissiveIntensity: 0.8,
+      });
+      disposables.push(runwayGeo, runwayMat);
+      for (const rx of [-1.4, 1.4]) {
+        const r = new THREE.Mesh(runwayGeo, runwayMat);
+        r.position.set(rx, 0.015, showReception ? 0.45 : 0);
+        worldGroup.add(r);
+      }
+
+      // 2A. SOUTH-WEST WING: Standard 180Hz & FPS Pro 240Hz Islands
+      addFloorDeck(-11.8, 4.75, 19.0, 5.4, 0.08, 0x101c31, 0x38bdf8);
+      addFloorDeck(-11.8, 10.65, 19.0, 5.5, 0.1, 0x141834, 0x818cf8);
+
+      // Central acoustic cable dividers down the middle of both back-to-back islands
+      const spineGeo = new THREE.BoxGeometry(15.8, 1.02, 0.14);
+      const spineMat = new THREE.MeshStandardMaterial({ color: 0x162238, roughness: 0.45, metalness: 0.55 });
+      disposables.push(spineGeo, spineMat);
+      const spine1 = new THREE.Mesh(spineGeo, spineMat);
+      spine1.position.set(-11.8, 0.59, 4.65);
+      spine1.castShadow = true;
+      worldGroup.add(spine1);
+      const spine2 = new THREE.Mesh(spineGeo, spineMat);
+      spine2.position.set(-11.8, 0.61, 10.55);
+      spine2.castShadow = true;
+      worldGroup.add(spine2);
+
+      // 2B. SOUTH-EAST WING: 3 Glass-Walled Executive VIP Suites (A, OLED B, Scrim 360Hz C)
+      addFloorDeck(11.8, 7.65, 19.0, 11.4, 0.12, 0x0e1f30, 0x22d3ee);
+      addGlassPartition(worldGroup, 2.3, 1.95, 21.3, 1.95, 2.15, 0.12, 0x22d3ee, disposables);
+      addGlassPartition(worldGroup, 21.3, 1.95, 21.3, 13.35, 2.15, 0.12, 0x22d3ee, disposables);
+      addGlassPartition(worldGroup, 4.0, 5.75, 21.3, 5.75, 1.9, 0.12, 0x2dd4bf, disposables);
+      addGlassPartition(worldGroup, 4.0, 9.6, 21.3, 9.6, 1.9, 0.12, 0x34d399, disposables);
+
+      // 2C. NORTH-WEST FLAGSHIP WING: Streamer RTX 5090 + Super VIP Suite + Esport 5v5 Stage
+      // Streamer Pro Studios (NW Corner)
+      addFloorDeck(-17.6, -10.8, 6.8, 5.4, 0.24, 0x1f172e, 0xc084fc);
+      addGlassPartition(worldGroup, -21.0, -13.5, -14.2, -13.5, 2.45, 0.24, 0xc084fc, disposables);
+      addGlassPartition(worldGroup, -21.0, -13.5, -21.0, -8.1, 2.45, 0.24, 0xc084fc, disposables);
+      addGlassPartition(worldGroup, -17.6, -13.5, -17.6, -8.4, 2.25, 0.24, 0xc084fc, disposables);
+
+      // Super VIP Executive Suites (SW of NW Wing)
+      addFloorDeck(-17.6, -4.9, 6.8, 5.4, 0.22, 0x241d11, 0xfbbf24);
+      addGlassPartition(worldGroup, -21.0, -7.6, -21.0, -2.2, 2.35, 0.22, 0xfbbf24, disposables);
+      addGlassPartition(worldGroup, -17.6, -7.6, -17.6, -2.5, 2.15, 0.22, 0xfbbf24, disposables);
+      addExecutiveSofa(worldGroup, -17.6, 0.22, -6.75, 4.6, 0xfbbf24, disposables);
+
+      // Esport Tournament Stage 5v5 (Elevated 2-step slate podium + 3D Steel Lighting Truss!)
+      addFloorDeck(-8.0, -7.8, 11.4, 11.4, 0.42, 0x141926, 0xf59e0b);
+      addGlassPartition(worldGroup, -13.7, -13.5, -2.3, -13.5, 2.7, 0.42, 0xf59e0b, disposables);
+      addEsportStageTruss(worldGroup, -8.0, -7.8, 10.2, 8.8, 0.42, disposables);
+
+      // 2D. NORTH-EAST WING: 3 Frosted-Glass Acoustic Couple Pods (with Plush Twin Lounge Sofas!)
+      addFloorDeck(11.8, -7.8, 19.0, 11.4, 0.16, 0x201329, 0xf472b6);
+      addGlassPartition(worldGroup, 2.3, -13.5, 21.3, -13.5, 2.25, 0.16, 0xf472b6, disposables);
+      addGlassPartition(worldGroup, 21.3, -13.5, 21.3, -2.1, 2.25, 0.16, 0xf472b6, disposables);
+      addGlassPartition(worldGroup, 8.7, -13.5, 8.7, -2.8, 2.1, 0.16, 0xe879f9, disposables);
+      addGlassPartition(worldGroup, 14.9, -13.5, 14.9, -2.8, 2.1, 0.16, 0xe879f9, disposables);
+      for (const cxPod of [5.6, 11.8, 18.0]) {
+        addExecutiveSofa(worldGroup, cxPod, 0.16, -11.0, 4.1, 0xf472b6, disposables);
       }
     }
-  }
 
-  // Native non-passive wheel listener prevents browser page scrolling while zooming 3D view
-  useEffect(() => {
-    const canvas = canvasRef.current;
-    if (!canvas) return;
-    const onNativeWheel = (e: WheelEvent) => {
-      e.preventDefault();
-      e.stopPropagation();
-      const factor = e.deltaY > 0 ? 0.92 : 1.09;
-      targetCamRef.current.zoom = Math.max(0.65, Math.min(2.55, targetCamRef.current.zoom * factor));
+    // -------------------------------------------------------------------------
+    // 3. Build All 44+ Sculpted 3D Workstation Rigs
+    // -------------------------------------------------------------------------
+    const rigs = new Map<number, StationRigHandle>();
+    const currentSel = selectionRef.current;
+    for (const p of placements) {
+      const vs = resolveVisualStatus(p.machine);
+      const isSel = currentSel?.kind === "machine" && currentSel.machineId === p.machine.machine_id;
+      const handle = buildWorkstationRig(p, vs, isSel, sharedRes);
+      worldGroup.add(handle.group);
+      rigs.set(p.machine.machine_id, handle);
+      interactiveMeshes.push(handle.hitMesh);
+    }
+
+    // -------------------------------------------------------------------------
+    // 4. Role-Gated Back-of-House Rooms (Kitchen KDS & Inventory Warehouse)
+    // -------------------------------------------------------------------------
+    if (showKitchen) {
+      const kx = 11.8;
+      const kz = -17.8;
+      addFloorDeck(kx, kz, 19.0, 5.4, 0.16, 0x221912, 0xfb923c);
+      addGlassPartition(worldGroup, kx - 9.5, kz - 2.7, kx + 9.5, kz - 2.7, 2.4, 0.16, 0xfb923c, disposables);
+      addGlassPartition(worldGroup, kx + 9.5, kz - 2.7, kx + 9.5, kz + 2.7, 2.4, 0.16, 0xfb923c, disposables);
+
+      const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.82 });
+      const barMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.45 });
+      const kdsMat = new THREE.MeshStandardMaterial({
+        color: 0xfb923c,
+        emissive: 0xf97316,
+        emissiveIntensity: 1.15,
+      });
+      const prepGeo = new THREE.BoxGeometry(6.8, 0.96, 1.45);
+      const hoodGeo = new THREE.BoxGeometry(6.4, 0.45, 1.3);
+      const drinkGeo = new THREE.BoxGeometry(5.8, 1.08, 1.35);
+      const kdsGeo = new THREE.BoxGeometry(3.2, 0.95, 0.12);
+      const kHitGeo = new THREE.BoxGeometry(19.0, 2.4, 5.4);
+      const kHitMat = new THREE.MeshBasicMaterial({ visible: false });
+      disposables.push(steelMat, barMat, kdsMat, prepGeo, hoodGeo, drinkGeo, kdsGeo, kHitGeo, kHitMat);
+
+      const prep = new THREE.Mesh(prepGeo, steelMat);
+      prep.position.set(kx - 4.0, 0.64, kz - 0.5);
+      prep.castShadow = true;
+      worldGroup.add(prep);
+
+      const hood = new THREE.Mesh(hoodGeo, steelMat);
+      hood.position.set(kx - 4.0, 2.25, kz - 0.5);
+      worldGroup.add(hood);
+
+      const bar = new THREE.Mesh(drinkGeo, barMat);
+      bar.position.set(kx + 4.2, 0.7, kz - 0.5);
+      bar.castShadow = true;
+      worldGroup.add(bar);
+
+      const kds = new THREE.Mesh(kdsGeo, kdsMat);
+      kds.position.set(kx - 4.0, 1.85, kz - 2.3);
+      worldGroup.add(kds);
+
+      const kHit = new THREE.Mesh(kHitGeo, kHitMat);
+      kHit.position.set(kx, 1.2, kz);
+      kHit.userData = { hitKind: "room", room: "KITCHEN" };
+      worldGroup.add(kHit);
+      interactiveMeshes.push(kHit);
+    }
+
+    if (showInventory) {
+      const ix = -11.8;
+      const iz = -17.8;
+      const lowCnt = snapshot.back_of_house.inventory?.low_stock_count ?? 0;
+      const invAccent = lowCnt > 0 ? 0xf59e0b : 0x94a3b8;
+      addFloorDeck(ix, iz, 19.0, 5.4, 0.16, 0x151b24, invAccent);
+      addGlassPartition(worldGroup, ix - 9.5, iz - 2.7, ix + 9.5, iz - 2.7, 2.4, 0.16, invAccent, disposables);
+      addGlassPartition(worldGroup, ix - 9.5, iz - 2.7, ix - 9.5, iz + 2.7, 2.4, 0.16, invAccent, disposables);
+
+      const rackMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.7 });
+      const crateMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });
+      const alertCrateMat = new THREE.MeshStandardMaterial({
+        color: 0xf59e0b,
+        emissive: 0xd97706,
+        emissiveIntensity: 0.45,
+      });
+      const freezerMat = new THREE.MeshStandardMaterial({ color: 0xdbeafe, roughness: 0.22, metalness: 0.85 });
+      const rackPostGeo = new THREE.BoxGeometry(2.3, 2.1, 1.2);
+      const crateGeo = new THREE.BoxGeometry(0.85, 0.46, 0.85);
+      const freezerGeo = new THREE.BoxGeometry(2.2, 2.35, 1.5);
+      const iHitGeo = new THREE.BoxGeometry(19.0, 2.4, 5.4);
+      const iHitMat = new THREE.MeshBasicMaterial({ visible: false });
+      disposables.push(
+        rackMat,
+        crateMat,
+        alertCrateMat,
+        freezerMat,
+        rackPostGeo,
+        crateGeo,
+        freezerGeo,
+        iHitGeo,
+        iHitMat,
+      );
+
+      for (const rx of [-18.2, -14.6, -11.0, -7.4]) {
+        const rack = new THREE.Mesh(rackPostGeo, rackMat);
+        rack.position.set(rx, 1.21, iz - 0.6);
+        rack.castShadow = true;
+        worldGroup.add(rack);
+        const c1 = new THREE.Mesh(crateGeo, crateMat);
+        c1.position.set(rx - 0.52, 2.49, iz - 0.6);
+        worldGroup.add(c1);
+        const c2 = new THREE.Mesh(crateGeo, lowCnt > 0 ? alertCrateMat : crateMat);
+        c2.position.set(rx + 0.52, 2.49, iz - 0.6);
+        worldGroup.add(c2);
+      }
+
+      const freezer = new THREE.Mesh(freezerGeo, freezerMat);
+      freezer.position.set(-4.0, 1.34, iz - 0.6);
+      freezer.castShadow = true;
+      worldGroup.add(freezer);
+
+      const iHit = new THREE.Mesh(iHitGeo, iHitMat);
+      iHit.position.set(ix, 1.2, iz);
+      iHit.userData = { hitKind: "room", room: "INVENTORY" };
+      worldGroup.add(iHit);
+      interactiveMeshes.push(iHit);
+    }
+
+    if (showReception) {
+      const rz = 16.2;
+      const deskGeo = new THREE.BoxGeometry(10.4, 1.08, 1.65);
+      const deskMat = new THREE.MeshStandardMaterial({ color: 0x162238, roughness: 0.3, metalness: 0.45 });
+      const stripGeo = new THREE.BoxGeometry(10.45, 0.08, 1.7);
+      const stripMat = new THREE.MeshStandardMaterial({
+        color: 0x38bdf8,
+        emissive: 0x22d3ee,
+        emissiveIntensity: 1.1,
+      });
+      const posGeo = new THREE.BoxGeometry(0.95, 0.52, 0.08);
+      const rHitGeo = new THREE.BoxGeometry(10.8, 1.8, 2.2);
+      const rHitMat = new THREE.MeshBasicMaterial({ visible: false });
+      disposables.push(deskGeo, deskMat, stripGeo, stripMat, posGeo, rHitGeo, rHitMat);
+
+      const desk = new THREE.Mesh(deskGeo, deskMat);
+      desk.position.set(0, 0.54, rz);
+      desk.castShadow = true;
+      worldGroup.add(desk);
+
+      const strip = new THREE.Mesh(stripGeo, stripMat);
+      strip.position.set(0, 0.96, rz);
+      worldGroup.add(strip);
+
+      for (const tx of [-3.2, 0, 3.2]) {
+        const pos = new THREE.Mesh(posGeo, stripMat);
+        pos.position.set(tx, 1.36, rz - 0.1);
+        worldGroup.add(pos);
+      }
+
+      const rHit = new THREE.Mesh(rHitGeo, rHitMat);
+      rHit.position.set(0, 0.9, rz);
+      rHit.userData = { hitKind: "room", room: "RECEPTION" };
+      worldGroup.add(rHit);
+      interactiveMeshes.push(rHit);
+    }
+
+    engineRef.current = {
+      camera,
+      controls,
+      rigs,
+      sharedRes,
+      flyGoal: null,
     };
-    canvas.addEventListener("wheel", onNativeWheel, { passive: false });
-    return () => canvas.removeEventListener("wheel", onNativeWheel);
-  }, []);
+
+    // -------------------------------------------------------------------------
+    // Accurate 3D Raycasting (Hover, Click, Double-Click Fly-to-Desk)
+    // -------------------------------------------------------------------------
+    const raycaster = new THREE.Raycaster();
+    const pointerNdc = new THREE.Vector2();
+    let downX = 0;
+    let downY = 0;
+
+    const pickAt = (clientX: number, clientY: number) => {
+      const rect = renderer.domElement.getBoundingClientRect();
+      pointerNdc.x = ((clientX - rect.left) / rect.width) * 2 - 1;
+      pointerNdc.y = -((clientY - rect.top) / rect.height) * 2 + 1;
+      raycaster.setFromCamera(pointerNdc, camera);
+      const hits = raycaster.intersectObjects(interactiveMeshes, false);
+      return hits[0]?.object ?? null;
+    };
+
+    const onPointerDown = (e: PointerEvent) => {
+      downX = e.clientX;
+      downY = e.clientY;
+    };
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (e.buttons !== 0) {
+        setHovered(null);
+        return;
+      }
+      const obj = pickAt(e.clientX, e.clientY);
+      const rect = renderer.domElement.getBoundingClientRect();
+      if (obj?.userData?.hitKind === "machine") {
+        const m = machineByIdRef.current.get(obj.userData.machineId);
+        if (m) {
+          const vis = STATUS_VISUALS[resolveVisualStatus(m)] ?? STATUS_VISUALS.AVAILABLE;
+          renderer.domElement.style.cursor = "pointer";
+          setHovered({
+            title: `${m.machine_code} · ${m.tier_label || m.name}`,
+            subtitle: `${vis.label} · ${Math.round(m.hourly_rate / 1000)}k/h${
+              m.active_pos_orders > 0 ? ` · ${m.active_pos_orders} đơn bếp` : ""
+            }`,
+            gpu: `${m.specs.gpu} · ${m.specs.monitor}`,
+            x: e.clientX - rect.left,
+            y: e.clientY - rect.top,
+          });
+          return;
+        }
+      } else if (obj?.userData?.hitKind === "room") {
+        const room = obj.userData.room as "KITCHEN" | "INVENTORY" | "RECEPTION";
+        renderer.domElement.style.cursor = "pointer";
+        setHovered({
+          title:
+            room === "KITCHEN"
+              ? "Phòng Bếp & Quầy Pha Chế (KDS)"
+              : room === "INVENTORY"
+                ? "Phòng Kho & Đông Lạnh Nguyên Liệu"
+                : "Quầy Lễ Tân & Thu Ngân Trung Tâm",
+          subtitle: "Nhấn để mở bảng điều khiển khu vực",
+          x: e.clientX - rect.left,
+          y: e.clientY - rect.top,
+        });
+        return;
+      }
+      renderer.domElement.style.cursor = "grab";
+      setHovered(null);
+    };
+
+    const onPointerUp = (e: PointerEvent) => {
+      if (Math.hypot(e.clientX - downX, e.clientY - downY) > 6) return;
+      const obj = pickAt(e.clientX, e.clientY);
+      if (obj?.userData?.hitKind === "machine") {
+        onSelectRef.current({ kind: "machine", machineId: obj.userData.machineId });
+      } else if (obj?.userData?.hitKind === "room") {
+        onSelectRef.current({ kind: "room", room: obj.userData.room });
+      }
+    };
+
+    const onDblClick = (e: MouseEvent) => {
+      const obj = pickAt(e.clientX, e.clientY);
+      if (obj?.userData?.hitKind === "machine") {
+        const id = obj.userData.machineId as number;
+        onSelectRef.current({ kind: "machine", machineId: id });
+        flyToMachine(id);
+      } else if (obj?.userData?.hitKind === "room") {
+        const room = obj.userData.room as "KITCHEN" | "INVENTORY" | "RECEPTION";
+        onSelectRef.current({ kind: "room", room });
+        flyToPreset(room);
+      }
+    };
+
+    // Strict non-passive wheel lock so zooming NEVER scrolls the outer page!
+    const onWheelGuard = (e: WheelEvent) => {
+      e.preventDefault();
+    };
+
+    const dom = renderer.domElement;
+    dom.addEventListener("pointerdown", onPointerDown);
+    dom.addEventListener("pointermove", onPointerMove);
+    dom.addEventListener("pointerup", onPointerUp);
+    dom.addEventListener("dblclick", onDblClick);
+    dom.addEventListener("wheel", onWheelGuard, { passive: false });
+
+    // Responsive ResizeObserver (automatically handles Fullscreen & sidebar collapse!)
+    const ro = new ResizeObserver(() => {
+      const w = Math.max(1, host.clientWidth);
+      const h = Math.max(1, host.clientHeight);
+      camera.aspect = w / h;
+      camera.updateProjectionMatrix();
+      renderer.setSize(w, h);
+    });
+    ro.observe(host);
+
+    // -------------------------------------------------------------------------
+    // 60FPS Render Loop + Zero-Rerender 3D-to-2D Projected DOM Labels
+    // -------------------------------------------------------------------------
+    const projVec = new THREE.Vector3();
+    let rafId = 0;
+
+    const animate = (nowMs: number) => {
+      rafId = requestAnimationFrame(animate);
+      const eng = engineRef.current;
+      if (!eng) return;
+
+      // Smooth camera preset / fly-to interpolation
+      if (eng.flyGoal) {
+        camera.position.lerp(eng.flyGoal.pos, 0.11);
+        controls.target.lerp(eng.flyGoal.target, 0.11);
+        if (
+          camera.position.distanceTo(eng.flyGoal.pos) < 0.08 &&
+          controls.target.distanceTo(eng.flyGoal.target) < 0.08
+        ) {
+          eng.flyGoal = null;
+        }
+      }
+
+      controls.update();
+
+      // Gentle pulse on selected station halo
+      const pulseScale = 1 + 0.045 * Math.sin(nowMs * 0.005);
+      for (const rig of eng.rigs.values()) {
+        if (rig.selectionHalo.visible) {
+          rig.selectionHalo.scale.set(pulseScale, pulseScale, 1);
+        }
+      }
+
+      renderer.render(scene, camera);
+
+      // Update projected crisp HTML labels directly on DOM elements (no React state lag!)
+      const w = host.clientWidth;
+      const h = host.clientHeight;
+      const labelsVisible = showLabelsRef.current;
+
+      for (const [mid, rig] of eng.rigs) {
+        const el = labelRefs.current.get(mid);
+        if (!el) continue;
+        if (!labelsVisible) {
+          el.style.opacity = "0";
+          el.style.pointerEvents = "none";
+          continue;
+        }
+        projVec.copy(rig.labelAnchor).project(camera);
+        if (projVec.z > 1 || projVec.z < -1) {
+          el.style.opacity = "0";
+          el.style.pointerEvents = "none";
+          continue;
+        }
+        const sx = (projVec.x * 0.5 + 0.5) * w;
+        const sy = (-projVec.y * 0.5 + 0.5) * h;
+        const dist = camera.position.distanceTo(rig.labelAnchor);
+        const scale = Math.max(0.76, Math.min(1.08, 22 / Math.max(10, dist)));
+        const inBounds = sx > -20 && sx < w + 20 && sy > -20 && sy < h + 20;
+        el.style.opacity = inBounds ? "1" : "0";
+        el.style.pointerEvents = inBounds ? "auto" : "none";
+        el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%) scale(${scale.toFixed(2)})`;
+      }
+
+      for (const sp of signpostsRef.current) {
+        const el = signpostRefs.current.get(sp.id);
+        if (!el) continue;
+        projVec.set(sp.pos[0], sp.pos[1], sp.pos[2]).project(camera);
+        if (projVec.z > 1 || projVec.z < -1) {
+          el.style.opacity = "0";
+          el.style.pointerEvents = "none";
+          continue;
+        }
+        const sx = (projVec.x * 0.5 + 0.5) * w;
+        const sy = (-projVec.y * 0.5 + 0.5) * h;
+        const inBounds = sx > -40 && sx < w + 40 && sy > -20 && sy < h + 20;
+        el.style.opacity = inBounds ? "1" : "0";
+        el.style.pointerEvents = inBounds ? "auto" : "none";
+        el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0) translate(-50%, -50%)`;
+      }
+    };
+
+    rafId = requestAnimationFrame(animate);
+
+    return () => {
+      cancelAnimationFrame(rafId);
+      ro.disconnect();
+      controls.removeEventListener("start", cancelFly);
+      controls.dispose();
+      dom.removeEventListener("pointerdown", onPointerDown);
+      dom.removeEventListener("pointermove", onPointerMove);
+      dom.removeEventListener("pointerup", onPointerUp);
+      dom.removeEventListener("dblclick", onDblClick);
+      dom.removeEventListener("wheel", onWheelGuard);
+      disposeSharedRigResources(sharedRes);
+      renderer.dispose();
+      engineRef.current = null;
+    };
+    // Rebuild scene ONLY when physical floor layout / visible rooms change
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [layoutKey]);
+
+  // ---------------------------------------------------------------------------
+  // Live In-Place Updates (Status changes, SSE events, Selection Halo — 0ms!)
+  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    for (const m of snapshot.machines) {
+      const rig = eng.rigs.get(m.machine_id);
+      if (!rig) continue;
+      const isSel = selection?.kind === "machine" && selection.machineId === m.machine_id;
+      rig.selectionHalo.visible = isSel;
+
+      const vs = resolveVisualStatus(m);
+      const statusKey = `${m.machine_code}|${vs}`;
+      if (rig.lastStatusKey !== statusKey) {
+        const vis = STATUS_VISUALS[vs] ?? STATUS_VISUALS.AVAILABLE;
+        const tex = createScreenTexture(eng.sharedRes.screenTextures, m.machine_code, vs);
+        rig.screenMat.map = tex;
+        rig.screenMat.emissiveMap = tex;
+        rig.screenMat.needsUpdate = true;
+        rig.rgbMat.color.setHex(vis.colorHex);
+        rig.rgbMat.emissive.setHex(vis.colorHex);
+        rig.lastStatusKey = statusKey;
+      }
+    }
+  }, [selection, snapshot.machines]);
+
+  const zoomStep = (multiplier: number) => {
+    const eng = engineRef.current;
+    if (!eng) return;
+    const offset = eng.camera.position.clone().sub(eng.controls.target);
+    const nextLen = Math.max(4.5, Math.min(60, offset.length() * multiplier));
+    offset.setLength(nextLen);
+    const goalPos = eng.controls.target.clone().add(offset);
+    eng.flyGoal = { pos: goalPos, target: eng.controls.target.clone() };
+  };
+
+  const hasFpsPro = useMemo(
+    () => snapshot.machines.some((m) => m.sub_zone === "FPS_PRO"),
+    [snapshot.machines],
+  );
+  const hasEsportStage = useMemo(
+    () => snapshot.machines.some((m) => m.sub_zone === "ESPORT_STAGE"),
+    [snapshot.machines],
+  );
+  const hasStreamerStudio = useMemo(
+    () => snapshot.machines.some((m) => m.sub_zone === "STREAMER_STUDIO"),
+    [snapshot.machines],
+  );
 
   const presetButtons = useMemo(() => {
     const list: { key: string; label: string }[] = [
@@ -1591,10 +1014,18 @@ export function CyberHubArena3D({
     return list;
   }, [hasEsportStage, hasFpsPro, hasStreamerStudio, showInventory, showKitchen, showMachines]);
 
+  const selectedMachineId = selection?.kind === "machine" ? selection.machineId : null;
+
   return (
-    <div className="relative overflow-hidden rounded-3xl border border-cyan-500/25 bg-[#070d1a] shadow-2xl">
-      {/* Top Floating Architectural Camera Bar */}
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0b1324]/90 px-4 py-2.5 backdrop-blur-md">
+    <div
+      ref={viewportRef}
+      className={cn(
+        "relative flex flex-col overflow-hidden border border-cyan-500/25 bg-[#060c18] shadow-2xl",
+        isFullscreen ? "fixed inset-0 z-50 rounded-none border-0" : "rounded-3xl",
+      )}
+    >
+      {/* Top Architectural Camera Control Bar */}
+      <div className="z-20 flex flex-wrap items-center justify-between gap-2 border-b border-white/10 bg-[#0a1222]/95 px-4 py-2.5 backdrop-blur-md">
         <div className="flex flex-wrap items-center gap-1">
           {presetButtons.map((btn) => (
             <button
@@ -1602,9 +1033,9 @@ export function CyberHubArena3D({
               type="button"
               onClick={() => flyToPreset(btn.key)}
               className={cn(
-                "rounded-lg px-2.5 py-1 text-[11.5px] font-semibold transition cursor-pointer",
+                "rounded-lg px-2.5 py-1 text-xs font-semibold transition cursor-pointer",
                 activePreset === btn.key
-                  ? "bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-400/45"
+                  ? "bg-cyan-500/20 text-cyan-300 ring-1 ring-cyan-400/50"
                   : "text-slate-400 hover:bg-white/[0.06] hover:text-white",
               )}
             >
@@ -1612,13 +1043,32 @@ export function CyberHubArena3D({
             </button>
           ))}
         </div>
-        <div className="flex items-center gap-1">
+
+        <div className="flex items-center gap-1.5">
+          {selectedMachineId && (
+            <button
+              type="button"
+              title="Phóng cận cảnh máy đang chọn"
+              onClick={() => flyToMachine(selectedMachineId)}
+              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/15 px-2.5 py-1 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 cursor-pointer"
+            >
+              <Crosshair className="h-3.5 w-3.5" />
+              <span className="hidden sm:inline">Cận cảnh</span>
+            </button>
+          )}
+          <button
+            type="button"
+            title={showLabels ? "Ẩn nhãn mã máy" : "Hiện nhãn mã máy"}
+            onClick={() => setShowLabels((v) => !v)}
+            className="inline-flex items-center gap-1 rounded-lg border border-white/10 bg-white/[0.04] px-2 py-1 text-xs font-medium text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
+          >
+            {showLabels ? <Eye className="h-3.5 w-3.5" /> : <EyeOff className="h-3.5 w-3.5" />}
+            <span className="hidden md:inline">Nhãn</span>
+          </button>
           <button
             type="button"
             title="Phóng to"
-            onClick={() => {
-              targetCamRef.current.zoom = Math.min(2.55, targetCamRef.current.zoom * 1.16);
-            }}
+            onClick={() => zoomStep(0.76)}
             className="rounded-lg border border-white/10 bg-white/[0.04] p-1.5 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
           >
             <Plus className="h-3.5 w-3.5" />
@@ -1626,62 +1076,152 @@ export function CyberHubArena3D({
           <button
             type="button"
             title="Thu nhỏ"
-            onClick={() => {
-              targetCamRef.current.zoom = Math.max(0.65, targetCamRef.current.zoom * 0.86);
-            }}
+            onClick={() => zoomStep(1.3)}
             className="rounded-lg border border-white/10 bg-white/[0.04] p-1.5 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
           >
             <Minus className="h-3.5 w-3.5" />
           </button>
           <button
             type="button"
-            title="Đặt lại góc nhìn 3D"
+            title="Đặt lại góc nhìn"
             onClick={() => flyToPreset("OVERVIEW")}
             className="rounded-lg border border-white/10 bg-white/[0.04] p-1.5 text-slate-300 hover:bg-white/10 hover:text-white cursor-pointer"
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
+          {onToggleFullscreen && (
+            <button
+              type="button"
+              title={isFullscreen ? "Thu gọn (ESC)" : "Mở rộng toàn màn hình 3D"}
+              onClick={onToggleFullscreen}
+              className="inline-flex items-center gap-1 rounded-lg border border-cyan-400/35 bg-cyan-500/12 px-2.5 py-1 text-xs font-semibold text-cyan-200 transition hover:bg-cyan-500/25 cursor-pointer"
+            >
+              {isFullscreen ? <Minimize2 className="h-3.5 w-3.5" /> : <Maximize2 className="h-3.5 w-3.5" />}
+              <span className="hidden sm:inline">{isFullscreen ? "Thu gọn" : "Toàn màn hình"}</span>
+            </button>
+          )}
         </div>
       </div>
 
-      {/* 3D Interactive Canvas Viewport */}
+      {/* Expansive Cinema WebGL Viewport */}
       <div
-        ref={containerRef}
         className={cn(
           "relative w-full select-none overscroll-contain",
-          compact ? "h-[400px] sm:h-[450px]" : "h-[490px] sm:h-[580px]",
+          isFullscreen
+            ? "flex-1 min-h-0"
+            : compact
+              ? "h-[460px] sm:h-[520px]"
+              : "h-[580px] sm:h-[650px] xl:h-[710px]",
         )}
       >
-        <canvas
-          ref={canvasRef}
-          onPointerDown={handlePointerDown}
-          onPointerMove={handlePointerMove}
-          onPointerUp={handlePointerUp}
-          onPointerLeave={() => {
-            dragRef.current.active = false;
-            setHovered(null);
-          }}
-          onContextMenu={(e) => e.preventDefault()}
-          className="h-full w-full touch-none cursor-grab active:cursor-grabbing"
-        />
+        <div ref={canvasHostRef} className="h-full w-full touch-none" />
 
-        {/* Hover Architectural Callout */}
-        {hovered && (
-          <div
-            style={{ left: Math.min(hovered.x + 14, 380), top: Math.max(12, hovered.y - 48) }}
-            className="pointer-events-none absolute z-20 rounded-xl border border-cyan-400/35 bg-[#081020]/95 px-3 py-2 text-xs text-white shadow-xl backdrop-blur-md"
-          >
-            <div className="font-mono font-bold text-cyan-300">{hovered.label}</div>
-            <div className="mt-0.5 text-[11px] text-slate-300">{hovered.sublabel}</div>
+        {webglError && (
+          <div className="absolute inset-0 flex items-center justify-center bg-[#060c18] p-6 text-center text-sm text-slate-300">
+            {webglError}
           </div>
         )}
 
-        {/* Bottom HUD Legend & Interaction Guide */}
-        <div className="pointer-events-none absolute inset-x-3 bottom-3 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#081020]/85 px-3.5 py-2 text-[11px] text-slate-300 backdrop-blur-md">
+        {/* Crisp Projected 3D Room Nameplates */}
+        <div className="pointer-events-none absolute inset-0 z-10 overflow-hidden">
+          {signposts.map((sp) => (
+            <button
+              key={sp.id}
+              ref={(el) => {
+                if (el) signpostRefs.current.set(sp.id, el);
+                else signpostRefs.current.delete(sp.id);
+              }}
+              type="button"
+              onClick={() => {
+                flyToPreset(sp.preset);
+                if (sp.clickableRoom) onSelect({ kind: "room", room: sp.clickableRoom });
+              }}
+              style={{
+                opacity: 0,
+                borderColor: sp.accentCss,
+              }}
+              className="pointer-events-auto absolute left-0 top-0 rounded-lg border bg-[#07101f]/88 px-2.5 py-1 text-center shadow-lg backdrop-blur-md transition-colors hover:bg-[#0e1c36] cursor-pointer"
+            >
+              <div
+                style={{ color: sp.accentCss }}
+                className="whitespace-nowrap font-mono text-[10px] font-extrabold tracking-wider"
+              >
+                {sp.title}
+              </div>
+              <div className="whitespace-nowrap text-[9.5px] font-medium text-slate-300">
+                {sp.subtitle}
+              </div>
+            </button>
+          ))}
+
+          {/* Crisp Projected 3D Station Code Pills */}
+          {placements.map(({ machine }: { machine: Floor3DMachine }) => {
+            const vs = resolveVisualStatus(machine);
+            const vis = STATUS_VISUALS[vs] ?? STATUS_VISUALS.AVAILABLE;
+            const isSel = selectedMachineId === machine.machine_id;
+            return (
+              <button
+                key={machine.machine_id}
+                ref={(el) => {
+                  if (el) labelRefs.current.set(machine.machine_id, el);
+                  else labelRefs.current.delete(machine.machine_id);
+                }}
+                type="button"
+                onClick={() => onSelect({ kind: "machine", machineId: machine.machine_id })}
+                onDoubleClick={() => {
+                  onSelect({ kind: "machine", machineId: machine.machine_id });
+                  flyToMachine(machine.machine_id);
+                }}
+                style={{
+                  opacity: 0,
+                  borderColor: isSel ? "#67e8f9" : vis.colorCss,
+                }}
+                className={cn(
+                  "pointer-events-auto absolute left-0 top-0 inline-flex items-center gap-1 rounded-md border px-1.5 py-0.5 font-mono text-[10px] font-bold shadow-md backdrop-blur-sm transition-colors cursor-pointer",
+                  isSel
+                    ? "z-20 bg-cyan-600/95 text-white ring-2 ring-cyan-300/60"
+                    : "bg-[#081020]/88 text-slate-100 hover:bg-[#10203a]",
+                )}
+              >
+                <span
+                  style={{ backgroundColor: vis.colorCss }}
+                  className="h-1.5 w-1.5 shrink-0 rounded-full"
+                />
+                <span>{machine.machine_code}</span>
+                {machine.active_pos_orders > 0 && (
+                  <span className="ml-0.5 rounded-full bg-orange-400 px-1 text-[8.5px] font-black text-slate-950">
+                    {machine.active_pos_orders}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+
+        {/* Floating Hover Telemetry Tooltip */}
+        {hovered && (
+          <div
+            style={{
+              left: Math.min(hovered.x + 16, Math.max(16, (viewportRef.current?.clientWidth ?? 600) - 290)),
+              top: Math.max(14, hovered.y - 68),
+            }}
+            className="pointer-events-none absolute z-30 max-w-xs rounded-xl border border-cyan-400/40 bg-[#07101f]/95 px-3.5 py-2.5 text-xs text-white shadow-2xl backdrop-blur-md"
+          >
+            <div className="font-mono font-bold text-cyan-300">{hovered.title}</div>
+            <div className="mt-0.5 text-[11px] font-medium text-slate-200">{hovered.subtitle}</div>
+            {hovered.gpu && <div className="mt-0.5 text-[10.5px] text-slate-400">{hovered.gpu}</div>}
+          </div>
+        )}
+
+        {/* Optional Floating Glass Inspector Slot (used in Fullscreen / Wide Cinema Mode) */}
+        {overlayRightSlot}
+
+        {/* Bottom Architectural HUD Legend & Controls Guide */}
+        <div className="pointer-events-none absolute inset-x-3 bottom-3 z-20 flex flex-wrap items-center justify-between gap-2 rounded-2xl border border-white/10 bg-[#07101f]/88 px-4 py-2 text-[11px] text-slate-300 backdrop-blur-md">
           <div className="flex flex-wrap items-center gap-3.5">
             {showMachines && (
               <>
-                <span className="font-mono font-bold text-white">
+                <span className="font-mono font-extrabold text-white">
                   {snapshot.counts.total ?? snapshot.machines.length} máy
                 </span>
                 <span className="inline-flex items-center gap-1.5">
@@ -1717,13 +1257,10 @@ export function CyberHubArena3D({
           </div>
           <div className="hidden items-center gap-3 font-mono text-[10.5px] text-slate-400 lg:flex">
             <span className="inline-flex items-center gap-1">
-              <Compass className="h-3.5 w-3.5 text-cyan-400" /> Kéo xoay 360°
+              <Compass className="h-3.5 w-3.5 text-cyan-400" /> Kéo xoay 360° · Chuột phải dịch chuyển
             </span>
             <span className="inline-flex items-center gap-1">
-              <Maximize2 className="h-3 w-3 text-cyan-400" /> Cuộn phóng to
-            </span>
-            <span className="inline-flex items-center gap-1">
-              <Layers className="h-3 w-3 text-cyan-400" /> Shift+Kéo dịch chuyển
+              <Crosshair className="h-3 w-3 text-cyan-400" /> Nhấn đúp máy để phóng cận cảnh
             </span>
           </div>
         </div>
