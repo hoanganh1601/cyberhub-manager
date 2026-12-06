@@ -13,6 +13,8 @@ import {
   CreditCard,
   Crosshair,
   Monitor,
+  PanelRightClose,
+  PanelRightOpen,
   Play,
   QrCode,
   ShieldCheck,
@@ -142,7 +144,7 @@ export function CyberHubFloor3DPanel({
   const [focusReq, setFocusReq] = useState<{ room: string; nonce: number } | null>(null);
   const [focusMachineReq, setFocusMachineReq] = useState<{ machineId: number; nonce: number } | null>(null);
   const [isFullscreen, setIsFullscreen] = useState(false);
-  const [fullscreenDrawerOpen, setFullscreenDrawerOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
   const [holdMinutes, setHoldMinutes] = useState<number>(15);
   const [depositMethod, setDepositMethod] = useState<"WALLET" | "VIETQR">("WALLET");
   const [reserveNote, setReserveNote] = useState("");
@@ -276,11 +278,12 @@ export function CyberHubFloor3DPanel({
 
   const handleSelect = (sel: Floor3DSelection) => {
     setSelection(sel);
-    if (isFullscreen) setFullscreenDrawerOpen(true);
+    setDrawerOpen(true);
   };
 
   const focusRoom = (preset: string, matcher?: (m: Floor3DMachine) => boolean) => {
     setFocusReq({ room: preset, nonce: Date.now() });
+    setDrawerOpen(true);
     if (preset === "KITCHEN" || preset === "INVENTORY" || preset === "RECEPTION") {
       setSelection({ kind: "room", room: preset });
     } else {
@@ -761,7 +764,7 @@ export function CyberHubFloor3DPanel({
         </div>
       )}
 
-      {/* 100% Unobstructed Full-Width WebGL 3D Arena (Zero Overlapping Panels!) */}
+      {/* Full-Width 3D Arena with On-Demand Side-by-Side Split Inspector (Zero Overlap & Zero Scroll!) */}
       <CyberHubArena3D
         snapshot={snapshot}
         selection={selection}
@@ -769,37 +772,64 @@ export function CyberHubFloor3DPanel({
         focusRoomRequest={focusReq}
         focusMachineRequest={focusMachineReq}
         isFullscreen={isFullscreen}
-        onToggleFullscreen={() => {
-          setIsFullscreen((v) => {
-            if (v) setFullscreenDrawerOpen(false);
-            return !v;
-          });
-        }}
+        onToggleFullscreen={() => setIsFullscreen((v) => !v)}
         compact={compact}
+        topBarRightSlot={
+          <button
+            type="button"
+            title={drawerOpen ? "Đóng bảng chi tiết để xem rộng 100%" : "Mở bảng chi tiết & đặt chỗ"}
+            onClick={() => setDrawerOpen((v) => !v)}
+            className={cn(
+              "hidden lg:inline-flex items-center gap-1 rounded-lg border px-2.5 py-1 text-xs font-semibold transition cursor-pointer",
+              drawerOpen
+                ? "border-white/15 bg-white/[0.08] text-white hover:bg-white/15"
+                : "border-emerald-400/40 bg-emerald-500/15 text-emerald-200 hover:bg-emerald-500/25",
+            )}
+          >
+            {drawerOpen ? <PanelRightClose className="h-3.5 w-3.5" /> : <PanelRightOpen className="h-3.5 w-3.5" />}
+            <span>
+              {drawerOpen ? "Đóng bảng" : selectedMachine ? `Đặt / Xem ${selectedMachine.machine_code}` : "Chi tiết"}
+            </span>
+          </button>
+        }
         overlayRightSlot={
-          isFullscreen && fullscreenDrawerOpen ? (
-            <aside className="flex w-[360px] shrink-0 flex-col overflow-y-auto border-l border-white/10 bg-surface shadow-2xl">
-              <div className="relative h-40 w-full shrink-0 overflow-hidden bg-slate-950">
+          drawerOpen ? (
+            <aside className="hidden lg:flex w-[345px] xl:w-[365px] shrink-0 flex-col overflow-y-auto border-l border-white/10 bg-surface shadow-2xl">
+              <div className="relative h-36 w-full shrink-0 overflow-hidden bg-slate-950">
                 <img src={heroImage} alt="Không gian kiến trúc CyberHub" className="h-full w-full object-cover" />
-                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/45 to-transparent" />
+                <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/50 to-transparent" />
                 <button
                   type="button"
-                  onClick={() => setFullscreenDrawerOpen(false)}
-                  className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-lg border border-white/20 bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-slate-200 backdrop-blur-md hover:bg-slate-900 hover:text-white cursor-pointer"
+                  onClick={() => setDrawerOpen(false)}
+                  className="absolute right-2.5 top-2.5 inline-flex items-center gap-1 rounded-lg border border-white/20 bg-slate-950/75 px-2.5 py-1 text-[11px] font-semibold text-slate-200 backdrop-blur-md transition hover:bg-slate-900 hover:text-white cursor-pointer"
                 >
-                  Đóng bảng <ChevronRight className="h-3.5 w-3.5" />
+                  Đóng <ChevronRight className="h-3.5 w-3.5" />
                 </button>
-                <div className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-2">
+                <div className="absolute inset-x-3.5 bottom-2.5 flex items-end justify-between gap-2">
                   <div>
-                    <div className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-cyan-300">
+                    <div className="font-mono text-[10px] font-semibold uppercase tracking-wider text-cyan-300">
                       {heroCategory}
                     </div>
-                    <h3 className="mt-0.5 font-mono text-2xl font-extrabold text-white">{heroTitle}</h3>
+                    <div className="mt-0.5 flex items-center gap-2">
+                      <h3 className="font-mono text-xl font-extrabold text-white">{heroTitle}</h3>
+                      {selectedMachine && (
+                        <button
+                          type="button"
+                          title="Phóng cận cảnh máy này trong 3D"
+                          onClick={() =>
+                            setFocusMachineReq({ machineId: selectedMachine.machine_id, nonce: Date.now() })
+                          }
+                          className="inline-flex items-center gap-1 rounded-md bg-cyan-500/25 px-2 py-0.5 text-[10.5px] font-semibold text-cyan-200 ring-1 ring-cyan-400/45 transition hover:bg-cyan-500/40 cursor-pointer"
+                        >
+                          <Crosshair className="h-3 w-3" /> Cận cảnh
+                        </button>
+                      )}
+                    </div>
                   </div>
                   {statusPill}
                 </div>
               </div>
-              <div className="space-y-4 p-4">
+              <div className="space-y-3.5 p-4">
                 {specsBlock}
                 {actionsBlock}
               </div>
@@ -808,62 +838,28 @@ export function CyberHubFloor3DPanel({
         }
       />
 
-      {/* Sleek Non-Overlapping Horizontal Architectural Inspector Dock right below the 3D Stage */}
-      <div className="overflow-hidden rounded-3xl border border-border-strong bg-surface shadow-xl">
-        <div className="grid grid-cols-1 lg:grid-cols-12">
-          {/* Column 1: Photorealistic Studio Room Visual + Machine Code */}
-          <div className="relative min-h-[190px] overflow-hidden bg-slate-950 lg:col-span-3">
-            <img
-              src={heroImage}
-              alt="Không gian kiến trúc CyberHub"
-              className="h-full w-full object-cover"
-            />
+      {/* Mobile / Tablet Inspector Card (ONLY shown on < lg screens where side-by-side split wouldn't fit) */}
+      {drawerOpen && (
+        <div className="overflow-hidden rounded-3xl border border-border-strong bg-surface shadow-xl lg:hidden">
+          <div className="relative h-40 overflow-hidden bg-slate-950">
+            <img src={heroImage} alt="Không gian kiến trúc CyberHub" className="h-full w-full object-cover" />
             <div className="absolute inset-0 bg-gradient-to-t from-slate-950 via-slate-950/50 to-transparent" />
-            <div className="absolute inset-x-4 bottom-3.5 flex items-end justify-between gap-2">
+            <div className="absolute inset-x-4 bottom-3 flex items-end justify-between gap-2">
               <div>
                 <div className="font-mono text-[10.5px] font-semibold uppercase tracking-wider text-cyan-300">
                   {heroCategory}
                 </div>
-                <div className="mt-0.5 flex flex-wrap items-center gap-2">
-                  <h3 className="font-mono text-2xl font-extrabold text-white">{heroTitle}</h3>
-                  {selectedMachine && (
-                    <button
-                      type="button"
-                      title="Phóng cận cảnh máy này trong mô hình 3D"
-                      onClick={() =>
-                        setFocusMachineReq({ machineId: selectedMachine.machine_id, nonce: Date.now() })
-                      }
-                      className="inline-flex items-center gap-1 rounded-md bg-cyan-500/25 px-2 py-0.5 text-[11px] font-semibold text-cyan-200 ring-1 ring-cyan-400/45 transition hover:bg-cyan-500/40 cursor-pointer"
-                    >
-                      <Crosshair className="h-3 w-3" /> Cận cảnh
-                    </button>
-                  )}
-                </div>
+                <h3 className="mt-0.5 font-mono text-2xl font-extrabold text-white">{heroTitle}</h3>
               </div>
               {statusPill}
             </div>
           </div>
-
-          {/* Column 2: Hardware Specifications & Architecture Details */}
-          <div className="flex flex-col justify-center border-t border-border p-4 lg:col-span-5 lg:border-l lg:border-t-0">
-            {specsBlock ?? (
-              <div className="space-y-1.5 text-sm">
-                <div className="font-mono text-xs font-semibold uppercase tracking-wider text-cyan-500">
-                  {heroCategory}
-                </div>
-                <p className="text-xs leading-relaxed text-fg-muted">
-                  Nhấn vào bất kỳ máy trạm nào trên sơ đồ 3D để xem chi tiết cấu hình GPU/CPU/Màn hình, đặt giữ chỗ hoặc thao tác trực tiếp. Nhấn đúp vào máy để phóng cận cảnh 3D.
-                </p>
-              </div>
-            )}
-          </div>
-
-          {/* Column 3: Quick Actions / Reservation / Staff Controls */}
-          <div className="flex flex-col justify-center border-t border-border bg-surface-elevated/25 p-4 lg:col-span-4 lg:border-l lg:border-t-0">
+          <div className="space-y-4 p-4">
+            {specsBlock}
             {actionsBlock}
           </div>
         </div>
-      </div>
+      )}
 
       {/* Architectural 6-Room Flagship Studio Showcase Cards (real studio interior photography!) */}
       {showZoneGallery && !compact && (

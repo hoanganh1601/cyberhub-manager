@@ -46,6 +46,7 @@ interface CyberHubArena3DProps {
   isFullscreen?: boolean;
   onToggleFullscreen?: () => void;
   compact?: boolean;
+  topBarRightSlot?: React.ReactNode;
   overlayRightSlot?: React.ReactNode;
 }
 
@@ -58,6 +59,7 @@ export function CyberHubArena3D({
   isFullscreen = false,
   onToggleFullscreen,
   compact = false,
+  topBarRightSlot,
   overlayRightSlot,
 }: CyberHubArena3DProps) {
   const viewportRef = useRef<HTMLDivElement | null>(null);
@@ -1089,6 +1091,7 @@ export function CyberHubArena3D({
           >
             <RotateCcw className="h-3.5 w-3.5" />
           </button>
+          {topBarRightSlot}
           {onToggleFullscreen && (
             <button
               type="button"
@@ -1103,15 +1106,15 @@ export function CyberHubArena3D({
         </div>
       </div>
 
-      {/* Expansive Cinema WebGL Viewport (+ Side-by-Side Non-Overlapping Drawer in Fullscreen!) */}
+      {/* Expansive Cinema WebGL Viewport (+ Side-by-Side Non-Overlapping Split Drawer!) */}
       <div
         className={cn(
           "relative flex w-full min-h-0",
           isFullscreen
             ? "flex-1"
             : compact
-              ? "h-[460px] sm:h-[520px]"
-              : "h-[560px] sm:h-[630px] xl:h-[670px]",
+              ? "h-[460px] sm:h-[510px]"
+              : "h-[540px] sm:h-[590px] xl:h-[630px]",
         )}
       >
         <div className="relative min-w-0 flex-1 select-none overscroll-contain">
