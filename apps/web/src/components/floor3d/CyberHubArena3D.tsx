@@ -134,7 +134,7 @@ export function CyberHubArena3D({
           title: "STANDARD & FPS PRO",
           subtitle: `${stdList.filter((m) => m.status === "AVAILABLE").length}/${stdList.length} trống · RTX 4060 / 4060 Ti`,
           accentCss: "#38bdf8",
-          pos: [-11.8, 1.35, 13.7],
+          pos: [-12.9, 1.35, 13.7],
         },
         {
           id: "VIP",
@@ -142,7 +142,7 @@ export function CyberHubArena3D({
           title: "PHÒNG VIP · OLED & 360Hz",
           subtitle: `${vipList.filter((m) => m.status === "AVAILABLE").length}/${vipList.length} trống · RTX 5070 / 5070 Ti`,
           accentCss: "#22d3ee",
-          pos: [11.8, 1.35, 13.7],
+          pos: [12.9, 1.35, 13.7],
         },
         {
           id: "COUPLE",
@@ -150,7 +150,7 @@ export function CyberHubArena3D({
           title: "COUPLE 4K CINEMA PODS",
           subtitle: `${cplList.filter((m) => m.status === "AVAILABLE").length}/${cplList.length} trống · 3 Cabin đôi`,
           accentCss: "#f472b6",
-          pos: [11.8, 3.35, -13.7],
+          pos: [13.0, 3.35, -13.7],
         },
       );
       if (stageList.length > 0) {
@@ -158,9 +158,9 @@ export function CyberHubArena3D({
           id: "ESPORT_STAGE",
           preset: "ESPORT_STAGE",
           title: "SÂN KHẤU ESPORT 5v5 · 540Hz",
-          subtitle: `${stageList.filter((m) => m.status === "AVAILABLE").length}/${stageList.length} trống · RTX 5080`,
+          subtitle: `${stageList.filter((m) => m.status === "AVAILABLE").length}/${stageList.length} trống · 5v5 RTX 5080`,
           accentCss: "#f59e0b",
-          pos: [-8.0, 4.75, -13.7],
+          pos: [-9.4, 4.75, -13.7],
         });
       }
       if (streamList.length > 0) {
@@ -170,7 +170,7 @@ export function CyberHubArena3D({
           title: "STREAMER RTX 5090",
           subtitle: `${streamList.filter((m) => m.status === "AVAILABLE").length}/${streamList.length} phòng trống`,
           accentCss: "#c084fc",
-          pos: [-17.8, 3.85, -13.7],
+          pos: [-20.9, 3.85, -13.7],
         });
       }
       if (svipList.length > 0) {
@@ -180,7 +180,7 @@ export function CyberHubArena3D({
           title: "SUPER VIP SUITE",
           subtitle: `${svipList.filter((m) => m.status === "AVAILABLE").length}/${svipList.length} trống · RTX 4080S`,
           accentCss: "#fbbf24",
-          pos: [-21.6, 2.75, -4.9],
+          pos: [-25.0, 2.75, -4.9],
         });
       }
     }
@@ -192,7 +192,7 @@ export function CyberHubArena3D({
         title: "PHÒNG BẾP · KDS",
         subtitle: openOrders > 0 ? `${openOrders} đơn POS đang xử lý` : "Sẵn sàng nhận đơn",
         accentCss: "#fb923c",
-        pos: [11.8, 3.2, -19.8],
+        pos: [12.9, 3.2, -19.8],
         clickableRoom: "KITCHEN",
       });
     }
@@ -205,7 +205,7 @@ export function CyberHubArena3D({
         title: "PHÒNG KHO NGUYÊN LIỆU",
         subtitle: lowCount > 0 ? `Cảnh báo ${lowCount} mặt hàng sắp hết` : `${skus} SKU an toàn`,
         accentCss: lowCount > 0 ? "#f59e0b" : "#94a3b8",
-        pos: [-11.8, 3.2, -19.8],
+        pos: [-12.9, 3.2, -19.8],
         clickableRoom: "INVENTORY",
       });
     }
@@ -388,28 +388,28 @@ export function CyberHubArena3D({
     scene.add(rimLight);
 
     if (showMachines) {
-      // Dramatic warm-gold + cyan spotlights over the Esport 5v5 Stage
-      const stageGold = new THREE.PointLight(0xfbbf24, 18, 18, 1.6);
-      stageGold.position.set(-8.0, 4.2, -10.4);
+      // Dramatic warm-gold + cyan spotlights over the 5v5 Esport Stage
+      const stageGold = new THREE.PointLight(0xfbbf24, 22, 22, 1.5);
+      stageGold.position.set(-9.4, 4.4, -10.4);
       scene.add(stageGold);
 
-      const stageCyan = new THREE.PointLight(0x22d3ee, 18, 18, 1.6);
-      stageCyan.position.set(-8.0, 4.2, -5.0);
+      const stageCyan = new THREE.PointLight(0x22d3ee, 22, 22, 1.5);
+      stageCyan.position.set(-9.4, 4.4, -5.0);
       scene.add(stageCyan);
 
       // Warm amber/violet studio glow in Streamer RTX 5090 wing
-      const streamLight = new THREE.PointLight(0xc084fc, 14, 14, 1.6);
-      streamLight.position.set(-17.6, 3.6, -10.5);
+      const streamLight = new THREE.PointLight(0xc084fc, 14, 15, 1.6);
+      streamLight.position.set(-20.9, 3.6, -10.5);
       scene.add(streamLight);
 
       // Soft rose lounge glow over Couple Cabins
-      const coupleLight = new THREE.PointLight(0xf472b6, 12, 20, 1.6);
-      coupleLight.position.set(11.8, 3.8, -8.0);
+      const coupleLight = new THREE.PointLight(0xf472b6, 13, 22, 1.6);
+      coupleLight.position.set(13.0, 3.8, -8.0);
       scene.add(coupleLight);
 
       // Cool cyan wash over VIP Suites
-      const vipLight = new THREE.PointLight(0x22d3ee, 11, 22, 1.6);
-      vipLight.position.set(11.8, 4.0, 7.5);
+      const vipLight = new THREE.PointLight(0x22d3ee, 12, 24, 1.6);
+      vipLight.position.set(12.9, 4.0, 7.5);
       scene.add(vipLight);
     }
 
@@ -428,7 +428,7 @@ export function CyberHubArena3D({
 
     const slabZMin = hasBackOfHouse ? -21.2 : -14.6;
     const slabZMax = showReception ? 18.2 : inventoryOnly ? -14.0 : 14.4;
-    const slabW = 46.0;
+    const slabW = 52.0;
     const slabD = slabZMax - slabZMin;
     const slabCenterZ = (slabZMin + slabZMax) / 2;
 
@@ -511,55 +511,55 @@ export function CyberHubArena3D({
       }
 
       // 2A. SOUTH-WEST WING: Standard 180Hz & FPS Pro 240Hz Islands
-      addFloorDeck(-11.8, 4.75, 19.0, 5.4, 0.08, 0x101c31, 0x38bdf8);
-      addFloorDeck(-11.8, 10.65, 19.0, 5.5, 0.1, 0x141834, 0x818cf8);
+      addFloorDeck(-12.9, 4.75, 21.0, 5.4, 0.08, 0x101c31, 0x38bdf8);
+      addFloorDeck(-12.9, 10.65, 21.0, 5.5, 0.1, 0x141834, 0x818cf8);
 
       // Central acoustic cable dividers down the middle of both back-to-back islands
-      const spineGeo = new THREE.BoxGeometry(15.8, 1.02, 0.14);
+      const spineGeo = new THREE.BoxGeometry(17.8, 1.02, 0.14);
       const spineMat = new THREE.MeshStandardMaterial({ color: 0x162238, roughness: 0.45, metalness: 0.55 });
       disposables.push(spineGeo, spineMat);
       const spine1 = new THREE.Mesh(spineGeo, spineMat);
-      spine1.position.set(-11.8, 0.59, 4.65);
+      spine1.position.set(-12.9, 0.59, 4.65);
       spine1.castShadow = true;
       worldGroup.add(spine1);
       const spine2 = new THREE.Mesh(spineGeo, spineMat);
-      spine2.position.set(-11.8, 0.61, 10.55);
+      spine2.position.set(-12.9, 0.61, 10.55);
       spine2.castShadow = true;
       worldGroup.add(spine2);
 
       // 2B. SOUTH-EAST WING: 3 Glass-Walled Executive VIP Suites (A, OLED B, Scrim 360Hz C)
-      addFloorDeck(11.8, 7.65, 19.0, 11.4, 0.12, 0x0e1f30, 0x22d3ee);
-      addGlassPartition(worldGroup, 2.3, 1.95, 21.3, 1.95, 2.15, 0.12, 0x22d3ee, disposables);
-      addGlassPartition(worldGroup, 21.3, 1.95, 21.3, 13.35, 2.15, 0.12, 0x22d3ee, disposables);
-      addGlassPartition(worldGroup, 4.0, 5.75, 21.3, 5.75, 1.9, 0.12, 0x2dd4bf, disposables);
-      addGlassPartition(worldGroup, 4.0, 9.6, 21.3, 9.6, 1.9, 0.12, 0x34d399, disposables);
+      addFloorDeck(12.9, 7.65, 21.0, 11.4, 0.12, 0x0e1f30, 0x22d3ee);
+      addGlassPartition(worldGroup, 2.4, 1.95, 23.4, 1.95, 2.15, 0.12, 0x22d3ee, disposables);
+      addGlassPartition(worldGroup, 23.4, 1.95, 23.4, 13.35, 2.15, 0.12, 0x22d3ee, disposables);
+      addGlassPartition(worldGroup, 4.2, 5.75, 23.4, 5.75, 1.9, 0.12, 0x2dd4bf, disposables);
+      addGlassPartition(worldGroup, 4.2, 9.6, 23.4, 9.6, 1.9, 0.12, 0x34d399, disposables);
 
-      // 2C. NORTH-WEST FLAGSHIP WING: Streamer RTX 5090 + Super VIP Suite + Esport 5v5 Stage
+      // 2C. NORTH-WEST FLAGSHIP WING: Streamer RTX 5090 + Super VIP Suite + Full 5v5 (10-seat) Esport Stage
       // Streamer Pro Studios (NW Corner)
-      addFloorDeck(-17.6, -10.8, 6.8, 5.4, 0.24, 0x1f172e, 0xc084fc);
-      addGlassPartition(worldGroup, -21.0, -13.5, -14.2, -13.5, 2.45, 0.24, 0xc084fc, disposables);
-      addGlassPartition(worldGroup, -21.0, -13.5, -21.0, -8.1, 2.45, 0.24, 0xc084fc, disposables);
-      addGlassPartition(worldGroup, -17.6, -13.5, -17.6, -8.4, 2.25, 0.24, 0xc084fc, disposables);
+      addFloorDeck(-20.9, -10.8, 7.0, 5.4, 0.24, 0x1f172e, 0xc084fc);
+      addGlassPartition(worldGroup, -24.4, -13.5, -17.4, -13.5, 2.45, 0.24, 0xc084fc, disposables);
+      addGlassPartition(worldGroup, -24.4, -13.5, -24.4, -8.1, 2.45, 0.24, 0xc084fc, disposables);
+      addGlassPartition(worldGroup, -20.9, -13.5, -20.9, -8.4, 2.25, 0.24, 0xc084fc, disposables);
 
       // Super VIP Executive Suites (SW of NW Wing)
-      addFloorDeck(-17.6, -4.9, 6.8, 5.4, 0.22, 0x241d11, 0xfbbf24);
-      addGlassPartition(worldGroup, -21.0, -7.6, -21.0, -2.2, 2.35, 0.22, 0xfbbf24, disposables);
-      addGlassPartition(worldGroup, -17.6, -7.6, -17.6, -2.5, 2.15, 0.22, 0xfbbf24, disposables);
-      addExecutiveSofa(worldGroup, -17.6, 0.22, -6.75, 4.6, 0xfbbf24, disposables);
+      addFloorDeck(-20.9, -4.9, 7.0, 5.4, 0.22, 0x241d11, 0xfbbf24);
+      addGlassPartition(worldGroup, -24.4, -7.6, -24.4, -2.2, 2.35, 0.22, 0xfbbf24, disposables);
+      addGlassPartition(worldGroup, -20.9, -7.6, -20.9, -2.5, 2.15, 0.22, 0xfbbf24, disposables);
+      addExecutiveSofa(worldGroup, -20.9, 0.22, -6.75, 4.8, 0xfbbf24, disposables);
 
-      // Esport Tournament Stage 5v5 (Elevated 2-step slate podium + 3D Steel Lighting Truss!)
-      addFloorDeck(-8.0, -7.8, 11.4, 11.4, 0.42, 0x141926, 0xf59e0b);
-      addGlassPartition(worldGroup, -13.7, -13.5, -2.3, -13.5, 2.7, 0.42, 0xf59e0b, disposables);
-      addEsportStageTruss(worldGroup, -8.0, -7.8, 10.2, 8.8, 0.42, disposables);
+      // Esport Tournament Stage 5v5 (Elevated 14.4m slate podium + 13.2m 3D Steel Lighting Truss!)
+      addFloorDeck(-9.4, -7.8, 14.4, 11.4, 0.42, 0x141926, 0xf59e0b);
+      addGlassPartition(worldGroup, -16.6, -13.5, -2.2, -13.5, 2.7, 0.42, 0xf59e0b, disposables);
+      addEsportStageTruss(worldGroup, -9.4, -7.8, 13.2, 8.8, 0.42, disposables);
 
-      // 2D. NORTH-EAST WING: 3 Frosted-Glass Acoustic Couple Pods (with Plush Twin Lounge Sofas!)
-      addFloorDeck(11.8, -7.8, 19.0, 11.4, 0.16, 0x201329, 0xf472b6);
-      addGlassPartition(worldGroup, 2.3, -13.5, 21.3, -13.5, 2.25, 0.16, 0xf472b6, disposables);
-      addGlassPartition(worldGroup, 21.3, -13.5, 21.3, -2.1, 2.25, 0.16, 0xf472b6, disposables);
-      addGlassPartition(worldGroup, 8.7, -13.5, 8.7, -2.8, 2.1, 0.16, 0xe879f9, disposables);
-      addGlassPartition(worldGroup, 14.9, -13.5, 14.9, -2.8, 2.1, 0.16, 0xe879f9, disposables);
-      for (const cxPod of [5.6, 11.8, 18.0]) {
-        addExecutiveSofa(worldGroup, cxPod, 0.16, -11.0, 4.1, 0xf472b6, disposables);
+      // 2D. NORTH-EAST WING: 3 Spacious Frosted-Glass Acoustic Couple Pods (with Plush Twin Lounge Sofas!)
+      addFloorDeck(13.0, -7.8, 21.0, 11.4, 0.16, 0x201329, 0xf472b6);
+      addGlassPartition(worldGroup, 2.5, -13.5, 23.5, -13.5, 2.25, 0.16, 0xf472b6, disposables);
+      addGlassPartition(worldGroup, 23.5, -13.5, 23.5, -2.1, 2.25, 0.16, 0xf472b6, disposables);
+      addGlassPartition(worldGroup, 9.5, -13.5, 9.5, -2.8, 2.1, 0.16, 0xe879f9, disposables);
+      addGlassPartition(worldGroup, 16.5, -13.5, 16.5, -2.8, 2.1, 0.16, 0xe879f9, disposables);
+      for (const cxPod of [6.0, 13.0, 20.0]) {
+        addExecutiveSofa(worldGroup, cxPod, 0.16, -11.0, 4.4, 0xf472b6, disposables);
       }
     }
 
@@ -581,11 +581,11 @@ export function CyberHubArena3D({
     // 4. Role-Gated Back-of-House Rooms (Kitchen KDS & Inventory Warehouse)
     // -------------------------------------------------------------------------
     if (showKitchen) {
-      const kx = 11.8;
+      const kx = 12.9;
       const kz = -17.8;
-      addFloorDeck(kx, kz, 19.0, 5.4, 0.16, 0x221912, 0xfb923c);
-      addGlassPartition(worldGroup, kx - 9.5, kz - 2.7, kx + 9.5, kz - 2.7, 2.4, 0.16, 0xfb923c, disposables);
-      addGlassPartition(worldGroup, kx + 9.5, kz - 2.7, kx + 9.5, kz + 2.7, 2.4, 0.16, 0xfb923c, disposables);
+      addFloorDeck(kx, kz, 21.0, 5.4, 0.16, 0x221912, 0xfb923c);
+      addGlassPartition(worldGroup, kx - 10.5, kz - 2.7, kx + 10.5, kz - 2.7, 2.4, 0.16, 0xfb923c, disposables);
+      addGlassPartition(worldGroup, kx + 10.5, kz - 2.7, kx + 10.5, kz + 2.7, 2.4, 0.16, 0xfb923c, disposables);
 
       const steelMat = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.25, metalness: 0.82 });
       const barMat = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.42, metalness: 0.45 });
@@ -628,13 +628,13 @@ export function CyberHubArena3D({
     }
 
     if (showInventory) {
-      const ix = -11.8;
+      const ix = -12.9;
       const iz = -17.8;
       const lowCnt = snapshot.back_of_house.inventory?.low_stock_count ?? 0;
       const invAccent = lowCnt > 0 ? 0xf59e0b : 0x94a3b8;
-      addFloorDeck(ix, iz, 19.0, 5.4, 0.16, 0x151b24, invAccent);
-      addGlassPartition(worldGroup, ix - 9.5, iz - 2.7, ix + 9.5, iz - 2.7, 2.4, 0.16, invAccent, disposables);
-      addGlassPartition(worldGroup, ix - 9.5, iz - 2.7, ix - 9.5, iz + 2.7, 2.4, 0.16, invAccent, disposables);
+      addFloorDeck(ix, iz, 21.0, 5.4, 0.16, 0x151b24, invAccent);
+      addGlassPartition(worldGroup, ix - 10.5, iz - 2.7, ix + 10.5, iz - 2.7, 2.4, 0.16, invAccent, disposables);
+      addGlassPartition(worldGroup, ix - 10.5, iz - 2.7, ix - 10.5, iz + 2.7, 2.4, 0.16, invAccent, disposables);
 
       const rackMat = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.45, metalness: 0.7 });
       const crateMat = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.7 });

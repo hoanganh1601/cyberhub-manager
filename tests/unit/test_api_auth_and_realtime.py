@@ -99,7 +99,7 @@ def test_web_cookie_login_csrf_protection_and_machine_mutation_emits_sse() -> No
             machines = await client.get("/api/v1/machines")
             assert machines.status_code == 200
             data = machines.json()
-            assert data["counts"]["total"] == 44
+            assert data["counts"]["total"] == 48
             pc02 = next(m for m in data["items"] if m["machine_code"] == "PC02")
             assert pc02["status"] == "IN_USE"
 

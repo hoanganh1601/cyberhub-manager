@@ -140,7 +140,7 @@ export function computeStationPlacements(machines: Floor3DMachine[]): StationPla
   }
 
   const placements: StationPlacement[] = [];
-  const stdCols = [-18.4, -14.0, -9.6, -5.2];
+  const stdCols = [-20.4, -15.4, -10.4, -5.4];
 
   // 1A. STANDARD_A (South-West Island 1: 2 back-to-back rows of 4)
   sortByCode(stdA).forEach((m, idx) => {
@@ -149,11 +149,11 @@ export function computeStationPlacements(machines: Floor3DMachine[]): StationPla
     const isNorthRow = row % 2 === 0;
     placements.push({
       machine: m,
-      x: stdCols[col] ?? -18.4 + col * 4.4,
+      x: stdCols[col] ?? -20.4 + col * 5.0,
       z: (isNorthRow ? 3.85 : 5.45) + Math.floor(row / 2) * 1.4,
       rotY: isNorthRow ? Math.PI : 0,
       elev: 0.08,
-      deskW: 2.05,
+      deskW: 2.1,
       accentHex: 0x38bdf8,
       accentCss: "#38bdf8",
       style: "STANDARD",
@@ -167,11 +167,11 @@ export function computeStationPlacements(machines: Floor3DMachine[]): StationPla
     const isNorthRow = row % 2 === 0;
     placements.push({
       machine: m,
-      x: stdCols[col] ?? -18.4 + col * 4.4,
+      x: stdCols[col] ?? -20.4 + col * 5.0,
       z: (isNorthRow ? 9.75 : 11.35) + Math.floor(row / 2) * 1.4,
       rotY: isNorthRow ? Math.PI : 0,
       elev: 0.1,
-      deskW: 2.05,
+      deskW: 2.1,
       accentHex: 0x818cf8,
       accentCss: "#818cf8",
       style: "FPS_PRO",
@@ -179,7 +179,7 @@ export function computeStationPlacements(machines: Floor3DMachine[]): StationPla
   });
 
   // 2. VIP SUITES (South-East: 3 glass-walled 4-seat executive suites)
-  const vipCols = [5.2, 9.6, 14.0, 18.4];
+  const vipCols = [5.4, 10.4, 15.4, 20.4];
   const vipSuites: { list: Floor3DMachine[]; z: number; hex: number; css: string }[] = [
     { list: sortByCode(vipA), z: 3.7, hex: 0x22d3ee, css: "#22d3ee" },
     { list: sortByCode(vipOled), z: 7.55, hex: 0x2dd4bf, css: "#2dd4bf" },
@@ -191,11 +191,11 @@ export function computeStationPlacements(machines: Floor3DMachine[]): StationPla
       const extraRow = Math.floor(idx / 4);
       placements.push({
         machine: m,
-        x: vipCols[col] ?? 5.2 + col * 4.4,
+        x: vipCols[col] ?? 5.4 + col * 5.0,
         z: suite.z + extraRow * 1.5,
         rotY: 0,
         elev: 0.12,
-        deskW: 2.2,
+        deskW: 2.25,
         accentHex: suite.hex,
         accentCss: suite.css,
         style: "VIP",
@@ -204,11 +204,11 @@ export function computeStationPlacements(machines: Floor3DMachine[]): StationPla
   }
 
   // 3A. STREAMER PRO STUDIOS (North-West Corner: 2 private RTX 5090 studios)
-  const studioXs = [-19.4, -15.8];
+  const studioXs = [-22.6, -19.2];
   sortByCode(streamerStudio).forEach((m, idx) => {
     placements.push({
       machine: m,
-      x: studioXs[idx % 2] ?? -17.6,
+      x: studioXs[idx % 2] ?? -20.9,
       z: -10.8 + Math.floor(idx / 2) * 2.4,
       rotY: 0,
       elev: 0.24,
@@ -223,7 +223,7 @@ export function computeStationPlacements(machines: Floor3DMachine[]): StationPla
   sortByCode(svipSuite).forEach((m, idx) => {
     placements.push({
       machine: m,
-      x: studioXs[idx % 2] ?? -17.6,
+      x: studioXs[idx % 2] ?? -20.9,
       z: -4.9 + Math.floor(idx / 2) * 2.4,
       rotY: 0,
       elev: 0.22,
@@ -234,31 +234,31 @@ export function computeStationPlacements(machines: Floor3DMachine[]): StationPla
     });
   });
 
-  // 3C. ESPORT TOURNAMENT STAGE 5v5 (Center-East of NW Wing: raised podium, 2 facing teams!)
-  const stageCols = [-11.3, -8.0, -4.7];
+  // 3C. ESPORT TOURNAMENT STAGE 5v5 (Full 10 seats = 5 Team Gold vs 5 Team Cyan facing each other!)
+  const stageCols = [-14.3, -11.85, -9.4, -6.95, -4.5];
   sortByCode(esportStage).forEach((m, idx) => {
-    const isTeamCyan = idx >= 3;
-    const col = idx % 3;
+    const isTeamCyan = idx >= 5;
+    const col = idx % 5;
     placements.push({
       machine: m,
-      x: stageCols[col] ?? -8.0,
+      x: stageCols[col] ?? -9.4,
       z: isTeamCyan ? -4.7 : -10.8,
       rotY: isTeamCyan ? Math.PI : 0,
       elev: 0.42,
-      deskW: 2.25,
+      deskW: 1.95,
       accentHex: isTeamCyan ? 0x22d3ee : 0xf59e0b,
       accentCss: isTeamCyan ? "#22d3ee" : "#f59e0b",
       style: "ESPORT_STAGE",
     });
   });
 
-  // 4. COUPLE PRIVATE CABINS 1-3 (North-East Wing: 3 frosted-glass twin cabins)
+  // 4. COUPLE PRIVATE CABINS 1-3 (North-East Wing: 3 spacious frosted-glass twin cabins)
   const sortedCouple = sortByCode(coupleAll);
-  const cabinCenters = [5.6, 11.8, 18.0];
+  const cabinCenters = [6.0, 13.0, 20.0];
   sortedCouple.forEach((m, idx) => {
     const cabinIdx = Math.floor(idx / 2);
-    const side = idx % 2 === 0 ? -1.32 : 1.32;
-    const center = cabinCenters[cabinIdx % 3] ?? 11.8;
+    const side = idx % 2 === 0 ? -1.4 : 1.4;
+    const center = cabinCenters[cabinIdx % 3] ?? 13.0;
     const isLux = m.sub_zone === "COUPLE_LUX";
     placements.push({
       machine: m,
@@ -281,26 +281,26 @@ export function getCameraPresets(opts: {
   hasBackOfHouse: boolean;
 }): Record<string, CameraPreset> {
   const overview: CameraPreset = opts.inventoryOnly
-    ? { pos: [0, 15.5, -3.5], target: [0, 0.8, -17.8] }
+    ? { pos: [0, 16.5, -3.0], target: [0, 0.8, -17.8] }
     : opts.hasBackOfHouse
-      ? { pos: [-11, 29.5, 36.5], target: [0, 0.5, -1.8] }
-      : { pos: [-9.5, 25.5, 31.5], target: [0, 0.5, -0.4] };
+      ? { pos: [-11.5, 32.0, 40.0], target: [0, 0.5, -1.8] }
+      : { pos: [-10.0, 28.5, 35.5], target: [0, 0.5, -0.4] };
 
   return {
     OVERVIEW: overview,
     TOP: {
-      pos: [0, opts.inventoryOnly ? 23 : opts.hasBackOfHouse ? 48 : 42, opts.inventoryOnly ? -17.5 : 0.1],
+      pos: [0, opts.inventoryOnly ? 24 : opts.hasBackOfHouse ? 53 : 46, opts.inventoryOnly ? -17.5 : 0.1],
       target: [0, 0, opts.inventoryOnly ? -17.8 : opts.hasBackOfHouse ? -1.6 : -0.4],
     },
-    STANDARD: { pos: [-19.5, 11.5, 16.5], target: [-11.8, 0.8, 6.2] },
-    FPS_PRO: { pos: [-18.5, 9.2, 19.5], target: [-11.8, 0.8, 10.6] },
-    VIP: { pos: [21.5, 11.5, 17.5], target: [11.8, 0.9, 7.6] },
-    COUPLE: { pos: [20.5, 10.5, 3.8], target: [11.8, 0.9, -7.8] },
-    SUPER_VIP: { pos: [-24.5, 8.8, 3.2], target: [-17.4, 1.0, -5.2] },
-    ESPORT_STAGE: { pos: [-13.8, 8.2, 3.0], target: [-8.0, 1.2, -7.8] },
-    STREAMER_STUDIO: { pos: [-24.2, 7.4, -3.5], target: [-17.4, 1.1, -10.8] },
-    KITCHEN: { pos: [19.5, 10.2, -7.5], target: [11.8, 1.0, -17.8] },
-    INVENTORY: { pos: [-19.5, 10.2, -7.5], target: [-11.8, 1.0, -17.8] },
+    STANDARD: { pos: [-21.5, 12.2, 17.5], target: [-12.9, 0.8, 6.2] },
+    FPS_PRO: { pos: [-20.5, 9.8, 20.5], target: [-12.9, 0.8, 10.6] },
+    VIP: { pos: [23.5, 12.2, 18.5], target: [12.9, 0.9, 7.6] },
+    COUPLE: { pos: [22.5, 11.2, 4.5], target: [13.0, 0.9, -7.8] },
+    SUPER_VIP: { pos: [-28.0, 9.2, 3.2], target: [-20.9, 1.0, -5.2] },
+    ESPORT_STAGE: { pos: [-16.2, 9.2, 4.8], target: [-9.4, 1.2, -7.8] },
+    STREAMER_STUDIO: { pos: [-27.5, 7.8, -3.5], target: [-20.9, 1.1, -10.8] },
+    KITCHEN: { pos: [21.5, 10.8, -7.0], target: [12.9, 1.0, -17.8] },
+    INVENTORY: { pos: [-21.5, 10.8, -7.0], target: [-12.9, 1.0, -17.8] },
     RECEPTION: { pos: [0, 8.5, 25.0], target: [0, 1.0, 16.2] },
   };
 }

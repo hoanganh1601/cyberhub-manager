@@ -52,7 +52,7 @@ def test_floor3d_spatial_rbac_visibility_across_all_roles() -> None:
             assert c_snap["visible_rooms"] == ["STANDARD", "VIP", "COUPLE", "SUPER_VIP"]
             assert c_snap["back_of_house"]["kitchen"] is None
             assert c_snap["back_of_house"]["inventory"] is None
-            assert len(c_snap["machines"]) == 44
+            assert len(c_snap["machines"]) == 48
             sub_zones = {m["sub_zone"] for m in c_snap["machines"]}
             assert {
                 "STANDARD_A",
@@ -66,16 +66,18 @@ def test_floor3d_spatial_rbac_visibility_across_all_roles() -> None:
                 "ESPORT_STAGE",
                 "STREAMER_STUDIO",
             }.issubset(sub_zones)
+            esport_seats = [m for m in c_snap["machines"] if m["sub_zone"] == "ESPORT_STAGE"]
+            assert len(esport_seats) == 10  # True 5v5 tournament stage (5 Gold vs 5 Cyan)
             pc37 = next(m for m in c_snap["machines"] if m["machine_code"] == "PC37")
             assert pc37["sub_zone"] == "ESPORT_STAGE"
             assert pc37["zone_image"] == "/zones/esport-stage.jpg"
             assert "RTX 5080" in pc37["specs"]["gpu"]
             assert pc37["status"] == "RESERVED"
             assert pc37["reservation"]["customer_name"] is None
-            pc43 = next(m for m in c_snap["machines"] if m["machine_code"] == "PC43")
-            assert pc43["sub_zone"] == "STREAMER_STUDIO"
-            assert pc43["zone_image"] == "/zones/streamer-studio.jpg"
-            assert "RTX 5090" in pc43["specs"]["gpu"]
+            pc47 = next(m for m in c_snap["machines"] if m["machine_code"] == "PC47")
+            assert pc47["sub_zone"] == "STREAMER_STUDIO"
+            assert pc47["zone_image"] == "/zones/streamer-studio.jpg"
+            assert "RTX 5090" in pc47["specs"]["gpu"]
             # Verify seeded reservations on PC15/PC18 show RESERVED without exposing other customers' names
             pc18 = next(m for m in c_snap["machines"] if m["machine_code"] == "PC18")
             assert pc18["status"] == "RESERVED"

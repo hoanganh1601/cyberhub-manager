@@ -2,8 +2,8 @@
 
 Preserves all unit & E2E test invariants on Store 1 (`PC01` AVAILABLE, `PC02` IN_USE,
 `PC03` MAINTENANCE, `PC05` IN_USE by `hoangvanem`, `PC09` AVAILABLE VIP at 20,000,
-`PC20` AVAILABLE SUPER_VIP at 35,000, total 44 flagship PCs on Store 1 across 8 modern
-hardware tiers + 24 PCs on Store 2, `KH001..KH005` intact, `nguyenvanan` at 0 coins,
+`PC20` AVAILABLE SUPER_VIP at 35,000, total 48 flagship PCs on Store 1 with full 10-seat
+5v5 Esport Stage across 8 modern hardware tiers + 32 PCs on Store 2, `KH001..KH005` intact, `nguyenvanan` at 0 coins,
 `hoangvanem` with 3 wheel spins left, `nhanvien01` free to open a cash shift) while
 populating every operational module with lively, realistic Vietnamese Cyber Gaming data.
 """
@@ -68,10 +68,10 @@ def seed_rich_demo_workspace(runtime: ApiRuntime) -> None:
     # 1. Seed 7 additional multi-tier customers (KH006..KH012) + 21 days of rich revenue history
     new_customers = _seed_customers_sessions_and_invoices(data, mgmt_repo, now, demo_pw_hash)
 
-    # 1b. Expand Store 1 flagship fleet from 20 -> 44 PCs across 8 modern 2025-2026 hardware tiers
+    # 1b. Expand Store 1 flagship fleet from 20 -> 48 PCs (including full 5v5 10-seat Esport Stage)
     _seed_expanded_flagship_machines(data, mgmt_repo, now, demo_pw_hash, new_customers)
 
-    # 2. Seed Store 2 (CyberHub Hà Đông) with 24 machines across all specialty zones & 2 branch staff
+    # 2. Seed Store 2 (CyberHub Hà Đông) with 32 machines (including 5v5 10-seat Esport Stage) & 2 branch staff
     _seed_store_two_branch(data, mgmt_repo, now, new_customers)
 
     # 3. Seed active Top-Up Promotions (NAP100K, NAP200K, VIP500K)
@@ -528,16 +528,20 @@ def _seed_expanded_flagship_machines(
         ("PC34", "Couple 4K Cinema · #34", "COUPLE", 28_000),
         ("PC35", "Couple 4K Cinema · #35", "COUPLE", 28_000),
         ("PC36", "Couple 4K Cinema · #36", "COUPLE", 28_000),
-        # Esport Tournament Stage 5v5 · RTX 5080 + BenQ ZOWIE 540Hz (SUPER_VIP room_type, 6 seats)
-        ("PC37", "Esport Stage 5v5 · #37", "SUPER_VIP", 40_000),
-        ("PC38", "Esport Stage 5v5 · #38", "SUPER_VIP", 40_000),
-        ("PC39", "Esport Stage 5v5 · #39", "SUPER_VIP", 40_000),
-        ("PC40", "Esport Stage 5v5 · #40", "SUPER_VIP", 40_000),
-        ("PC41", "Esport Stage 5v5 · #41", "SUPER_VIP", 40_000),
-        ("PC42", "Esport Stage 5v5 · #42", "SUPER_VIP", 40_000),
+        # Esport Tournament Stage 5v5 · RTX 5080 + BenQ ZOWIE 540Hz (SUPER_VIP room_type, full 10 seats = 5 vs 5!)
+        ("PC37", "Esport Stage 5v5 · Gold #1", "SUPER_VIP", 40_000),
+        ("PC38", "Esport Stage 5v5 · Gold #2", "SUPER_VIP", 40_000),
+        ("PC39", "Esport Stage 5v5 · Gold #3", "SUPER_VIP", 40_000),
+        ("PC40", "Esport Stage 5v5 · Gold #4", "SUPER_VIP", 40_000),
+        ("PC41", "Esport Stage 5v5 · Gold #5", "SUPER_VIP", 40_000),
+        ("PC42", "Esport Stage 5v5 · Cyan #1", "SUPER_VIP", 40_000),
+        ("PC43", "Esport Stage 5v5 · Cyan #2", "SUPER_VIP", 40_000),
+        ("PC44", "Esport Stage 5v5 · Cyan #3", "SUPER_VIP", 40_000),
+        ("PC45", "Esport Stage 5v5 · Cyan #4", "SUPER_VIP", 40_000),
+        ("PC46", "Esport Stage 5v5 · Cyan #5", "SUPER_VIP", 40_000),
         # Private Streamer & Creator Pro Studios · Ryzen 9 9950X3D + RTX 5090 32GB (SUPER_VIP, 2 suites)
-        ("PC43", "Streamer RTX 5090 · #43", "SUPER_VIP", 55_000),
-        ("PC44", "Streamer RTX 5090 · #44", "SUPER_VIP", 55_000),
+        ("PC47", "Streamer RTX 5090 · #47", "SUPER_VIP", 55_000),
+        ("PC48", "Streamer RTX 5090 · #48", "SUPER_VIP", 55_000),
     )
 
     added: dict[str, Machine] = {}
@@ -590,7 +594,7 @@ def _seed_expanded_flagship_machines(
     # Seed 4 historical flagship sessions on Esport Stage & Streamer Studio so analytics include them
     all_s1 = {m.code: m for m in data.machines.values() if m.store_id == 1}
     flagship_history = (
-        ("doanminhkhue", "PC43", 3, 13, 240, staff1, mgr1),
+        ("doanminhkhue", "PC47", 3, 13, 240, staff1, mgr1),
         ("caovietbach", "PC38", 2, 14, 300, staff2, staff2),
         ("ngogiadat", "PC37", 1, 12, 240, staff1, staff2),
         ("phamanhquan", "PC30", 1, 9, 180, staff1, staff1),
@@ -695,10 +699,18 @@ def _seed_store_two_branch(
         ("HD18", "Hà Đông Couple Pod · #18", "COUPLE", 25_000),
         ("HD19", "Hà Đông Couple 4K Cinema · #19", "COUPLE", 28_000),
         ("HD20", "Hà Đông Couple 4K Cinema · #20", "COUPLE", 28_000),
-        ("HD21", "Hà Đông Esport Stage · #21", "SUPER_VIP", 40_000),
-        ("HD22", "Hà Đông Esport Stage · #22", "SUPER_VIP", 40_000),
-        ("HD23", "Hà Đông Streamer 5090 · #23", "SUPER_VIP", 55_000),
-        ("HD24", "Hà Đông Streamer 5090 · #24", "SUPER_VIP", 55_000),
+        ("HD21", "Hà Đông Esport 5v5 · #21", "SUPER_VIP", 40_000),
+        ("HD22", "Hà Đông Esport 5v5 · #22", "SUPER_VIP", 40_000),
+        ("HD23", "Hà Đông Esport 5v5 · #23", "SUPER_VIP", 40_000),
+        ("HD24", "Hà Đông Esport 5v5 · #24", "SUPER_VIP", 40_000),
+        ("HD25", "Hà Đông Esport 5v5 · #25", "SUPER_VIP", 40_000),
+        ("HD26", "Hà Đông Esport 5v5 · #26", "SUPER_VIP", 40_000),
+        ("HD27", "Hà Đông Esport 5v5 · #27", "SUPER_VIP", 40_000),
+        ("HD28", "Hà Đông Esport 5v5 · #28", "SUPER_VIP", 40_000),
+        ("HD29", "Hà Đông Esport 5v5 · #29", "SUPER_VIP", 40_000),
+        ("HD30", "Hà Đông Esport 5v5 · #30", "SUPER_VIP", 40_000),
+        ("HD31", "Hà Đông Streamer 5090 · #31", "SUPER_VIP", 55_000),
+        ("HD32", "Hà Đông Streamer 5090 · #32", "SUPER_VIP", 55_000),
     )
     hd_machines: dict[str, Machine] = {}
     for code, name, room, rate in room_plan:
@@ -1491,7 +1503,7 @@ def _seed_seat_reservations(
         ("PC15", "VIP", "RESVIP01", "phamgiahuy", 22_000, 11, "Giữ máy VIP OLED RTX 5070 luyện rank đội tuyển"),
         ("PC18", "COUPLE", "RESCPL02", "tranhunganh", 25_000, 13, "Đặt phòng Couple hẹn trước cuối tuần"),
         ("PC37", "SUPER_VIP", "RESESP03", "ngogiadat", 40_000, 14, "Giữ ghế Sân khấu Esport 5v5 · ZOWIE 540Hz"),
-        ("PC43", "SUPER_VIP", "RESSTR04", "doanminhkhue", 55_000, 15, "Phòng Streamer RTX 5090 · Livestream giải VALORANT"),
+        ("PC47", "SUPER_VIP", "RESSTR04", "doanminhkhue", 55_000, 15, "Phòng Streamer RTX 5090 · Livestream giải VALORANT"),
     )
     for m_code, room_type, res_code, uname, deposit, mins_left, note in samples:
         machine = machines.get(m_code)

@@ -168,9 +168,21 @@ def _resolve_machine_profile(
     name_low = name.lower()
 
     if room_type == "SUPER_VIP":
-        if "streamer" in name_low or "5090" in name_low or hourly_rate >= 50_000 or code_up in ("PC43", "PC44", "HD23", "HD24"):
+        if "streamer" in name_low or "5090" in name_low or hourly_rate >= 50_000 or code_up in ("PC47", "PC48", "HD31", "HD32"):
             sub_zone = "STREAMER_STUDIO"
-        elif "stage" in name_low or "esport" in name_low or "5v5" in name_low or "540" in name_low or hourly_rate >= 38_000 or code_up in ("PC37", "PC38", "PC39", "PC40", "PC41", "PC42", "HD21", "HD22"):
+        elif (
+            "stage" in name_low
+            or "esport" in name_low
+            or "5v5" in name_low
+            or "540" in name_low
+            or hourly_rate >= 38_000
+            or code_up in (
+                "PC37", "PC38", "PC39", "PC40", "PC41",
+                "PC42", "PC43", "PC44", "PC45", "PC46",
+                "HD21", "HD22", "HD23", "HD24", "HD25",
+                "HD26", "HD27", "HD28", "HD29", "HD30",
+            )
+        ):
             sub_zone = "ESPORT_STAGE"
         else:
             sub_zone = "SUPER_VIP_SUITE"
