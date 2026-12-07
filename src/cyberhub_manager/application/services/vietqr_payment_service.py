@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+from contextlib import nullcontext
 from dataclasses import dataclass
 from datetime import datetime, timedelta, timezone
 import hashlib
@@ -11,6 +12,7 @@ from threading import RLock
 from typing import Any
 from uuid import uuid4
 
+from cyberhub_manager.application.services.cash_shift_service import allow_off_shift_transfer_webhook
 from cyberhub_manager.domain.dtos import EmployeeSession
 from cyberhub_manager.domain.enums import PaymentMethod, Role
 from cyberhub_manager.domain.exceptions import (
@@ -523,101 +525,129 @@ class VietQrPaymentService:
         intent: PaymentIntentRecord,
         *,
         cashier: EmployeeSession,
+        allow_off_shift_webhook: bool = False,
     ) -> dict[str, Any]:
         """Execute underlying ACID wallet top-up or POS transfer settlement."""
         token = self._actor_setter(cashier) if self._actor_setter else None
+        shift_ctx_cm = allow_off_shift_transfer_webhook() if allow_off_shift_webhook else nullcontext(None)
         try:
-            if intent.purpose == "TOP_UP":
-                if intent.customer_id is None:
-                    raise ValidationError("Thiếu thông tin khách hàng cho lệnh nạp ví")
-                res = self._services.wallet.top_up(
-                    intent.customer_id,
-                    intent.expected_amount,
-                    PaymentMethod.TRANSFER,
-                    cashier.employee_id,
-                )
-                return {
-                    "kind": "TOP_UP",
-                    "customer_id": res.customer_id,
-                    "account_id": res.account_id,
-                    "amount": intent.expected_amount,
-                    "bonus_amount": res.bonus_amount,
-                    "balance_after": res.balance_after,
-                    "transaction_code": (
-                        getattr(res.transaction, "transaction_code", None)
-                        or getattr(res.transaction, "code", None)
-                    ),
-                }
-            if intent.purpose == "POS_ORDER":
-                if intent.pos_order_id is None:
-                    raise ValidationError("Thiếu mã đơn hàng POS")
-                paid_order = self._services.menu.pay_order(cashier, intent.pos_order_id, "TRANSFER")
-                paid_total = int(_field(paid_order, "total_amount", 0) or 0)
-                paid_discount = int(_field(paid_order, "discount_amount", 0) or 0)
-                paid_net = _field(paid_order, "net_amount", None)
-                paid_acc = _field(paid_order, "account_id", None)
-                return {
-                    "kind": "POS_ORDER",
-                    "order_id": int(_field(paid_order, "id", intent.pos_order_id)),
-                    "order_code": str(_field(paid_order, "code", None) or intent.pos_order_code or ""),
-                    "machine_code": str(_field(paid_order, "machine_code", None) or ""),
-                    "account_id": int(paid_acc) if paid_acc else intent.account_id,
-                    "amount": (
-                        int(paid_net)
-                        if paid_net is not None
-                        else max(0, paid_total - paid_discount) or intent.expected_amount
-                    ),
-                }
-            raise ValidationError(f"Mục đích thanh toán không hợp lệ: {intent.purpose}")
+            with shift_ctx_cm as shift_ctx:
+                if intent.purpose == "TOP_UP":
+                    if intent.customer_id is None:
+                        raise ValidationError("Thiếu thông tin khách hàng cho lệnh nạp ví")
+                    res = self._services.wallet.top_up(
+                        intent.customer_id,
+                        intent.expected_amount,
+                        PaymentMethod.TRANSFER,
+                        cashier.employee_id,
+                    )
+                    meta: dict[str, Any] = {
+                        "kind": "TOP_UP",
+                        "customer_id": res.customer_id,
+                        "account_id": res.account_id,
+                        "amount": intent.expected_amount,
+                        "bonus_amount": res.bonus_amount,
+                        "balance_after": res.balance_after,
+                        "transaction_code": (
+                            getattr(res.transaction, "transaction_code", None)
+                            or getattr(res.transaction, "code", None)
+                        ),
+                    }
+                elif intent.purpose == "POS_ORDER":
+                    if intent.pos_order_id is None:
+                        raise ValidationError("Thiếu mã đơn hàng POS")
+                    paid_order = self._services.menu.pay_order(cashier, intent.pos_order_id, "TRANSFER")
+                    paid_total = int(_field(paid_order, "total_amount", 0) or 0)
+                    paid_discount = int(_field(paid_order, "discount_amount", 0) or 0)
+                    paid_net = _field(paid_order, "net_amount", None)
+                    paid_acc = _field(paid_order, "account_id", None)
+                    meta = {
+                        "kind": "POS_ORDER",
+                        "order_id": int(_field(paid_order, "id", intent.pos_order_id)),
+                        "order_code": str(_field(paid_order, "code", None) or intent.pos_order_code or ""),
+                        "machine_code": str(_field(paid_order, "machine_code", None) or ""),
+                        "account_id": int(paid_acc) if paid_acc else intent.account_id,
+                        "amount": (
+                            int(paid_net)
+                            if paid_net is not None
+                            else max(0, paid_total - paid_discount) or intent.expected_amount
+                        ),
+                    }
+                else:
+                    raise ValidationError(f"Mục đích thanh toán không hợp lệ: {intent.purpose}")
+
+                if isinstance(shift_ctx, dict) and shift_ctx.get("shift_recorded") is not None:
+                    meta["shift_recorded"] = bool(shift_ctx["shift_recorded"])
+                    meta["shift_id"] = shift_ctx.get("shift_id")
+                    meta["off_shift_fallback"] = bool(shift_ctx.get("off_shift_fallback"))
+                return meta
         finally:
             if token is not None and self._actor_resetter:
                 self._actor_resetter(token)
 
+    def _has_open_shift_memory(self, employee_id: int, store_id: int) -> bool:
+        shifts_svc = getattr(self._services, "shifts", None)
+        shift_repo = getattr(shifts_svc, "_repo", None)
+        if shift_repo is None or not hasattr(shift_repo, "active_for_employee"):
+            return False
+        active = shift_repo.active_for_employee(None, int(employee_id))
+        return bool(
+            active is not None
+            and active.get("status") == "OPEN"
+            and int(active.get("store_id", 0)) == int(store_id)
+        )
+
     def _resolve_store_cashier(self, store_id: int, preferred_employee_id: int | None) -> EmployeeSession:
-        """Resolve an active operational employee in `store_id` for system webhook settlement."""
+        """Resolve an active operational cashier in `store_id` for system webhook settlement.
+
+        Always prioritizes an active STAFF/MANAGER who currently has an OPEN cash shift at `store_id`
+        before falling back to an off-shift active STAFF/MANAGER at `store_id`.
+        """
+        if not self._memory:
+            return self._mysql_resolve_store_cashier(store_id, preferred_employee_id)
+
         identity = getattr(self._services, "identity", None)
+        data = getattr(getattr(self._services, "customers", None), "_data", None)
+        if data is not None:
+            candidates: list[Any] = [
+                emp
+                for emp in data.employees.values()
+                if str(emp.status) == "ACTIVE"
+                and emp.role in (Role.STAFF, Role.MANAGER)
+                and emp.store_id == store_id
+            ]
+            if candidates:
+                candidates.sort(
+                    key=lambda emp: (
+                        0 if self._has_open_shift_memory(emp.id, store_id) else 1,
+                        0 if preferred_employee_id and emp.id == preferred_employee_id else 1,
+                        0 if emp.role == Role.STAFF else 1,
+                        emp.id,
+                    )
+                )
+                chosen = candidates[0]
+                if identity is not None:
+                    resolved = identity.resolve(chosen.id, 0, store_id)
+                    if resolved is not None:
+                        return resolved
+                st = data.stores.get(store_id)
+                return EmployeeSession(
+                    employee_id=chosen.id,
+                    employee_code=chosen.code,
+                    full_name=chosen.full_name,
+                    username=chosen.username,
+                    store_id=store_id,
+                    store_code=st.code if st else f"CS{store_id:02d}",
+                    store_name=st.name if st else f"Store #{store_id}",
+                    role=chosen.role,
+                )
+
         if preferred_employee_id and identity is not None:
             resolved = identity.resolve(preferred_employee_id, 0, store_id)
-            if resolved is not None:
+            if resolved is not None and resolved.role in (Role.STAFF, Role.MANAGER):
                 return resolved
 
-        if self._memory:
-            data = getattr(getattr(self._services, "customers", None), "_data", None)
-            if data is not None:
-                # 1. Exact preferred employee if active
-                if preferred_employee_id and preferred_employee_id in data.employees:
-                    emp = data.employees[preferred_employee_id]
-                    if str(emp.status) == "ACTIVE":
-                        st = data.stores.get(store_id)
-                        return EmployeeSession(
-                            employee_id=emp.id,
-                            employee_code=emp.code,
-                            full_name=emp.full_name,
-                            username=emp.username,
-                            store_id=store_id,
-                            store_code=st.code if st else f"CS{store_id:02d}",
-                            store_name=st.name if st else f"Store #{store_id}",
-                            role=emp.role,
-                        )
-                # 2. Any active STAFF / MANAGER / DIRECTOR in the store (or chain director)
-                for wanted_roles in ((Role.STAFF, Role.MANAGER), (Role.DIRECTOR,)):
-                    for emp in data.employees.values():
-                        if emp.role in wanted_roles and str(emp.status) == "ACTIVE":
-                            if emp.store_id == store_id or emp.role == Role.DIRECTOR:
-                                st = data.stores.get(store_id)
-                                return EmployeeSession(
-                                    employee_id=emp.id,
-                                    employee_code=emp.code,
-                                    full_name=emp.full_name,
-                                    username=emp.username,
-                                    store_id=store_id,
-                                    store_code=st.code if st else f"CS{store_id:02d}",
-                                    store_name=st.name if st else f"Store #{store_id}",
-                                    role=emp.role,
-                                )
-            raise ValidationError("Không tìm thấy thu ngân hoạt động tại cơ sở để ghi nhận sổ cái")
-
-        return self._mysql_resolve_store_cashier(store_id, preferred_employee_id)
+        raise ValidationError("Không tìm thấy thu ngân hoạt động tại cơ sở để ghi nhận sổ cái")
 
     def confirm_manual(
         self,
@@ -846,9 +876,11 @@ class VietQrPaymentService:
                 record_event("UNDERPAID")
                 return WebhookProcessResult("UNDERPAID", provider, external_tx_id, matched_code, intent, {})
 
-            # Exact or overpaid: settle wallet / POS order atomically
+            # Exact or overpaid: settle wallet / POS order atomically (resilient when no shift is open)
             cashier = self._resolve_store_cashier(intent.store_id, intent.created_by_employee_id)
-            meta = self._settle_domain_operation(intent, cashier=cashier)
+            meta = self._settle_domain_operation(
+                intent, cashier=cashier, allow_off_shift_webhook=True
+            )
             intent.status = "PAID"
             intent.received_amount = amount
             intent.settled_via = "DEMO_WEBHOOK" if provider == "DEMO" else f"WEBHOOK_{provider}"
@@ -1167,7 +1199,9 @@ class VietQrPaymentService:
             if not insert_log("SETTLED", intent.id):
                 return WebhookProcessResult("DUPLICATE", provider, external_tx_id, matched_code, intent, {})
 
-            meta = self._settle_domain_operation(intent, cashier=cashier)
+            meta = self._settle_domain_operation(
+                intent, cashier=cashier, allow_off_shift_webhook=True
+            )
             settled_via = f"WEBHOOK_{provider}"
             self._repo.mark_intent_paid_webhook(
                 conn,

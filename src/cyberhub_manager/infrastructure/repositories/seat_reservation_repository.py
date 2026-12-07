@@ -119,6 +119,82 @@ class MySqlSeatReservationRepository:
         finally:
             cur.close()
 
+    def sum_confirmed_deposits_for_customer(
+        self,
+        conn: Any,
+        customer_id: int,
+        *,
+        exclude_reservation_id: int | None = None,
+    ) -> int:
+        """Sum active CONFIRMED reservation deposits escrowed against a customer's wallet."""
+        cur = conn.cursor()
+        try:
+            if exclude_reservation_id is not None:
+                cur.execute(
+                    """
+                    SELECT COALESCE(SUM(deposit_amount), 0)
+                    FROM seat_reservations
+                    WHERE customer_id = %s
+                      AND status = 'CONFIRMED'
+                      AND id != %s
+                    """,
+                    (int(customer_id), int(exclude_reservation_id)),
+                )
+            else:
+                cur.execute(
+                    """
+                    SELECT COALESCE(SUM(deposit_amount), 0)
+                    FROM seat_reservations
+                    WHERE customer_id = %s
+                      AND status = 'CONFIRMED'
+                    """,
+                    (int(customer_id),),
+                )
+            row = cur.fetchone()
+            return int(row[0] or 0) if row else 0
+        finally:
+            cur.close()
+
+    def lock_customer_account(self, conn: Any, customer_id: int) -> dict[str, Any] | None:
+        """Lock customer + account rows FOR UPDATE to serialize concurrent wallet escrow reservations."""
+        cur = conn.cursor(dictionary=True)
+        try:
+            cur.execute(
+                """
+                SELECT c.id AS customer_id,
+                       c.full_name,
+                       c.status AS customer_status,
+                       a.id AS account_id,
+                       a.status AS account_status,
+                       a.balance,
+                       a.bonus_balance
+                FROM customers AS c
+                JOIN accounts AS a ON a.customer_id = c.id
+                WHERE c.id = %s
+                FOR UPDATE
+                """,
+                (int(customer_id),),
+            )
+            return cur.fetchone()
+        finally:
+            cur.close()
+
+    def list_active_sessions_for_customer(self, conn: Any, customer_id: int) -> list[dict[str, Any]]:
+        """Return currently running usage sessions for live usage cost reservation deduction."""
+        cur = conn.cursor(dictionary=True)
+        try:
+            cur.execute(
+                """
+                SELECT id, started_at, hourly_rate
+                FROM usage_sessions
+                WHERE customer_id = %s AND status = 'ACTIVE'
+                """,
+                (int(customer_id),),
+            )
+            return list(cur.fetchall())
+        finally:
+            cur.close()
+
     def get_active_for_machine(self, conn: Any, machine_id: int) -> dict[str, Any] | None:
         cur = conn.cursor(dictionary=True)
         try:

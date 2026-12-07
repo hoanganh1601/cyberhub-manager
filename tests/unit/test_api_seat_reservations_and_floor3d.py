@@ -339,3 +339,255 @@ def test_esport_5v5_stage_reservation_locks_and_releases_all_10_seats() -> None:
             assert blocked.status_code == 409, blocked.text
 
     asyncio.run(scenario())
+
+
+def test_p0_floor_ops_guard_and_wallet_deposit_escrow() -> None:
+    """Regression suite for P0 #1 (floor ops vs reservations) and P0 #2 (wallet escrow & staff checks)."""
+    app = _make_app()
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            # nguyenvanan is IDLE in demo seed; vuminhduc already has an active running session!
+            captain_h = await _login(client, "nguyenvanan", kind="customer")
+            playing_h = await _login(client, "vuminhduc", kind="customer")
+            staff_h = await _login(client, "nhanvien01", kind="staff")
+            mgr_h = await _login(client, "quanly01", kind="staff")
+
+            data = app.state.runtime.services.customers._data
+            captain_cust = next(c for c in data.customers.values() if c.account.username == "nguyenvanan")
+            playing_cust = next(c for c in data.customers.values() if c.account.username == "vuminhduc")
+            other_created = app.state.runtime.services.customers.register_customer(
+                "Trần Kiểm Thử", "0988776655", "test_escrow_u2", "Demo12345!"
+            )
+            other_cust = data.customers[other_created.id]
+            other_cust.account.credit(100_000)
+            locked_cust = next(
+                c for c in data.customers.values() if str(c.account.status) != "ACTIVE"
+            )
+
+            # Ensure captain & other have no active sessions, and pin captain cash balance to EXACTLY 400,000 VND
+            assert data.active_session_for_customer(captain_cust.id) is None
+            assert data.active_session_for_customer(other_cust.id) is None
+            assert data.active_session_for_customer(playing_cust.id) is not None
+            captain_cust.account._Account__bonus_balance = 0
+            captain_cust.account._Account__balance = 400_000
+
+            snap = (await client.get("/api/v1/floor-3d/snapshot", headers=staff_h)).json()
+            by_code = {m["machine_code"]: m for m in snap["machines"]}
+            pc01 = next(m for m in snap["machines"] if m["room_type"] == "STANDARD" and m["status"] == "AVAILABLE")
+            pc02_in_use = next(m for m in snap["machines"] if m["status"] == "IN_USE")
+            pc15_reserved = by_code["PC15"]
+            pc39 = by_code["PC39"]
+            pc40 = by_code["PC40"]
+            pc41 = by_code["PC41"]
+            pc42 = by_code["PC42"]
+            pc43 = by_code["PC43"]
+            pc44 = by_code["PC44"]
+            pc48 = by_code["PC48"]  # Streamer RTX 5090 (55,000 VND)
+
+            # 0) Running-session escrow check: playing_cust with 400k balance & live running tab CANNOT book 400k Esport!
+            playing_cust.account._Account__bonus_balance = 0
+            playing_cust.account._Account__balance = 400_000
+            playing_blocked = await client.post(
+                "/api/v1/portal/reservations",
+                json={
+                    "store_id": 1,
+                    "machine_id": pc40["machine_id"],
+                    "deposit_method": "WALLET",
+                    "hold_minutes": 15,
+                },
+                headers=playing_h,
+            )
+            assert playing_blocked.status_code == 409, playing_blocked.text
+            assert "phiên đang chơi" in playing_blocked.text.lower()
+
+            # ------------------------------------------------------------------
+            # P0 #1: Floor counter operations MUST be blocked on active reservations
+            # (both single reserved seat PC15 and all 10 seats of Esport 5v5 buyout!)
+            # ------------------------------------------------------------------
+            esport_res = await client.post(
+                "/api/v1/portal/reservations",
+                json={
+                    "store_id": 1,
+                    "machine_id": pc40["machine_id"],
+                    "deposit_method": "WALLET",
+                    "hold_minutes": 15,
+                },
+                headers=captain_h,
+            )
+            assert esport_res.status_code == 200, esport_res.text
+            booking = esport_res.json()["reservation"]
+            assert booking["booking_scope"] == "ESPORT_ROOM"
+            assert booking["deposit_amount"] == 400_000
+
+            # 1a) open-preview & open blocked on any Esport seat (PC39) and single reserved seat (PC15)
+            for target_m in (pc39, pc15_reserved):
+                prev_blocked = await client.post(
+                    f"/api/v1/machines/{target_m['machine_id']}/open-preview",
+                    json={"customer_id": other_cust.id},
+                    headers=staff_h,
+                )
+                assert prev_blocked.status_code == 409, prev_blocked.text
+                open_blocked = await client.post(
+                    f"/api/v1/machines/{target_m['machine_id']}/open",
+                    json={"customer_id": other_cust.id},
+                    headers=staff_h,
+                )
+                assert open_blocked.status_code == 409, open_blocked.text
+
+            # 1b) transfer_machine blocked when destination is inside Esport buyout (PC42) or single reserved (PC15)
+            for target_m in (pc42, pc15_reserved):
+                xfer_blocked = await client.post(
+                    f"/api/v1/machines/{pc02_in_use['machine_id']}/transfer",
+                    json={"target_machine_id": target_m["machine_id"]},
+                    headers=staff_h,
+                )
+                assert xfer_blocked.status_code == 409, xfer_blocked.text
+
+            # 1c) maintenance(enabled=True), archive, and room-type change blocked on reserved seats
+            assert (
+                await client.post(
+                    f"/api/v1/machines/{pc44['machine_id']}/maintenance",
+                    json={"enabled": True},
+                    headers=mgr_h,
+                )
+            ).status_code == 409
+            assert (
+                await client.post(
+                    f"/api/v1/machines/{pc15_reserved['machine_id']}/maintenance",
+                    json={"enabled": True},
+                    headers=mgr_h,
+                )
+            ).status_code == 409
+            assert (
+                await client.post(f"/api/v1/machines/{pc41['machine_id']}/archive", headers=mgr_h)
+            ).status_code == 409
+            assert (
+                await client.patch(
+                    f"/api/v1/machines/{pc43['machine_id']}/room-type",
+                    json={"room_type": "VIP"},
+                    headers=mgr_h,
+                )
+            ).status_code == 409
+
+            # ------------------------------------------------------------------
+            # P0 #2: Wallet Deposit Escrow (Anti-Double-Spend) & Staff Guard
+            # ------------------------------------------------------------------
+            # 2a) Captain has 400k balance and 400k escrowed on Esport 5v5 -> CANNOT book Streamer 55k via WALLET!
+            double_spend_seat = await client.post(
+                "/api/v1/portal/reservations",
+                json={
+                    "store_id": 1,
+                    "machine_id": pc48["machine_id"],
+                    "deposit_method": "WALLET",
+                    "hold_minutes": 15,
+                },
+                headers=captain_h,
+            )
+            assert double_spend_seat.status_code == 409, double_spend_seat.text
+            assert "phong tỏa" in double_spend_seat.text.lower()
+
+            # 2b) Captain CANNOT bypass escrow by opening a different walk-in PC (PC01) at the counter!
+            prev_walkin = await client.post(
+                f"/api/v1/machines/{pc01['machine_id']}/open-preview",
+                json={"customer_id": captain_cust.id},
+                headers=staff_h,
+            )
+            assert prev_walkin.status_code == 200, prev_walkin.text
+            assert prev_walkin.json()["can_open"] is False
+            assert prev_walkin.json()["balance"] == 0
+            assert "phong tỏa" in (prev_walkin.json()["blocked_reason"] or "").lower()
+
+            open_walkin = await client.post(
+                f"/api/v1/machines/{pc01['machine_id']}/open",
+                json={"customer_id": captain_cust.id},
+                headers=staff_h,
+            )
+            assert open_walkin.status_code == 409, open_walkin.text
+
+            # 2c) Checking in Captain's OWN reservation STILL succeeds (releases THAT reservation's escrow)!
+            ci_own = await client.post(f"/api/v1/reservations/{booking['id']}/check-in", headers=staff_h)
+            assert ci_own.status_code == 200, ci_own.text
+            assert ci_own.json()["reservation"]["status"] == "CHECKED_IN"
+            # Cancel that test session so PC37 & captain are free again
+            assert (
+                await client.post(
+                    f"/api/v1/machines/{ci_own.json()['session']['machine_id']}/cancel",
+                    headers=staff_h,
+                )
+            ).status_code == 200
+
+            # After Esport release, open-preview on PC39 immediately succeeds for another customer!
+            prev_freed = await client.post(
+                f"/api/v1/machines/{pc39['machine_id']}/open-preview",
+                json={"customer_id": other_cust.id},
+                headers=staff_h,
+            )
+            assert prev_freed.status_code == 200, prev_freed.text
+
+            # 2d) Staff reservation endpoint: rejects LOCKED customer, enforces escrow & max 2 holds
+            locked_staff_res = await client.post(
+                "/api/v1/reservations",
+                json={"machine_id": pc01["machine_id"], "customer_id": locked_cust.id, "hold_minutes": 15},
+                headers=staff_h,
+            )
+            assert locked_staff_res.status_code == 409, locked_staff_res.text
+
+            # Give other_cust exact 30,000 VND cash (0 bonus): can hold 1 VIP (20k), CANNOT hold 2nd VIP (20k)
+            other_cust.account._Account__bonus_balance = 0
+            other_cust.account._Account__balance = 30_000
+            avail_vips = [m for m in snap["machines"] if m["room_type"] == "VIP" and m["status"] == "AVAILABLE"]
+            assert len(avail_vips) >= 3
+
+            staff_r1 = await client.post(
+                "/api/v1/reservations",
+                json={"machine_id": avail_vips[0]["machine_id"], "customer_id": other_cust.id, "hold_minutes": 15},
+                headers=staff_h,
+            )
+            assert staff_r1.status_code == 200, staff_r1.text
+
+            # Second VIP (20k) rejected because only 10k remains free after 20k escrow!
+            staff_r2_escrow = await client.post(
+                "/api/v1/reservations",
+                json={"machine_id": avail_vips[1]["machine_id"], "customer_id": other_cust.id, "hold_minutes": 15},
+                headers=staff_h,
+            )
+            assert staff_r2_escrow.status_code == 409, staff_r2_escrow.text
+
+            # Top up balance to 100k -> 2nd reservation succeeds, 3rd rejected by MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER (2)
+            other_cust.account._Account__balance = 100_000
+            staff_r2_ok = await client.post(
+                "/api/v1/reservations",
+                json={"machine_id": avail_vips[1]["machine_id"], "customer_id": other_cust.id, "hold_minutes": 15},
+                headers=staff_h,
+            )
+            assert staff_r2_ok.status_code == 200, staff_r2_ok.text
+
+            staff_r3_limit = await client.post(
+                "/api/v1/reservations",
+                json={"machine_id": avail_vips[2]["machine_id"], "customer_id": other_cust.id, "hold_minutes": 15},
+                headers=staff_h,
+            )
+            assert staff_r3_limit.status_code == 409, staff_r3_limit.text
+
+            # 2e) Checking in 1 of 2 held seats STILL enforces the OTHER seat's escrow!
+            # other_cust holds 2 VIPs (20k + 20k = 40k). Pin balance to 25k: checking in VIP#1 leaves only 5k free
+            # after keeping VIP#2's 20k escrow (< 10k minimum_balance for 20k/hr VIP!) -> blocked!
+            other_cust.account._Account__balance = 25_000
+            ci_other_blocked = await client.post(
+                f"/api/v1/reservations/{staff_r1.json()['id']}/check-in",
+                headers=staff_h,
+            )
+            assert ci_other_blocked.status_code == 409, ci_other_blocked.text
+
+            # Top up to 35k (15k free after keeping VIP#2's 20k escrow >= 10k min) -> check-in VIP#1 succeeds!
+            other_cust.account._Account__balance = 35_000
+            ci_other_ok = await client.post(
+                f"/api/v1/reservations/{staff_r1.json()['id']}/check-in",
+                headers=staff_h,
+            )
+            assert ci_other_ok.status_code == 200, ci_other_ok.text
+
+    asyncio.run(scenario())

@@ -10,6 +10,7 @@ from cyberhub_manager.application.events import publish_store_event
 from cyberhub_manager.domain.dtos import EmployeeSession
 from cyberhub_manager.domain.enums import MachineStatus, PaymentMethod
 from cyberhub_manager.domain.exceptions import PermissionDeniedError
+from cyberhub_manager.domain.models import estimate_play_minutes
 from cyberhub_manager.domain.policies import Permission, can, permissions_for
 from cyberhub_manager.presentation.api.dependencies import (
     REFRESH_COOKIE,
@@ -47,6 +48,15 @@ from cyberhub_manager.presentation.api.schemas import (
 )
 
 router = APIRouter(prefix="/api/v1", tags=["floor-machines"])
+
+
+def _guard_machine_reservation(
+    runtime: ApiRuntime, store_id: int, machine_id: int, *, action_label: str
+) -> None:
+    """Block counter operations that would overwrite an actively reserved seat (incl. 10-seat Esport buyout)."""
+    reservations = getattr(runtime, "reservations", None)
+    if reservations is not None:
+        reservations.assert_machine_not_reserved(store_id, machine_id, action_label=action_label)
 
 
 @router.get("/stores", response_model=list[StoreDTO], summary="List stores visible to current staff")
@@ -159,8 +169,30 @@ def preview_open_session(
     actor: EmployeeSession = Depends(require_permission(Permission.OPERATE)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> OpenSessionPreviewDTO:
+    _guard_machine_reservation(runtime, actor.store_id, machine_id, action_label="mở phiên mới")
     preview = runtime.services.sessions.preview_open(payload.customer_id, machine_id, actor)
-    return OpenSessionPreviewDTO.model_validate(preview)
+    dto = OpenSessionPreviewDTO.model_validate(preview)
+    reservations = getattr(runtime, "reservations", None)
+    if reservations is not None:
+        held = reservations.held_deposit_for_customer(payload.customer_id)
+        if held > 0:
+            free_balance = dto.balance - held
+            can_open_after_hold = dto.can_open and free_balance >= dto.minimum_balance
+            blocked = dto.blocked_reason
+            if not can_open_after_hold and not blocked:
+                blocked = (
+                    f"Số dư khả dụng ({max(0, free_balance):,} ₫) sau khi trừ tiền cọc giữ chỗ "
+                    f"đang phong tỏa ({held:,} ₫) chưa đủ mở máy (cần tối thiểu {dto.minimum_balance:,} ₫)"
+                )
+            dto = dto.model_copy(
+                update={
+                    "balance": free_balance,
+                    "estimated_minutes": estimate_play_minutes(max(0, free_balance), dto.hourly_rate),
+                    "can_open": can_open_after_hold,
+                    "blocked_reason": blocked,
+                }
+            )
+    return dto
 
 
 @router.post(
@@ -174,6 +206,17 @@ def open_session(
     actor: EmployeeSession = Depends(require_permission(Permission.OPERATE)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> SessionSummaryDTO:
+    _guard_machine_reservation(runtime, actor.store_id, machine_id, action_label="mở phiên mới")
+    reservations = getattr(runtime, "reservations", None)
+    if reservations is not None:
+        held = reservations.held_deposit_for_customer(payload.customer_id)
+        if held > 0:
+            preview = runtime.services.sessions.preview_open(payload.customer_id, machine_id, actor)
+            reservations.assert_customer_free_balance_for_session(
+                payload.customer_id,
+                balance=preview.balance,
+                minimum_required=preview.minimum_balance,
+            )
     session_summary = runtime.services.sessions.open_session(payload.customer_id, machine_id, actor)
     dto = SessionSummaryDTO.model_validate(session_summary)
     publish_store_event(
@@ -270,6 +313,8 @@ def toggle_maintenance(
     actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_MACHINES)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> dict:
+    if payload.enabled:
+        _guard_machine_reservation(runtime, actor.store_id, machine_id, action_label="bật chế độ bảo trì")
     updated = runtime.services.machines.set_maintenance(machine_id, payload.enabled, actor)
     publish_store_event(
         runtime.broker,
@@ -295,6 +340,9 @@ def transfer_machine(
     actor: EmployeeSession = Depends(require_permission(Permission.OPERATE)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> TransferMachineResultDTO:
+    _guard_machine_reservation(
+        runtime, actor.store_id, payload.target_machine_id, action_label="chuyển sang máy đích"
+    )
     result = runtime.services.sessions.transfer_machine(
         machine_id, payload.target_machine_id, actor
     )
@@ -361,6 +409,8 @@ def update_machine(
     actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_MACHINES)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> MachineDTO:
+    if payload.room_type is not None:
+        _guard_machine_reservation(runtime, actor.store_id, machine_id, action_label="đổi loại phòng máy")
     updated = runtime.services.machines.update_machine(
         machine_id, payload.name, payload.hourly_rate, actor
     )
@@ -403,6 +453,7 @@ def set_machine_room(
     actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_MACHINES)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> dict:
+    _guard_machine_reservation(runtime, actor.store_id, machine_id, action_label="đổi loại phòng máy")
     res = runtime.services.management.set_machine_room(actor, machine_id, payload.room_type)
     publish_store_event(
         runtime.broker,
@@ -423,6 +474,7 @@ def archive_machine(
     actor: EmployeeSession = Depends(require_permission(Permission.MANAGE_MACHINES)),
     runtime: ApiRuntime = Depends(get_runtime),
 ) -> MachineArchiveResultDTO:
+    _guard_machine_reservation(runtime, actor.store_id, machine_id, action_label="ẩn / ngừng sử dụng máy")
     res = runtime.services.machines.archive_machine(machine_id, actor)
     publish_store_event(
         runtime.broker,

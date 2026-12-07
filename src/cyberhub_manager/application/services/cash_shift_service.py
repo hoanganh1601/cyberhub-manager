@@ -1,5 +1,9 @@
 """Application service for opening, reconciling and reviewing cash shifts."""
 
+from collections.abc import Iterator
+from contextlib import contextmanager
+from contextvars import ContextVar
+from typing import Any
 from uuid import uuid4
 
 from cyberhub_manager.domain.cash_shift import (
@@ -17,6 +21,32 @@ from cyberhub_manager.domain.policies import Permission, can
 from cyberhub_manager.infrastructure.repositories.cash_shift_repository import CashShiftRepository
 
 from cyberhub_manager.application.services.operational_base import OperationalServiceBase
+
+# Scoped context set ONLY by verified automated bank webhooks (VietQR).
+# Allows non-cash TRANSFER receipts to settle atomically during shift handover or after-hours
+# instead of rolling back money that already cleared in the store's bank account.
+_webhook_transfer_shift_context: ContextVar[dict[str, Any] | None] = ContextVar(
+    "cyberhub_webhook_transfer_shift_context", default=None
+)
+
+
+@contextmanager
+def allow_off_shift_transfer_webhook() -> Iterator[dict[str, Any]]:
+    """Permit verified automated bank-webhook TRANSFER receipts to settle when no shift is OPEN.
+
+    Physical CASH movements, manual counter operations, expenses, and refunds are NEVER exempted.
+    If an OPEN shift exists for the cashier (or store), the TRANSFER entry is still attributed to it.
+    """
+    ctx: dict[str, Any] = {
+        "shift_recorded": None,
+        "shift_id": None,
+        "off_shift_fallback": False,
+    }
+    token = _webhook_transfer_shift_context.set(ctx)
+    try:
+        yield ctx
+    finally:
+        _webhook_transfer_shift_context.reset(token)
 
 
 def _money(value, field):
@@ -111,16 +141,50 @@ class CashShiftService(OperationalServiceBase):
     def record_system_entry(self, conn, actor, *, kind, payment_method, amount,
                             source_type, source_id, note=""):
         """Record a payment inside the caller's transaction exactly once."""
+        resolved_kind = CashEntryKind(kind)
+        resolved_method = TenderMethod(payment_method)
         current = self._actor(conn, actor, Permission.SHIFT_OPERATE)
         shift = self._repo.active_for_employee(conn, current.employee_id, lock=True)
+
+        webhook_ctx = _webhook_transfer_shift_context.get()
+        is_automated_transfer_receipt = (
+            webhook_ctx is not None
+            and resolved_kind is CashEntryKind.RECEIPT
+            and resolved_method is TenderMethod.TRANSFER
+        )
+
+        if is_automated_transfer_receipt:
+            if (shift is None or shift["status"] != "OPEN") and hasattr(self._repo, "active_open_for_store"):
+                shift = self._repo.active_open_for_store(conn, current.store_id, lock=True)
+            if shift is None or shift["status"] != "OPEN":
+                # Automated bank transfer arrived outside any open cashier shift:
+                # never roll back real cleared bank funds; write an immutable off-shift audit record.
+                audit_target = int(source_id) if str(source_id).isdigit() else 0
+                self._audit.audit(conn, current, f"OFF_SHIFT_WEBHOOK_{source_type}", audit_target)
+                webhook_ctx["shift_recorded"] = False
+                webhook_ctx["shift_id"] = None
+                webhook_ctx["off_shift_fallback"] = True
+                return False
+            self._repo.add_entry(
+                conn, shift_id=shift["id"], store_id=current.store_id,
+                employee_id=int(shift["employee_id"]), kind=resolved_kind.value,
+                payment_method=resolved_method.value, amount=amount,
+                source_type=source_type, source_id=str(source_id), note=note,
+            )
+            webhook_ctx["shift_recorded"] = True
+            webhook_ctx["shift_id"] = int(shift["id"])
+            webhook_ctx["off_shift_fallback"] = False
+            return True
+
         if shift is None or shift["status"] != "OPEN":
             raise ConflictError("Nhân viên cần mở ca trước khi thu hoặc chi tiền")
         self._repo.add_entry(
             conn, shift_id=shift["id"], store_id=current.store_id,
-            employee_id=current.employee_id, kind=CashEntryKind(kind).value,
-            payment_method=TenderMethod(payment_method).value, amount=amount,
+            employee_id=current.employee_id, kind=resolved_kind.value,
+            payment_method=resolved_method.value, amount=amount,
             source_type=source_type, source_id=str(source_id), note=note,
         )
+        return True
 
     def submit_close(self, actor, counted_cash):
         counted_cash = _money(counted_cash, "counted_cash")

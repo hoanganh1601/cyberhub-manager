@@ -9,9 +9,10 @@ from threading import RLock
 from typing import Any
 
 from cyberhub_manager.domain.dtos import EmployeeSession
-from cyberhub_manager.domain.enums import MachineStatus, Role
+from cyberhub_manager.domain.enums import AccountStatus, CustomerStatus, MachineStatus, Role
 from cyberhub_manager.domain.exceptions import (
     ConflictError,
+    InsufficientBalanceError,
     NotFoundError,
     PermissionDeniedError,
     ValidationError,
@@ -262,6 +263,152 @@ class SeatReservationService:
             return int(getattr(wallet, "cash_balance", getattr(wallet, "balance", 0)))
         return 0
 
+    @staticmethod
+    def _estimate_sessions_cost(sessions: list[dict[str, Any]], now: datetime) -> int:
+        total = 0
+        for s in sessions:
+            started_at = _as_utc(s.get("started_at"))
+            rate = int(s.get("hourly_rate", 0) or 0)
+            if rate <= 0:
+                continue
+            seconds = max(0, int((now - started_at).total_seconds()))
+            minutes = max(1, (seconds + 59) // 60)
+            total += (minutes * rate + 59) // 60
+        return total
+
+    def _memory_customer_running_cost(self, customer_id: int, now: datetime) -> int:
+        data = getattr(getattr(self._services, "customers", None), "_data", None)
+        if data is None or not hasattr(data, "active_session_for_customer"):
+            return 0
+        sess = data.active_session_for_customer(int(customer_id))
+        if sess is None:
+            return 0
+        try:
+            return max(0, int(sess.calculate_cost(now)))
+        except Exception:  # noqa: BLE001
+            return self._estimate_sessions_cost(
+                [{"started_at": getattr(sess, "started_at", now), "hourly_rate": getattr(sess, "hourly_rate", 0)}],
+                now,
+            )
+
+    def _memory_confirmed_hold_unlocked(
+        self, customer_id: int, *, exclude_reservation_id: int | None = None
+    ) -> int:
+        cid = int(customer_id)
+        ex_id = int(exclude_reservation_id) if exclude_reservation_id is not None else None
+        return sum(
+            int(rec.deposit_amount)
+            for rec in self._records.values()
+            if rec.customer_id == cid
+            and rec.status == "CONFIRMED"
+            and (ex_id is None or rec.id != ex_id)
+        )
+
+    def held_deposit_for_customer(
+        self, customer_id: int, *, exclude_reservation_id: int | None = None
+    ) -> int:
+        """Return total deposit VND currently escrowed by CONFIRMED reservations for `customer_id`."""
+        self.expire_overdue()
+        if self._memory:
+            with self._lock:
+                return self._memory_confirmed_hold_unlocked(
+                    customer_id, exclude_reservation_id=exclude_reservation_id
+                )
+        with transaction() as conn:
+            return self._repo.sum_confirmed_deposits_for_customer(
+                conn, int(customer_id), exclude_reservation_id=exclude_reservation_id
+            )
+
+    def get_active_for_machine(self, store_id: int, machine_id: int) -> SeatReservationRecord | None:
+        """Return the active reservation locking `machine_id` (expands 10-seat Esport 5v5 buyout)."""
+        active = self.list_active_by_store(store_id)
+        return active.get(int(machine_id))
+
+    def assert_machine_not_reserved(
+        self,
+        store_id: int,
+        machine_id: int,
+        *,
+        action_label: str = "thao tác máy",
+    ) -> None:
+        """Raise ConflictError (409) when `machine_id` is locked by an active seat/room reservation."""
+        res = self.get_active_for_machine(store_id, machine_id)
+        if res is None:
+            return
+        if res.booking_scope == "ESPORT_ROOM":
+            covered = ", ".join(res.covered_machine_codes)
+            raise ConflictError(
+                f"Không thể {action_label}: máy thuộc Sân khấu Esport 5v5 đang được đặt bao trọn "
+                f"{len(res.covered_machine_codes)} máy ({covered}) — phiếu {res.code} của hội viên "
+                f"{res.customer_name}. Vui lòng Check-in hoặc hủy phiếu giữ chỗ trước.",
+                field_errors={"machine_id": f"Phòng Esport 5v5 đang được giữ chỗ ({res.code})"},
+            )
+        raise ConflictError(
+            f"Không thể {action_label}: máy {res.machine_code} đang được giữ chỗ "
+            f"(phiếu {res.code} — hội viên {res.customer_name}). "
+            "Vui lòng Check-in phiếu đặt chỗ hoặc hủy giữ chỗ trước.",
+            field_errors={"machine_id": f"Máy {res.machine_code} đang được giữ chỗ ({res.code})"},
+        )
+
+    def assert_customer_free_balance_for_session(
+        self,
+        customer_id: int,
+        *,
+        balance: int,
+        minimum_required: int,
+        exclude_reservation_id: int | None = None,
+    ) -> int:
+        """Ensure opening a session cannot spend funds escrowed by active CONFIRMED reservations."""
+        held = self.held_deposit_for_customer(
+            customer_id, exclude_reservation_id=exclude_reservation_id
+        )
+        if held > 0:
+            available = int(balance) - held
+            if available < int(minimum_required):
+                short = int(minimum_required) - max(0, available)
+                raise InsufficientBalanceError(
+                    f"Số dư khả dụng ({max(0, available):,} ₫) sau khi trừ tiền cọc giữ chỗ "
+                    f"đang phong tỏa ({held:,} ₫) chưa đủ mức tối thiểu mở máy ({int(minimum_required):,} ₫). "
+                    "Vui lòng nạp thêm ví, check-in đúng máy đã đặt hoặc hủy phiếu giữ chỗ trước.",
+                    details={
+                        "balance": int(balance),
+                        "held_deposit": held,
+                        "available_balance": max(0, available),
+                        "minimum_balance": int(minimum_required),
+                        "required_top_up": short,
+                    },
+                )
+        return held
+
+    @staticmethod
+    def _raise_insufficient_wallet_deposit(
+        *,
+        cash_balance: int,
+        held_deposit: int,
+        running_cost: int,
+        deposit_amount: int,
+        allow_vietqr_hint: bool = True,
+    ) -> None:
+        spendable = max(0, cash_balance - held_deposit - running_cost)
+        hint = (
+            " Hãy hủy phiếu cũ, chọn phương thức cọc VietQR hoặc nạp thêm ví."
+            if allow_vietqr_hint
+            else " Hãy nạp thêm ví cho hội viên hoặc hủy phiếu giữ chỗ cũ trước."
+        )
+        if held_deposit > 0 or running_cost > 0:
+            parts = [f"Số dư ví: {cash_balance:,} ₫"]
+            if held_deposit > 0:
+                parts.append(f"Đang phong tỏa cọc: {held_deposit:,} ₫")
+            if running_cost > 0:
+                parts.append(f"Phiên đang chơi: {running_cost:,} ₫")
+            raise ConflictError(
+                f"Số dư khả dụng ({spendable:,} ₫) chưa đủ mức cọc giữ chỗ ({deposit_amount:,} ₫) "
+                f"[{' · '.join(parts)}].{hint}"
+            )
+        raise ConflictError(
+            f"Số dư ví hiện tại ({cash_balance:,} ₫) chưa đủ mức cọc giữ chỗ ({deposit_amount:,} ₫).{hint}"
+        )
+
     def _seed_memory_record(self, rec: SeatReservationRecord) -> SeatReservationRecord:
         with self._lock:
             rec.id = self._next_id
@@ -417,32 +564,27 @@ class SeatReservationService:
 
         now = _utc_now()
         payment_intent: Any | None = None
-
         if method == "WALLET":
-            balance = self._customer_wallet_balance(customer)
-            if balance < deposit_amount:
-                raise ConflictError(
-                    f"Số dư ví hiện tại ({balance:,} ₫) chưa đủ mức cọc giữ chỗ ({deposit_amount:,} ₫). "
-                    "Hãy chọn phương thức cọc chuyển khoản VietQR hoặc nạp thêm ví."
-                )
             initial_status = "CONFIRMED"
             expires_at = now + timedelta(minutes=hold_minutes)
         else:
             if self._vietqr is None:
                 raise ConflictError("Cổng thanh toán VietQR hiện chưa được cấu hình")
-            payment_intent = self._vietqr.create_topup_intent(
-                store_id=store_id,
-                amount=deposit_amount,
-                customer_id=customer.customer_id,
-                account_id=customer.account_id,
-                customer_name=customer.full_name,
-                ttl_minutes=15,
-            )
             initial_status = "PENDING_DEPOSIT"
             expires_at = now + timedelta(minutes=15)
 
         if self._memory:
             with self._lock:
+                # 1) Re-validate live customer/account ACTIVE status
+                data = getattr(getattr(self._services, "customers", None), "_data", None)
+                live_customer = data.customers.get(customer.customer_id) if data is not None else None
+                if live_customer is not None:
+                    if live_customer.status != CustomerStatus.ACTIVE:
+                        raise ConflictError("Tài khoản hội viên đã ngừng hoạt động, không thể đặt giữ chỗ")
+                    if live_customer.account.status != AccountStatus.ACTIVE:
+                        raise ConflictError("Tài khoản hội viên đang bị khóa, không thể đặt giữ chỗ")
+
+                # 2) Machine conflict & per-store active reservation limit BEFORE creating any QR intent
                 for rec in self._records.values():
                     if rec.machine_id in check_machine_ids and rec.status in ("PENDING_DEPOSIT", "CONFIRMED"):
                         if booking_scope == "ESPORT_ROOM":
@@ -461,6 +603,33 @@ class SeatReservationService:
                     raise ConflictError(
                         f"Mỗi hội viên chỉ được giữ tối đa {MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER} máy cùng lúc tại một cơ sở"
                     )
+
+                # 3) Atomic Wallet Escrow balance verification (cash - held deposits - live running session cost)
+                if method == "WALLET":
+                    if live_customer is not None:
+                        cash_balance = int(live_customer.account.cash_balance)
+                    else:
+                        cash_balance = self._customer_wallet_balance(customer)
+                    held_deposit = self._memory_confirmed_hold_unlocked(customer.customer_id)
+                    running_cost = self._memory_customer_running_cost(customer.customer_id, now)
+                    if (cash_balance - held_deposit - running_cost) < deposit_amount:
+                        self._raise_insufficient_wallet_deposit(
+                            cash_balance=cash_balance,
+                            held_deposit=held_deposit,
+                            running_cost=running_cost,
+                            deposit_amount=deposit_amount,
+                            allow_vietqr_hint=True,
+                        )
+                else:
+                    payment_intent = self._vietqr.create_topup_intent(
+                        store_id=store_id,
+                        amount=deposit_amount,
+                        customer_id=customer.customer_id,
+                        account_id=customer.account_id,
+                        customer_name=customer.full_name,
+                        ttl_minutes=15,
+                    )
+
                 rec = SeatReservationRecord(
                     id=self._next_id,
                     code=_generate_code(),
@@ -493,39 +662,105 @@ class SeatReservationService:
                 self._records[rec.id] = rec
                 return rec, payment_intent
 
-        with transaction() as conn:
-            for check_mid in check_machine_ids:
-                if self._repo.get_active_for_machine(conn, check_mid) is not None:
-                    if booking_scope == "ESPORT_ROOM":
-                        raise ConflictError(
-                            f"Sân khấu Esport 5v5 hiện đã được hội viên khác đặt bao trọn cả {len(covered_codes)} máy"
-                        )
-                    raise ConflictError(f"Máy {m_code} hiện đã có hội viên khác đặt giữ chỗ")
-            if self._repo.count_active_for_customer(conn, customer.customer_id, store_id) >= MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER:
-                raise ConflictError(
-                    f"Mỗi hội viên chỉ được giữ tối đa {MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER} máy cùng lúc tại một cơ sở"
-                )
-            new_id = self._repo.insert(
-                conn,
-                code=_generate_code(),
+        # MySQL 8.4 ACID path
+        if method == "VIETQR":
+            # Pre-check conflicts/limits before creating external payment intent to avoid orphan QR rows
+            with transaction() as conn:
+                acc_row = self._repo.lock_customer_account(conn, customer.customer_id)
+                if acc_row is None:
+                    raise NotFoundError("Không tìm thấy tài khoản hội viên")
+                if str(acc_row["customer_status"]) != "ACTIVE":
+                    raise ConflictError("Tài khoản hội viên đã ngừng hoạt động, không thể đặt giữ chỗ")
+                if str(acc_row["account_status"]) != "ACTIVE":
+                    raise ConflictError("Tài khoản hội viên đang bị khóa, không thể đặt giữ chỗ")
+                for check_mid in check_machine_ids:
+                    if self._repo.get_active_for_machine(conn, check_mid) is not None:
+                        if booking_scope == "ESPORT_ROOM":
+                            raise ConflictError(
+                                f"Sân khấu Esport 5v5 hiện đã được hội viên khác đặt bao trọn cả {len(covered_codes)} máy"
+                            )
+                        raise ConflictError(f"Máy {m_code} hiện đã có hội viên khác đặt giữ chỗ")
+                if self._repo.count_active_for_customer(conn, customer.customer_id, store_id) >= MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER:
+                    raise ConflictError(
+                        f"Mỗi hội viên chỉ được giữ tối đa {MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER} máy cùng lúc tại một cơ sở"
+                    )
+            payment_intent = self._vietqr.create_topup_intent(
                 store_id=store_id,
-                machine_id=mid,
+                amount=deposit_amount,
                 customer_id=customer.customer_id,
                 account_id=customer.account_id,
-                room_type=room_type,
-                status=initial_status,
-                deposit_amount=deposit_amount,
-                deposit_method=method,
-                payment_intent_id=int(payment_intent.id) if payment_intent is not None else None,
-                hold_minutes=hold_minutes,
-                reserved_for_at_utc=_naive_utc(now),
-                expires_at_utc=_naive_utc(expires_at),
-                note=clean_note,
-                created_by_employee_id=None,
+                customer_name=customer.full_name,
+                ttl_minutes=15,
             )
-            row = self._repo.get_by_id(conn, new_id)
-            assert row is not None
-            return self._hydrate_scope(_row_to_record(row)), payment_intent
+
+        try:
+            with transaction() as conn:
+                acc_row = self._repo.lock_customer_account(conn, customer.customer_id)
+                if acc_row is None:
+                    raise NotFoundError("Không tìm thấy tài khoản hội viên")
+                if str(acc_row["customer_status"]) != "ACTIVE":
+                    raise ConflictError("Tài khoản hội viên đã ngừng hoạt động, không thể đặt giữ chỗ")
+                if str(acc_row["account_status"]) != "ACTIVE":
+                    raise ConflictError("Tài khoản hội viên đang bị khóa, không thể đặt giữ chỗ")
+
+                for check_mid in check_machine_ids:
+                    if self._repo.get_active_for_machine(conn, check_mid) is not None:
+                        if booking_scope == "ESPORT_ROOM":
+                            raise ConflictError(
+                                f"Sân khấu Esport 5v5 hiện đã được hội viên khác đặt bao trọn cả {len(covered_codes)} máy"
+                            )
+                        raise ConflictError(f"Máy {m_code} hiện đã có hội viên khác đặt giữ chỗ")
+                if self._repo.count_active_for_customer(conn, customer.customer_id, store_id) >= MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER:
+                    raise ConflictError(
+                        f"Mỗi hội viên chỉ được giữ tối đa {MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER} máy cùng lúc tại một cơ sở"
+                    )
+
+                if method == "WALLET":
+                    cash_balance = int(acc_row["balance"]) - int(acc_row["bonus_balance"])
+                    held_deposit = self._repo.sum_confirmed_deposits_for_customer(conn, customer.customer_id)
+                    running_cost = self._estimate_sessions_cost(
+                        self._repo.list_active_sessions_for_customer(conn, customer.customer_id),
+                        now,
+                    )
+                    if (cash_balance - held_deposit - running_cost) < deposit_amount:
+                        self._raise_insufficient_wallet_deposit(
+                            cash_balance=cash_balance,
+                            held_deposit=held_deposit,
+                            running_cost=running_cost,
+                            deposit_amount=deposit_amount,
+                            allow_vietqr_hint=True,
+                        )
+
+                new_id = self._repo.insert(
+                    conn,
+                    code=_generate_code(),
+                    store_id=store_id,
+                    machine_id=mid,
+                    customer_id=customer.customer_id,
+                    account_id=customer.account_id,
+                    room_type=room_type,
+                    status=initial_status,
+                    deposit_amount=deposit_amount,
+                    deposit_method=method,
+                    payment_intent_id=int(payment_intent.id) if payment_intent is not None else None,
+                    hold_minutes=hold_minutes,
+                    reserved_for_at_utc=_naive_utc(now),
+                    expires_at_utc=_naive_utc(expires_at),
+                    note=clean_note,
+                    created_by_employee_id=None,
+                )
+                row = self._repo.get_by_id(conn, new_id)
+                assert row is not None
+                return self._hydrate_scope(_row_to_record(row)), payment_intent
+        except Exception:
+            if payment_intent is not None and self._vietqr is not None:
+                try:
+                    self._vietqr.cancel_intent(
+                        int(payment_intent.id), customer_account_id=customer.account_id
+                    )
+                except Exception:  # noqa: BLE001
+                    pass
+            raise
 
     def create_for_staff(
         self,
@@ -578,12 +813,17 @@ class SeatReservationService:
                 raise ConflictError(f"Máy {m_code} hiện không ở trạng thái sẵn sàng")
             deposit_amount = self.recommended_deposit(room_type, int(machine.hourly_rate))
 
-        summary = self._services.customers.get_customer_summary(customer_id)
-        if summary is None:
+        customer_obj = self._services.customers.get_customer(customer_id)
+        if customer_obj is None:
             raise NotFoundError("Không tìm thấy hội viên được chọn")
-        cust_id = int(getattr(summary, "customer_id", getattr(getattr(summary, "customer", None), "id", customer_id)))
-        acc_id = int(getattr(summary, "account_id", getattr(getattr(summary, "account", None), "id", 0)))
-        cust_name = str(getattr(summary, "full_name", getattr(getattr(summary, "customer", None), "full_name", "")))
+        if customer_obj.status != CustomerStatus.ACTIVE:
+            raise ConflictError("Hội viên đã ngừng hoạt động, không thể đặt giữ chỗ")
+        if customer_obj.account.status != AccountStatus.ACTIVE:
+            raise ConflictError("Tài khoản hội viên đang bị khóa, không thể đặt giữ chỗ")
+
+        cust_id = int(customer_obj.id)
+        acc_id = int(customer_obj.account.id)
+        cust_name = str(customer_obj.full_name)
 
         now = _utc_now()
         expires_at = now + timedelta(minutes=hold_minutes)
@@ -591,6 +831,16 @@ class SeatReservationService:
 
         if self._memory:
             with self._lock:
+                # Re-read live state under lock to guarantee atomic escrow & status verification
+                data = getattr(getattr(self._services, "customers", None), "_data", None)
+                live_customer = data.customers.get(cust_id) if data is not None else customer_obj
+                if live_customer is None:
+                    raise NotFoundError("Không tìm thấy hội viên được chọn")
+                if live_customer.status != CustomerStatus.ACTIVE:
+                    raise ConflictError("Hội viên đã ngừng hoạt động, không thể đặt giữ chỗ")
+                if live_customer.account.status != AccountStatus.ACTIVE:
+                    raise ConflictError("Tài khoản hội viên đang bị khóa, không thể đặt giữ chỗ")
+
                 for rec in self._records.values():
                     if rec.machine_id in check_machine_ids and rec.status in ("PENDING_DEPOSIT", "CONFIRMED"):
                         if booking_scope == "ESPORT_ROOM":
@@ -598,6 +848,31 @@ class SeatReservationService:
                                 f"Sân khấu Esport 5v5 đã có lịch đặt bao trọn cả {len(covered_codes)} máy"
                             )
                         raise ConflictError(f"Máy {m_code} đã có lịch giữ chỗ đang hoạt động")
+
+                active_mine = sum(
+                    1
+                    for rec in self._records.values()
+                    if rec.customer_id == cust_id
+                    and rec.store_id == int(actor.store_id)
+                    and rec.status in ("PENDING_DEPOSIT", "CONFIRMED")
+                )
+                if active_mine >= MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER:
+                    raise ConflictError(
+                        f"Mỗi hội viên chỉ được giữ tối đa {MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER} máy cùng lúc tại một cơ sở"
+                    )
+
+                cash_balance = int(live_customer.account.cash_balance)
+                held_deposit = self._memory_confirmed_hold_unlocked(cust_id)
+                running_cost = self._memory_customer_running_cost(cust_id, now)
+                if (cash_balance - held_deposit - running_cost) < deposit_amount:
+                    self._raise_insufficient_wallet_deposit(
+                        cash_balance=cash_balance,
+                        held_deposit=held_deposit,
+                        running_cost=running_cost,
+                        deposit_amount=deposit_amount,
+                        allow_vietqr_hint=False,
+                    )
+
                 rec = SeatReservationRecord(
                     id=self._next_id,
                     code=_generate_code(),
@@ -631,6 +906,14 @@ class SeatReservationService:
                 return rec
 
         with transaction() as conn:
+            acc_row = self._repo.lock_customer_account(conn, cust_id)
+            if acc_row is None:
+                raise NotFoundError("Không tìm thấy hội viên được chọn")
+            if str(acc_row["customer_status"]) != "ACTIVE":
+                raise ConflictError("Hội viên đã ngừng hoạt động, không thể đặt giữ chỗ")
+            if str(acc_row["account_status"]) != "ACTIVE":
+                raise ConflictError("Tài khoản hội viên đang bị khóa, không thể đặt giữ chỗ")
+
             for check_mid in check_machine_ids:
                 if self._repo.get_active_for_machine(conn, check_mid) is not None:
                     if booking_scope == "ESPORT_ROOM":
@@ -638,6 +921,27 @@ class SeatReservationService:
                             f"Sân khấu Esport 5v5 đã có lịch đặt bao trọn cả {len(covered_codes)} máy"
                         )
                     raise ConflictError(f"Máy {m_code} đã có lịch giữ chỗ đang hoạt động")
+
+            if self._repo.count_active_for_customer(conn, cust_id, actor.store_id) >= MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER:
+                raise ConflictError(
+                    f"Mỗi hội viên chỉ được giữ tối đa {MAX_ACTIVE_RESERVATIONS_PER_CUSTOMER} máy cùng lúc tại một cơ sở"
+                )
+
+            cash_balance = int(acc_row["balance"]) - int(acc_row["bonus_balance"])
+            held_deposit = self._repo.sum_confirmed_deposits_for_customer(conn, cust_id)
+            running_cost = self._estimate_sessions_cost(
+                self._repo.list_active_sessions_for_customer(conn, cust_id),
+                now,
+            )
+            if (cash_balance - held_deposit - running_cost) < deposit_amount:
+                self._raise_insufficient_wallet_deposit(
+                    cash_balance=cash_balance,
+                    held_deposit=held_deposit,
+                    running_cost=running_cost,
+                    deposit_amount=deposit_amount,
+                    allow_vietqr_hint=False,
+                )
+
             new_id = self._repo.insert(
                 conn,
                 code=_generate_code(),
@@ -700,13 +1004,22 @@ class SeatReservationService:
                     raise ConflictError("Phiếu đặt chỗ chưa hoàn tất tiền cọc VietQR")
                 if rec.status != "CONFIRMED":
                     raise ConflictError(f"Phiếu đặt chỗ đang ở trạng thái {rec.status}, không thể check-in")
+                other_held = self._memory_confirmed_hold_unlocked(rec.customer_id, exclude_reservation_id=rec.id)
+                if other_held > 0:
+                    preview = self._services.sessions.preview_open(rec.customer_id, rec.machine_id, actor)
+                    self.assert_customer_free_balance_for_session(
+                        rec.customer_id,
+                        balance=preview.balance,
+                        minimum_required=preview.minimum_balance,
+                        exclude_reservation_id=rec.id,
+                    )
                 session_summary = self._services.sessions.open_session(rec.customer_id, rec.machine_id, actor)
                 rec.status = "CHECKED_IN"
                 rec.checked_in_session_id = int(
                     getattr(session_summary, "session_id", getattr(getattr(session_summary, "session", None), "id", 0))
                 )
                 rec.updated_at = _utc_now()
-                return rec, session_summary
+                return self._hydrate_scope(rec), session_summary
 
         with transaction() as conn:
             row = self._repo.get_by_id(conn, reservation_id, for_update=True)
@@ -719,6 +1032,17 @@ class SeatReservationService:
                 raise ConflictError("Phiếu đặt chỗ chưa hoàn tất tiền cọc VietQR")
             if rec.status != "CONFIRMED":
                 raise ConflictError(f"Phiếu đặt chỗ đang ở trạng thái {rec.status}, không thể check-in")
+            other_held = self._repo.sum_confirmed_deposits_for_customer(
+                conn, rec.customer_id, exclude_reservation_id=rec.id
+            )
+        if other_held > 0:
+            preview = self._services.sessions.preview_open(rec.customer_id, rec.machine_id, actor)
+            self.assert_customer_free_balance_for_session(
+                rec.customer_id,
+                balance=preview.balance,
+                minimum_required=preview.minimum_balance,
+                exclude_reservation_id=rec.id,
+            )
         # Open session via transactional SessionService (commits atomically), then record checked-in status.
         session_summary = self._services.sessions.open_session(rec.customer_id, rec.machine_id, actor)
         sess_id = int(
@@ -728,7 +1052,7 @@ class SeatReservationService:
             self._repo.mark_checked_in(conn, reservation_id, sess_id)
             updated = self._repo.get_by_id(conn, reservation_id)
             assert updated is not None
-            return _row_to_record(updated), session_summary
+            return self._hydrate_scope(_row_to_record(updated)), session_summary
 
     def cancel_by_customer(
         self, customer: CustomerSession, reservation_id: int, *, reason: str | None = None

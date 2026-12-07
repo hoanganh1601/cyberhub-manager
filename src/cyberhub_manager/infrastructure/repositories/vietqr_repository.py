@@ -404,28 +404,16 @@ class MySqlVietQrRepository:
         store_id: int,
         preferred_employee_id: int | None,
     ) -> EmployeeSession | None:
-        """Resolve an active cashier/manager/director for webhook settlement (3NF `employee_profiles` join)."""
-        cur = conn.cursor(dictionary=True)
-        try:
-            if preferred_employee_id:
-                cur.execute(
-                    """
-                    SELECT e.id, p.code, p.full_name, e.username, e.role, e.auth_version,
-                           s.id AS store_id, s.code AS store_code, s.name AS store_name
-                    FROM employees AS e
-                    JOIN employee_profiles AS p ON p.id = e.profile_id
-                    JOIN stores AS s ON s.id = %s
-                    WHERE e.id = %s
-                      AND e.status = 'ACTIVE'
-                      AND p.employment_status = 'ACTIVE'
-                      AND s.status = 'ACTIVE'
-                    """,
-                    (store_id, preferred_employee_id),
-                )
-                row = cur.fetchone()
-                if row:
-                    return self._row_to_employee_session(row)
+        """Resolve an active operational cashier (STAFF/MANAGER) in `store_id` for webhook settlement.
 
+        Priority:
+        1) Active STAFF/MANAGER at `store_id` who currently has an OPEN cash shift (preferring `preferred_employee_id`).
+        2) Fallback when store has no OPEN shift (e.g. handover / after-hours): active STAFF/MANAGER at `store_id`
+           (preferring `preferred_employee_id`) so verified bank transfers still settle without rollback.
+        """
+        cur = conn.cursor(dictionary=True)
+        pref_id = int(preferred_employee_id or 0)
+        try:
             cur.execute(
                 """
                 SELECT e.id, p.code, p.full_name, e.username, e.role, e.auth_version,
@@ -433,21 +421,30 @@ class MySqlVietQrRepository:
                 FROM employees AS e
                 JOIN employee_profiles AS p ON p.id = e.profile_id
                 JOIN stores AS s ON s.id = %s
+                LEFT JOIN cash_shifts AS cs
+                  ON cs.employee_id = e.id
+                 AND cs.store_id = %s
+                 AND cs.status = 'OPEN'
                 WHERE e.status = 'ACTIVE'
                   AND p.employment_status = 'ACTIVE'
                   AND s.status = 'ACTIVE'
+                  AND e.role IN ('STAFF', 'MANAGER')
                   AND (
-                      (p.home_store_id = %s AND e.role IN ('STAFF', 'MANAGER'))
+                      p.home_store_id = %s
                       OR EXISTS (
                           SELECT 1 FROM employee_store_assignments AS esa
                           WHERE esa.employee_id = e.id AND esa.store_id = %s
                       )
-                      OR e.role = 'DIRECTOR'
                   )
-                ORDER BY FIELD(e.role, 'STAFF', 'MANAGER', 'DIRECTOR'), e.id ASC
+                ORDER BY
+                    (cs.id IS NOT NULL) DESC,
+                    (e.id = %s) DESC,
+                    FIELD(e.role, 'STAFF', 'MANAGER'),
+                    cs.id DESC,
+                    e.id ASC
                 LIMIT 1
                 """,
-                (store_id, store_id, store_id),
+                (store_id, store_id, store_id, store_id, pref_id),
             )
             row = cur.fetchone()
             return self._row_to_employee_session(row) if row else None

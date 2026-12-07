@@ -61,6 +61,16 @@ class MemoryCashShiftRepository:
                 return dict(s, employee_name=self._emp_name(s["employee_id"]))
         return None
 
+    def active_open_for_store(self, conn, store_id: int, *, lock: bool = False) -> dict | None:
+        matches = [
+            s for s in self._shifts.values()
+            if s["store_id"] == store_id and s["status"] == "OPEN"
+        ]
+        if not matches:
+            return None
+        latest = max(matches, key=lambda r: r["id"])
+        return dict(latest, employee_name=self._emp_name(latest["employee_id"]))
+
     def get_shift(self, conn, shift_id: int, *, lock: bool = False) -> dict | None:
         s = self._shifts.get(shift_id)
         return dict(s, employee_name=self._emp_name(s["employee_id"])) if s else None

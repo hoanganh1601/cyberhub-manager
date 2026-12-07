@@ -29,6 +29,14 @@ class CashShiftRepository:
             (" FOR UPDATE" if lock else ""), (employee_id,))
         return result[0] if result else None
 
+    def active_open_for_store(self, conn, store_id, *, lock=False):
+        """Return the latest OPEN cash shift in `store_id` for automated bank webhook attribution."""
+        result = rows(conn,
+            f"SELECT s.*,{_SHIFT_VARIANCE} FROM cash_shifts s WHERE s.store_id=%s "
+            "AND s.status='OPEN' ORDER BY s.id DESC LIMIT 1" +
+            (" FOR UPDATE" if lock else ""), (store_id,))
+        return result[0] if result else None
+
     def list_shifts(self, conn, store_id, limit=100, *, employee_id=None):
         employee_filter = " AND s.employee_id=%s" if employee_id is not None else ""
         params = (store_id, employee_id, limit) if employee_id is not None else (store_id, limit)

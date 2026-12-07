@@ -440,3 +440,226 @@ def test_vietqr_signed_sepay_payos_webhooks_idempotency_and_underpaid_guard() ->
             assert settled_order["payment_method"] == "TRANSFER"
 
     _run(scenario())
+
+
+def test_p0_vietqr_webhook_shift_resilience_and_cashier_resolution() -> None:
+    """Regression suite for P0 #3: VietQR automated webhooks must NEVER rollback with 409 when no shift is OPEN."""
+    import pytest
+    from cyberhub_manager.application.services.cash_shift_service import allow_off_shift_transfer_webhook
+    from cyberhub_manager.domain.enums import PaymentMethod
+    from cyberhub_manager.domain.exceptions import ConflictError
+    from cyberhub_manager.infrastructure.repositories.vietqr_repository import MySqlVietQrRepository
+
+    secret = "cyberhub-p0-shift-webhook-secret-2026"
+    app = _make_app(webhook_secret=secret)
+    runtime = app.state.runtime
+    shifts = runtime.services.shifts
+    mgmt_repo = runtime.services.management._repo
+    data = runtime.services.customers._data
+
+    # Wrap MockWalletService.top_up with the exact same CashShiftService.record_system_entry call
+    # that production MySQL WalletService executes inside its ACID transaction!
+    raw_top_up = runtime.services.wallet.top_up
+
+    def shift_enforced_top_up(customer_id: int, amount: int, method: PaymentMethod, employee_id: int):
+        res = raw_top_up(customer_id, amount, method, employee_id)
+        actor_sess = runtime.services.identity.resolve(employee_id, 0, 1)
+        assert actor_sess is not None
+        shifts.record_system_entry(
+            None,
+            actor_sess,
+            kind="RECEIPT",
+            payment_method=method.value,
+            amount=amount,
+            source_type="TOP_UP",
+            source_id=res.transaction.transaction_id,
+            note="Nạp tiền tài khoản khách hàng",
+        )
+        return res
+
+    runtime.services.wallet.top_up = shift_enforced_top_up  # type: ignore[method-assign]
+    # Also attach shift_service to MenuService to verify POS_ORDER webhook settlement off-shift
+    runtime.services.menu._shifts = shifts
+
+    async def scenario():
+        async with httpx.AsyncClient(
+            transport=httpx.ASGITransport(app=app), base_url="http://testserver"
+        ) as client:
+            cust = await _login_bearer(client, "nguyenvanan", kind="customer")
+            mgr = await _login_bearer(client, "quanly01")
+            staff = await _login_bearer(client, "nhanvien01")
+            mgr_emp = next(e for e in data.employees.values() if e.username == "quanly01")
+            mgr_sess = runtime.services.identity.resolve(mgr_emp.id, 0, 1)
+            assert mgr_sess is not None
+
+            # Ensure ZERO open shifts initially at Store 1
+            assert shifts._repo.active_open_for_store(None, 1) is None
+
+            # 1) NO OPEN SHIFT (e.g. midnight / handover): Automated SePay webhook MUST STILL SETTLE (200 OK)!
+            bal0 = int((await client.get("/api/v1/portal/dashboard", headers=cust)).json()["wallet"]["balance"])
+            intent_off = (
+                await client.post(
+                    "/api/v1/payments/intents",
+                    json={"purpose": "TOP_UP", "amount": 120_000, "store_id": 1},
+                    headers=cust,
+                )
+            ).json()
+            res_off = await client.post(
+                "/api/v1/webhooks/vietqr",
+                json={
+                    "id": "SEPAY-OFFSHIFT-01",
+                    "transferAmount": 120_000,
+                    "content": f"CT {intent_off['transfer_content']}",
+                    "accountNumber": intent_off["account_number"],
+                },
+                headers={"Authorization": f"Apikey {secret}"},
+            )
+            assert res_off.status_code == 200, res_off.text
+            body_off = res_off.json()
+            assert body_off["outcome"] == "SETTLED"
+            assert body_off["intent"]["status"] == "PAID"
+            assert body_off["settlement"]["shift_recorded"] is False
+            assert body_off["settlement"]["off_shift_fallback"] is True
+            bal1 = int((await client.get("/api/v1/portal/dashboard", headers=cust)).json()["wallet"]["balance"])
+            assert bal1 >= bal0 + 120_000
+            assert any(
+                action == "OFF_SHIFT_WEBHOOK_TOP_UP" for _e, _s, action, _tid in mgmt_repo.data.management_audit
+            )
+
+            # 2) MANUAL cashier confirmation WITHOUT an open shift MUST STILL FAIL with 409 Conflict!
+            intent_manual = (
+                await client.post(
+                    "/api/v1/payments/intents",
+                    json={"purpose": "TOP_UP", "customer_id": 1, "amount": 50_000},
+                    headers=mgr,
+                )
+            ).json()
+            manual_denied = await client.post(
+                f"/api/v1/payments/intents/{intent_manual['id']}/confirm-manual",
+                headers=mgr,
+            )
+            assert manual_denied.status_code == 409, manual_denied.text
+
+            # 3) Physical CASH entry is NEVER exempted even inside webhook context!
+            with allow_off_shift_transfer_webhook():
+                with pytest.raises(ConflictError):
+                    shifts.record_system_entry(
+                        None,
+                        mgr_sess,
+                        kind="RECEIPT",
+                        payment_method="CASH",
+                        amount=50_000,
+                        source_type="TOP_UP",
+                        source_id="CASH-TEST-1",
+                        note="Physical cash must always require open shift",
+                    )
+
+            # 4) POS_ORDER automated webhook ALSO succeeds cleanly when NO shift is open!
+            cust_pc05 = await _login_bearer(client, "hoangvanem", kind="customer")
+            menu = (await client.get("/api/v1/portal/menu?store_id=1", headers=cust_pc05)).json()
+            item_id = menu["pages"][0]["categories"][0]["items"][0]["id"]
+            order_id = (
+                await client.post(
+                    "/api/v1/portal/orders",
+                    json={"lines": [{"item_id": item_id, "quantity": 1}], "note": "Off-shift POS QR"},
+                    headers=cust_pc05,
+                )
+            ).json()["id"]
+            assert (
+                await client.post(f"/api/v1/pos/orders/{order_id}/status", json={"status": "PREPARING"}, headers=staff)
+            ).status_code == 200
+            assert (
+                await client.post(f"/api/v1/pos/orders/{order_id}/status", json={"status": "SERVED"}, headers=staff)
+            ).status_code == 200
+            pos_qr = (
+                await client.post(
+                    "/api/v1/payments/intents",
+                    json={"purpose": "POS_ORDER", "pos_order_id": order_id},
+                    headers=staff,
+                )
+            ).json()
+            pos_wh = await client.post(
+                "/api/v1/webhooks/vietqr",
+                json={
+                    "id": "SEPAY-POS-OFFSHIFT-01",
+                    "transferAmount": pos_qr["expected_amount"],
+                    "content": f"POS {pos_qr['transfer_content']}",
+                    "accountNumber": pos_qr["account_number"],
+                },
+                headers={"Authorization": f"Apikey {secret}"},
+            )
+            assert pos_wh.status_code == 200, pos_wh.text
+            assert pos_wh.json()["outcome"] == "SETTLED"
+            assert pos_wh.json()["settlement"]["off_shift_fallback"] is True
+            assert any(
+                action == "OFF_SHIFT_WEBHOOK_POS_ORDER" for _e, _s, action, _tid in mgmt_repo.data.management_audit
+            )
+
+            # 5) When quanly01 OPENS a shift (while nhanvien01 does NOT), webhook prioritizes quanly01
+            #    and attributes the TRANSFER receipt directly into quanly01's OPEN shift!
+            opened_shift = shifts.open_shift(mgr_sess, 500_000)
+            intent_on = (
+                await client.post(
+                    "/api/v1/payments/intents",
+                    json={"purpose": "TOP_UP", "amount": 80_000, "store_id": 1},
+                    headers=cust,
+                )
+            ).json()
+            res_on = await client.post(
+                "/api/v1/webhooks/vietqr",
+                json={
+                    "id": "SEPAY-ONSHIFT-01",
+                    "transferAmount": 80_000,
+                    "content": f"CT {intent_on['transfer_content']}",
+                    "accountNumber": intent_on["account_number"],
+                },
+                headers={"Authorization": f"Apikey {secret}"},
+            )
+            assert res_on.status_code == 200, res_on.text
+            body_on = res_on.json()
+            assert body_on["outcome"] == "SETTLED"
+            assert body_on["settlement"]["shift_recorded"] is True
+            assert body_on["settlement"]["shift_id"] == opened_shift["id"]
+            assert body_on["settlement"]["off_shift_fallback"] is False
+            shift_entries = shifts._repo.entries(None, opened_shift["id"])
+            assert any(
+                e["kind"] == "RECEIPT" and e["payment_method"] == "TRANSFER" and e["amount"] == 80_000
+                for e in shift_entries
+            )
+
+    _run(scenario())
+
+    # 6) Verify MySQL resolve_store_cashier SQL prioritizes OPEN cash shifts and restricts to STAFF/MANAGER
+    captured: dict[str, object] = {}
+
+    class _FakeCursor:
+        def execute(self, sql, params=None):
+            captured["sql"] = sql
+            captured["params"] = params
+
+        def fetchone(self):
+            return {
+                "id": 7,
+                "code": "NV007",
+                "full_name": "Cashier On Shift",
+                "username": "nhanvien07",
+                "role": "STAFF",
+                "auth_version": 1,
+                "store_id": 1,
+                "store_code": "CS01",
+                "store_name": "CyberHub Cầu Giấy",
+            }
+
+        def close(self):
+            pass
+
+    class _FakeConn:
+        def cursor(self, dictionary=False):
+            return _FakeCursor()
+
+    resolved = MySqlVietQrRepository().resolve_store_cashier(_FakeConn(), 1, 5)
+    assert resolved is not None and resolved.employee_id == 7
+    sql_text = str(captured["sql"])
+    assert "LEFT JOIN cash_shifts" in sql_text
+    assert "e.role IN ('STAFF', 'MANAGER')" in sql_text
+    assert "(cs.id IS NOT NULL) DESC" in sql_text
